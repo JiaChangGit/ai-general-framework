@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "name": "trace-code",
+  "skills": [
+    "trace-code"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "maturity": "Draft",
+  "evidence": [
+    "evals/host/results-2026-11-16.md"
+  ],
+  "components": [
+    {
+      "name": "trace-code skill",
+      "kind": "skill",
+      "paths": [
+        "skills/trace-code"
+      ],
+      "purpose": "trace-code 的工作流程",
+      "trigger": "要追一個具體操作在程式裡怎麼走時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境；evals/host/results-2026-11-16.md",
+      "removal": "project update --skill 時不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    }
+  ]
+}

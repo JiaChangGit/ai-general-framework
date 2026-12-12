@@ -1,0 +1,315 @@
+{
+  "schema": 1,
+  "updated": "2026-12-12",
+  "meaning": "Which model does which mechanical task, for agf ask. A model enters a task's order only after a known-answer measurement (evals/models/). Claude keeps this file and reports each change. A model's limit (tokens per request or per minute) is recorded only when seen; agf ask skips the model for a larger input.",
+  "gateway": {
+    "url": "http://127.0.0.1:4000/v1/chat/completions",
+    "key_file": "~/.config/agf/litellm.key",
+    "note": "The local LiteLLM container, v1.111.0 since 2026-12-04 (studies/research-2026-11/Z4-phase4-gateway.md); only :free models on OpenRouter."
+  },
+  "fallback": {
+    "model": "claude-haiku-5-5",
+    "daily_usd": 1.0,
+    "note": "Used only when every free model in the order fails; each call reserves 0.25 USD against the cap."
+  },
+  "providers": {
+    "openrouter": {
+      "terms": "OpenRouter logs metadata only; free-model providers' own policies are not confirmed, and the free plan cannot route by data policy",
+      "checked": "2026-11-29"
+    },
+    "gemini": {
+      "terms": "Unpaid quota: content may improve Google products and be read by human reviewers; do not send sensitive, confidential or personal data",
+      "checked": "2026-11-29"
+    },
+    "groq": {
+      "terms": "No training on inputs or outputs (Services Agreement 4.2). By default no retention of inference data, but inputs and outputs may be logged for up to 30 days when troubleshooting or investigating abuse, unless the user opts out in Data Controls; Zero Data Retention is opt-in. Data kept in US GCP buckets (console.groq.com/docs/your-data, read 2026-12-05). Free tier: a single request above the per-minute token limit is refused (429)",
+      "checked": "2026-12-05"
+    },
+    "cloudflare": {
+      "terms": "Workers AI: customer content is not used to train models; standard inference keeps no inputs or outputs after the response, only operational metadata. Kept only with stateful features, AI Gateway logging or legal obligations (developers.cloudflare.com/workers-ai/platform/data-usage, read in full). Free plan: 10,000 neurons a day; some models (deepseek-v4.1-flash, glm-5.3) need the paid plan. A 401 (Authentication error) fails at once and the order moves on",
+      "checked": "2026-12-04"
+    },
+    "anthropic": {
+      "terms": "The host's own provider; it already sees the project",
+      "checked": "2026-11-29"
+    },
+    "openai": {
+      "terms": "Codex CLI with a ChatGPT account; not measured yet",
+      "checked": "2026-11-29"
+    },
+    "nvidia_nim": {
+      "terms": "NVIDIA API Trial Terms of Service (PDF read in full 2026-12-12): for internal testing and evaluation only, not production (1.4); content is not stored after the session except security and abuse logs (2.3, 2.4); de-identified User Content and Generated Content are used to improve NVIDIA products and AI models (3.3 iv); no personal or confidential data (2.x, 4.3). Free use is rate-limited instead of credits (about 40 requests a minute per key, community-reported); the key needs an NVIDIA developer account with phone verification. Treated like Gemini's unpaid quota: project data only in personal mode, public data only in commercial mode",
+      "checked": "2026-12-12"
+    }
+  },
+  "models": {
+    "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": {
+      "backend": "gateway",
+      "provider": "openrouter",
+      "measured": {
+        "date": "2026-11-29",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "15-20"
+      }
+    },
+    "openrouter/particle-ai/particle-1:free": {
+      "backend": "gateway",
+      "provider": "openrouter",
+      "measured": {
+        "date": "2026-11-29",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, one debatable extra",
+        "seconds": "2-7"
+      },
+      "unavailable": "2026-12-12: OpenRouter answers 404, no longer served free; taken out of every order"
+    },
+    "openrouter/nvidia/nemotron-3.5-super-vl:free": {
+      "backend": "gateway",
+      "provider": "openrouter",
+      "measured": {
+        "date": "2026-11-29",
+        "readme_quotes": "10/12",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "11-34"
+      }
+    },
+    "openrouter/recursive/flint-v1.0:free": {
+      "backend": "gateway",
+      "provider": "openrouter",
+      "measured": {
+        "date": "2026-11-29",
+        "readme_quotes": "8/12",
+        "planted_bugs": "5/5, one debatable extra",
+        "seconds": "34-168"
+      },
+      "note": "Too slow to order; no longer in OpenRouter's free list on 2026-12-04 (replaced by flint-v1.1, not measured)"
+    },
+    "gemini/gemini-flash-lite-latest": {
+      "backend": "gateway",
+      "provider": "gemini",
+      "measured": {
+        "date": "2026-11-29",
+        "readme_quotes": "7/12, quotes not verbatim",
+        "planted_bugs": "3/5",
+        "seconds": "1"
+      },
+      "note": "Below the bar for quotes; the other free Gemini models were overloaded that day"
+    },
+    "claude-haiku-5-5": {
+      "backend": "claude",
+      "provider": "anthropic",
+      "measured": {
+        "date": "2026-11-29",
+        "planted_bugs": "5/5, no extra",
+        "quick_checks": "57 drafts, 12 spot-checked, 0 wrong"
+      }
+    },
+    "codex": {
+      "backend": "codex",
+      "provider": "openai",
+      "measured": null,
+      "note": "Public data only through agf ask: its read-only sandbox still reads the whole disk, so a prompt injected into a sent file could reach private files. Formal reviews call the Codex CLI directly on the repository."
+    },
+    "openrouter/baidu/ernie-5.5-flash-preview:free": {
+      "backend": "gateway",
+      "provider": "openrouter",
+      "public_only": "preview model; OpenRouter says preview models log prompts",
+      "measured": {
+        "date": "2026-12-04",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, one debatable extra",
+        "seconds": "2-20"
+      },
+      "unavailable": "2026-12-12: OpenRouter answers 404, no longer served free; taken out of every order"
+    },
+    "gemini/gemini-3.5-flash": {
+      "backend": "gateway",
+      "provider": "gemini",
+      "measured": {
+        "date": "2026-12-04",
+        "readme_quotes": "11/12",
+        "planted_bugs": "3/5",
+        "seconds": "17-35"
+      }
+    },
+    "gemini/gemini-3-flash-preview": {
+      "backend": "gateway",
+      "provider": "gemini",
+      "measured": {
+        "date": "2026-12-04",
+        "readme_quotes": "9/12",
+        "planted_bugs": "3/5",
+        "seconds": "5-237"
+      },
+      "note": "Below the quote bar"
+    },
+    "cloudflare/@cf/openai/gpt-oss-120b": {
+      "backend": "gateway",
+      "provider": "cloudflare",
+      "measured": {
+        "date": "2026-12-04",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "3-6"
+      },
+      "note": "Reasons before answering: Workers AI stops at 256 output tokens unless asked, so agf ask sends max_tokens 4096 (without it every answer was empty)"
+    },
+    "cloudflare/@cf/qwen/qwen3.8-27b": {
+      "backend": "gateway",
+      "provider": "cloudflare",
+      "measured": {
+        "date": "2026-12-04",
+        "readme_quotes": "11/12",
+        "planted_bugs": "0/5 (empty answer after 80 s)",
+        "seconds": "20-80"
+      },
+      "note": "Not ordered: no answer on the planted bugs, and the first pass hit Cloudflare's own 120 s timeout"
+    },
+    "groq/openai/gpt-oss-120b": {
+      "backend": "gateway",
+      "provider": "groq",
+      "measured": {
+        "date": "2026-12-05",
+        "readme_quotes": "1/1 answered; 3 of 4 READMEs refused as too large for the free tier",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "1-2"
+      },
+      "limit": {
+        "tokens": 8000,
+        "per": "minute",
+        "seen": "gateway log 2026-12-05: Request too large for model openai/gpt-oss-120b ... Limit 8000, Requested 16381 (free tier)"
+      },
+      "note": "Fast; the free tier refuses long inputs (README-sized), so it sits only in the review order, where diffs are short"
+    },
+    "groq/qwen/qwen3.8-27b": {
+      "backend": "gateway",
+      "provider": "groq",
+      "measured": {
+        "date": "2026-12-05",
+        "readme_quotes": "0 answered (all refused as too large)",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "1-2"
+      },
+      "note": "Not ordered: one fast reviewer from Groq is enough, and the same per-minute limit applies"
+    },
+    "groq/openai/gpt-oss-20b": {
+      "backend": "gateway",
+      "provider": "groq",
+      "measured": {
+        "date": "2026-12-05",
+        "readme_quotes": "1/1 answered; 3 refused as too large",
+        "planted_bugs": "0/5 (empty answer)",
+        "seconds": "2-3"
+      },
+      "note": "Not ordered: no answer on the planted bugs"
+    },
+    "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b": {
+      "backend": "gateway",
+      "provider": "nvidia_nim",
+      "measured": {
+        "date": "2026-12-12",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "8-27"
+      }
+    },
+    "nvidia_nim/minimaxai/minimax-m3.1-flash": {
+      "backend": "gateway",
+      "provider": "nvidia_nim",
+      "measured": {
+        "date": "2026-12-12",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "6-33"
+      }
+    },
+    "nvidia_nim/z-ai/glm-5.3-flash": {
+      "backend": "gateway",
+      "provider": "nvidia_nim",
+      "measured": {
+        "date": "2026-12-12",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "6-59"
+      }
+    },
+    "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b": {
+      "backend": "gateway",
+      "provider": "nvidia_nim",
+      "measured": {
+        "date": "2026-12-12",
+        "readme_quotes": "10/12",
+        "planted_bugs": "5/5, no extra",
+        "seconds": "9-36"
+      },
+      "note": "Not in any order: the same model as the OpenRouter entry, one quote fewer than the three ahead of it"
+    },
+    "nvidia_nim/stepfun-ai/step-5-preview": {
+      "backend": "gateway",
+      "provider": "nvidia_nim",
+      "measured": {
+        "date": "2026-12-12",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, one debatable extra",
+        "seconds": "31-159"
+      },
+      "note": "Not in any order: a preview model and the slowest (up to 159 s an answer)"
+    }
+  },
+  "tasks": {
+    "review": {
+      "purpose": "First-pass second opinion on a change, before the formal review",
+      "bar": "planted bugs: at least 3 of 5",
+      "order": [
+        "cloudflare/@cf/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-120b",
+        "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia_nim/minimaxai/minimax-m3.1-flash",
+        "nvidia_nim/z-ai/glm-5.3-flash",
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "openrouter/nvidia/nemotron-3.5-super-vl:free",
+        "gemini/gemini-3.5-flash"
+      ]
+    },
+    "summary": {
+      "purpose": "Summaries of articles, papers and READMEs, with verbatim quotes",
+      "bar": "README quotes: at least 10 of 12",
+      "order": [
+        "cloudflare/@cf/openai/gpt-oss-120b",
+        "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia_nim/minimaxai/minimax-m3.1-flash",
+        "nvidia_nim/z-ai/glm-5.3-flash",
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "openrouter/nvidia/nemotron-3.5-super-vl:free",
+        "gemini/gemini-3.5-flash"
+      ]
+    },
+    "quick-check": {
+      "purpose": "Quick checks and registrations of public repositories (facts come from gh api, the model writes text only)",
+      "bar": "README quotes: at least 10 of 12",
+      "order": [
+        "cloudflare/@cf/openai/gpt-oss-120b",
+        "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia_nim/minimaxai/minimax-m3.1-flash",
+        "nvidia_nim/z-ai/glm-5.3-flash",
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "openrouter/nvidia/nemotron-3.5-super-vl:free",
+        "gemini/gemini-3.5-flash"
+      ]
+    },
+    "check": {
+      "purpose": "Link, format and document checks",
+      "bar": "README quotes: at least 10 of 12",
+      "order": [
+        "cloudflare/@cf/openai/gpt-oss-120b",
+        "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia_nim/minimaxai/minimax-m3.1-flash",
+        "nvidia_nim/z-ai/glm-5.3-flash",
+        "openrouter/nvidia/nemotron-3.5-super-vl:free",
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "gemini/gemini-3.5-flash"
+      ]
+    }
+  }
+}

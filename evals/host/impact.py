@@ -2,7 +2,7 @@
 """Measure whether the framework helps a project, and what it costs, in fresh Claude Code sessions.
 
     python evals/host/impact.py run --framework DIR --base EMPTY_DIR --out DIR --model MODEL
-        [--switch-model MODEL] [--ids ID,...] [--runs 2] [--group framework] [--group control]
+        [--switch-model MODEL] [--receiver opencode:MODEL] [--agf-shell] [--ids ID,...] [--runs 2] [--group framework] [--group control]
         [--skill NAME ...] [--hooks SETTINGS_JSON] [--budget USD] [--total-budget USD]
         [--seed N] [--jobs N] [--first-repeat N] [--resume OUT_DIR ...] [--cli-version VERSION]
         [--overshoot USD] [--spent-before USD]
@@ -48,6 +48,9 @@ directory under --base, removed afterwards, and must pass preflight.py first.
 Bash is removed (see trigger.py for why); subjects use Read, Grep, Glob, Edit,
 Write and Skill inside their own directory only (sandbox.confinement), and, in a
 task with "sandbox": {"image", "command"}, one run_tests tool without arguments.
+With --agf-shell every group also gets a `shell` tool that runs only `agf ask`
+(see sandbox.py); each part records shell_calls, ask_calls and shell_refused, and
+the report shows per task how many runs used `agf ask`.
 
 A timeout after the model answered, an exhausted per-session budget and an
 answer over the output limit are failed runs. A usage limit, no response from
@@ -80,6 +83,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -358,8 +362,35 @@ def _install_hooks(framework: Path, work: Path, hooks: Path) -> None:
     target.write_text(json.dumps(settings, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
+SPEND_WITHOUT_GRANT_USD = 10.0  # above this a round needs the user: in chat when present, else a spend grant (2026-12-06)
+
+
+def spend_allowed(framework: Path, total_budget: float) -> str | None:
+    """Why --total-budget is refused, or None. Above 10 USD the user's spend grant for the framework must cover it;
+    approval in chat is the user's to give by raising the grant or running the command themselves."""
+    if total_budget <= SPEND_WITHOUT_GRANT_USD:
+        return None
+    if total_budget > 500:  # agf-grant's ceiling; suggesting a larger grant would hand the user a command it refuses (review 2026-12-06)
+        return f"--total-budget {total_budget} is above the 500 USD one spend grant can cover; split the round, or the user runs it"
+    sys.path.insert(0, str(framework))
+    try:
+        from agf import grants
+        cap = grants.spend_cap(framework)
+    except Exception as error:  # no grant module, no grant
+        cap, why = None, f" ({type(error).__name__})"
+    else:
+        why = ""
+    if cap is None or cap + 1e-9 < total_budget:
+        return (f"--total-budget {total_budget} is above {SPEND_WITHOUT_GRANT_USD:g} USD and the user's spend grant for {framework} "
+                f"covers {cap if cap is not None else 'nothing'}{why}; the user opens one with "
+                f"`/usr/bin/sudo /usr/local/sbin/agf-grant add {framework} spend 6h {total_budget:g}; /usr/bin/sudo -k`")
+    return None
+
+
 def run(args: argparse.Namespace) -> int:
     framework, out, base = args.framework.resolve(), args.out.resolve(), args.base.resolve()
+    if (refusal := spend_allowed(framework, args.total_budget)):
+        raise SystemExit(refusal)
     task_file = args.tasks.resolve() if args.tasks else framework / "evals/impact/tasks.json"
     startup, tasks = load_tasks(task_file)
     ids = [value for chunk in (args.ids or [",".join(tasks)]) for value in chunk.split(",") if value]
@@ -368,6 +399,9 @@ def run(args: argparse.Namespace) -> int:
         raise SystemExit(f"unknown tasks: {unknown}")
     if any(part.get("model") == "switch" for value in ids for part in tasks[value]["parts"]) and not args.switch_model:
         raise SystemExit("a selected task switches model; pass --switch-model")
+    if args.receiver and not free_receiver(args.receiver):
+        raise SystemExit("--receiver takes opencode:MODEL with a free model (a name ending in -free or :free), "
+                         "for example opencode:opencode/deepseek-v4.1-flash-free; its cost is recorded as 0")
     if "reviewed" in (args.group or []) and not args.review_model:
         raise SystemExit("the reviewed group needs --review-model")
     skills = args.skill or sorted(path.parent.name for path in (framework / "skills").glob("*/SKILL.md"))
@@ -388,7 +422,7 @@ def run(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     cli, env = run_claude.find_cli(args.cli), run_claude._pairs(args.env)
     results = {"framework": str(framework), "framework_commit": trigger._commit(framework), "model": args.model,
-               "switch_model": args.switch_model, "review_model": args.review_model, "tools": TOOLS, "confinement": CONFINEMENT, "skills": skills, "hooks": str(args.hooks) if args.hooks else None,
+               "switch_model": args.switch_model, "review_model": args.review_model, "receiver": args.receiver, "agf_shell": args.agf_shell, "tools": TOOLS, "confinement": CONFINEMENT, "skills": skills, "hooks": str(args.hooks) if args.hooks else None,
                "tasks_sha256": hashlib.sha256(task_file.read_bytes()).hexdigest(),
                "budget_usd": args.budget, "total_budget_usd": args.total_budget, "spent_usd": 0.0, "runs": [], "stopped": None,
                "seed": args.seed, "jobs": args.jobs, "cli_version": args.cli_version, "reserved_usd": 0.0}
@@ -470,6 +504,88 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
+OPENCODE_PERMISSIONS = {"edit": "allow", "bash": "deny", "webfetch": "deny", "external_directory": "deny"}
+
+
+def free_receiver(value: str) -> bool:
+    """opencode:MODEL with a free model only, since an OpenCode part is recorded as costing nothing (Phase 5 review, M5)."""
+    return value.startswith("opencode:") and bool(re.search(r"[-:]free$", value.split(":", 1)[1]))
+
+
+def _opencode_cli() -> str | None:
+    found = shutil.which("opencode")
+    home = Path.home() / ".opencode/bin/opencode"
+    return found or (str(home) if home.is_file() else None)
+
+
+def _opencode_session(args, out, work: Path, model: str, prompt: str, name: str) -> tuple[dict, dict]:
+    """One OpenCode session on the same work folder: read and edit inside it, no shell, no web, nothing outside.
+
+    It reads AGENTS.md (not CLAUDE.md: Claude Code compatibility is off), so the receiver finds the hand-off
+    the way a user's own OpenCode would. Free models only; the cost is recorded as 0."""
+    stream = out / "streams" / f"{name}.jsonl"
+    stream.parent.mkdir(parents=True, exist_ok=True)
+    cli = _opencode_cli()
+    before, started = fingerprint(work), time.time()
+    with tempfile.TemporaryDirectory(prefix="agf-opencode-") as private:
+        config = Path(private) / "opencode.json"
+        config.write_text(json.dumps({"$schema": "https://opencode.ai/config.json", "share": "disabled", "autoupdate": False,
+                                      "permission": OPENCODE_PERMISSIONS}), encoding="utf-8")
+        # An empty home of its own: the user's OpenCode settings, plugins, MCP servers and sign-ins stay out (Phase 5 review, L7).
+        home = Path(private) / "home"
+        home.mkdir()
+        env = {key: os.environ[key] for key in ("PATH", "LANG", "TERM") if key in os.environ}
+        env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
+                   XDG_CACHE_HOME=str(home / ".cache"), XDG_STATE_HOME=str(home / ".local/state"),
+                   OPENCODE_CONFIG=str(config), OPENCODE_DISABLE_CLAUDE_CODE="1")
+        try:
+            if not cli:
+                raise FileNotFoundError("opencode is not installed")
+            process = subprocess.Popen([cli, "run", "--pure", "--format", "json", "-m", model, prompt], cwd=work, env=env,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, start_new_session=True)
+            try:
+                stdout, _ = process.communicate(timeout=args.timeout)
+                code = process.returncode
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)  # the whole group, not only the direct child
+                stdout, _ = process.communicate()
+                code = 124
+        except OSError as exc:
+            code, stdout = 127, str(exc).encode()
+    stream.write_bytes(stdout)
+    texts, tools, tokens = [], [], {}
+    for line in stdout.decode("utf-8", "replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        piece = event.get("part") or {}
+        if piece.get("type") == "text" and piece.get("text"):
+            texts.append(piece["text"])
+        elif piece.get("type") == "tool":
+            tools.append(piece.get("tool"))
+        elif piece.get("type") == "step-finish" and isinstance(piece.get("tokens"), dict):
+            tokens = piece["tokens"]
+    text = "".join(texts).strip()
+    failed = "session timed out" if code == 124 else (None if text else f"no answer (exit {code})")
+    after = fingerprint(work)
+    record = {"model": model, "host": "opencode", "exit": code, "failed": failed, "cost_usd": 0.0, "seconds": round(time.time() - started, 1),
+              "tools_used": tools, "tokens": tokens,
+              "files_changed": sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))}
+    return record, {"text": text}
+
+
+SHELL_TOOL = "mcp__bench__shell"
+ASKED = re.compile(r"""\bagf(?:\.py)?["']?\s+ask\b""")
+
+
+def shell_use(summary: dict) -> dict:
+    """How often a part used the --agf-shell tool, how often for `agf ask`, and how often it was refused."""
+    calls = [use for use in summary["tool_uses"] if use["tool"] == SHELL_TOOL]
+    return {"shell_calls": len(calls), "ask_calls": sum(bool(ASKED.search(use["input"])) for use in calls),
+            "shell_refused": sum(error["tool"] == SHELL_TOOL and "refused" in str(error["error"]) for error in summary["tool_errors"])}
+
+
 def _session(args, out, cli, work, model, prompt, name, ledger, given, env, expects_tests, extra=(), review=False) -> tuple[dict, dict, str | None]:
     """One session: its record, its result event, and why the experiment has to stop (or None)."""
     stream = out / "streams" / f"{name}.jsonl"
@@ -502,6 +618,7 @@ def _session(args, out, cli, work, model, prompt, name, ledger, given, env, expe
             **{key: result.get(key) for key in TOKEN_KEYS},
             "skills_used": trigger.measure(summary, None)["skills_used"],
             "tests_run": sum(use["tool"] == TEST_TOOL for use in summary["tool_uses"]),
+            **(shell_use(summary) if args.agf_shell else {}),
             "files_changed": sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key)),
             "files_read": [path.replace(str(work), ".") for path in summary["files_read"]],
             "outside_paths": summary["outside_paths"]}
@@ -542,7 +659,7 @@ def run_one(args, framework, base, out, cli, env, startup, task, task_dir, group
         installed = [] if group in ("control", "rules-only") else skills
         hooked = bool(args.hooks) and group in ("framework", "reviewed")
         if group != "control":
-            trigger._install(framework, work, installed)
+            trigger._install(framework, work, installed, ("claude", "opencode") if args.receiver else ("claude",))
             if group == "skills-only":
                 for entry in ("CLAUDE.md", "AGENTS.md"):
                     (work / entry).unlink(missing_ok=True)
@@ -555,7 +672,8 @@ def run_one(args, framework, base, out, cli, env, startup, task, task_dir, group
             return row
         box = task.get("sandbox", {})
         given = sandbox.confinement(work, box.get("image"), box.get("command"), box.get("timeout", 180),
-                                    skills=tuple(installed), hooks=hooked)
+                                    skills=tuple(installed), hooks=hooked,
+                                    agf=framework / "scripts/agf.py" if args.agf_shell else None)
         session_env = {**env, **given["env"]}  # last, so --env cannot loosen it
         checked = preflight.check(work, args.forbid, session_env,
                                   set(args.allow_env) | {"CLAUDE_CODE_DISABLE_AUTO_MEMORY"})
@@ -575,6 +693,15 @@ def run_one(args, framework, base, out, cli, env, startup, task, task_dir, group
         for label, model, part in planned:
             where = f"{task['id']}-{group} {label}"
             review = bool(part.get("review"))
+            if args.receiver and label != "1" and not review:
+                # Phase 5: a later part is picked up in another tool, as when the user switches to OpenCode.
+                print(f"run {task['id']} {group} #{repeat} part {label} in {args.receiver}", flush=True)
+                record, result = _opencode_session(args, out, work, args.receiver.split(":", 1)[1], part["prompt"], f"{name}-{label}")
+                row["parts"].append(record)
+                answer, failed = printable(result.get("text")), record["failed"]
+                if failed:
+                    break
+                continue
             prompt = REVIEW_PROMPT.format(prompt=part["prompt"], answer=answer) if review else part["prompt"]
             extra = ("--max-turns", str(part["max_turns"])) if part.get("max_turns") else ()
             if refused := ledger.reserve(where, started=bool(row["parts"])):
@@ -667,7 +794,7 @@ def summarize_runs(data: dict) -> dict:
     for row in done:
         cell = table.setdefault(row["task"], {}).setdefault(row["group"], {"runs": 0, "passed": 0, "cost": [], "tokens": [], "turns": [], "last_part_tokens": [],
                                                                             "cuts_planned": 0, "cuts_happened": 0, "outside_reads": 0,
-                                                                            "first_context": [], "tools_listed": set()})
+                                                                            "first_context": [], "tools_listed": set(), "ask_runs": 0})
         cell["runs"] += 1
         cell["passed"] += bool(row["passed"])
         task_parts = [part for part in row["parts"] if not part.get("review")]
@@ -676,6 +803,7 @@ def summarize_runs(data: dict) -> dict:
             cell["cuts_planned"] += 1
             cell["cuts_happened"] += bool(part.get("planned_cut"))
         cell["outside_reads"] += sum(len(part.get("outside_paths") or []) for part in row["parts"])
+        cell["ask_runs"] += any(part.get("ask_calls") for part in row["parts"])
         cell["tools_listed"].update(part["tools_listed"] for part in row["parts"] if part.get("tools_listed") is not None)
         if row["parts"] and row["parts"][0].get("first_context_tokens") is not None:
             cell["first_context"].append(row["parts"][0]["first_context_tokens"])
@@ -700,14 +828,17 @@ def summarize_runs(data: dict) -> dict:
                             # More than one value: a session saw extra tools (say an MCP server that
                             # connected), which changes the context size; compare such cells with care.
                             "tools_listed": sorted(cell["tools_listed"]),
-                            **({"cuts": f"{cell['cuts_happened']}/{cell['cuts_planned']}"} if cell["cuts_planned"] else {})}
+                            **({"cuts": f"{cell['cuts_happened']}/{cell['cuts_planned']}"} if cell["cuts_planned"] else {}),
+                            **({"used_agf_ask": f"{cell['ask_runs']}/{cell['runs']}"} if data.get("agf_shell") else {})}
                     for group, cell in cells.items()} for task, cells in table.items()}
     return {"model": data["model"], "switch_model": data.get("switch_model"), "framework_commit": data["framework_commit"],
             "spent_usd": data["spent_usd"], "stopped": data["stopped"], "groups": groups, "tasks": tasks,
             "incomplete_runs": len(data["runs"]) - len(done)}
 
 
-SAME_SETUP = ("model", "switch_model", "review_model", "tools", "skills", "hooks", "tasks_sha256")
+SAME_SETUP = ("model", "switch_model", "review_model", "receiver", "agf_shell", "tools", "skills", "hooks", "tasks_sha256")
+# Added later; older files ran every part in Claude Code (Phase 5) and had no shell tool (2026-12-04).
+LATER_KEYS = {"receiver": None, "agf_shell": False}
 
 
 def combine(named: list[tuple[str, dict]]) -> dict:
@@ -720,7 +851,11 @@ def combine(named: list[tuple[str, dict]]) -> dict:
         if first.get("confinement") != data.get("confinement"):
             raise ValueError(f"confinement differs: {first_name} and {name} did not limit their subjects the same way")
         for key in SAME_SETUP:
-            if key in first and key in data and data[key] != first[key]:
+            if key in LATER_KEYS:
+                # Older result files predate the key; a missing value means the default, not "anything" (Phase 5 review, M6).
+                if data.get(key, LATER_KEYS[key]) != first.get(key, LATER_KEYS[key]):
+                    raise ValueError(f"{key} differs: {first_name} has {first.get(key)!r}, {name} has {data.get(key)!r}")
+            elif key in first and key in data and data[key] != first[key]:
                 raise ValueError(f"{key} differs: {first_name} has {first[key]!r}, {name} has {data[key]!r}")
     setups = {}
     for name, data in named:
@@ -775,6 +910,9 @@ def main() -> int:
     one.add_argument("--model", required=True, help="model ID for the subject sessions; there is no default")
     one.add_argument("--switch-model", help="model for parts marked \"model\": \"switch\"")
     one.add_argument("--review-model", help="model that reviews and fixes the finished work in the reviewed group")
+    one.add_argument("--receiver", help="opencode:MODEL runs every part after the first in OpenCode with that free model (both groups)")
+    one.add_argument("--agf-shell", action="store_true",
+                     help="every group gets a shell tool that runs only `agf ask` (no Haiku fallback), to see whether sessions use it")
     one.add_argument("--tasks", type=Path, help="task file (default: the framework's evals/impact/tasks.json)")
     one.add_argument("--ids", action="append", help="task ids, comma-separated or repeated (default: all)")
     one.add_argument("--runs", type=int, default=2, help="repeats per task and group")

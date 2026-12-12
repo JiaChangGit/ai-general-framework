@@ -11,6 +11,9 @@ from unittest.mock import patch
 
 from agf import manage
 from agf.common import AgfError
+from tests.support import GUIDES, write_module, write_modules
+from tests.third_party_support import Registry, git, make_checkout, scanners_ran, trial_clean
+from agf import gate, thirdparty
 
 
 class ProjectTests(unittest.TestCase):
@@ -29,11 +32,14 @@ class ProjectTests(unittest.TestCase):
         (self.source / "scripts").mkdir()
         (self.source / "scripts/agf.py").write_text("print('fixture tools')\n", encoding="utf-8")
         (self.source / "docs").mkdir()
-        for name in manage.GUIDES:
+        for name in GUIDES:
             (self.source / "docs" / name).write_text(f"Fixture guide: {name}\n", encoding="utf-8")
+        write_modules(self.source, ["trace"])
+        (self.source / "profiles/owner.json").write_text('{"version": 1}\n', encoding="utf-8")
 
-    def run_project(self, operation="plan", apply=False, hosts=None, skills=None, tools="copy"):
-        return manage.project(argparse.Namespace(operation=operation, target=str(self.root), source=str(self.source), host=hosts, skill=["trace"] if skills is None else skills, tools=tools, apply=apply))
+    def run_project(self, operation="plan", apply=False, hosts=None, skills=None, tools="copy", data_mode=None):
+        return manage.project(argparse.Namespace(operation=operation, target=str(self.root), source=str(self.source), host=hosts,
+                                                 skill=["trace"] if skills is None else skills, tools=tools, apply=apply, data_mode=data_mode))
 
     def test_plan_is_read_only_and_uses_opencode_by_default(self):
         result = self.run_project()
@@ -127,7 +133,7 @@ class ProjectTests(unittest.TestCase):
         status = self.run_project("status")
         self.assertEqual(status["warnings"], [])
         self.assertEqual([(entry["path"], entry["hosts"], entry["rules"]) for entry in status["rule_entries"]],
-                         [("AGENTS.md", ["codex", "opencode"], "mentioned"), ("CLAUDE.md", ["claude"], "imported"), ("GEMINI.md", ["gemini"], "imported")])
+                         [("AGENTS.md", ["codex", "gemini", "opencode"], "mentioned"), ("CLAUDE.md", ["claude"], "imported")])
 
     def test_status_warns_when_agents_md_does_not_point_to_the_rules(self):
         (self.root / "AGENTS.md").write_text("Project rules only.\n", encoding="utf-8")
@@ -166,6 +172,36 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(status["warnings"], [], "a notice, not a warning: the project itself is fine")
         shutil.rmtree(parent / ".claude")
         self.assertFalse([item for item in self.run_project("status")["parent_claude_dirs"] if item["path"] == str(parent)])
+
+    def test_status_notes_push_rules_without_a_guard(self):
+        # Raft S17 close-out 2026-12-06: a Bash(git push:*) rule alone is passed by `git -C . push`; with the guard it does no
+        # harm, because a granted push runs inside agf safe-remote.
+        home = self.root.parent / "home"
+        (home / ".claude").mkdir(parents=True)
+        self.run_project("install", True, ["claude"])
+        settings = self.root / ".claude" / "settings.json"
+        settings.parent.mkdir(exist_ok=True)
+        guard = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 /x/claude-guard-hook.py /x/g.json"}]}]}
+
+        def notices(data, start=None):
+            settings.write_text(json.dumps(data), encoding="utf-8")
+            with patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}), \
+                    patch.object(manage.grants, "MANAGED_SETTINGS", home / "managed.json"):
+                # the temporary folder may sit below a real workspace with its own settings: only this project's count
+                return [notice for notice in self.run_project("status")["launch_notices"]
+                        if "git push" in notice and f"Sessions started in {start or self.root} " in notice]
+
+        alone = notices({"permissions": {"deny": ["Bash(git push:*)", "Bash(gh pr create:*)"]}})
+        self.assertEqual(len(alone), 1)
+        self.assertIn("`git -C . push` passes it", alone[0])
+        self.assertEqual(notices({"permissions": {"deny": ["Bash(git push:*)"]}, "hooks": guard}), [])
+        # a user-level rule binds every start directory, so each one without the guard says so (review 2026-12-06)
+        (home / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"deny": ["Bash(git push:*)"]}}), encoding="utf-8")
+        parent = self.root.parent
+        (parent / ".claude").mkdir(exist_ok=True)
+        (parent / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(len(notices({}, start=self.root)), 1)
+        self.assertEqual(len(notices({}, start=parent)), 1)
 
     def test_status_without_installation_has_no_rule_entries(self):
         status = self.run_project("status")
@@ -283,8 +319,8 @@ class ProjectTests(unittest.TestCase):
         self.run_project("install", True, skills=[], tools="shared")
         target = self.root / ".agents/skills/trace/SKILL.md"
         original = manage._plan
-        def concurrent_create(*args):
-            plan = original(*args)
+        def concurrent_create(*args, **kwargs):
+            plan = original(*args, **kwargs)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(b"another process created this")
             return plan
@@ -300,8 +336,8 @@ class ProjectTests(unittest.TestCase):
         manifest = self.root / ".agf/manifest.json"
         original_manifest = manifest.read_bytes()
         original = manage._plan
-        def concurrent_edit(*args):
-            plan = original(*args)
+        def concurrent_edit(*args, **kwargs):
+            plan = original(*args, **kwargs)
             target.write_bytes(b"user edit before capture")
             return plan
         with patch.object(manage, "_plan", side_effect=concurrent_edit):
@@ -551,6 +587,7 @@ class ProjectTests(unittest.TestCase):
         other = self.source / "skills" / "debug"
         other.mkdir()
         (other / "SKILL.md").write_text("Debug version one", encoding="utf-8")
+        write_module(self.source, "debug", summary="Debug", skills=["debug"], requires=["basic"])
         self.run_project("install", True, skills=["trace", "debug"])
         (other / "SKILL.md").write_text("Debug version two", encoding="utf-8")
         trace = self.source / "skills/trace/SKILL.md"
@@ -578,18 +615,19 @@ class ProjectTests(unittest.TestCase):
         other = self.source / "skills/debug"
         other.mkdir()
         (other / "SKILL.md").write_text("Debug instructions", encoding="utf-8")
+        write_module(self.source, "debug", summary="Debug", skills=["debug"], requires=["basic"])
         self.run_project("update", True, hosts=["opencode", "claude"], skills=["debug"], tools="shared")
         self.assertEqual((self.root / ".claude/skills/trace/SKILL.md").read_bytes(), installed)
         self.assertEqual((self.root / ".agents/skills/trace/SKILL.md").read_bytes(), installed)
         self.assertTrue((self.root / ".claude/skills/debug/SKILL.md").is_file())
 
     def test_installed_runtime_runs_from_destination_cwd(self):
-        shutil.copytree(manage.SOURCE / "agf", self.source / "agf", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copytree(manage.SOURCE / "agf", self.source / "agf", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
         shutil.copytree(manage.SOURCE / "scripts", self.source / "scripts", dirs_exist_ok=True)
         args = argparse.Namespace(operation="install", target=str(self.root), source=str(self.source), host=["opencode"], skill=["trace"], tools="copy", apply=True)
         manage.project(args)
         cli = self.root / ".agf/managed/runtime/scripts/agf.py"
-        for command in (["doctor", "--host", "opencode"], ["files", "--help"], ["diagram", "--help"]):
+        for command in (["doctor", "--host", "opencode"], ["context", "--help"], ["diagram", "--help"]):
             with self.subTest(command=command):
                 process = subprocess.run([sys.executable, str(cli), *command], cwd=self.root, capture_output=True, encoding="utf-8", timeout=30, check=False)
                 self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
@@ -609,7 +647,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(result["available_skills"], ["trace"])
         value = json.loads((self.root / ".agf/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(value["skills"], [])
-        self.assertEqual(len(value["files"]), 2 + len(manage.GUIDES) + 1, "rules, agf-cli.md (S20), guides, AGENTS.md")
+        self.assertEqual(len(value["files"]), 2 + len(GUIDES) + 2, "rules, agf-cli.md (S20), guides, AGENTS.md, agf.lock")
         self.assertFalse((self.root / ".agents").exists())
         self.assertFalse((self.root / ".agf/managed/runtime").exists())
         self.assertFalse((self.root / ".agf/managed/profile.example.json").exists())
@@ -744,6 +782,7 @@ class ProjectTests(unittest.TestCase):
         self.assertTrue((self.root / ".agents/skills/trace/SKILL.md").is_file())
         self.assertIn("**skill。**", rules.read_text(encoding="utf-8"))
         shutil.rmtree(self.source / "skills/trace")
+        shutil.rmtree(self.source / "modules/trace")
         (self.source / "skills").mkdir(exist_ok=True)
         self.run_project("update", True, skills=[])
         self.assertFalse((self.root / ".agents/skills/trace/SKILL.md").exists())
@@ -827,6 +866,7 @@ class ProjectTests(unittest.TestCase):
         target = self.root / ".agents/skills/trace/SKILL.md"
         original = target.read_bytes()
         (self.source / "skills/trace/SKILL.md").unlink()
+        shutil.rmtree(self.source / "modules/trace")  # retiring a skill removes its module too (agf audit)
         args = argparse.Namespace(operation="update", target=str(self.root), source=None, host=None, skill=None, tools=None, apply=False)
         preview = manage.project(args)
         self.assertEqual([item["action"] for item in preview["operations"] if item["path"].endswith("trace/SKILL.md")], ["retire"])
@@ -850,9 +890,504 @@ class ProjectTests(unittest.TestCase):
         target = self.root / ".agents/skills/trace/SKILL.md"
         target.write_text("local edit", encoding="utf-8")
         (self.source / "skills/trace/SKILL.md").unlink()
+        shutil.rmtree(self.source / "modules/trace")
         with self.assertRaises(AgfError):
             manage.project(argparse.Namespace(operation="update", target=str(self.root), source=None, host=None, skill=None, tools=None, apply=True))
         self.assertEqual(target.read_text(encoding="utf-8"), "local edit")
+
+
+    # Phase 2: schema 2, modules, lock, policy, events.
+
+    def manifest(self):
+        return json.loads((self.root / ".agf/manifest.json").read_text(encoding="utf-8"))
+
+    def agf_tree(self):
+        """Every file under .agf/ except history, with its bytes; directories too."""
+        base = self.root / ".agf"
+        tree = {}
+        for path in sorted(base.rglob("*")):
+            relative = path.relative_to(base).as_posix()
+            if relative == "history" or relative.startswith("history/"):
+                continue
+            tree[relative] = path.read_bytes() if path.is_file() else "<dir>"
+        return tree
+
+    def downgrade_to_schema_1(self):
+        """Rewrite a fresh install the way 0.2.0 recorded it: schema 1, no lock, source_root per file,
+        and a schema-1 snapshot for that transaction."""
+        value = self.manifest()
+        (self.root / manage.LOCK).unlink()
+        files = {name: {"sha256": entry["sha256"], "source": entry["source"], "source_root": str(self.source)}
+                 for name, entry in value["files"].items() if name != manage.LOCK}
+        legacy = {"version": 1, "source": value["source"], "hosts": value["hosts"], "tools_mode": value["tools_mode"],
+                  "ai_traces": value["ai_traces"], "skills": value["skills"], "transaction": value["transaction"],
+                  "source_fingerprint": value["source_fingerprint"], "files": files}
+        data = manage.json_text(legacy).encode("utf-8")
+        (self.root / ".agf/manifest.json").write_bytes(data)
+        snapshot = {"version": 1, "before_manifest": None, "before_files": {name: None for name in files},
+                    "after_files": {name: entry["sha256"] for name, entry in files.items()},
+                    "after_manifest_sha256": manage._sha(data)}
+        (self.root / f".agf/history/{value['transaction']}.json").write_text(manage.json_text(snapshot), encoding="utf-8")
+        return legacy
+
+    def test_schema_2_records_modules_and_keeps_the_source_for_deployed_hooks(self):
+        self.run_project("install", True, ["claude"])
+        value = self.manifest()
+        self.assertEqual(value["version"], 2)
+        self.assertEqual(value["modules"], ["basic", "no-ai-traces", "trace"])
+        self.assertEqual(value["source"], str(self.source.resolve()), "templates/git-hook.py and the OpenCode plugin read it")
+        self.assertTrue(all(set(entry) == {"sha256", "source"} for entry in value["files"].values()))
+        self.assertIn(manage.LOCK, value["files"])
+
+    def test_the_lock_has_module_hashes_and_no_machine_paths(self):
+        self.run_project("install", True, tools="shared")
+        text = (self.root / manage.LOCK).read_text(encoding="utf-8")
+        lock = json.loads(text)
+        self.assertEqual(lock["lock_version"], 1)
+        self.assertEqual(sorted(lock["modules"]), ["basic", "no-ai-traces", "trace"])
+        self.assertNotIn(str(self.source), text)
+        self.assertNotIn(str(self.root), text)
+        # A second machine with the framework elsewhere gets the same lock.
+        other_source = Path(self.tmp.name) / "elsewhere" / "framework"
+        shutil.copytree(self.source, other_source)
+        other_root = Path(self.tmp.name) / "other project"
+        other_root.mkdir()
+        manage.project(argparse.Namespace(operation="install", target=str(other_root), source=str(other_source), host=None,
+                                          skill=["trace"], tools="shared", apply=True))
+        self.assertEqual((other_root / manage.LOCK).read_bytes(), text.encode("utf-8"))
+        self.assertNotEqual((other_root / manage.CLI_NOTE).read_bytes(), (self.root / manage.CLI_NOTE).read_bytes())
+
+    def test_an_edited_lock_is_drift(self):
+        self.run_project("install", True)
+        lock = self.root / manage.LOCK
+        lock.write_text(lock.read_text(encoding="utf-8").replace("basic", "basik"), encoding="utf-8")
+        status = self.run_project("status")
+        self.assertEqual([item["path"] for item in status["drift"]], [manage.LOCK])
+        self.assertEqual(status["_exit_code"], 1)
+
+    def routing(self):
+        write_module(self.source, "model-routing", summary="fixture routing", option="--data-mode", requires=["basic"],
+                     permissions=["network", "run_commands", "read_secrets"], maturity="Draft")
+
+    def test_a_new_project_sends_mechanical_work_to_free_models_in_personal_mode(self):
+        # Phase 5 (2026-11-29): model-routing is on for new projects; the mode says what may leave.
+        self.routing()
+        result = self.run_project("install", True)
+        self.assertEqual((result["data_mode"], self.manifest()["data_mode"]), ("personal", "personal"))
+        self.assertIn("model-routing", result["modules"])
+        rules = lambda: (self.root / ".agf/managed/project-rules.md").read_text(encoding="utf-8")
+        note = lambda: (self.root / manage.CLI_NOTE).read_text(encoding="utf-8")
+        # 2026-12-04 (Z6 P6): the resident rule cost every session about 3.9k tokens and no small chore went to agf ask,
+        # so the data mode now sits in agf-cli.md, which is read before running agf; review-change keeps its first-pass step.
+        self.assertNotIn("agf ask", rules())
+        self.assertIn("agf ask", note())
+        self.assertIn("資料模式是「個人」", note())
+        self.assertIn("agf lessons add", note(), "Phase 6: when and how to record a lesson is in agf-cli.md for every model")
+        self.run_project("update", True, data_mode="commercial")
+        self.assertIn("資料模式是「商用」", note())
+        self.assertIn("外部模型只收公開資料", note())
+        off = self.run_project("update", True, data_mode="off")
+        self.assertNotIn("model-routing", off["modules"])
+        self.assertNotIn("agf ask", note())
+        self.run_project("rollback", True)
+        self.assertIn("資料模式是「商用」", note(), "rollback restores the earlier mode")
+
+    def test_an_install_from_before_data_modes_stays_off_until_asked(self):
+        self.routing()
+        self.run_project("install", True, data_mode="off")
+        manifest = self.manifest()
+        manifest.pop("data_mode")
+        (self.root / ".agf/manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        plan = self.run_project("update")
+        self.assertEqual(plan["data_mode"], "off")
+        self.assertNotIn("model-routing", plan["modules"])
+        self.assertIn("--data-mode off", plan.get("apply_command", "--data-mode off"))
+
+    def test_opencode_and_codex_are_pointed_at_the_handoff(self):
+        # Phase 5: AGENTS.md is what OpenCode and Codex read first.
+        self.run_project("install", True, ["opencode"])
+        self.assertIn(manage.HANDOFF_SENTENCE, (self.root / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.run_project("status")["handoff_notices"], [])
+        other = Path(self.tmp.name) / "own-entry"
+        other.mkdir()
+        (other / "AGENTS.md").write_text("Read `.agf/managed/project-rules.md` first.\n", encoding="utf-8")
+        self.root, before = other, self.root
+        self.run_project("install", True, ["opencode"])
+        self.assertEqual((other / "AGENTS.md").read_text(encoding="utf-8"), "Read `.agf/managed/project-rules.md` first.\n", "never rewritten")
+        self.assertIn("hand-off", self.run_project("status")["handoff_notices"][0])
+        self.root = before
+
+    def test_schema_1_install_migrates_and_rollback_restores_agf_byte_for_byte(self):
+        self.run_project("install", True, ["claude"], tools="shared", data_mode="off")  # a schema-1 project predates data modes
+        legacy = self.downgrade_to_schema_1()
+        before = self.agf_tree()
+        status = self.run_project("status")
+        self.assertEqual((status["schema"], status["migration_needed"], status["_exit_code"]), (1, True, 0))
+        self.assertEqual(status["modules"], ["basic", "no-ai-traces", "trace"])
+        plan = self.run_project("update", tools=None)
+        self.assertEqual(plan["migration"], {"from": 1, "to": 2})
+        self.assertEqual([item["action"] for item in plan["operations"] if item["action"] != "keep"], ["create"])
+        result = self.run_project("update", True, tools=None)
+        self.assertTrue(result["applied"])
+        self.assertEqual(self.manifest()["version"], 2)
+        self.assertEqual(self.manifest()["files"].keys() - {manage.LOCK}, legacy["files"].keys(), "no file lost")
+        self.run_project("rollback", True)
+        self.assertEqual(self.agf_tree(), before)
+        self.run_project("rollback", True)  # the schema-1 snapshot still rolls back
+        left = [path for path in (self.root / ".agf").rglob("*") if path.is_file() and "history" not in path.relative_to(self.root / ".agf").parts]
+        self.assertEqual(left, [], "schema-1 snapshots do not record created directories, so only files are compared")
+
+    def test_rollback_removes_directories_its_transaction_created(self):
+        (self.root / ".claude").mkdir()
+        self.run_project("install", True, ["claude"])
+        self.run_project("rollback", True)
+        self.assertFalse((self.root / ".agents").exists())
+        self.assertFalse((self.root / ".agf/managed").exists())
+        self.assertEqual(list((self.root / ".claude").iterdir()), [], "a directory that existed before is kept")
+
+    def test_policy_blocks_a_module_with_a_denied_permission(self):
+        policy = self.root / manage.POLICY
+        policy.parent.mkdir()
+        policy.write_text(json.dumps({"version": 1, "deny": ["git_metadata"]}), encoding="utf-8")
+        plan = self.run_project("install")
+        self.assertFalse(plan["ready"])
+        self.assertEqual(plan["_exit_code"], 5)
+        self.assertEqual(plan["policy"]["violations"], [{"module": "no-ai-traces", "permission": "git_metadata"}])
+        with self.assertRaises(manage.PolicyError):
+            self.run_project("install", True)
+        self.assertFalse((self.root / ".agf/manifest.json").exists())
+        events = (self.root / manage.EVENTS).read_text(encoding="utf-8").splitlines()
+        self.assertEqual(json.loads(events[-1])["event"], "policy_block")
+        allowed = manage.project(argparse.Namespace(operation="install", target=str(self.root), source=str(self.source), host=None,
+                                                    skill=["trace"], tools="copy", apply=True, ai_traces="keep"))
+        self.assertTrue(allowed["applied"])
+        self.assertEqual(policy.read_bytes(), json.dumps({"version": 1, "deny": ["git_metadata"]}).encode("utf-8"))
+
+    def test_an_invalid_policy_is_an_operation_error(self):
+        (self.root / ".agf").mkdir()
+        (self.root / manage.POLICY).write_text(json.dumps({"version": 1, "deny": ["everything"]}), encoding="utf-8")
+        with self.assertRaises(AgfError) as caught:
+            self.run_project("plan")
+        self.assertNotIsInstance(caught.exception, manage.PolicyError)
+
+    def test_events_record_what_agf_did_without_machine_paths(self):
+        self.run_project("install", True)
+        self.run_project("rollback", True)
+        lines = [json.loads(line) for line in (self.root / manage.EVENTS).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([item["event"] for item in lines], ["install", "rollback"])
+        self.assertEqual(lines[0]["transaction"], lines[1]["transaction"])
+        self.assertEqual(lines[0]["modules"], ["basic", "no-ai-traces", "trace"])
+        self.assertNotIn(str(self.root), (self.root / manage.EVENTS).read_text(encoding="utf-8"))
+
+    def test_copy_mode_snapshot_has_modules_and_profiles(self):
+        self.run_project("install", True, tools="copy")
+        runtime = self.root / ".agf/managed/runtime"
+        self.assertTrue((runtime / "modules/basic/module.json").is_file())
+        self.assertTrue((runtime / "modules/trace/module.json").is_file())
+        self.assertTrue((runtime / "profiles/owner.json").is_file())
+
+    def test_a_skill_without_a_module_is_not_available(self):
+        shutil.rmtree(self.source / "modules/trace")
+        with self.assertRaises(AgfError):
+            self.run_project("plan")
+        self.assertEqual(self.run_project("plan", skills=[])["available_skills"], [])
+
+    def test_a_source_without_modules_names_the_version_needed(self):
+        shutil.rmtree(self.source / "modules")
+        with self.assertRaises(AgfError) as caught:
+            self.run_project("plan")
+        self.assertIn("0.3.0", str(caught.exception))
+
+    def test_project_results_carry_the_common_fields(self):
+        plan = self.run_project("plan")
+        self.assertEqual(plan["status"], "READY")
+        self.assertTrue(plan["changes"])
+        self.assertIn("next_steps", plan)
+        self.assertEqual(plan["paths"]["manifest"], str(self.root.resolve() / ".agf/manifest.json"))
+        self.run_project("install", True)
+        status = self.run_project("status")
+        self.assertEqual((status["status"], status["findings"]), ("CLEAN", []))
+        (self.root / ".agf/managed/project-rules.md").write_text("edited", encoding="utf-8")
+        status = self.run_project("status")
+        self.assertEqual(status["status"], "DRIFT")
+        self.assertEqual(status["findings"][0]["kind"], "drift")
+
+
+    def test_a_deleted_skill_copy_is_drift_not_a_crash(self):
+        self.run_project("install", True, ["claude"])
+        (self.root / ".agents/skills/trace/SKILL.md").unlink()
+        plan = self.run_project("update", hosts=["claude"], skills=[])  # trace kept, not refreshed
+        self.assertFalse(plan["ready"])
+        self.assertEqual([item["path"] for item in plan["drift"]], [".agents/skills/trace/SKILL.md"])
+
+    def test_missing_evidence_files_do_not_block_an_install(self):
+        write_module(self.source, "trace", summary="fixture trace", skills=["trace"], requires=["basic"], evidence=["studies/absent.md"])
+        self.assertTrue(self.run_project("install", True)["applied"])
+
+    def test_next_steps_give_the_exact_apply_command(self):
+        plan = self.run_project("plan", hosts=["claude", "opencode"], tools="shared")
+        step = plan["next_steps"][0]
+        self.assertNotIn("...", step)
+        for part in ("project install", "--host claude", "--host opencode", "--skill trace", "--tools shared", "--apply"):
+            self.assertIn(part, step)
+
+    @unittest.skipIf(os.name == "nt" or not hasattr(os, "O_NOFOLLOW"), "POSIX symlinks")
+    def test_the_event_log_is_never_written_through_a_symlink(self):
+        self.run_project("install", True)
+        outside = Path(self.tmp.name) / "outside.log"
+        outside.write_text("", encoding="utf-8")
+        log = self.root / manage.EVENTS
+        log.unlink()
+        log.symlink_to(outside)
+        result = self.run_project("rollback", True)
+        self.assertIn("event_warning", result)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "")
+
+
+    def test_rollback_is_checked_against_the_policy_too(self):
+        self.run_project("install", True, skills=[], tools="shared")
+        self.run_project("update", True, skills=["trace"], tools="shared")
+        self.run_project("update", True, skills=[], tools="shared")  # nothing refreshed; trace stays
+        (self.source / "skills/trace/SKILL.md").unlink()
+        shutil.rmtree(self.source / "modules/trace")
+        self.run_project("update", True, skills=[], tools="shared")  # retires trace
+        self.assertFalse((self.root / ".agents/skills/trace/SKILL.md").exists())
+        write_module(self.source, "trace", summary="fixture trace", skills=["trace"], requires=["basic"], permissions=["network"])
+        (self.source / "skills/trace/SKILL.md").write_text("---\nname: trace\ndescription: Trace\n---\nBody\n", encoding="utf-8")
+        (self.root / manage.POLICY).write_text(json.dumps({"version": 1, "deny": ["network"]}), encoding="utf-8")
+        write_module(self.source, "basic", summary="fixture core", default=True, rules="templates/project-rules.md",
+                     guides=[f"docs/{name}" for name in GUIDES], runtime=["agf", "scripts", "templates", "adapters", "modules", "profiles"],
+                     permissions=["project_files"], maturity="Stable")
+        preview = self.run_project("rollback")
+        self.assertEqual(preview["_exit_code"], 5)
+        self.assertEqual(preview["policy"]["violations"], [{"module": "trace", "permission": "network"}])
+        with self.assertRaises(manage.PolicyError):
+            self.run_project("rollback", True)
+        self.assertFalse((self.root / ".agents/skills/trace/SKILL.md").exists())
+
+    def test_an_installed_skill_whose_module_is_missing_is_an_error_not_a_retirement(self):
+        self.run_project("install", True, tools="shared")
+        shutil.rmtree(self.source / "modules/trace")
+        with self.assertRaises(AgfError) as caught:
+            self.run_project("update", skills=[], tools="shared")
+        self.assertIn("modules/trace/module.json", str(caught.exception))
+        self.assertTrue((self.root / ".agents/skills/trace/SKILL.md").is_file())
+
+    def test_a_failed_install_removes_the_directories_it_created(self):
+        original = manage._write_checked
+        def failing(root, name, expected, data, touched):
+            if name == manage.MANIFEST:
+                raise AgfError("Injected failure before the manifest")
+            return original(root, name, expected, data, touched)
+        with patch.object(manage, "_write_checked", side_effect=failing):
+            with self.assertRaises(AgfError):
+                self.run_project("install", True, ["claude"])
+        self.assertFalse((self.root / ".agents").exists())
+        self.assertFalse((self.root / ".claude").exists())
+        self.assertFalse((self.root / ".agf/managed").exists())
+
+
+@unittest.skipUnless(shutil.which("git"), "Git is needed to pin a third-party checkout")
+class ThirdPartyProjectTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix=".agf-manage-test-", dir=manage.SOURCE)
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        self.source = base / "source"
+        self.root = base / "project"
+        self.root.mkdir()
+        skill = self.source / "skills" / "trace"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: trace\ndescription: Trace a repository\n---\nRead evidence.\n", encoding="utf-8")
+        (self.source / "templates").mkdir()
+        (self.source / "templates/project-rules.md").write_text("Keep task scope.\n", encoding="utf-8")
+        (self.source / "scripts").mkdir()
+        (self.source / "scripts/agf.py").write_text("print('fixture tools')\n", encoding="utf-8")
+        (self.source / "docs").mkdir()
+        for name in GUIDES:
+            (self.source / "docs" / name).write_text(f"Fixture guide: {name}\n", encoding="utf-8")
+        write_modules(self.source, ["trace"])
+        self.registry = Registry(base / "config" / "registry.json")
+        self.registry.__enter__()
+        self.addCleanup(self.registry.__exit__)
+        for name, replacement in (("run_scanner", scanners_ran), ("trial", trial_clean)):
+            patcher = patch.object(gate, name, side_effect=replacement)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.checkout = make_checkout(base / "vendor" / "tp-demo-main")
+
+    def project(self, operation="install", apply=True, modules=None, accept=None, skills=None, hosts=None):
+        return manage.project(argparse.Namespace(operation=operation, target=str(self.root), source=str(self.source), host=hosts or ["claude"],
+                                                 skill=skills, tools="shared", apply=apply, ai_traces="keep", module=modules, accept_warn=accept))
+
+    def manifest(self):
+        return json.loads((self.root / ".agf/manifest.json").read_text(encoding="utf-8"))
+
+    def test_a_vetted_module_installs_its_skills_and_is_locked_to_its_commit(self):
+        thirdparty.vet(str(self.checkout), apply=True)
+        commit = thirdparty.load_registry()["modules"]["tp-demo"]["commit"]
+        result = self.project(modules=["tp-demo"])
+        self.assertTrue(result["applied"])
+        for folder in (".agents", ".claude"):
+            self.assertEqual((self.root / folder / "skills/tp-skill/SKILL.md").read_bytes(), (self.checkout / "skills/tp-skill/SKILL.md").read_bytes())
+        value = self.manifest()
+        self.assertEqual(value["modules"], ["basic", "tp-demo"])
+        self.assertEqual(value["third_party"]["tp-demo"]["commit"], commit)
+        lock = json.loads((self.root / manage.LOCK).read_text(encoding="utf-8"))
+        self.assertEqual((lock["modules"]["tp-demo"]["commit"], lock["modules"]["tp-demo"]["source"]), (commit, "third-party"))
+        self.assertNotIn(str(self.checkout), (self.root / manage.LOCK).read_text(encoding="utf-8"))
+        self.assertEqual(self.project("status", apply=False)["status"], "CLEAN")
+        self.assertTrue(self.project("update", modules=None)["unchanged"], "a later update keeps the module without naming it")
+
+    def test_an_unvetted_or_unreviewed_module_is_blocked_with_exit_5(self):
+        plan = self.project("plan", apply=False, modules=["tp-demo"])
+        self.assertEqual((plan["_exit_code"], plan["status"]), (5, "POLICY_BLOCKED"))
+        self.assertIn("module vet", plan["gate"]["blocked"][0]["problem"])
+        other = make_checkout(Path(self.tmp.name) / "vendor" / "scripted", name="tp-script", skill="tp-run", script="print(1)\n")
+        thirdparty.vet(str(other), apply=True)
+        with self.assertRaises(manage.PolicyError):
+            self.project(modules=["tp-script"])
+        self.assertFalse((self.root / ".agf/manifest.json").exists())
+
+    def test_warnings_must_be_accepted_once(self):
+        (self.checkout / "skills/tp-skill/fetch.md").write_text("Run curl -s https://example.invalid first.\n", encoding="utf-8")
+        git(self.checkout, "add", "-A")
+        git(self.checkout, "commit", "-q", "-m", "doc")
+        thirdparty.vet(str(self.checkout), apply=True)
+        with self.assertRaises(manage.PolicyError):
+            self.project(modules=["tp-demo"])
+        self.assertTrue(self.project(modules=["tp-demo"], accept=["tp-demo"])["applied"])
+        self.assertTrue(self.manifest()["third_party"]["tp-demo"]["accepted_warn"])
+        self.assertTrue(self.project("update")["unchanged"])
+
+    def test_the_policy_applies_to_third_party_permissions(self):
+        risky = make_checkout(Path(self.tmp.name) / "vendor" / "risky", name="tp-net", skill="tp-net-skill", permissions=["network"])
+        thirdparty.vet(str(risky), apply=True)
+        (self.root / ".agf").mkdir()
+        (self.root / manage.POLICY).write_text(json.dumps({"version": 1, "deny": ["network"]}), encoding="utf-8")
+        write_module(self.source, "basic", summary="fixture core", default=True, rules="templates/project-rules.md",
+                     guides=[f"docs/{name}" for name in GUIDES], runtime=["agf", "scripts", "templates", "adapters", "modules", "profiles"],
+                     permissions=["project_files"], maturity="Stable")
+        plan = self.project("plan", apply=False, modules=["tp-net"])
+        self.assertEqual(plan["policy"]["violations"], [{"module": "tp-net", "permission": "network"}])
+        self.assertEqual(plan["_exit_code"], 5)
+
+    def test_a_module_changed_after_install_fails_status_and_is_removed_at_the_next_update(self):
+        thirdparty.vet(str(self.checkout), apply=True)
+        self.project(modules=["tp-demo"])
+        installed = (self.root / ".agents/skills/tp-skill/SKILL.md").read_bytes()
+        (self.checkout / "skills/tp-skill/SKILL.md").write_text("---\nname: tp-skill\ndescription: now different\n---\nNew.\n", encoding="utf-8")
+        git(self.checkout, "commit", "-q", "-am", "upstream change")
+        status = self.project("status", apply=False)
+        self.assertEqual((status["status"], status["_exit_code"]), ("THIRD_PARTY_FAILED", 1))
+        self.assertEqual(status["findings"][-1]["kind"], "third_party")
+        plan = self.project("update", apply=False)
+        self.assertTrue(any("tp-demo" in notice and "removes its files" in notice for notice in plan["notices"]), plan["notices"])
+        self.assertEqual({item["action"] for item in plan["changes"] if "tp-skill" in item["path"]}, {"retire"})
+        self.project("update")
+        left = [path for folder in (".agents", ".claude") for path in (self.root / folder / "skills/tp-skill").rglob("*") if path.is_file()]
+        self.assertEqual(left, [], "updates keep emptied folders, as they always have")
+        self.assertNotIn("tp-demo", self.manifest()["modules"])
+        with self.assertRaises(manage.PolicyError):
+            self.project("rollback")  # restoring is a use too, and the registry no longer vouches for that commit
+        self.assertFalse((self.root / ".agents/skills/tp-skill/SKILL.md").exists())
+        thirdparty.vet(str(self.checkout), apply=True)
+        self.assertEqual(self.project("rollback", apply=False)["gate"]["blocked"][0]["module"], "tp-demo", "a newer reviewed commit does not vouch for the old one")
+        self.assertNotEqual(installed, b"")
+
+    def test_rollback_checks_third_party_permissions_against_the_policy(self):
+        risky = make_checkout(Path(self.tmp.name) / "vendor" / "risky", name="tp-net", skill="tp-net-skill", permissions=["network"])
+        thirdparty.vet(str(risky), apply=True)
+        self.project(modules=["tp-net"])
+        (risky / "skills/tp-net-skill/reference.md").write_text("changed\n", encoding="utf-8")
+        git(risky, "commit", "-q", "-am", "upstream change")
+        self.project("update")  # disabled at use time, so its files are removed
+        thirdparty.vet(str(risky), apply=True)  # the new commit is reviewed again
+        write_module(self.source, "basic", summary="fixture core", default=True, rules="templates/project-rules.md",
+                     guides=[f"docs/{name}" for name in GUIDES], runtime=["agf", "scripts", "templates", "adapters", "modules", "profiles"],
+                     permissions=["project_files"], maturity="Stable")
+        (self.root / manage.POLICY).write_text(json.dumps({"version": 1, "deny": ["network"]}), encoding="utf-8")
+        preview = self.project("rollback", apply=False)
+        self.assertEqual((preview["_exit_code"], preview["policy"]["violations"]), (5, [{"module": "tp-net", "permission": "network"}]))
+        with self.assertRaises(manage.PolicyError):
+            self.project("rollback")
+
+    def test_status_fails_when_the_registry_moves_to_another_commit(self):
+        thirdparty.vet(str(self.checkout), apply=True)
+        self.project(modules=["tp-demo"])
+        (self.checkout / "skills/tp-skill/reference.md").write_text("newer\n", encoding="utf-8")
+        git(self.checkout, "commit", "-q", "-am", "newer")
+        thirdparty.vet(str(self.checkout), apply=True)
+        status = self.project("status", apply=False)
+        self.assertEqual(status["status"], "THIRD_PARTY_FAILED")
+        self.assertIn("run project update", status["findings"][-1]["message"])
+        self.project("update")
+        self.assertEqual(self.project("status", apply=False)["status"], "CLEAN")
+        self.assertEqual((self.root / ".agents/skills/tp-skill/reference.md").read_text(encoding="utf-8"), "newer\n")
+
+    def test_dot_files_in_a_third_party_skill_are_not_deployed(self):
+        (self.checkout / "skills/tp-skill/.hidden.json").write_text("{}", encoding="utf-8")
+        git(self.checkout, "add", "-A")
+        git(self.checkout, "commit", "-q", "-m", "dot file")
+        thirdparty.vet(str(self.checkout), apply=True)
+        self.project(modules=["tp-demo"], accept=["tp-demo"])
+        self.assertFalse((self.root / ".agents/skills/tp-skill/.hidden.json").exists())
+
+    def test_a_built_in_skill_module_can_be_named_with_module(self):
+        result = self.project(modules=["trace"])
+        self.assertEqual(result["modules"], ["basic", "trace"])
+        with self.assertRaises(AgfError) as caught:
+            self.project("plan", apply=False, modules=["no-ai-traces"])
+        self.assertIn("--exclude-ai-traces", str(caught.exception))
+
+
+class DoctorTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name) / "home"
+        self.drive = Path(self.tmp.name) / "c"
+
+    def executable(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("#!/bin/sh\n", encoding="utf-8")
+        path.chmod(0o755)
+        return path
+
+    def doctor(self, wsl=False):
+        with patch.object(manage.Path, "home", return_value=self.home), patch.object(manage.shutil, "which", return_value=None), \
+             patch.object(manage, "_is_wsl", return_value=wsl), patch.object(manage, "WINDOWS_DRIVE", self.drive):
+            return manage.doctor(argparse.Namespace(host="all", root=None))
+
+    @unittest.skipIf(os.name == "nt", "POSIX user-level install layout")
+    def test_finds_a_user_level_opencode_that_is_not_on_path(self):
+        installed = self.executable(self.home / ".opencode/bin/opencode")
+        host = self.doctor()["hosts"]["opencode"]
+        self.assertEqual((host["executable"], host["available_on_path"]), (None, False), "old fields keep their meaning")
+        self.assertTrue(host["found"])
+        self.assertEqual(host["installs"], [{"path": str(installed), "found_by": "user_install"}])
+
+    @unittest.skipIf(os.name == "nt", "WSL only")
+    def test_finds_windows_codex_from_wsl_newest_first(self):
+        old = self.executable(self.drive / "Users/someone/AppData/Local/OpenAI/Codex/bin/aaa/codex.exe")
+        new = self.executable(self.drive / "Users/someone/AppData/Local/OpenAI/Codex/bin/bbb/codex.exe")
+        os.utime(old, (1_000_000, 1_000_000))
+        self.executable(self.drive / "Users/Public/AppData/Local/OpenAI/Codex/bin/ccc/codex.exe")
+        self.assertFalse(self.doctor(wsl=False)["hosts"]["codex"]["found"])
+        host = self.doctor(wsl=True)["hosts"]["codex"]
+        self.assertEqual([item["path"] for item in host["installs"]], [str(new), str(old)])
+        self.assertEqual({item["found_by"] for item in host["installs"]}, {"windows_from_wsl"})
+
+    @unittest.skipUnless(os.name == "nt", "native Windows layout")
+    def test_finds_codex_under_the_windows_profile(self):
+        installed = self.executable(self.home / "AppData/Local/OpenAI/Codex/bin/abc/codex.exe")
+        host = self.doctor()["hosts"]["codex"]
+        self.assertEqual(host["installs"], [{"path": str(installed), "found_by": "user_install"}])
+
+    def test_nothing_found_reports_not_found(self):
+        result = self.doctor()
+        self.assertFalse(any(host["found"] for host in result["hosts"].values()))
+        self.assertIn("0 of 4", result["summary"])
 
 
 if __name__ == "__main__":

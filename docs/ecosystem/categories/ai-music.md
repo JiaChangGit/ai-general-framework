@@ -13,11 +13,13 @@
 | [music21](https://github.com/cuthbertLab/music21) | 函式庫 | 2 | 可使用（BSD-3-Clause） | 2026-11-18 | 只有搜尋摘要 | MIT 開發的 Python 音樂分析與符號音樂工具包：讀寫 MusicXML、MIDI、ABC、和聲分析、輸出譜。 |
 | [ABC notation（abcjs、abc2midi）](https://github.com/paulrosen/abcjs) | 函式庫 | 3 | 可使用（MIT） | 2026-11-18 | 只有搜尋摘要 | ABC 是文字記譜格式；abcjs 在瀏覽器渲染與播放，abc2midi（abcMIDI）轉成 MIDI。 |
 | [ACE-Step（1.5）](https://github.com/ace-step/ACE-Step-1.5) | 專案 | 3 | 有條件（MIT） | 2026-11-08 | 讀文件 | 開源音樂生成基礎模型：文字加歌詞生成含人聲歌曲，1.5 版 README 自稱品質介於 Suno v4.5 與 v5 之間（作者自報）；可 LoRA 訓練。 |
+| [BlueMagpie-TTS（OpenFormosa）](https://github.com/OpenFormosa/BlueMagpie-TTS) | 專案 | 3 | 可使用（Apache-2.0） | — | 讀文件 | 一個以台灣華語與中英夾雜句子為目標的開源文字轉語音（Text-to-Speech）模型，輸出 48 kHz 語音，並提供 Python 推論程式碼。 |
 | [DiffSinger（openvpi）](https://github.com/openvpi/DiffSinger) | 專案 | 3 | 有條件（Apache-2.0） | 2026-11-19 | 讀文件 | 歌聲合成：輸入樂譜與歌詞，用擴散模型輸出歌聲；社群重構版，面向 OpenUtau 等製作流程。 |
-| [LilyPond](https://github.com/lilypond/lilypond) | CLI | 3 | 有條件（GPL-3.0-or-later） | 2026-11-21 | 只有搜尋摘要 | 文字描述樂譜、輸出排版精美的 PDF／SVG／MIDI。 |
-| [MuseScore（命令列轉檔）](https://github.com/musescore/MuseScore) | CLI | 3 | 有條件（GPL-3.0-only） | 2026-11-20 | 只有搜尋摘要 | 開源記譜軟體；可用命令列轉檔 MusicXML、MIDI、PDF、PNG、音訊。 |
-| [Piper（rhasspy → OHF-Voice/piper1-gpl）](https://github.com/OHF-Voice/piper1-gpl) | CLI | 3 | 有條件（GPL-3.0（piper1-gpl）；舊 rhasspy/piper 為 MIT） | 2026-11-20 | 只有搜尋摘要 | 快速、可純 CPU 的本機神經 TTS。原 rhasspy/piper 已封存（2025-08-26），維護轉到 OHF-Voice/piper1-gpl（GPL-3.0）。 |
+| [LilyPond](https://github.com/lilypond/lilypond) | CLI | 3 | 有條件（GPL-3.0-or-later） | 2026-11-27 | 只有搜尋摘要 | 文字描述樂譜、輸出排版精美的 PDF／SVG／MIDI。 |
+| [MuseScore（命令列轉檔）](https://github.com/musescore/MuseScore) | CLI | 3 | 有條件（GPL-3.0-only） | 2026-11-27 | 只有搜尋摘要 | 開源記譜軟體；可用命令列轉檔 MusicXML、MIDI、PDF、PNG、音訊。 |
+| [Piper（rhasspy → OHF-Voice/piper1-gpl）](https://github.com/OHF-Voice/piper1-gpl) | CLI | 3 | 有條件（GPL-3.0（piper1-gpl）；舊 rhasspy/piper 為 MIT） | 2026-11-28 | 只有搜尋摘要 | 快速、可純 CPU 的本機神經 TTS。原 rhasspy/piper 已封存（2025-08-26），維護轉到 OHF-Voice/piper1-gpl（GPL-3.0）。 |
 | [TinyMusic agent skills](https://github.com/TinyMusicAI/tinymusic-agent-skills) | skill 集 | 3 | 有條件（MIT） | 2026-10-20 | 讀原始碼 | 6 個免費 skill（歌曲、歌詞、風格提示詞、免版稅 BGM、禮物歌、品牌 jingle），預設只產生可貼到 TinyMusic 網站的生成包；接上選配 MCP 才直接生成。 |
+| [voicestudio（debpalash）](https://github.com/debpalash/voicestudio) | 應用 | 3 | 有條件（AGPL-3.0） | — | 讀文件 | VoiceStudio 是一款開源、完全在本機運行的 AI 語音工作室，可做 voice cloning、voice design、video dubbing、dictation、transcription 與 audiobook 製作，支援 646 種語言。 |
 | [AudioCraft（MusicGen／AudioGen）](https://github.com/facebookresearch/audiocraft) | 函式庫 | 4 | 不建議（MIT（程式碼）；模型權重 CC-BY-NC 4.0） | 2026-03-03 | 讀文件 | Meta 的音訊生成函式庫，含 MusicGen 文字轉音樂、EnCodec。 |
 | [OpenUtau](https://github.com/stakira/OpenUtau) | 應用 | 4 | 有條件（MIT） | 2026-11-16 | 只有搜尋摘要 | 開源歌聲合成編輯器（.NET，跨平台，GUI），支援 DiffSinger、ENUNU 等多種歌手。 |
 | [SoX](https://sourceforge.net/projects/sox/) | CLI | 4 | 有條件（GPL-2.0-or-later／LGPL-2.1（依元件）） | — | 只有搜尋摘要 | 音訊處理的瑞士刀：轉格式、剪裁、混音、淡入淡出、取樣率轉換、頻譜圖。 |

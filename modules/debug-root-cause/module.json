@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "name": "debug-root-cause",
+  "skills": [
+    "debug-root-cause"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "maturity": "Draft",
+  "evidence": [
+    "evals/host/results-2026-11-16.md"
+  ],
+  "components": [
+    {
+      "name": "debug-root-cause skill",
+      "kind": "skill",
+      "paths": [
+        "skills/debug-root-cause"
+      ],
+      "purpose": "debug-root-cause 的工作流程",
+      "trigger": "回報了失敗、當機、退步或奇怪的執行行為時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境；evals/host/results-2026-11-16.md",
+      "removal": "project update --skill 時不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    }
+  ]
+}

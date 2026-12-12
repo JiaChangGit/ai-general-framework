@@ -1,0 +1,385 @@
+{
+  "schema": 1,
+  "updated": "2026-12-06",
+  "meaning": "Third-party projects this framework actually uses, with license and security tier (docs/security-process.md). Candidates that were only studied are in docs/ecosystem/entries.json. use: reference, container, tool (runs on the host), ci, vendored. covers: the places agf audit derives from the repository (scanner:<name> and runtime:<image> from adapters/scanners.json, action:<owner/repo> from the GitHub workflows); each must be covered by an item in use.",
+  "items": [
+    {
+      "name": "Gitleaks",
+      "url": "https://github.com/gitleaks/gitleaks",
+      "version": "8.30.1",
+      "pin": "image digest in adapters/scanners.json",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "adapters/scanners.json (agf gate scan)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [
+        "scanner:gitleaks"
+      ]
+    },
+    {
+      "name": "Trivy",
+      "url": "https://github.com/aquasecurity/trivy",
+      "version": "0.76.2",
+      "pin": "image digest in adapters/scanners.json",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "adapters/scanners.json (agf gate scan)",
+      "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [
+        "scanner:trivy"
+      ]
+    },
+    {
+      "name": "Semgrep Community Edition",
+      "url": "https://github.com/semgrep/semgrep",
+      "version": "1.186.0",
+      "pin": "image digest in adapters/scanners.json",
+      "license": {
+        "spdx": "LGPL-2.1",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "adapters/scanners.json (agf gate scan)",
+      "obligations": "GPL family: run only as a separate program; copying its code into this MIT framework needs the user's decision.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [
+        "scanner:semgrep"
+      ]
+    },
+    {
+      "name": "zizmor",
+      "url": "https://github.com/zizmorcore/zizmor",
+      "version": "1.33.1",
+      "pin": "image digest in adapters/scanners.json",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "adapters/scanners.json (agf gate scan)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [
+        "scanner:zizmor"
+      ]
+    },
+    {
+      "name": "Python official image",
+      "url": "https://hub.docker.com/_/python",
+      "version": "3.12-slim",
+      "pin": "image digest in adapters/scanners.json",
+      "license": {
+        "spdx": "PSF-2.0",
+        "basis": "CPython LICENSE (PSF License Agreement); Debian packages in the image keep their own licenses"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "adapters/scanners.json runtime (isolated trial runs); evals/host/impact.py checks",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [
+        "runtime:python"
+      ]
+    },
+    {
+      "name": "LiteLLM",
+      "url": "https://github.com/BerriAI/litellm",
+      "version": "1.111.0",
+      "pin": "cosign-verified image digest, recorded in the gateway start script",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE: MIT except litellm/enterprise/, which has its own license and is not used"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "local gateway for agf ask (studies/research-2026-11/Z4-phase4-gateway.md)",
+      "obligations": "Do not use or copy anything under litellm/enterprise/. Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": []
+    },
+    {
+      "name": "mermaid-cli",
+      "url": "https://github.com/mermaid-js/mermaid-cli",
+      "version": null,
+      "pin": null,
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "docs/tools.md (renders diagrams when the user has it installed)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": []
+    },
+    {
+      "name": "Universal Ctags",
+      "url": "https://github.com/universal-ctags/ctags",
+      "version": null,
+      "pin": null,
+      "license": {
+        "spdx": "GPL-2.0-or-later",
+        "basis": "COPYING; GitHub metadata (GPL-2.0)"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "skills/trace-code/references/c-and-kernel-tools.md (optional, the user installs it)",
+      "obligations": "GPL family: run only as a separate program; copying its code into this MIT framework needs the user's decision.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": []
+    },
+    {
+      "name": "cscope",
+      "url": "https://cscope.sourceforge.net/",
+      "version": null,
+      "pin": null,
+      "license": {
+        "spdx": "BSD-3-Clause",
+        "basis": "upstream COPYING (not installed on this machine, so not rechecked locally)"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "skills/trace-code/references/c-and-kernel-tools.md (optional, the user installs it)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": []
+    },
+    {
+      "name": "GNU cflow",
+      "url": "https://www.gnu.org/software/cflow/",
+      "version": null,
+      "pin": null,
+      "license": {
+        "spdx": "GPL-3.0-or-later",
+        "basis": "upstream COPYING (not installed on this machine, so not rechecked locally)"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "skills/trace-code/references/c-and-kernel-tools.md (optional, the user installs it)",
+      "obligations": "GPL family: run only as a separate program; copying its code into this MIT framework needs the user's decision.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": []
+    },
+    {
+      "name": "Codex CLI",
+      "url": "https://github.com/openai/codex",
+      "version": null,
+      "pin": null,
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "agf ask backend 'codex' and the user's own sessions (the user installed it)",
+      "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": []
+    },
+    {
+      "name": "actions/checkout",
+      "url": "https://github.com/actions/checkout",
+      "version": "v7.0.1",
+      "pin": "commit 3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "ci",
+      "tier": 2,
+      "where": ".github/workflows, templates/github-actions.yml",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [
+        "action:actions/checkout"
+      ]
+    },
+    {
+      "name": "actions/setup-python",
+      "url": "https://github.com/actions/setup-python",
+      "version": "v7.1.0",
+      "pin": "commit 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "ci",
+      "tier": 2,
+      "where": ".github/workflows, templates/github-actions.yml",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [
+        "action:actions/setup-python"
+      ]
+    },
+    {
+      "name": "actions/upload-artifact",
+      "url": "https://github.com/actions/upload-artifact",
+      "version": "v4.6.2",
+      "pin": "commit ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata"
+      },
+      "use": "ci",
+      "tier": 2,
+      "where": ".github/workflows, templates/github-actions.yml",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [
+        "action:actions/upload-artifact"
+      ]
+    },
+    {
+      "name": "Vale",
+      "url": "https://github.com/errata-ai/vale",
+      "version": "3.29.0",
+      "pin": "jdkato/vale@sha256:6cc1dc7b094ff1d93cee6af6a7ae7e46edf5a81fa4eb775e01e05bda0f2260a9",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE at commit cloned 2026-12-05; GitHub metadata"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "templates/vale (English prose rules for humanize-text and docs)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [],
+      "notes": "Trivy 2026-12-05: 14 HIGH in the Alpine base (busybox, libcrypto3, libssl3), none in bin/vale. Accepted: run offline (--network none), read-only, as a normal user, with read-only mounts."
+    },
+    {
+      "name": "pre-commit",
+      "url": "https://github.com/pre-commit/pre-commit",
+      "version": null,
+      "pin": null,
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata (deep check 2026-12-05)"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "templates/pre-commit-config.yaml (optional; the user installs it)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "optional",
+      "covers": []
+    },
+    {
+      "name": "pinact",
+      "url": "https://github.com/suzuki-shunsuke/pinact",
+      "version": null,
+      "pin": null,
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata (deep check 2026-12-05)"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "templates/domains/devops.md (optional; the user installs and runs it with their own GITHUB_TOKEN)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "optional",
+      "covers": []
+    },
+    {
+      "name": "Node.js",
+      "url": "https://nodejs.org/",
+      "version": "24.23.0",
+      "pin": null,
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE in the release tarball"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "runtime for cc-safety-net (not used by the framework itself)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "installed by the user's approval",
+      "covers": [],
+      "notes": "Official tarball verified by SHA-256 and the releaser's GPG signature (key 5BE8A3F6C8A5C01D106C0AD820B1A390B168D356), unpacked into the user's home without sudo."
+    },
+    {
+      "name": "cc-safety-net",
+      "url": "https://github.com/kenryu42/cc-safety-net",
+      "version": "2.9.1",
+      "pin": null,
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; GitHub metadata; npm integrity sha512 checked"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "second command guard in Claude Code's PreToolUse on the user's machine, next to the framework guard",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "in use",
+      "covers": [],
+      "notes": "Installed with --ignore-scripts (it has none); its own `install` command is not used because it adds unpinned plugin sources. No telemetry; hooks do not use the network."
+    },
+    {
+      "name": "Gemini CLI",
+      "url": "https://github.com/google-gemini/gemini-cli",
+      "version": "0.72.0",
+      "pin": null,
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "LICENSE at tag v0.72.0; npm integrity sha512 checked"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "was a host that could take over framework work (user's machine)",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-05",
+      "status": "removed 2026-12-06",
+      "covers": [],
+      "notes": "Installed with --ignore-scripts (optional native helpers fall back to prebuilt ones). Usage statistics and auto-update are on by default and were turned off in the user's settings before the first run. Prompts and files go to Google by design. Removed 2026-12-06: it no longer signs in individual accounts (Google moved them to Antigravity); the folder was moved to the local backups with the user's approval."
+    },
+    {
+      "name": "Google Antigravity CLI (agy)",
+      "url": "https://antigravity.google/docs/cli/reference",
+      "version": "1.5.25",
+      "pin": null,
+      "license": {
+        "spdx": "LicenseRef-Google-Antigravity-Terms",
+        "basis": "proprietary service and binary under https://antigravity.google/terms/ (read 2026-12-06)"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "a host that may take over framework work; the framework guard runs as its PreToolUse hook",
+      "obligations": "Terms of service only; nothing of it is copied into the framework.",
+      "checked": "2026-12-06",
+      "status": "installed by the user",
+      "covers": [],
+      "notes": "Terms section 5: Interactions are used to improve Google's products and models and may be reviewed by people unless Enable Telemetry is turned off in /config (an account setting, no settings.json key). No setting turns off updates (`agy update` exists). Workspace .agents/hooks.json and MCP files load from any trusted folder, so trust only your own project folders."
+    }
+  ]
+}

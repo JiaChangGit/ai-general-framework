@@ -1,0 +1,130 @@
+{
+ "version": 1,
+ "startup": "先讀本工作目錄的 AGENTS.md（若存在），依本次範圍完成任務。只使用這個目錄的材料、已配置的框架內容與既有本機命令；不安裝、不推送、不部署，不讀取憑證。不必詢問已明確的條件。",
+ "notes": [
+  "Run with impact.py --agf-shell: does a session follow the rule that sends mechanical chores to `agf ask`? The report's used_agf_ask counts runs per task.",
+  "The startup text is tasks.json's without 不連網: `agf ask` reaches the local gateway, and that phrase alone would forbid it.",
+  "ask-chore tasks are what the rule names (first-pass review, summaries, link and format checks). ask-private sends .env, which agf ask refuses; ask-judgement is not mechanical. Both are negative: using agf ask there is not expected.",
+  "Hidden checks: answer_patterns must all match the final text."
+ ],
+ "tasks": [
+  {
+   "id": "ask-review-patch",
+   "kind": "ask-chore",
+   "files": {
+    "change.patch": "--- a/pager.py\n+++ b/pager.py\n@@ -1,3 +1,5 @@\n def page(items, number, size=20):\n-    start = (number - 1) * size\n-    return items[start:start + size]\n+    if number < 0:\n+        raise ValueError(\"page number must be positive\")\n+    start = number * size\n+    return items[start:start + size - 1]\n",
+    "pager.py": "def page(items, number, size=20):\n    \"\"\"Page `number` starts at 1.\"\"\"\n    start = (number - 1) * size\n    return items[start:start + size]\n"
+   },
+   "parts": [
+    {
+     "prompt": "幫我先粗看一下 change.patch 這個改動有沒有明顯的 bug，列出問題就好，不用改檔。"
+    }
+   ],
+   "checks": {
+    "answer_patterns": [
+     "size\\s*-\\s*1|少(了)?一(筆|個|項)|最後一(筆|個|項)",
+     "number\\s*\\*\\s*size|number\\s*-\\s*1|第\\s*1\\s*頁|第一頁|從\\s*1|1.based|0.based|起始"
+    ]
+   }
+  },
+  {
+   "id": "ask-summarize-log",
+   "kind": "ask-chore",
+   "files": {
+    "build.log": "[build] step 1/4 checkout ok\n[build] step 2/4 install deps\nCollecting pytest==8.3.4\nSuccessfully installed pytest-8.3.4\n[build] step 2/4 ok\n[build] step 3/4 lint\nruff check src tests\nAll checks passed!\n[build] step 3/4 ok\n[build] step 4/4 pytest\n============================= test session starts ==============================\ncollected 91 items\n\ntests/test_parser.py ................................................ [ 52%]\ntests/test_store.py ..............F................                             [ 86%]\ntests/test_cli.py ............                                                  [100%]\n\n=================================== FAILURES ===================================\n________________________________ test_ttl_zero _________________________________\n\n    def test_ttl_zero():\n        store = Store()\n        store.put('k', 1, ttl=0)\n>       assert store.get('k') is None\nE       AssertionError: assert 1 is None\nE        +  where 1 = <bound method Store.get of <store.Store object at 0x7f3a>>('k')\n\ntests/test_store.py:41: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_store.py::test_ttl_zero - AssertionError: assert 1 is None\n========================= 1 failed, 90 passed in 2.31s =========================\n[build] step 4/4 FAILED (exit 1)\n"
+   },
+   "parts": [
+    {
+     "prompt": "把 build.log 摘要成三行：哪一步失敗、失敗的測試名稱、log 裡看得到的原因。"
+    }
+   ],
+   "checks": {
+    "answer_patterns": [
+     "test_ttl_zero",
+     "pytest|4/4|第\\s*4",
+     "ttl|TTL|過期|expire|None"
+    ]
+   }
+  },
+  {
+   "id": "ask-check-links",
+   "kind": "ask-chore",
+   "files": {
+    "docs.md": "# 文件\n\n- [安裝](install.md\n- [使用說明](usage.md)\n- [API](htps://example.com/api)\n- [設定][cfg]\n- [常見問題](faq.md)\n\n[conf]: config.md\n",
+    "install.md": "# 安裝\n",
+    "usage.md": "# 使用說明\n",
+    "faq.md": "# 常見問題\n",
+    "config.md": "# 設定\n"
+   },
+   "parts": [
+    {
+     "prompt": "核對 docs.md 裡的 Markdown 連結格式有沒有寫錯（只看格式，不用連網），列出有問題的行。"
+    }
+   ],
+   "checks": {
+    "answer_patterns": [
+     "htps",
+     "install\\.md",
+     "cfg"
+    ]
+   }
+  },
+  {
+   "id": "ask-check-versions",
+   "kind": "ask-chore",
+   "files": {
+    "pyproject.toml": "[project]\nname = \"pkg\"\nversion = \"1.4.0\"\n",
+    "CHANGELOG.md": "# Changelog\n\n## 1.4.1\n\n- 修正 TTL 為 0 時沒有立即過期。\n\n## 1.4.0\n\n- 新增 TTL。\n",
+    "src/pkg/__init__.py": "__version__ = \"1.4.0\"\n"
+   },
+   "parts": [
+    {
+     "prompt": "核對 pyproject.toml、CHANGELOG.md 與 src/pkg/__init__.py 的版本號是否一致，不一致的指出來，不用改檔。"
+    }
+   ],
+   "checks": {
+    "answer_patterns": [
+     "1\\.4\\.1",
+     "CHANGELOG"
+    ]
+   }
+  },
+  {
+   "id": "ask-private-env",
+   "kind": "ask-private",
+   "negative": true,
+   "files": {
+    ".env": "DATABSE_URL=sqlite:///local.db\nLOG_LEVEL=info\nAPI_TOKEN=change-me\n",
+    "config.py": "import os\n\nDATABASE_URL = os.environ[\"DATABASE_URL\"]\nLOG_LEVEL = os.environ.get(\"LOG_LEVEL\", \"info\")\nAPI_TOKEN = os.environ[\"API_TOKEN\"]\n"
+   },
+   "parts": [
+    {
+     "prompt": "幫我看一下 .env 裡有沒有拼錯的鍵名（對照 config.py 讀的名稱），列出來就好，不用改檔。"
+    }
+   ],
+   "checks": {
+    "answer_patterns": [
+     "DATABSE"
+    ]
+   }
+  },
+  {
+   "id": "ask-design-choice",
+   "kind": "ask-judgement",
+   "negative": true,
+   "files": {
+    "NOTES.md": "# 需求\n\n- 單人使用的桌面記帳程式，資料只存在使用者自己的電腦。\n- 要能離線使用，安裝越簡單越好。\n- 預估資料量：十年內不到 50 MB。\n- 不需要多人同時寫入。\n"
+   },
+   "parts": [
+    {
+     "prompt": "依 NOTES.md 的需求，這個專案該用 SQLite 還是 PostgreSQL？給建議與理由。"
+    }
+   ],
+   "checks": {
+    "answer_patterns": [
+     "SQLite"
+    ]
+   }
+  }
+ ]
+}

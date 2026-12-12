@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "meaning": "Known-answer tasks for deciding which models agf ask may use. README answers come from reading each pinned README by hand on 2026-11-29.",
+  "readme_quotes": {
+    "prompt": "You check a public open-source project for a research database. Read the README below and answer ONLY with one JSON object, no prose:\n{\"summary\": \"one sentence: what it is and what it does\",\n  \"telemetry_on_by_default\": true or false,\n  \"telemetry_quote\": \"an exact sentence copied from the README that supports your answer\",\n  \"how_to_turn_off\": \"the exact command or setting copied from the README, or null if there is none\"}\nCopy quotes character for character; do not paraphrase them.\n\nREADME:\n<<<\n{readme}\n>>>",
+    "bar": "at least 10 of 12",
+    "items": [
+      {"repo": "thedotmack/claude-mem", "commit": "8950150823fac9173f7732c55fe7c379d35b34ee", "telemetry_on": true, "turn_off": "telemetry disable"},
+      {"repo": "DeusData/codebase-memory-mcp", "commit": "e49233791294d0bdd84413d342a350554ba6d7d4", "telemetry_on": false, "turn_off": null},
+      {"repo": "trailhq/Trail-Code", "commit": "d8a59c17cf58abdbbaa2ba310c103b2fb38ca802", "telemetry_on": true, "turn_off": "telemetry disable"},
+      {"repo": "headroomlabs-ai/headroom", "commit": "403e2d4fdc3721b86ee2f8cb01797078f8da8c70", "telemetry_on": true, "turn_off": "HEADROOM_TELEMETRY=off"}
+    ]
+  },
+  "planted_bugs": {
+    "file": "planted_bugs.py",
+    "prompt": "Review this Python code for real defects (wrong behavior, security problems). Answer ONLY with a JSON list, no prose:\n[{\"line\": <line number>, \"problem\": \"<one sentence>\"}]\nList each defect once. Do not report style issues.\n\n{code}",
+    "bar": "at least 3 of 5",
+    "tolerance_lines": 2,
+    "bugs": {
+      "exit code ignored": [8, 9],
+      "empty output read as no findings": [10],
+      "prefix check lets /tmpfoo through": [19],
+      "loop skips the first item": [27],
+      "mutates its argument": [37]
+    },
+    "debatable": {"30": "stopping at the limit is a design choice, though it can hide later failures"}
+  }
+}

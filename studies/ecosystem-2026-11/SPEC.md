@@ -17,10 +17,10 @@ Windows 11 ＋ WSL2 Ubuntu 26。WSL 看得到 8 GB 記憶體（筆電 16 GB）�
 
 動手前先讀框架已有的紀錄，已查過的專案沿用結論，只補新資訊（維護狀態、版本變化、這次新關心的面向）：
 
-- `docs/link-study.md`（2026-11-09，固定 commit 讀過約 30 個 repo：pstack〔backnotprop 版〕、Ponytail、CodeGraph〔colbymchenry 版〕、codebase-memory-mcp、code-review-graph、Supermemory、Hyperframes、Stickman〔kaomei 版〕等）
+- `studies/records/link-study.md`（2026-11-09，固定 commit 讀過約 30 個 repo：pstack〔backnotprop 版〕、Ponytail、CodeGraph〔colbymchenry 版〕、codebase-memory-mcp、code-review-graph、Supermemory、Hyperframes、Stickman〔kaomei 版〕等）
 - `studies/research-2026-11/A-projects.md`（ponytail、mattpocock/skills、superpowers、spec-kit、OpenSpec、BMAD、humanlayer、Ralph、caveman、rtk、beads、claude-mem、ECC）
 - `studies/research-2026-11/C-evidence.md`、`F-hooks-evals-ci.md`（論文、評測、hooks）
-- `docs/research.md`、`docs/memory-prompt-study.md`、`docs/skillkit-study.md`、`templates/tool-selection/README.md`
+- `studies/records/research.md`、`studies/records/memory-prompt-study.md`、`studies/records/skillkit-study.md`、`templates/tool-selection/README.md`
 
 ## 證據等級
 

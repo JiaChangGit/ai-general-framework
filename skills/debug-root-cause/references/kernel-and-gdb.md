@@ -14,6 +14,8 @@
 
 Guest MMIO 寫入到 emulator handler、DMA 完成到通知、排程到 callback 都應分開建立觀察點。對每個點記錄物件身分、generation、位址空間與時間；同名物件不一定是同一筆工作。
 
+guest 與 host 的時間戳來自不同時鐘，先找兩邊都看得到的共同事件再對齊，不直接相減。QEMU 或其他模擬器上的結果只說明模擬出來的行為，不能推論真實硬體的時序、快取或裝置錯誤。sanitizer、lockdep 通過只代表它涵蓋的路徑在那次執行沒抓到問題，不等於記憶體或同步安全；同一塊共享記憶體映射到兩個位址時，race detector 可能看不到兩邊存取的關係。
+
 對 kernel build、啟動、重開機、硬體操作與系統級 tracing，先辨識對目前機器的影響，依授權使用隔離環境。只讀任務不因為診斷需要就自動取得這些操作權限。
 
 原始依據：[GDB backtrace](https://sourceware.org/gdb/current/onlinedocs/gdb.html/Backtrace.html)、[Linux bug verification and bisection](https://docs.kernel.org/admin-guide/verify-bugs-and-bisect-regressions.html)。執行時仍以使用版本的文件為準。

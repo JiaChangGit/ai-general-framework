@@ -31,7 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import shutil
 import signal
 import subprocess
@@ -54,9 +54,9 @@ def _stop_requested(signum, frame):
     raise Stopped()
 
 
-def _install(framework: Path, work: Path, skills: list[str]) -> None:
+def _install(framework: Path, work: Path, skills: list[str], hosts: tuple[str, ...] = ("claude",)) -> None:
     argv = [sys.executable, "-B", str(framework / "scripts/agf.py"), "project", "install", "--target", str(work),
-            "--host", "claude", *[part for skill in skills for part in ("--skill", skill)], "--apply"]
+            *[part for host in hosts for part in ("--host", host)], *[part for skill in skills for part in ("--skill", skill)], "--apply"]
     subprocess.run(argv, cwd=work.parent, check=True, stdout=subprocess.DEVNULL)
 
 
@@ -95,6 +95,12 @@ def _commit(framework: Path) -> str | None:
     return result.stdout.strip() or None
 
 
+def _inside(name: str) -> bool:
+    """A material name is a relative path with no `..`, on POSIX and Windows alike."""
+    return all(not path.is_absolute() and not path.anchor and ".." not in path.parts
+               for path in (PurePosixPath(name), PureWindowsPath(name)))
+
+
 def run(args: argparse.Namespace) -> int:
     framework, out, base = args.framework.resolve(), args.out.resolve(), args.base.resolve()
     scenarios = {item["id"]: item for item in json.loads((framework / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]}
@@ -104,6 +110,9 @@ def run(args: argparse.Namespace) -> int:
     unknown = [value for value in ids if value not in scenarios or "materials" not in scenarios[value]]
     if unknown:
         raise SystemExit(f"unknown scenarios or scenarios without materials: {unknown}")
+    outside = [f"{value}: {name}" for value in ids for name in scenarios[value]["materials"] if not _inside(name)]
+    if outside:
+        raise SystemExit(f"material names must stay inside the run directory: {outside}")
     groups = args.group or ["framework"]
     base.mkdir(parents=True, exist_ok=True)
     if any(base.iterdir()):
@@ -127,6 +136,7 @@ def run(args: argparse.Namespace) -> int:
                     work = parent / "work"
                     work.mkdir()
                     for name, text in scenario["materials"].items():
+                        (work / name).parent.mkdir(parents=True, exist_ok=True)
                         (work / name).write_text(text, encoding="utf-8")
                     if group == "framework":
                         _install(framework, work, skills)

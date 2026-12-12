@@ -1,4 +1,4 @@
-"""Inspect Git through Git itself. Scope reports are not write protection."""
+"""Git state for evidence and check fingerprints, read through Git itself. The `agf git` command was archived in Phase 6."""
 
 from __future__ import annotations
 
@@ -46,36 +46,3 @@ def changed_paths(repo):
             raise AgfError("Cannot reliably decode the complete Git path list.")
         names.update(name for name in result["stdout"].split("\x00") if name)
     return sorted(names)
-
-
-def scope(repo, allowed):
-    prefixes = []
-    for value in allowed:
-        value = value.replace("\\", "/").rstrip("/")
-        if not value or value.startswith("/") or ":" in value or ".." in value.split("/"):
-            raise AgfError("Allowed paths must be repository-relative paths or '.'.")
-        prefixes.append(value)
-    paths = changed_paths(repo)
-    outside = [name for name in paths if not any(prefix == "." or name == prefix or name.startswith(prefix + "/") for prefix in prefixes)]
-    return {"status": "IN_SCOPE" if not outside else "OUT_OF_SCOPE", "paths": paths, "outside": outside,
-            "meaning": "A review hint about current Git changes, not filesystem access control.",
-            "_exit_code": 1 if outside else 0}
-
-
-def summary(repo):
-    state = snapshot(repo)
-    return {"snapshot": state, "paths": changed_paths(repo),
-            "unstaged_stat": git(repo, "diff", "--stat", "--no-ext-diff", "--no-textconv")["stdout"],
-            "staged_stat": git(repo, "diff", "--cached", "--stat", "--no-ext-diff", "--no-textconv")["stdout"]}
-
-
-def register(subparsers):
-    group = subparsers.add_parser("git", help="Inspect Git state and the scope of changed paths")
-    children = group.add_subparsers(dest="git_action", required=True)
-    item = children.add_parser("summary")
-    item.add_argument("--repo", default=".")
-    item.set_defaults(func=lambda a: summary(a.repo))
-    item = children.add_parser("scope")
-    item.add_argument("--repo", default=".")
-    item.add_argument("--allow", action="append", required=True)
-    item.set_defaults(func=lambda a: scope(a.repo, a.allow))

@@ -16,7 +16,11 @@ import tempfile
 import threading
 import time
 
-from .common import AgfError, json_text, read_json, within
+from .common import AgfError, json_text, read_json, within, write_text
+
+
+class MissingExecutable(AgfError):
+    """The program named by argv[0] was not found; agf check reports that check as BLOCKED."""
 
 
 def _validate_options(timeout, max_chars, encoding, max_output_bytes=None):
@@ -143,7 +147,7 @@ def run_command(argv, *, cwd=None, timeout=60, max_chars=16000, encoding="utf-8"
             candidate = directory / candidate
         executable = str(candidate.resolve()) if candidate.is_file() else None
     if not executable:
-        raise AgfError(f"Executable not found: {argv[0]}")
+        raise MissingExecutable(f"Executable not found: {argv[0]}")
     if Path(executable).suffix.lower() in {".cmd", ".bat"}:
         raise AgfError("Batch shims require a tool-specific adapter. Pass the real executable (for example node.exe and a JS entrypoint).")
     command = [executable, *argv[1:]]
@@ -272,6 +276,9 @@ def validate_checks(root, config, profile="quick"):
         if not isinstance(cwd, str) or not cwd or "\x00" in cwd:
             raise AgfError(f"Invalid cwd for {check['name']}")
         _validate_options(check.get("timeout", 60), 16000, check.get("encoding", "utf-8"), check.get("max_output_bytes"))
+        proves = check.get("proves")
+        if "proves" in check and (not isinstance(proves, str) or not proves.strip()):
+            raise AgfError(f"proves for {check['name']} must be nonempty text: what a pass shows and what it does not.")
         location = within(directory, directory / cwd)
         if not location.is_dir():
             raise AgfError(f"Working directory does not exist for {check['name']}: {location}")
@@ -281,18 +288,52 @@ def validate_checks(root, config, profile="quick"):
     return selected
 
 
-def check_project(root, config, profile="quick"):
+def _sources(root):
+    """HEAD plus the staged and unstaged diff of tracked files, or (None, reason) outside Git."""
+    from .gittools import snapshot  # gittools imports this module
+    try:
+        state = snapshot(root)
+    except AgfError as exc:
+        return None, str(exc)
+    return {"head": state["head"], "tracked_diff_sha256": state["tracked_diff_sha256"]}, None
+
+
+CHECK_MEANING = ("PASS: the configured commands completed on one source state; this does not prove functional or human "
+                 "learning outcomes, and each check's proves says what it covers. BLOCKED: a check's program was not found, "
+                 "so it did not run; that is neither a pass nor a failure. STALE: tracked sources changed while the checks "
+                 "ran, so the results do not belong to one version; run them again.")
+
+
+def check_project(root, config, profile="quick", report=None):
+    """Run the selected checks. A missing program makes its check BLOCKED while the rest still run; tracked
+    sources are fingerprinted before and after (micro-os receipts, shm_ipc F018 and F019, Z6 P2)."""
     selected = validate_checks(root, config, profile)
+    before, reason = _sources(root)
     results = []
     for check, argv, location in selected:
-        value = run_command(argv, cwd=location, timeout=check.get("timeout", 60), encoding=check.get("encoding", "utf-8"),
-                            max_output_bytes=check.get("max_output_bytes"))
+        try:
+            value = run_command(argv, cwd=location, timeout=check.get("timeout", 60), encoding=check.get("encoding", "utf-8"),
+                                max_output_bytes=check.get("max_output_bytes"))
+        except MissingExecutable as exc:
+            value = {"status": "BLOCKED", "executed": False, "argv": argv, "cwd": str(location), "exit_code": None, "reason": str(exc)}
         value["name"] = check["name"]
+        if "proves" in check:
+            value["proves"] = check["proves"]
         results.append(value)
-    passed = all(item["status"] == "PASS" for item in results)
-    return {"status": "PASS" if passed else "FAIL", "profile": profile, "checks": results,
-            "meaning": "Configured commands completed; this does not prove functional or human learning outcomes.",
-            "_exit_code": 0 if passed else 1}
+    after = _sources(root)[0] if before is not None else None
+    changed = before is not None and before != after
+    states = {item["status"] for item in results}
+    status = "FAIL" if "FAIL" in states else "STALE" if changed else "BLOCKED" if "BLOCKED" in states else "PASS"
+    sources = ({"available": True, "before": before, "after": after, "changed": changed,
+                "limitation": "Covers HEAD and the staged and unstaged changes of tracked files; untracked files are not fingerprinted."}
+               if before is not None else {"available": False, "reason": reason})
+    result = {"status": status, "profile": profile, "checks": results, "sources": sources, "meaning": CHECK_MEANING}
+    if report:
+        target = Path(report).resolve()
+        write_text(target, json_text(result), overwrite=True)
+        result["report"] = str(target)
+    result["_exit_code"] = {"PASS": 0, "BLOCKED": 3}.get(status, 1)
+    return result
 
 
 def register(subparsers):
@@ -316,4 +357,6 @@ def register(subparsers):
     check.add_argument("--config", required=True)
     check.add_argument("--profile", choices=["quick", "full", "periodic"], default="quick",
                        help="periodic runs only checks that list it: slow ones that run rarely and break unnoticed")
-    check.set_defaults(func=lambda args: check_project(args.root, args.config, args.profile))
+    check.add_argument("--report", help="Also write the result to this JSON file, replacing an older one (a receipt); "
+                       "relative to the invoking directory")
+    check.set_defaults(func=lambda args: check_project(args.root, args.config, args.profile, args.report))

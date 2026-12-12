@@ -23,7 +23,7 @@
 
 [原文](https://vocus.cc/article/6a2f761ffd89780001b51c13)把降低 AI 成本分成壓縮（headroom）、路由（OpenSquilla、Factory Router）與替換（deepclaude、ds4）。只有 Factory Router 查得到一手來源：它是 Factory 的 coding agent 內建的模型路由，依 prompt、程式範圍與工具判斷難度，卡住時升級；文件特別提到路由要顧及 prompt cache。作者自報的甜蜜點是成本約七、八成、通過率 96～99%，壓得更低時通過率掉到 49～81%。
 
-對框架的意義：框架不做常駐路由（理由見[分析報告第六輪](../analysis-2026-11.md#會衝突或暫不做)），但「換模型會讓快取失效」這點和 workflow 指引的「在里程碑才換模型」一致。
+對框架的意義：框架不做常駐路由（理由見[分析報告第六輪](../../studies/records/analysis-2026-11.md#會衝突或暫不做)），但「換模型會讓快取失效」這點和 workflow 指引的「在里程碑才換模型」一致。
 
 ## 專家與組織的建議（2026-11-22 加入）
 

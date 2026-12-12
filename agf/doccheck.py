@@ -18,12 +18,11 @@ COMMAND = re.compile(r"(?:scripts/agf\.py|(?<![\w./-])agf)[ \t]+((?:[a-z][a-z-]*
 OPTION = re.compile(r"(?<![\w-])(--[a-z][a-z0-9-]*)")
 # Named in the docs as paths of a user's project. These folders exist in projects and in the framework,
 # so each such path is listed here; everything else must exist.
-PROJECT_PATHS = {"docs/HANDOFF.md", "skills/microkernel-engineering"}
+PROJECT_PATHS = {"docs/HANDOFF.md", "skills/microkernel-engineering", "docs/bugs.md"}
 CONTINUED = re.compile(r"\\\r?\n[ \t]*")
 SKIP_PATH = re.compile(r"[<>*{}…$\s]|\.\.\.")
-# Dated records describe the state when they were written; they are not kept in step with the code.
-RECORDS = {"analysis-2026-11.md", "verification.md", "research.md", "link-study.md", "memory-prompt-study.md",
-           "skillkit-study.md", "capability-decisions.md", "writing-research.md"}
+# Dated records describe the state when they were written; since Phase 6 they live in studies/records/,
+# which is not checked, so docs/ holds only guides that must stay in step with the code.
 
 
 def _parsers():
@@ -47,7 +46,7 @@ def _parsers():
 
 def _documents(root: Path) -> list[Path]:
     files = [root / "README.md", root / "AGENTS.md"]
-    files += [path for path in sorted((root / "docs").glob("*.md")) if path.name not in RECORDS]
+    files += sorted((root / "docs").glob("*.md"))
     for folder in ("skills", "templates"):
         files += sorted((root / folder).rglob("*.md"))
     return [path for path in files if path.is_file()]

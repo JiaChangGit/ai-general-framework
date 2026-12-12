@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "note": "Pinned by digest; agf never pulls an image unless --pull is given. Versions, licenses and digests checked on 2026-11-28 (studies/research-2026-11/X-phase0-security.md).",
+  "runtime": {
+    "image": "python",
+    "version": "3.12-slim",
+    "digest": "sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b",
+    "purpose": "isolated trial runs of a module's scripts: no network, read-only root, not root"
+  },
+  "scanners": {
+    "gitleaks": {
+      "image": "zricethezav/gitleaks",
+      "version": "8.30.1",
+      "digest": "sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f",
+      "license": "MIT",
+      "network": false,
+      "covers": "secrets in files, or in Git history with --history"
+    },
+    "trivy": {
+      "image": "aquasec/trivy",
+      "version": "0.76.2",
+      "digest": "sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb",
+      "license": "Apache-2.0",
+      "network": true,
+      "covers": "secrets and misconfiguration; downloads its check bundle, never sends the files"
+    },
+    "semgrep": {
+      "image": "semgrep/semgrep",
+      "version": "1.186.0",
+      "digest": "sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1",
+      "license": "LGPL-2.1",
+      "network": true,
+      "covers": "code patterns (rules p/python and p/secrets, downloaded); metrics off; lists files it cannot parse"
+    },
+    "zizmor": {
+      "image": "ghcr.io/zizmorcore/zizmor",
+      "version": "1.33.1",
+      "digest": "sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516",
+      "license": "MIT",
+      "network": false,
+      "covers": "GitHub Actions workflows, offline"
+    }
+  }
+}

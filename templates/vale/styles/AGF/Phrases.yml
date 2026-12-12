@@ -1,0 +1,17 @@
+extends: existence
+message: "'%s' reads as generic machine prose; say the specific thing instead."
+level: warning
+ignorecase: true
+tokens:
+  - delve(s|d)? into
+  - rich tapestry
+  - a testament to
+  - plays? an? (crucial|pivotal|vital) role
+  - in today's (fast-paced|digital|ever-changing) world
+  - ever-evolving landscape
+  - unlock(s|ing)? the (full )?potential
+  - navigat(e|ing) the complexities
+  - in the realm of
+  - it'?s worth noting that
+  - at the end of the day
+  - game[- ]changer

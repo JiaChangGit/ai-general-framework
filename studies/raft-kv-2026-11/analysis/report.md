@@ -1,7 +1,7 @@
 # ai-general-framework 分析報告（S8）
 
 2026-11-16，`claude-opus-5-5`。依使用者列的 11 項標準（原文在 `docs/ROADMAP.md`「S7、S8 的依據」）。
-證據有四類：本專案的框架經驗紀錄 L01～L55、兩份獨立審查、S7 報告，以及 S8 的元件盤點與三個實驗。實驗的做法與原始紀錄在 [experiments/](experiments/)，盤點在 [inventory.md](inventory.md)。
+證據有四類：本專案的框架經驗紀錄 L01～L55、兩份獨立審查、S7 報告，以及 S8 的元件盤點與三個實驗。實驗的做法與原始紀錄在 [experiments/](experiments)，盤點在 [inventory.md](inventory.md)。
 框架只讀，沒有修改；下面所有建議都只是建議。
 
 ## 摘要

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "name": "review-change",
+  "skills": [
+    "review-change"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "maturity": "Draft",
+  "evidence": [
+    "evals/host/results-2026-11-16.md"
+  ],
+  "components": [
+    {
+      "name": "review-change skill",
+      "kind": "skill",
+      "paths": [
+        "skills/review-change"
+      ],
+      "purpose": "review-change 的工作流程",
+      "trigger": "要審查指定的 diff 或 patch 時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境；evals/host/results-2026-11-16.md",
+      "removal": "project update --skill 時不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    }
+  ]
+}

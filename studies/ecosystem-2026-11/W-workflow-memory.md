@@ -4,7 +4,7 @@
 
 **方法與證據標記。** Tier 1 候選用 `git clone --depth 1` 到 `~/.cache/agf-ecosystem/repos/`，只讀檔案，沒有執行、build 或安裝。其他項目讀 README 或官方文件（`curl` 讀 raw 檔、WebFetch 讀網頁；WebFetch 由小模型摘要，引號裡的原文要再回查才能引用）。維護狀態用 `gh api` 唯讀查詢。來源標 `[CLONED]`、`[READ]`、`[SEARCH-ONLY]`；作者自己公布的數字一律寫「作者自報」。stars 只代表熱門。
 
-**沿用的既有紀錄。** Ponytail、mattpocock/skills、superpowers、Spec Kit、OpenSpec、BMAD、claude-mem、beads、rtk、caveman 的基本結論在 `studies/research-2026-11/A-projects.md`；pstack（backnotprop 版 a6342de）、Ponytail 96608e0、Supermemory 在 `docs/link-study.md`；Promptfoo 的資料流與可執行斷言在 `docs/memory-prompt-study.md`。這裡只補新資訊。
+**沿用的既有紀錄。** Ponytail、mattpocock/skills、superpowers、Spec Kit、OpenSpec、BMAD、claude-mem、beads、rtk、caveman 的基本結論在 `studies/research-2026-11/A-projects.md`；pstack（backnotprop 版 a6342de）、Ponytail 96608e0、Supermemory 在 `studies/records/link-study.md`；Promptfoo 的資料流與可執行斷言在 `studies/records/memory-prompt-study.md`。這裡只補新資訊。
 
 ## 0. 總覽
 

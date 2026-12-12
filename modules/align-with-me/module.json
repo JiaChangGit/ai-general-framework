@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "name": "align-with-me",
+  "skills": [
+    "align-with-me"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "maturity": "Draft",
+  "components": [
+    {
+      "name": "align-with-me skill",
+      "kind": "skill",
+      "paths": [
+        "skills/align-with-me"
+      ],
+      "purpose": "align-with-me 的工作流程",
+      "trigger": "使用者明確要求先被追問（例如「先問我問題再開始」）時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json",
+      "removal": "project update --skill 時不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    }
+  ]
+}

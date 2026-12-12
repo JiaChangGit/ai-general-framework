@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "name": "skill-authoring",
+  "summary": "給框架維護者：先證明沒有 skill 時怎麼失敗，再寫最小的 skill 與正反觸發案例。預設關閉。",
+  "skills": [
+    "write-skill"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "maturity": "Draft",
+  "evidence": [],
+  "components": [
+    {
+      "name": "write-skill skill",
+      "kind": "skill",
+      "paths": [
+        "skills/write-skill"
+      ],
+      "purpose": "新增或改寫 AGF 的 skill 時，先找失敗、再寫、再驗證",
+      "trigger": "在 ai-general-framework 裡新增、改名或重寫 skill 時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境（觸發還沒實測）",
+      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    }
+  ]
+}

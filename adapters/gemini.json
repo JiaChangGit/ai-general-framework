@@ -1,16 +1,19 @@
 {
   "host": "gemini",
+  "name": "Antigravity (agy CLI); Gemini CLI before 2026-12",
   "skills": ".agents/skills/<name>/SKILL.md",
-  "rules": "GEMINI.md with imports; context.fileName is another opt-in native option",
-  "existing_rules": "preserve; do not overwrite GEMINI.md or settings.json; project status warns while GEMINI.md does not import .agf/managed/project-rules.md",
-  "version_requirement": "Version with Agent Skills and .agents/skills alias support; inspect installed version",
+  "rules": "AGENTS.md and GEMINI.md from the workspace folder up to the repository root, plus .agents/rules/*.md; @ lines are not followed (agy 1.5.25, tested 2026-12-06)",
+  "existing_rules": "preserve; do not overwrite AGENTS.md, GEMINI.md or hooks.json; project status checks that AGENTS.md mentions .agf/managed/project-rules.md",
+  "version_requirement": "agy 1.5.25 or later (hooks, print mode); inspect installed version",
   "hooks": {
-    "mechanism": ".gemini/settings.json hooks",
-    "example_event": "AfterAgent",
-    "timeout_unit": "milliseconds",
-    "schema_status": "official_documentation_example; installed-host version not verified",
+    "mechanism": "~/.gemini/config/hooks.json or a workspace .agents/hooks.json, PreToolUse; the hook answers with a JSON decision on stdout",
+    "example_event": "PreToolUse",
+    "timeout_unit": "seconds",
+    "schema_status": "official documentation (antigravity.google/docs/hooks) and the input agy 1.5.25 sent on 2026-12-06",
     "execution_status": "not_tested",
-    "source": "https://geminicli.com/docs/hooks/"
+    "guard_status": "live test 2026-12-06 with agy 1.5.25: every refusal by the guard; granted ff-merge and commit on main allowed; agf safe-* commands find no grant inside agy's user-namespace sandbox (root shows as 65534) and fail closed; a hook that fails without JSON or times out lets the call through",
+    "source": "https://antigravity.google/docs/hooks"
   },
-  "source": "https://geminicli.com/docs/cli/skills/"
+  "not_covered": "the Antigravity desktop app on Windows (no guard there); Gemini CLI no longer signs in individual accounts",
+  "source": "https://antigravity.google/docs/rules"
 }

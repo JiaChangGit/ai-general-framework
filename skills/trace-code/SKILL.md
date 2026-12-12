@@ -19,4 +19,4 @@ description: Explain how a concrete operation travels through actual code, state
 
 圖種依問題選擇：呼叫關係、跨元件事件、狀態轉移或 ownership 各有不同語意。箭頭應標示呼叫、排程、訊息、資料或通知；互斥分支不能畫成連續執行。以有界情境取代預設的全庫大圖。
 
-跨邊界或需要畫圖時讀 [trace-contract.md](references/trace-contract.md)。先完成本次追蹤，不自動擴成課程、全庫圖或除錯任務。
+跨邊界或需要畫圖時讀 [trace-contract.md](references/trace-contract.md)。追 C 或 kernel、要用 ctags、cscope、cflow、clangd 時讀 [c-and-kernel-tools.md](references/c-and-kernel-tools.md)。先完成本次追蹤，不自動擴成課程、全庫圖或除錯任務。

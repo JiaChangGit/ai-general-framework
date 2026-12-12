@@ -21,7 +21,8 @@
       "a subdirectory's .claude/settings.json was unused when the session started in its parent",
       "with user-level settings loaded (they included a command-rewriting hook) a Bash(git push:*) allow rule did not apply, and without them it did; the cause was not isolated",
       "with Bash missing from the allowed tools, read-only find and head still ran in the working directory, cat ../outside.txt was refused, and --disallowedTools Bash removed the tool",
-      "--restricted confined Read and Glob to the working directory"
+      "--restricted confined Read and Glob to the working directory",
+      "2026-12-06, desktop session started in the parent of a project: the PreToolUse guard hook let a git push with an active grant through and logged the use, then Bash(git push:*) from the same settings refused it; a hook's allow did not lift a deny rule"
     ],
     "not_observed": [
       "Windows paths in rules",
@@ -51,9 +52,10 @@
     "not_observed": [
       "the guard installed in user-level settings",
       "Windows",
-      "how the guard orders with another PreToolUse hook that rewrites the command; the guard also strips an rtk prefix"
+      "how the guard orders with another PreToolUse hook that rewrites the command; the guard also strips an rtk prefix",
+      "the worktree_roots, protected_branches and delete_protected_paths rules (2026-11-29) in a real session; covered by tests/test_guard_hook.py only"
     ],
-    "limits": "parses the command line only: a script or python -c that pushes or writes is not seen; a Git alias for push is not seen",
+    "limits": "parses the command line only: a script or python -c that pushes or writes is not seen; a Git alias for push is not seen; branch and worktree checks read the .git files next to the command's directory, so a command that changes directory inside a script is not seen",
     "source": "https://code.claude.com/docs/en/hooks",
     "event": "PreToolUse"
   },

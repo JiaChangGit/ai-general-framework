@@ -12,7 +12,7 @@ S8 結束時你回「都處理」，接著點名授權修改 ai-general-framewor
 
 - 用 `git worktree` 在框架目錄外開一個工作目錄 `/home/user/src/agf-worktrees/s8-follow-up`，分支 `s8-follow-up`，從 HEAD `2569a91` 開始。
   你的工作目錄一個 byte 都不動，`.claude/settings.json` 擋它的規則照舊有效。
-- 不碰你正在改的檔：`agf/execution.py`、`tests/test_execution.py`、`docs/verification.md`、`docs/writing.md`、`docs/writing-research.md`、`evals/scenarios.json`、`evals/writing-cases.json`。
+- 不碰你正在改的檔：`agf/execution.py`、`tests/test_execution.py`、`studies/records/verification.md`、`docs/writing.md`、`studies/records/writing-research.md`、`evals/scenarios.json`、`evals/writing-cases.json`。
   `docs/workflow.md`、`docs/cli.md`、`evals/README.md` 只改你沒動到的段落。
 - 做完後在暫存的 clone 裡預演：先把你的修改 commit，再 merge 這個分支，確認沒有衝突。
 - 分支上會有本機 commit（框架的 `AGENTS.md` 說本機 commit 在任務授權內）。要不要 merge 進 `main`、要不要 push，都由你決定。

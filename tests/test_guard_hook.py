@@ -7,6 +7,24 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[1] / "templates" / "claude-guard-hook.py"
+_STATE = None
+
+
+def setUpModule():
+    # The hook counts sudo attempts in the user's state folder (Phase 6); tests must never write the real one.
+    global _STATE
+    _STATE = tempfile.TemporaryDirectory()
+    os.environ["AGF_TEST_SAVED_XDG_STATE_HOME"] = os.environ.get("XDG_STATE_HOME", "")
+    os.environ["XDG_STATE_HOME"] = _STATE.name
+
+
+def tearDownModule():
+    saved = os.environ.pop("AGF_TEST_SAVED_XDG_STATE_HOME", "")
+    if saved:
+        os.environ["XDG_STATE_HOME"] = saved
+    else:
+        os.environ.pop("XDG_STATE_HOME", None)
+    _STATE.cleanup()
 
 
 class GuardHookTests(unittest.TestCase):
@@ -361,6 +379,226 @@ class GuardHookTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0)
 
+
+
+def git(directory, *args):
+    subprocess.run(["git", "-C", str(directory), "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+                    "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main", *args], check=True, capture_output=True)
+
+
+class WorktreeGuardTests(unittest.TestCase):
+    # Shell commands use "/" in paths, also on Windows (Git Bash drops unquoted backslashes, and so does the guard).
+    """Phase 4: worktrees of the protected framework repo, its main branch, and deletion in target projects."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.framework = self.root / "framework"
+        self.framework.mkdir()
+        git(self.framework, "init", "-q")
+        (self.framework / "README.md").write_text("x\n", encoding="utf-8")
+        git(self.framework, "add", "-A")
+        git(self.framework, "commit", "-q", "-m", "first")
+        self.worktrees = self.root / "agf-wt"
+        self.worktrees.mkdir()
+        self.feature = self.worktrees / "feature"
+        git(self.framework, "worktree", "add", "-q", "-b", "feature", str(self.feature))
+        self.project = self.root / "project"
+        self.project.mkdir()
+        git(self.project, "init", "-q")
+        self.other = self.root / "other"
+        self.other.mkdir()
+        git(self.other, "init", "-q")
+        self.config = self.root / "guard.json"
+        self.config.write_text(json.dumps({"protected_paths": [str(self.framework)], "worktree_roots": [str(self.worktrees)],
+                                           "protected_branches": ["main"], "delete_protected_paths": [str(self.project)]}),
+                               encoding="utf-8")
+
+    def bash(self, command, cwd):
+        event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+        return subprocess.run([sys.executable, str(HOOK), str(self.config)], input=json.dumps(event), capture_output=True,
+                              text=True, timeout=10)
+
+    def assertRuns(self, command, cwd):
+        result = self.bash(command, cwd)
+        self.assertEqual(result.returncode, 0, f"{command}: {result.stderr}")
+
+    def assertRefused(self, command, cwd, words=()):
+        result = self.bash(command, cwd)
+        self.assertEqual(result.returncode, 2, f"{command} should be refused")
+        for word in words:
+            self.assertIn(word, result.stderr, command)
+
+    def test_worktrees_of_the_protected_repo_can_be_made_only_under_the_roots(self):
+        allowed = [f"git worktree add -b topic {self.worktrees.as_posix()}/topic", f"git worktree add {self.worktrees.as_posix()}/detached --detach",
+                   "git worktree list", "git worktree prune", f"git -C {self.framework.as_posix()} worktree add -b two ../agf-wt/two",
+                   f"git worktree remove {self.feature.as_posix()}"]
+        for command in allowed:
+            with self.subTest(command=command):
+                self.assertRuns(command, self.framework)
+        refused = [f"git worktree add -b topic {self.root.as_posix()}/elsewhere", f"git worktree add {self.worktrees.as_posix()}/m main",
+                   f"git worktree add -B main {self.worktrees.as_posix()}/m", f"git worktree add -f -b x {self.worktrees.as_posix()}/x",
+                   f"git worktree add -b x {self.framework.as_posix()}/inside", "git commit -m x", "git branch topic",
+                   "rtk git worktree add -b topic /tmp/topic"]
+        for command in refused:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.framework)
+
+    def test_a_worktree_branch_takes_commits_but_main_cannot_move(self):
+        for command in ["git commit -m work", "git merge other", "git reset --hard HEAD~1", "git branch scratch",
+                        "git rebase scratch", "git checkout -b scratch2", "git fetch . scratch:feature2"]:
+            with self.subTest(command=command):
+                self.assertRuns(command, self.feature)
+        for command in ["git branch -f main HEAD", "git branch -D main", "git branch -m feature main", "git branch main",
+                        "git update-ref refs/heads/main HEAD", "git update-ref main HEAD", "git checkout -B main",
+                        "git switch -C main", "git checkout main", "git switch main", "git fetch . feature:main",
+                        "git fetch origin +HEAD:refs/heads/main", "git rebase feature main", "git symbolic-ref HEAD refs/heads/main",
+                        f"git -C {self.feature.as_posix()} branch -f main", "sh -c 'git update-ref refs/heads/main HEAD'"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.feature, ["main"])
+
+    def test_a_worktree_whose_head_is_main_refuses_commits(self):
+        head = Path(subprocess.run(["git", "-C", str(self.feature), "rev-parse", "--git-dir"], capture_output=True, text=True,
+                                   check=True).stdout.strip())
+        head = head if head.is_absolute() else self.feature / head
+        (head / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+        for command in ["git commit -m x", "git merge x", "git reset --hard x", "git cherry-pick x", "git pull", "git revert x"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.feature, ["main"])
+
+    def test_other_repositories_keep_their_main_branch_rules(self):
+        for command in ["git branch -f main HEAD", "git update-ref refs/heads/main HEAD", "git commit -m x"]:
+            with self.subTest(command=command):
+                self.assertRuns(command, self.other)
+
+    def test_deleting_in_a_target_project_is_left_to_the_user(self):
+        for command in ["rm notes.txt", "rm -rf build", f"rm -r {self.project.as_posix()}/src", "rmdir empty", "unlink a", "find . -name '*.o' -delete",
+                        "git clean -fdx", "git reset --hard", "git checkout -- .", "git restore src/a.c", "git branch -D topic",
+                        "git stash drop", "git stash clear", "git rm a.c", f"git -C {self.project.as_posix()} clean -fd",
+                        "git worktree remove --force ../x", "shred -u key"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.project, ["delet" if not command.startswith("git") else "git"])
+        for command in ["rm -rf /tmp/agf-scratch", f"rm -r {self.other.as_posix()}/build", "git status", "git reset --soft HEAD~1",
+                        "git branch topic", "git stash", "touch new.txt"]:
+            with self.subTest(command=command):
+                self.assertRuns(command, self.project)
+
+    def test_the_configuration_is_checked(self):
+        cases = [{"worktree_roots": "x"}, {"protected_branches": [1]}, {"delete_protected_paths": [""]},
+                 {"protected_paths": [str(self.framework)], "worktree_roots": [str(self.framework / "wt")]}]
+        for value in cases:
+            with self.subTest(value=value):
+                self.config.write_text(json.dumps(value), encoding="utf-8")
+                self.assertEqual(self.bash("git status", self.other).returncode, 2)
+
+
+
+    # Findings of the Phase 4 independent review (2026-11-29), each reproduced before the fix.
+    def test_review_worktree_rules_also_apply_from_inside_a_worktree(self):
+        w, r, f = self.worktrees.as_posix(), self.root.as_posix(), self.feature.as_posix()
+        self.assertRefused(f"git worktree add {r}/outside/x2 -b x2", self.feature, ["worktree_roots"])
+        self.assertRefused(f"git worktree add {w}/y -B main", self.feature)
+        self.assertRefused(f"git -C {f} worktree add {r}/outside/x -b x", self.other, ["worktree_roots"])
+        self.assertRuns(f"git worktree add -b ok2 {w}/ok2", self.feature)
+        self.assertRuns("git worktree list", self.feature)
+
+    def test_review_attached_branch_options_are_read(self):
+        w = self.worktrees.as_posix()
+        for command in [f"git worktree add -Bmain {w}/y", f"git worktree add -bmain {w}/y", f"git worktree add -fbx {w}/z"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.framework)
+
+    def test_review_a_worktree_without_a_branch_is_named_after_its_folder(self):
+        w = self.worktrees.as_posix()
+        self.assertRefused(f"git worktree add {w}/main", self.framework, ["main"])
+        self.assertRuns(f"git worktree add {w}/topic9", self.framework)
+        self.assertRuns(f"git worktree add --detach {w}/main", self.framework)
+
+    def test_review_branch_listing_flags_do_not_hide_a_change(self):
+        for command in ["git branch -D main -v", "git branch -f main HEAD -v", "git branch -m main", "git branch -m feature main",
+                        "git checkout -b main", "git branch main"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.feature)
+        for command in ["git branch -v", "git branch --list", "git branch -a -v"]:
+            with self.subTest(command=command):
+                self.assertRuns(command, self.feature)
+
+    def test_review_branch_names_after_double_dash_and_in_rebase_are_read(self):
+        for command in ["git checkout main --", "git switch -- main", "git rebase --onto feature feature~1 main",
+                        "git rebase --onto=feature feature~1 main", "git fetch . '+refs/heads/*:refs/heads/*'"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.feature)
+        for command in ["git rebase main", "git checkout main -- README.md", "git checkout --detach main"]:
+            with self.subTest(command=command):
+                self.assertRuns(command, self.feature)
+
+    def test_review_head_of_a_worktree_on_main_is_the_protected_branch(self):
+        git(self.framework, "checkout", "-q", "-B", "side")
+        git(self.framework, "branch", "-f", "main", "side")
+        onmain = self.worktrees / "onmain"
+        git(self.framework, "worktree", "add", "-q", str(onmain), "main")
+        self.assertRefused("git update-ref HEAD HEAD", onmain)
+        self.assertRefused("git commit --allow-empty -m x", onmain)
+
+    def test_review_creating_a_branch_from_main_is_allowed(self):
+        for command in ["git checkout -b new1 main", "git switch -c new2 main", "git branch topic main", "git branch -f topic main"]:
+            with self.subTest(command=command):
+                self.assertRuns(command, self.feature)
+
+    def test_review_repeated_dash_c_is_cumulative(self):
+        self.assertRefused(f"git -C {self.root.as_posix()} -C framework commit --allow-empty -m x", self.other)
+        self.assertRefused(f"git -C {self.other.as_posix()} -C {self.framework.as_posix()} commit -m x", self.other)
+
+    def test_review_git_dir_given_as_a_variable_is_read(self):
+        g = (self.framework / ".git").as_posix()
+        for command in [f"GIT_DIR={g} git branch -f main HEAD", f"env GIT_DIR={g} git branch -f main HEAD",
+                        f"GIT_DIR={g} git commit -m x"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.other)
+
+    def test_review_removing_a_link_inside_a_target_project_is_refused(self):
+        target = self.other / "x"
+        target.write_text("x\n", encoding="utf-8")
+        try:
+            (self.project / "link").symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks are not available")
+        self.assertRefused(f"rm {(self.project / 'link').as_posix()}", self.other, ["target project"])
+
+    def test_review_every_find_path_and_more_deleting_forms_are_checked(self):
+        o, p = self.other.as_posix(), self.project.as_posix()
+        self.assertRefused(f"find {o} {p} -delete", self.root)
+        self.assertRefused(f"find -L {o} {p} -name '*.o' -delete", self.root)
+        for command in ["find . -name '*.o' -exec rm {} +", "find . -execdir rm -f {} \\;", "truncate -s0 notes.txt",
+                        "git switch -f topic", "git switch --discard-changes topic"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.project)
+        self.assertRuns(f"find {o} -name '*.o' -delete", self.root)
+        self.assertRuns("git switch -f topic", self.other)
+
+    def test_paths_in_shell_variables_are_resolved_or_refused(self):
+        # 2026-12-04: `rm $R/.opencode/probe` with R set to a target project was not refused.
+        o, p, f = self.other.as_posix(), self.project.as_posix(), self.framework.as_posix()
+        for command in [f"R={p}; rm $R/notes.txt", f"R={p} && rm -rf \"${{R}}/build\"", f"export R={p}; rmdir $R/empty",
+                        f"R={p}\nD=$R/sub; rm -r $D", f"D={p}; find $D -name '*.o' -delete", f"D={p}; git -C $D clean -fd",
+                        f"cd {p} && rm \"$PWD/notes.txt\""]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.other, ["target project"])
+        for command in ["rm $AGF_GUARD_TEST_UNSET/x", "rm \"$(pwd)/x\"", "rm `pwd`/x", "for f in a b; do rm $f; done",
+                        "rm ${AGF_GUARD_TEST_UNSET:-x}/y", f"R={p} rm $R/x", "rm -rf $1"]:
+            with self.subTest(command=command):
+                self.assertRefused(command, self.other, ["cannot tell"])
+        for command in [f"R={o}; rm $R/notes.txt", f"R={o} && rm -rf \"${{R}}/build\"", f"rm -rf ${'USERPROFILE' if os.name == 'nt' else 'HOME'}/.cache/agf-guard-test-none",
+                        f"D={o}; git -C $D clean -fd", "echo $AGF_GUARD_TEST_UNSET > out.txt", f"git -C {o} branch -D $B"]:
+            with self.subTest(command=command):
+                self.assertRuns(command, self.other)
+
+    def test_shell_variables_in_writes_to_protected_paths(self):
+        f = self.framework.as_posix()
+        self.assertRefused(f"F={f}; echo x > $F/notes.md", self.other, ["protected"])
+        self.assertRefused(f"F={f}; cp a.txt $F/docs/", self.other, ["protected"])
+        self.assertRuns(f"D={self.other.as_posix()}; cd {f}; echo x > \"$D/run.log\"", self.other)
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
+import re
+import uuid
 
 from .common import AgfError, digest, json_text, read_json, write_text
 
 
-_OPTIONAL_LISTS = ("checks", "decisions", "unknowns", "verification", "next_steps", "boundaries")
+_OPTIONAL_LISTS = ("checks", "decisions", "unknowns", "verification", "next_steps", "boundaries", "done", "risks", "changed_files")
+# The hand-off fields a receiver in another tool needs (Phase 5): task_id, task_status, done, changed_files, risks.
+STATUSES = ("todo", "doing", "blocked", "review", "done")
 
 
 def _validate_contract(data):
@@ -20,6 +24,35 @@ def _validate_contract(data):
     for key in _OPTIONAL_LISTS:
         if key in data and (not isinstance(data[key], list) or not all(isinstance(x, str) and x.strip() for x in data[key])):
             raise AgfError(f"{key} must be an array of nonempty strings.")
+    if "task_id" in data and (not isinstance(data["task_id"], str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}", data["task_id"])):
+        raise AgfError("task_id must be 1-80 letters, digits, dots, colons, hyphens or underscores (it is printed into the hand-off).")
+    if "task_status" in data and data["task_status"] not in STATUSES:
+        raise AgfError(f"task_status must be one of {', '.join(STATUSES)}.")
+
+
+def _ignored_evidence(base, paths):
+    """Warnings for evidence files that Git ignores: they never show in git status, so they are easy to leave out of
+    the commit that cites them (shm_ipc F014, Z6 P7). Tracked files and folders outside Git are not flagged."""
+    if not paths:
+        return []
+    from .gittools import git
+    relative = []
+    for path in paths:
+        try:
+            relative.append(Path(path).resolve().relative_to(base.resolve()).as_posix())  # POSIX and relative: git prints it back unquoted
+        except ValueError:
+            continue
+    if not relative:
+        return []
+    try:
+        result = git(base, "check-ignore", "--", *relative, accepted=(0, 1, 128))
+    except AgfError:
+        return []
+    if result["exit_code"] != 0:
+        return []
+    names = [line for line in result["stdout"].splitlines() if line]
+    return [f"Git ignores this evidence file, so git status does not list it; add it with git add -f or move it: {name}"
+            for name in names]
 
 
 def record_task(input_path, output=None, root=".", repo=None):
@@ -36,14 +69,19 @@ def record_task(input_path, output=None, root=".", repo=None):
         if not path.is_file():
             raise AgfError(f"Evidence file is missing: {path}")
         evidence.append({"path": str(path), "sha256": digest(path), "note": entry.get("note", "")})
-    result = {"version": 1, "status": "RECORDED", "recorded_at": datetime.now(timezone.utc).isoformat(),
+    warnings = _ignored_evidence(base, [Path(item["path"]) for item in evidence])
+    now = datetime.now(timezone.utc)
+    result = {"version": 1, "status": "RECORDED", "recorded_at": now.isoformat(),
+              "task_id": data.get("task_id") or f"T-{now:%Y%m%d-%H%M}-{uuid.uuid4().hex[:4]}",
+              "task_status": data.get("task_status", "doing"),
               "goal": data["goal"], "scope": data["scope"],
               "acceptance": data["acceptance"], **{key: data.get(key, []) for key in _OPTIONAL_LISTS},
-              "evidence": evidence,
+              "evidence": evidence, "warnings": warnings,
               "usage": data.get("usage", {"source": "unavailable", "tokens": None, "cost": None}),
               "meaning": "Hashes identify files; neither hashes nor model summaries prove their conclusions."}
     if repo:
-        from .gittools import snapshot
+        from .gittools import changed_paths, git, snapshot
+        result["changed_files"] = sorted(set(result["changed_files"]) | set(changed_paths(repo)))
         excluded = []
         if output:
             destination = Path(output).resolve()
@@ -51,6 +89,7 @@ def record_task(input_path, output=None, root=".", repo=None):
             if destination.is_relative_to(location):
                 excluded = [destination.relative_to(location).as_posix()]
         result["repository"] = snapshot(repo, excluded)
+        result["repository"]["branch"] = git(repo, "branch", "--show-current")["stdout"].strip() or None
     if output:
         write_text(output, json_text(result))
     return result
@@ -88,6 +127,12 @@ def check_task(path):
             "_exit_code": 0 if valid else 1}
 
 
+def _code(text: str) -> str:
+    """A Markdown code span that survives backticks in the text."""
+    fence = "`" * (max((len(run) for run in re.findall(r"`+", text)), default=0) + 1)
+    return f"{fence}{text}{fence}"
+
+
 def handoff(path, output=None):
     data = read_json(path)
     checked = check_task(path)
@@ -95,22 +140,26 @@ def handoff(path, output=None):
         raise AgfError("Evidence changed or disappeared; refresh the task record before handing off.")
     _validate_contract(data)
     parts = ["# Task handoff", "", data["goal"], ""]
+    if data.get("task_id"):
+        parts += [f"Task: `{data['task_id']}`, status: {data.get('task_status', 'not recorded')}", ""]
     if data.get("recorded_at"):
         parts += [f"Recorded at: {data['recorded_at']}", ""]
     if data.get("repository"):
         state = data["repository"]
-        parts += [f"Repository: `{state['repo']}`", f"Base commit: `{state['head']}`", ""]
+        parts += [f"Repository: `{state['repo']}`", f"Base commit: `{state['head']}`"]
+        parts += [f"Branch: `{state['branch']}`", ""] if state.get("branch") else [""]
     # A receiver may repeat a handoff's conclusions without checking them; commands with
     # expected results come first so that comparing is the first thing to do.
     parts += ["## Checks to run first", "", "Commands the author suggests for checking this record. Run them only if they fit your task and permissions, "
               "compare with the expected results, and trust what you observe over this record.", ""]
     parts += [f"- {value}" for value in data.get("checks", [])] or ["- None recorded."]
     parts.append("")
-    for key, title in (("scope", "Scope"), ("acceptance", "Acceptance"), ("decisions", "Decisions"),
-                       ("verification", "Verification"), ("unknowns", "Unknowns"),
-                       ("next_steps", "Next steps"), ("boundaries", "Boundaries")):
+    for key, title in (("scope", "Scope"), ("acceptance", "Acceptance"), ("done", "Done"), ("decisions", "Decisions"),
+                       ("verification", "Verification"), ("risks", "Risks"), ("unknowns", "Unknowns"),
+                       ("next_steps", "Next steps"), ("boundaries", "Boundaries"), ("changed_files", "Changed files")):
         parts += [f"## {title}", ""]
-        parts += [f"- {value}" for value in data.get(key, [])] or ["- None recorded."]
+        values = [_code(value) if key == "changed_files" else value for value in data.get(key, [])]
+        parts += [f"- {value}" for value in values] or ["- None recorded."]
         parts.append("")
     parts += ["## Evidence", ""]
     parts += [f"- `{entry['path']}` SHA-256 `{entry['sha256']}` — {entry.get('note', '')}" for entry in data["evidence"]]
@@ -121,14 +170,14 @@ def handoff(path, output=None):
     return {"status": "GENERATED", "markdown": text, "output": output}
 
 
-def checkpoint(done=(), doing=(), next_steps=(), repo=None, append=None):
+def checkpoint(done=(), doing=(), next_steps=(), repo=None, append=None, risks=()):
     """A short milestone note: done, in progress, next, plus Git facts collected here.
 
     Cheap enough to write at every milestone. With --append, the Markdown block is
     added to the end of an existing hand-off file; nothing else in it changes."""
     # One item per list entry: a line break inside a value would break the Markdown list.
     lists = {key: [" ".join(str(value).split()) for value in values or []]
-             for key, values in (("done", done), ("in_progress", doing), ("next_steps", next_steps))}
+             for key, values in (("done", done), ("in_progress", doing), ("next_steps", next_steps), ("risks", risks))}
     for key, values in lists.items():
         if not all(isinstance(value, str) and value.strip() for value in values):
             raise AgfError(f"{key} entries must be nonempty strings.")
@@ -148,7 +197,7 @@ def checkpoint(done=(), doing=(), next_steps=(), repo=None, append=None):
                      f"未 commit 的路徑 {len(paths)} 個" + (f"（{'、'.join(f'`{path}`' for path in paths[:5])}{'…' if len(paths) > 5 else ''}）" if paths else ""))
     local = now.astimezone().strftime("%Y-%m-%d %H:%M %z")
     block = [f"## 檢查點 {local}", ""]
-    for key, label in (("done", "已完成"), ("in_progress", "進行中"), ("next_steps", "下一步")):
+    for key, label in (("done", "已完成"), ("in_progress", "進行中"), ("next_steps", "下一步"), ("risks", "風險")):
         block += [f"- {label}：{value}" for value in lists[key]]
     block += facts
     result["markdown"] = "\n".join(block) + "\n"
@@ -194,4 +243,5 @@ def register(subparsers):
     item.add_argument("--next", dest="next_steps", action="append", default=[], help="next step, in order (repeatable)")
     item.add_argument("--repo", help="add branch, HEAD and uncommitted paths from this Git repository")
     item.add_argument("--append", help="existing hand-off file to add the Markdown block to")
-    item.set_defaults(func=lambda a: checkpoint(a.done, a.doing, a.next_steps, a.repo, a.append))
+    item.add_argument("--risk", dest="risks", action="append", default=[], help="a risk the next session should know (repeatable)")
+    item.set_defaults(func=lambda a: checkpoint(a.done, a.doing, a.next_steps, a.repo, a.append, a.risks))

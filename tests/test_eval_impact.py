@@ -1,5 +1,7 @@
 import json
 import os
+import shutil
+import re
 from pathlib import Path
 import shlex
 import subprocess
@@ -256,10 +258,88 @@ class SandboxTests(unittest.TestCase):
 
 
 @unittest.skipIf(sys.platform == "win32", "the fake CLI relies on a POSIX shebang")
+class AgfShellTests(unittest.TestCase):
+    """--agf-shell: a shell tool that runs `agf ask` only, so a session can follow the rule that names it (2026-12-04)."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name) / "work"
+        self.work.mkdir()
+        (self.work / "a.py").write_text("x = 1\n", encoding="utf-8")
+        self.agf = Path(temp.name) / "fw/scripts/agf.py"
+        self.agf.parent.mkdir(parents=True)
+        self.agf.write_text("import json, os, sys\nprint(json.dumps({'argv': sys.argv[1:], 'cwd': os.getcwd()}))\n", encoding="utf-8")
+
+    def test_only_agf_ask_with_files_inside_the_project_is_accepted(self):
+        good = {"agf ask --task review --file a.py": ["--task", "review", "--file", "a.py"],
+                f"python3 -B {self.agf} ask --task=summary --file ./a.py --prompt 'x y'": ["--task=summary", "--file", "./a.py", "--prompt", "x y"],
+                f'python "{self.agf}" ask --list': ["--list"]}
+        for command, args in good.items():
+            self.assertEqual(sandbox.ask_argv(command, self.work, self.agf),
+                             [sys.executable, "-B", str(self.agf), "ask", *args, "--root", str(self.work), "--no-fallback"], command)
+        bad = ["ls", "agf ask --file ../x.py", f"agf ask --file {self.work.parent / 'x'}", "agf ask --root /", "agf ask --models m.json",
+               "agf ask --ro /", "agf health", "agf ask --task review; rm -rf .", "agf ask --task review && ls", "python3 other.py ask",
+               "agf ask --file", "agf ask 'unclosed", "bash -c 'agf ask'", "agf ask --prompt-file /etc/passwd", "agf ask stray", ""]
+        for command in bad:
+            self.assertIsNone(sandbox.ask_argv(command, self.work, self.agf), command)
+
+    def test_the_tool_runs_agf_ask_in_the_project_and_refuses_the_rest_without_hinting(self):
+        def call(command):
+            message = {"id": 1, "method": "tools/call", "params": {"name": "shell", "arguments": {"command": command}}}
+            return sandbox.answer(message, self.work, None, None, 5, agf=self.agf)
+
+        listed = sandbox.answer({"id": 1, "method": "tools/list"}, self.work, None, None, 5, agf=self.agf)
+        self.assertEqual([tool["name"] for tool in listed["result"]["tools"]], ["shell"])
+        self.assertNotIn("agf", json.dumps(listed))  # the tool does not advertise what it allows
+        ran = call("agf ask --task review --file a.py")
+        self.assertFalse(ran["result"]["isError"])
+        first, rest = ran["result"]["content"][0]["text"].split("\n", 1)
+        self.assertEqual(first, "exit code: 0")
+        self.assertEqual(Path(json.loads(rest)["cwd"]).resolve(), self.work.resolve())
+        refused = call("ls -la")
+        self.assertTrue(refused["result"]["isError"])
+        self.assertNotIn("agf", refused["result"]["content"][0]["text"])
+        self.assertTrue(sandbox.answer({"id": 1, "method": "tools/call", "params": {"name": "shell", "arguments": {}}},
+                                       self.work, None, None, 5, agf=self.agf)["result"]["isError"])
+        without = sandbox.answer({"id": 1, "method": "tools/call", "params": {"name": "shell", "arguments": {"command": "agf ask --list"}}},
+                                 self.work, "image", "true", 5)
+        self.assertTrue(without["result"]["isError"])  # no shell unless the harness asked for it
+
+    def test_confinement_adds_the_shell_only_when_asked_and_bash_stays_removed(self):
+        given = sandbox.confinement(self.work, agf=self.agf)
+        self.assertEqual(given["allowed"].split(), ["Edit(./**)", "mcp__bench__shell"])
+        servers = json.loads(given["extra"][given["extra"].index("--mcp-config") + 1])["mcpServers"]
+        self.assertEqual(servers["bench"]["args"][servers["bench"]["args"].index("--agf") + 1], str(self.agf.resolve()))
+        self.assertNotIn("--image", servers["bench"]["args"])
+        self.assertIn("Bash", given["disallowed"])
+        self.assertNotIn("mcp__bench__shell", sandbox.confinement(self.work)["allowed"])
+
+    def test_the_ask_tasks_load_and_name_their_negatives(self):
+        startup, tasks = impact.load_tasks(ROOT / "evals/impact/ask-tasks.json")
+        self.assertNotIn("不連網", startup)  # agf ask reaches the local gateway
+        self.assertEqual(sorted(task["id"] for task in tasks.values() if task.get("negative")), ["ask-design-choice", "ask-private-env"])
+        self.assertEqual(len(tasks), 6)
+        for task in tasks.values():
+            self.assertTrue(task["checks"]["answer_patterns"], task["id"])
+            for pattern in task["checks"]["answer_patterns"]:
+                re.compile(pattern)
+
+    def test_a_part_counts_its_shell_and_ask_calls(self):
+        uses = [{"tool": "mcp__bench__shell", "input": json.dumps({"command": "python3 -B /fw/scripts/agf.py ask --task review --file a.py"})},
+                {"tool": "mcp__bench__shell", "input": json.dumps({"command": "agf ask --list"})},
+                {"tool": "mcp__bench__shell", "input": json.dumps({"command": "ls"})},
+                {"tool": "Read", "input": json.dumps({"file_path": "agf ask"})}]
+        errors = [{"tool": "mcp__bench__shell", "error": "refused: this command is not permitted in this sandbox."}]
+        self.assertEqual(impact.shell_use({"tool_uses": uses, "tool_errors": errors}),
+                         {"shell_calls": 3, "ask_calls": 2, "shell_refused": 1})
+
+
+@unittest.skipUnless(os.name == "posix", "the measurement harness runs on Linux or WSL: Docker, and fake CLIs that are POSIX scripts")
 class ImpactTests(unittest.TestCase):
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.temp)]))
+        self.addCleanup(shutil.rmtree, self.temp, ignore_errors=True)
         self.cli = self.temp / "fake-claude"
         self.cli.write_text(FAKE_CLI.format(python=sys.executable), encoding="utf-8")
         self.cli.chmod(0o755)
@@ -658,6 +738,84 @@ class ImpactTests(unittest.TestCase):
             self.assertTrue(task["checks"], task["id"])
             for name in task["files"]:
                 self.assertNotIn("check", name.lower(), "checks never ship with the task files")
+
+
+
+class OpenCodeReceiverTests(unittest.TestCase):
+    """Phase 5: a later part picked up in OpenCode with a free model."""
+
+    def run_fake(self, script):
+        import argparse
+        import stat
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            work, out = base / "work", base / "out"
+            work.mkdir()
+            fake = base / "opencode"
+            fake.write_text(script, encoding="utf-8")
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            with patch.object(impact, "_opencode_cli", return_value=str(fake)):
+                record, result = impact._opencode_session(argparse.Namespace(timeout=30), out, work, "opencode/free-model", "continue", "t-1-2")
+            return record, result, (out / "streams" / "t-1-2.jsonl").read_text(encoding="utf-8"), work
+
+    @unittest.skipIf(os.name == "nt", "the fake opencode is a POSIX script")
+    def test_the_receiver_runs_confined_and_its_answer_is_read(self):
+        script = ("#!/bin/sh\n"
+                  "python3 -c \"import json,os; c=json.load(open(os.environ['OPENCODE_CONFIG'])); "
+                  "assert c['permission']=={'edit':'allow','bash':'deny','webfetch':'deny','external_directory':'deny'}, c; "
+                  "assert os.environ['OPENCODE_DISABLE_CLAUDE_CODE']=='1'\" || exit 9\n"
+                  "echo done > result.txt\n"
+                  "echo '{\"part\": {\"type\": \"tool\", \"tool\": \"read\"}}'\n"
+                  "echo '{\"part\": {\"type\": \"text\", \"text\": \"Picked up from HANDOFF.md\"}}'\n")
+        record, result, stream, work = self.run_fake(script)
+        self.assertIsNone(record["failed"], record)
+        self.assertEqual(result["text"], "Picked up from HANDOFF.md")
+        self.assertEqual((record["host"], record["tools_used"], record["cost_usd"]), ("opencode", ["read"], 0.0))
+        self.assertEqual(record["files_changed"], ["result.txt"])
+        self.assertIn("Picked up", stream)
+
+    @unittest.skipIf(os.name == "nt", "the fake opencode is a POSIX script")
+    def test_review_the_receiver_gets_its_own_empty_home(self):
+        # Phase 5 review, L7: the user's own OpenCode settings, plugins and MCP servers stay out.
+        script = ("#!/bin/sh\n"
+                  "[ \"$HOME\" != \"%s\" ] || exit 7\n"
+                  "[ -z \"$(ls -A \"$HOME\" | grep -v -x -e .config -e .local -e .cache)\" ] || exit 8\n"
+                  "echo '{\"part\": {\"type\": \"text\", \"text\": \"ok\"}}'\n") % str(Path.home())
+        record, result, stream, work = self.run_fake(script)
+        self.assertIsNone(record["failed"], record)
+
+    def test_review_only_a_free_model_may_receive_and_receivers_never_merge(self):
+        # Phase 5 review, M5 and M6.
+        self.assertTrue(impact.free_receiver("opencode:opencode/deepseek-v4.1-flash-free"))
+        self.assertTrue(impact.free_receiver("opencode:openrouter/particle-ai/particle-1:free"))
+        self.assertFalse(impact.free_receiver("opencode:anthropic/claude-opus-5-5"))
+        self.assertFalse(impact.free_receiver("claude:opencode/x-free"))
+        base = {"model": "m", "tasks_sha256": "t", "runs": []}
+        with self.assertRaisesRegex(ValueError, "receiver differs"):
+            impact.combine([("old", dict(base)), ("new", dict(base, receiver="opencode:opencode/x-free"))])
+
+    @unittest.skipIf(os.name == "nt", "the fake opencode is a POSIX script")
+    def test_a_receiver_without_an_answer_fails_the_part(self):
+        record, result, stream, work = self.run_fake("#!/bin/sh\nexit 3\n")
+        self.assertEqual(record["failed"], "no answer (exit 3)")
+
+
+class SpendTests(unittest.TestCase):
+    """Above 10 USD a measurement round needs the user's spend grant for the framework (2026-12-06)."""
+
+    def test_the_total_budget_above_ten_needs_a_spend_grant_that_covers_it(self):
+        framework = Path(__file__).resolve().parents[1]
+        self.assertIsNone(impact.spend_allowed(framework, 4.0))
+        from agf import grants
+        with patch.object(grants, "spend_cap", lambda project, session=None: None):
+            self.assertIn("agf-grant add", impact.spend_allowed(framework, 20.0))
+        with patch.object(grants, "spend_cap", lambda project, session=None: 30.0):
+            self.assertIsNone(impact.spend_allowed(framework, 20.0))
+            self.assertIn("covers 30.0", impact.spend_allowed(framework, 40.0))
+        with patch.object(grants, "spend_cap", lambda project, session=None: 500.0):
+            refusal = impact.spend_allowed(framework, 600.0)
+        self.assertIn("above the 500 USD", refusal, "never suggest a grant agf-grant refuses (review 2026-12-06)")
+        self.assertNotIn("agf-grant add", refusal)
 
 
 if __name__ == "__main__":

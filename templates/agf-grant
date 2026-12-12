@@ -1,0 +1,154 @@
+#!/usr/bin/python3 -I
+"""agf-grant: open, list and revoke temporary grants for AI tools (ai-general-framework, Phase 6).
+
+Install once as root, so that a model running as you cannot change it:
+
+    sudo install -o root -g root -m 0755 <framework>/templates/agf-grant /usr/local/sbin/agf-grant
+    sudo install -d -o root -g root -m 0755 /etc/agf/grants
+
+Use it in your own terminal, with full paths so that nothing a model planted on your PATH or in your shell
+startup files runs instead; the sudo password goes only into sudo's prompt. `sudo -k` afterwards drops the
+cached sudo ticket, so no tool that shares the terminal can reuse it:
+
+    /usr/bin/sudo /usr/local/sbin/agf-grant add ~/src/my-project git 2h; /usr/bin/sudo -k
+    /usr/bin/sudo /usr/local/sbin/agf-grant add ~/src/my-project push 2h; /usr/bin/sudo -k
+    /usr/bin/sudo /usr/local/sbin/agf-grant add ~/src/my-project delete 1h; /usr/bin/sudo -k
+    /usr/bin/sudo /usr/local/sbin/agf-grant add ~/src settings 30m; /usr/bin/sudo -k
+    /usr/bin/sudo /usr/local/sbin/agf-grant add ~/.local/opt install 1h; /usr/bin/sudo -k
+    /usr/bin/sudo /usr/local/sbin/agf-grant add ~/src/my-project spend 6h 30; /usr/bin/sudo -k
+    /usr/local/sbin/agf-grant list
+    /usr/bin/sudo /usr/local/sbin/agf-grant revoke <id>|all
+
+Kinds (studies/research-2026-11/Z8-grant-kinds.md): git (all local git in a project), push (everything that changes
+GitHub, through `agf safe-remote`), delete (files, through `agf safe-delete`), settings (settings files under a
+folder), install (user-level installs under a folder), spend (a USD cap, the last argument). One grant covers one
+path and one kind, at most 48 hours. Grants are JSON files owned by root that nobody else can write; the
+framework's guard (agf/grants.py) only trusts such files. Standard library only.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sys
+import time
+
+GRANT_DIR = Path("/etc/agf/grants")
+ACTIONS = ("git", "push", "delete", "settings", "install", "spend")
+REPOSITORY_ACTIONS = ("git", "push", "delete")  # the path must be the top folder of a Git project
+MAX_SECONDS = 48 * 3600
+MAX_SPEND_USD = 500.0
+USAGE = "usage: agf-grant add PATH git|push|delete|settings|install DURATION | add PATH spend DURATION USD | list | revoke ID|all"
+
+
+def parse_duration(text: str) -> int:
+    match = re.fullmatch(r"([1-9][0-9]*)([mh])", text.strip())
+    if not match:
+        raise ValueError(f"duration must look like 30m or 2h, not {text!r}")
+    seconds = int(match.group(1)) * (60 if match.group(2) == "m" else 3600)
+    if seconds > MAX_SECONDS:
+        raise ValueError("a grant lasts at most 48 hours")
+    return seconds
+
+
+def parse_amount(text) -> float:
+    match = re.fullmatch(r"([0-9]{1,4})(\.[0-9]{1,2})?", str(text).strip())
+    amount = float(text) if match else 0.0
+    if not 0 < amount <= MAX_SPEND_USD:
+        raise ValueError(f"the spend limit must be a number of US dollars above 0 and at most {MAX_SPEND_USD:g}, such as 30")
+    return amount
+
+
+def add(project, action: str, duration: str, *, directory: Path = GRANT_DIR, user: str, home: Path, now: float | None = None,
+        amount=None) -> dict:
+    if action not in ACTIONS:
+        raise ValueError(f"the kind must be one of {', '.join(ACTIONS)}")
+    if (amount is None) != (action != "spend"):
+        raise ValueError("spend takes a US dollar limit as its last argument; the other kinds take none")
+    seconds = parse_duration(duration)
+    limit = parse_amount(amount) if action == "spend" else None
+    given = Path(project).expanduser().absolute()
+    root = given.resolve()
+    home = Path(home).resolve()
+    if not root.is_dir():
+        raise ValueError(f"{root} is not a directory")
+    if given != root:  # a link planted where the user types a path would widen the grant (review 2026-12-05)
+        raise ValueError(f"{given} goes through a symbolic link (it is really {root}); give the real path")
+    if action in REPOSITORY_ACTIONS and not (root / ".git").exists():
+        raise ValueError(f"{root} is not the top folder of a Git project")
+    if root == home or home not in root.parents:
+        raise ValueError(f"{root} must be a folder inside {home}, not the home folder or outside it")
+    now = time.time() if now is None else now
+    os.umask(0o022)  # sudo may run with umask 077; the guard must be able to read the grants
+    directory = Path(directory)
+    directory.mkdir(mode=0o755, parents=True, exist_ok=True)
+    os.chmod(directory, 0o755)
+    grant = {"id": time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + "-" + secrets.token_hex(3), "project": str(root), "action": action,
+             "created_at": now, "expires_at": now + seconds, "created_by": user,
+             "expires": time.strftime("%Y-%m-%d %H:%M:%S %z", time.localtime(now + seconds))}
+    if limit is not None:
+        grant["amount_usd"] = limit
+    descriptor = os.open(directory / f"{grant['id']}.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        os.fchmod(stream.fileno(), 0o644)
+        stream.write(json.dumps(grant, ensure_ascii=False, indent=1) + "\n")
+    return grant
+
+
+def revoke(which: str, *, directory: Path = GRANT_DIR) -> int:
+    removed = 0
+    for path in Path(directory).glob("*.json"):
+        if which == "all" or path.stem == which:
+            path.unlink()
+            removed += 1
+    return removed
+
+
+def listing(directory: Path = GRANT_DIR, now: float | None = None) -> list[dict]:
+    now = time.time() if now is None else now
+    found = []
+    for path in sorted(Path(directory).glob("*.json")):
+        try:
+            grant = json.loads(path.read_text(encoding="utf-8"))
+            grant["state"] = "active" if float(grant["created_at"]) <= now < float(grant["expires_at"]) else "expired"
+        except (OSError, ValueError, KeyError, TypeError):
+            grant = {"id": path.stem, "state": "unreadable"}
+        found.append(grant)
+    return found
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] not in ("add", "revoke", "list"):
+        print(__doc__.split("\n\n")[0] + "\n\n" + USAGE, file=sys.stderr)
+        return 2
+    if argv[0] == "list":
+        for grant in listing():
+            limit = f"  up to {grant['amount_usd']:g} USD" if isinstance(grant.get("amount_usd"), (int, float)) else ""
+            print(f"{grant.get('id')}  {grant.get('state')}  {grant.get('action', '-')}  {grant.get('project', '-')}  until {grant.get('expires', '-')}{limit}")
+        return 0
+    if os.geteuid() != 0:
+        print("agf-grant: run it with sudo in your own terminal; grants must be owned by root.", file=sys.stderr)
+        return 1
+    try:
+        if argv[0] == "add" and len(argv) in (4, 5):
+            import pwd
+            user = os.environ.get("SUDO_USER") or "root"
+            grant = add(argv[1], argv[2], argv[3], user=user, home=Path(pwd.getpwnam(user).pw_dir), amount=argv[4] if len(argv) == 5 else None)
+            limit = f" up to {grant['amount_usd']:g} USD" if "amount_usd" in grant else ""
+            print(f"granted {grant['action']}{limit} on {grant['project']} until {grant['expires']} (id {grant['id']})")
+            return 0
+        if argv[0] == "revoke" and len(argv) == 2:
+            print(f"revoked {revoke(argv[1])} grant(s)")
+            return 0
+    except (OSError, ValueError, KeyError) as error:
+        print(f"agf-grant: {error}", file=sys.stderr)
+        return 1
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

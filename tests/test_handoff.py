@@ -19,6 +19,12 @@ class HandoffTests(unittest.TestCase):
         changing = [line for block in blocks for line in block.splitlines() if CHANGES.search(line)]
         self.assertEqual(changing, [])
 
+    def test_every_host_entry_leads_to_the_takeover_rules(self):
+        # Phase 6 (2026-12-05): Claude Code, Codex CLI and Gemini CLI may take over; all read the same rules.
+        self.assertIn("## Taking over and handing off", (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
+        for entry in ("CLAUDE.md", "GEMINI.md"):
+            self.assertIn("@AGENTS.md", (ROOT / entry).read_text(encoding="utf-8"), entry)
+
 
 if __name__ == "__main__":
     unittest.main()

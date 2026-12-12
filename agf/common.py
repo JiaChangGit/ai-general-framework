@@ -12,6 +12,14 @@ class AgfError(Exception):
     """An actionable user-facing error."""
 
 
+class PolicyError(AgfError):
+    """A project policy blocked the operation; the CLI exits 5 and prints the report."""
+
+    def __init__(self, message: str, result: dict | None = None):
+        super().__init__(message)
+        self.result = result or {}
+
+
 def read_json(path: str | Path) -> Any:
     try:
         return json.loads(Path(path).read_text(encoding="utf-8-sig"))

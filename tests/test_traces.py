@@ -8,6 +8,7 @@ import unittest
 
 from agf import manage, traces
 from agf.common import AgfError
+from tests.support import GUIDES, write_modules
 
 GIT = shutil.which("git")
 
@@ -105,9 +106,10 @@ class TracesTests(unittest.TestCase):
     def test_exclude_is_previewed_idempotent_and_removable(self):
         info = self.root / ".git" / "info" / "exclude"
         info.write_text("*.o\n", encoding="utf-8")
-        self.assertEqual(traces.exclude(self.root)["status"], "ADDED")
+        preview = traces.exclude(self.root)
+        self.assertEqual((preview["status"], preview["applied"]), ("WOULD_ADD", False))  # Z6 P9: a preview never says ADDED
         self.assertNotIn(traces.BEGIN, self.exclude_text())
-        traces.exclude(self.root, apply=True)
+        self.assertEqual(traces.exclude(self.root, apply=True)["status"], "ADDED")
         self.assertIn(".claude/", self.exclude_text())
         self.assertEqual(traces.exclude(self.root, apply=True)["status"], "UNCHANGED")
         (self.root / ".claude").mkdir()
@@ -115,8 +117,22 @@ class TracesTests(unittest.TestCase):
         self.assertEqual(git(self.root, "status", "--porcelain"), "")
         clean = traces.check(self.root)
         self.assertEqual((clean["status"], clean["_exit_code"]), ("CLEAN", 0))
+        self.assertEqual(traces.remove(self.root)["status"], "WOULD_REMOVE")
         self.assertEqual(traces.remove(self.root, apply=True)["status"], "REMOVED")
         self.assertEqual(self.exclude_text(), "*.o\n")
+
+    def test_patterns_in_gitignore_count_as_kept_out(self):
+        # 2026-12-04: Raft moved the patterns into its committed .gitignore; check must not ask for the exclude block then.
+        (self.root / ".gitignore").write_text("build/\n" + "\n".join(traces.PATTERNS) + "\n", encoding="utf-8")
+        result = traces.check(self.root)
+        self.assertFalse(result["exclude_block"])
+        self.assertEqual(result["not_ignored"], [])
+        self.assertEqual(result["_exit_code"], 0)
+        (self.root / ".gitignore").write_text("CLAUDE.md\n.claude/\n", encoding="utf-8")
+        partial = traces.check(self.root)
+        self.assertIn(".opencode/", partial["not_ignored"])
+        self.assertNotIn("CLAUDE.md", partial["not_ignored"])
+        self.assertEqual(partial["_exit_code"], 1)
 
     def commit(self, message):
         (self.root / "n.txt").write_text(message, encoding="utf-8")
@@ -124,6 +140,7 @@ class TracesTests(unittest.TestCase):
         return subprocess.run(["git", "-C", str(self.root), "commit", "-q", "-m", message], capture_output=True, text=True)
 
     def test_the_commit_msg_hook_rejects_ai_trailers_with_a_fix_hint(self):
+        self.assertEqual(traces.hook(self.root)["status"], "WOULD_ADD")
         self.assertEqual(traces.hook(self.root, apply=True)["status"], "ADDED")
         refused = self.commit("Fix average\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
         self.assertNotEqual(refused.returncode, 0)
@@ -233,8 +250,9 @@ class InstallDefaultTests(unittest.TestCase):
         (self.source / "scripts").mkdir()
         (self.source / "scripts" / "agf.py").write_text("print('fixture')\n", encoding="utf-8")
         (self.source / "docs").mkdir()
-        for name in manage.GUIDES:
+        for name in GUIDES:
             (self.source / "docs" / name).write_text(f"{name}\n", encoding="utf-8")
+        write_modules(self.source, ["trace"])
         self.root = base / "project"
         self.root.mkdir()
         git(self.root, "init", "-q")

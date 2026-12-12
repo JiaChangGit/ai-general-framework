@@ -1,0 +1,6 @@
+extends: existence
+message: "'Not just X, but Y' is a stock contrast; state what it is."
+level: warning
+ignorecase: true
+raw:
+  - '\bnot (just|only|merely)\b[^.;:!?]{1,80}?\bbut( also)?\b'

@@ -166,7 +166,7 @@
 
 ## L 影片
 
-讀過：Remotion（授權、AGENTS.md、packages 結構、licensing 的 usage event）、claude-animated-shorts（SKILL.md 與結構）、stickman-kino（README、setup.mjs、audio.mjs、env.mjs、skills）；Hyperframes 沿用 `docs/link-study.md`（eb16510）只補維護狀態；Motion Canvas、Manim、Revideo 只有維護狀態與通識。
+讀過：Remotion（授權、AGENTS.md、packages 結構、licensing 的 usage event）、claude-animated-shorts（SKILL.md 與結構）、stickman-kino（README、setup.mjs、audio.mjs、env.mjs、skills）；Hyperframes 沿用 `studies/records/link-study.md`（eb16510）只補維護狀態；Motion Canvas、Manim、Revideo 只有維護狀態與通識。
 
 **Remotion 授權**（`LICENSE.md`，commit 970849f）：免費條件是個人、3 人以下營利組織、非營利組織、或評估階段尚未商用；其他營利組織要買 Company License；禁止複製或修改程式碼來販售自己的衍生版本；文件稱 5.0 版會稍作改變。使用者若是個人，適用免費授權。**不要只看 GitHub 的授權欄位**（NOASSERTION）。Remotion 的 licensing 套件對 web-render 與 cloud-render 事件向 remotion.pro 登記使用；本機 CLI 渲染是否登記沒追蹤完。
 

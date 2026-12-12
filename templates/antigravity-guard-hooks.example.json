@@ -1,0 +1,16 @@
+{
+  "agf-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 FRAMEWORK/templates/claude-guard-hook.py --host antigravity GUARD_CONFIG",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

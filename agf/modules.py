@@ -1,0 +1,362 @@
+"""Module registry: what each installable unit contains and declares.
+
+A module groups rules, guides, skills and the tools snapshot so a project
+installs only what it uses. Declared permissions are self-reported and are
+compared with a project policy before install or update; nothing here enforces
+them at run time. No subprocesses or writes.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path, PurePosixPath
+import re
+
+from . import skillspec
+from .common import AgfError, read_json
+
+
+HOSTS = ("codex", "claude", "gemini", "opencode")
+SCHEMA = 1
+BASIC = "basic"
+# What a module's own files may do. Skill text asks the AI to act; the host's
+# permissions govern that, so a text-only skill declares nothing.
+PERMISSIONS = {
+    "project_files": "writes files inside the project when asked",
+    "git_metadata": "writes .git/info/exclude or a Git hook",
+    "network": "connects to the network when asked",
+    "run_commands": "runs commands when asked",
+    "read_secrets": "reads credentials or secret files",
+}
+MATURITY = ("Draft", "Tested", "Stable", "Verified")
+# Project options that turn a module on, instead of naming it.
+OPTIONS = ("--exclude-ai-traces", "--data-mode")
+FIELDS = {"schema", "name", "version", "summary", "default", "option", "rules", "guides", "runtime", "skills",
+          "requires", "conflicts", "hosts", "permissions", "maturity", "evidence", "license", "components", "scope"}
+# A module is installed into projects ("project") or only describes the framework repo itself ("framework").
+SCOPES = ("project", "framework")
+# Every part a module ships, described the same way: why it exists, when it runs, what goes in and out,
+# what it needs and may do, how it fails, how it is checked, and how to take it out.
+COMPONENT_FIELDS = ("name", "kind", "paths", "purpose", "trigger", "io", "dependencies", "permissions", "failure", "validation", "removal")
+COMPONENT_KINDS = ("rules", "reference", "skill", "cli", "script", "adapter", "hook", "config", "ci", "data", "test")
+# Files that must belong to some component (checked by agf health and the tests).
+COVERED = ("skills/*/SKILL.md", "docs/*.md", "agf/*.py", "adapters/*.json", "templates/*", ".github/workflows/*", "scripts/*",
+           "profiles/*", "modules/*/module.json")
+NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+
+
+def _relative(value, where: str, field: str) -> str:
+    if not isinstance(value, str) or not value or "\\" in value or ":" in value:
+        raise AgfError(f"{where}: {field} must be a relative path with forward slashes: {value!r}")
+    path = PurePosixPath(value)
+    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+        raise AgfError(f"{where}: {field} must stay inside the framework source: {value!r}")
+    return value
+
+
+def _names(value, where: str, field: str) -> list[str]:
+    if not isinstance(value, list) or not all(isinstance(item, str) and NAME.fullmatch(item) for item in value):
+        raise AgfError(f"{where}: {field} must be a list of lowercase names")
+    if len(set(value)) != len(value):
+        raise AgfError(f"{where}: {field} has duplicates")
+    return list(value)
+
+
+def _file(source: Path, relative: str, where: str, field: str, directory: bool = False) -> None:
+    current = source
+    for part in PurePosixPath(relative).parts:
+        current = current / part
+        if current.is_symlink():
+            raise AgfError(f"{where}: {field} must not use symlinks: {relative}")
+    if not (current.is_dir() if directory else current.is_file()):
+        raise AgfError(f"{where}: {field} is missing from the framework source: {relative}")
+
+
+def _description(skill_file: Path) -> str | None:
+    try:
+        text = skill_file.read_text(encoding="utf-8-sig")
+    except OSError:
+        return None
+    fields, _ = skillspec.parse(text)  # the same reader as the spec check, so block scalars give their text
+    description = (fields or {}).get("description")
+    return description.strip() if isinstance(description, str) and description.strip() else None
+
+
+def _validate(source: Path, path: Path, version: str | None, require_files: bool, folder_name: bool = True) -> dict:
+    """folder_name=False is for a third-party checkout, whose folder can be called anything."""
+    where = path.relative_to(source).as_posix()
+    value = read_json(path)
+    if not isinstance(value, dict) or value.get("schema") != SCHEMA:
+        raise AgfError(f"{where}: requires \"schema\": {SCHEMA}")
+    unknown = sorted(set(value) - FIELDS)
+    if unknown:
+        raise AgfError(f"{where}: unknown fields {unknown}; allowed: {sorted(FIELDS)}")
+    name = value.get("name")
+    if not isinstance(name, str) or not NAME.fullmatch(name) or (folder_name and name != path.parent.name):
+        raise AgfError(f"{where}: name must be the folder name in lowercase letters, digits and hyphens")
+    module = {
+        "name": name,
+        "version": value.get("version", version),
+        "summary": value.get("summary"),
+        "default": value.get("default", False),
+        "option": value.get("option"),
+        "rules": value.get("rules"),
+        "guides": value.get("guides", []),
+        "runtime": value.get("runtime", []),
+        "skills": _names(value.get("skills", []), where, "skills"),
+        "requires": _names(value.get("requires", []), where, "requires"),
+        "conflicts": _names(value.get("conflicts", []), where, "conflicts"),
+        "hosts": value.get("hosts", list(HOSTS)),
+        "permissions": value.get("permissions", []),
+        "maturity": value.get("maturity", "Draft"),
+        "evidence": value.get("evidence", []),
+        "license": value.get("license"),
+        "components": value.get("components", []),
+        "scope": value.get("scope", "project"),
+        "path": where,
+    }
+    if module["version"] is not None and (not isinstance(module["version"], str) or not module["version"]):
+        raise AgfError(f"{where}: version must be a non-empty string")
+    if not isinstance(module["default"], bool):
+        raise AgfError(f"{where}: default must be true or false")
+    if module["option"] is not None and module["option"] not in OPTIONS:
+        raise AgfError(f"{where}: option must be one of {list(OPTIONS)}")
+    if not isinstance(module["hosts"], list) or not module["hosts"] or any(host not in HOSTS for host in module["hosts"]):
+        raise AgfError(f"{where}: hosts must be a non-empty subset of {list(HOSTS)}")
+    if not isinstance(module["permissions"], list) or any(item not in PERMISSIONS for item in module["permissions"]):
+        raise AgfError(f"{where}: permissions must come from {sorted(PERMISSIONS)}")
+    if module["scope"] not in SCOPES:
+        raise AgfError(f"{where}: scope must be one of {list(SCOPES)}")
+    if module["scope"] == "framework" and (module["default"] or module["option"] or module["skills"]):
+        raise AgfError(f"{where}: a framework-scope module is never installed, so it has no default, option or skills")
+    _components(source, module["components"], where, require_files)
+    if module["license"] is not None and (not isinstance(module["license"], str) or not module["license"].strip()):
+        raise AgfError(f"{where}: license must be a non-empty string such as an SPDX identifier")
+    if module["maturity"] not in MATURITY:
+        raise AgfError(f"{where}: maturity must be one of {list(MATURITY)}")
+    if module["rules"] is not None:
+        _relative(module["rules"], where, "rules")
+    for field in ("guides", "runtime", "evidence"):
+        if not isinstance(module[field], list):
+            raise AgfError(f"{where}: {field} must be a list")
+    for guide in module["guides"]:
+        _relative(guide, where, "guides")
+    for directory in module["runtime"]:
+        if not isinstance(directory, str) or not NAME.fullmatch(directory):
+            raise AgfError(f"{where}: runtime entries are top-level folder names: {directory!r}")
+    for item in module["evidence"]:
+        if not (isinstance(item, str) and item.startswith("https://")):
+            _relative(item, where, "evidence")
+    if require_files:
+        if module["rules"]:
+            _file(source, module["rules"], where, "rules")
+        for guide in module["guides"]:
+            _file(source, guide, where, "guides")
+        for directory in module["runtime"]:
+            _file(source, directory, where, "runtime", directory=True)
+        for skill in module["skills"]:
+            _file(source, f"skills/{skill}/SKILL.md", where, "skills")
+    if module["summary"] is None and len(module["skills"]) == 1:
+        module["summary"] = _description(source / "skills" / module["skills"][0] / "SKILL.md")
+    if require_files and (not isinstance(module["summary"], str) or not module["summary"].strip()):
+        raise AgfError(f"{where}: summary is required unless the module holds exactly one skill")
+    return module
+
+
+def _components(source: Path, components, where: str, require_files: bool) -> None:
+    if not isinstance(components, list):
+        raise AgfError(f"{where}: components must be a list")
+    for item in components:
+        if not isinstance(item, dict) or set(item) != set(COMPONENT_FIELDS):
+            missing = sorted(set(COMPONENT_FIELDS) - set(item)) if isinstance(item, dict) else list(COMPONENT_FIELDS)
+            extra = sorted(set(item) - set(COMPONENT_FIELDS)) if isinstance(item, dict) else []
+            raise AgfError(f"{where}: each component needs exactly {list(COMPONENT_FIELDS)}; missing {missing}, unknown {extra}")
+        label = f"{where}: component {item.get('name')!r}"
+        for key in ("name", "purpose", "trigger", "io", "failure", "validation", "removal"):
+            if not isinstance(item[key], str) or not item[key].strip():
+                raise AgfError(f"{label}: {key} must be a non-empty sentence")
+        if item["kind"] not in COMPONENT_KINDS:
+            raise AgfError(f"{label}: kind must be one of {list(COMPONENT_KINDS)}")
+        if not isinstance(item["dependencies"], list) or not all(isinstance(d, str) and d for d in item["dependencies"]):
+            raise AgfError(f"{label}: dependencies must be a list of names")
+        if not isinstance(item["permissions"], list) or any(p not in PERMISSIONS for p in item["permissions"]):
+            raise AgfError(f"{label}: permissions must come from {sorted(PERMISSIONS)}")
+        if not isinstance(item["paths"], list) or not item["paths"]:
+            raise AgfError(f"{label}: paths must list at least one file or folder")
+        for path in item["paths"]:
+            _relative(path, label, "paths")
+
+
+def uncovered(source: str | Path, registry: dict) -> list[str]:
+    """Files that should be described by a component and are not."""
+    source = Path(source)
+    covered = [PurePosixPath(path) for module in registry.values() for item in module["components"] for path in item["paths"]]
+    missing = []
+    for pattern in COVERED:
+        for file in sorted(source.glob(pattern)):
+            if not file.is_file() or file.name.startswith(".") or file.suffix == ".pyc":
+                continue
+            relative = PurePosixPath(file.relative_to(source).as_posix())
+            if not any(relative == path or path in relative.parents for path in covered):
+                missing.append(relative.as_posix())
+    return missing
+
+
+def load(source: str | Path, require_files: bool = True) -> dict[str, dict]:
+    """Read every modules/<name>/module.json. require_files=False reads a tools
+    snapshot, which has the module definitions but not the skills and guides."""
+    source = Path(source).resolve()
+    directory = source / "modules"
+    if not directory.is_dir():
+        raise AgfError(f"Framework source has no modules/ directory: {source}. It predates ai-general-framework 0.3.0; "
+                       "pass --source with a checkout of 0.3.0 or later.")
+    version_file = source / "VERSION"
+    version = (version_file.read_text(encoding="utf-8").strip() or None) if version_file.is_file() else None
+    registry = {}
+    for path in sorted(directory.glob("*/module.json")):
+        module = _validate(source, path, version, require_files)
+        registry[module["name"]] = module
+    seen: dict[str, str] = {}
+    for module in registry.values():
+        for item in module["components"]:
+            if item["name"] in seen:
+                raise AgfError(f"{module['path']}: component {item['name']} is already in module {seen[item['name']]}")
+            seen[item["name"]] = module["name"]
+    owners: dict[str, str] = {}
+    for module in registry.values():
+        for field in ("requires", "conflicts"):
+            missing = [name for name in module[field] if name not in registry]
+            if missing:
+                raise AgfError(f"{module['path']}: {field} names unknown modules {missing}")
+        for skill in module["skills"]:
+            if skill in owners:
+                raise AgfError(f"{module['path']}: skill {skill} is already in module {owners[skill]}")
+            owners[skill] = module["name"]
+    if BASIC not in registry or not registry[BASIC]["default"] or [m for m in registry if registry[m]["default"]] != [BASIC]:
+        raise AgfError(f"{directory}: exactly one default module is required, and it is {BASIC}")
+    options = [module["option"] for module in registry.values() if module["option"]]
+    if len(options) != len(set(options)):
+        raise AgfError(f"{directory}: each project option turns on at most one module")
+    return registry
+
+
+def missing_evidence(source: str | Path, registry: dict) -> list[str]:
+    """Evidence is for maintainers (agf audit); a partial checkout can still install."""
+    source = Path(source)
+    return [f"{module['path']}: evidence is missing from the framework source: {item}" for module in registry.values()
+            for item in module["evidence"] if not item.startswith("https://") and not (source / item).is_file()]
+
+
+def missing_component_paths(source: str | Path, registry: dict) -> list[str]:
+    """Component paths that do not exist; for agf audit, so a partial checkout can still install."""
+    source = Path(source)
+    return [f"{module['path']}: component {item['name']} names {path}, which is missing" for module in registry.values()
+            for item in module["components"] for path in item["paths"] if not (source / path).exists()]
+
+
+def skill_owners(registry: dict) -> dict[str, str]:
+    return {skill: module["name"] for module in registry.values() for skill in module["skills"]}
+
+
+def by_option(registry: dict, option: str) -> str | None:
+    return next((module["name"] for module in registry.values() if module["option"] == option), None)
+
+
+def resident_bytes(source: str | Path, module: dict) -> int | None:
+    """Text a host loads every session: the rules template, and each skill's description."""
+    source = Path(source)
+    total = 0
+    if module["rules"]:
+        rules = source / module["rules"]
+        if not rules.is_file():
+            return None
+        total += rules.stat().st_size
+    for skill in module["skills"]:
+        description = _description(source / "skills" / skill / "SKILL.md")
+        if description is None:
+            return None
+        total += len(description.encode("utf-8"))
+    return total
+
+
+def selection_errors(registry: dict, names: list[str]) -> list[str]:
+    chosen = set(names)
+    errors = [f"unknown module {name}" for name in names if name not in registry]
+    for name in sorted(chosen & set(registry)):
+        module = registry[name]
+        errors += [f"{name} requires {other}" for other in module["requires"] if other not in chosen]
+        errors += [f"{name} conflicts with {other}" for other in module["conflicts"] if other in chosen]
+    return errors
+
+
+def validate_policy(value, where: str) -> dict:
+    if not isinstance(value, dict) or value.get("version") != 1:
+        raise AgfError(f"{where}: a policy is an object with \"version\": 1")
+    unknown = sorted(set(value) - {"version", "deny", "note"})
+    if unknown:
+        raise AgfError(f"{where}: unknown policy fields {unknown}; allowed: deny, note")
+    deny = value.get("deny", [])
+    if not isinstance(deny, list) or any(item not in PERMISSIONS for item in deny):
+        raise AgfError(f"{where}: deny lists permissions from {sorted(PERMISSIONS)}")
+    return {"version": 1, "deny": list(deny), "note": value.get("note")}
+
+
+def policy_violations(registry: dict, names: list[str], policy: dict | None) -> list[dict]:
+    if not policy:
+        return []
+    denied = set(policy["deny"])
+    return [{"module": name, "permission": permission} for name in sorted(names) if name in registry
+            for permission in registry[name]["permissions"] if permission in denied]
+
+
+def _public(source: Path, module: dict) -> dict:
+    value = {key: module[key] for key in ("name", "version", "summary", "scope", "default", "option", "skills", "guides", "requires",
+                                          "conflicts", "hosts", "permissions", "maturity", "evidence", "components")}
+    value["resident_bytes"] = resident_bytes(source, module)
+    return value
+
+
+def list_modules(source: str | None = None) -> dict:
+    root = Path(source).resolve() if source else Path(__file__).resolve().parents[1]
+    registry = load(root, require_files=False)
+    return {"command": "module list", "source": str(root),
+            "modules": [_public(root, module) for module in registry.values()],
+            "summary": f"{len(registry)} modules",
+            "meaning": "Declared permissions are self-reported and only compared with a project policy at install and update; "
+                       "resident_bytes is the source text a host loads every session (rules template, skill descriptions)."}
+
+
+def show_module(source: str | None, name: str) -> dict:
+    root = Path(source).resolve() if source else Path(__file__).resolve().parents[1]
+    registry = load(root, require_files=False)
+    if name not in registry:
+        raise AgfError(f"Unknown module {name}; known: {', '.join(registry)}")
+    return {"command": "module show", "source": str(root), "module": _public(root, registry[name]),
+            "permission_meanings": {item: PERMISSIONS[item] for item in registry[name]["permissions"]}}
+
+
+def register(subparsers) -> None:
+    group = subparsers.add_parser("module", help="List the installable modules and what each declares")
+    children = group.add_subparsers(dest="module_action", required=True)
+    item = children.add_parser("list")
+    item.add_argument("--source", help="Framework checkout; defaults to this package")
+    item.set_defaults(func=lambda args: list_modules(args.source))
+    item = children.add_parser("show")
+    item.add_argument("name")
+    item.add_argument("--source", help="Framework checkout; defaults to this package")
+    item.set_defaults(func=lambda args: show_module(args.source, args.name))
+    from . import thirdparty
+    item = children.add_parser("vet", help="Review a third-party module checkout: pin, scan, trial; --apply records it")
+    item.add_argument("path")
+    item.add_argument("--apply", action="store_true")
+    item.add_argument("--pull", action="store_true", help="Fetch missing pinned scanner images (network)")
+    item.set_defaults(func=lambda args: thirdparty.vet(args.path, args.apply, args.pull))
+    item = children.add_parser("approve", help="Record that a person read a third-party module's files that can run")
+    item.add_argument("name")
+    item.add_argument("--by", required=True)
+    item.add_argument("--apply", action="store_true")
+    item.set_defaults(func=lambda args: thirdparty.approve(args.name, args.by, args.apply))
+    item = children.add_parser("verify", help="Hash third-party modules again; --apply disables the ones that changed")
+    item.add_argument("name", nargs="?")
+    item.add_argument("--apply", action="store_true")
+    item.set_defaults(func=lambda args: thirdparty.verify(args.name, args.apply))

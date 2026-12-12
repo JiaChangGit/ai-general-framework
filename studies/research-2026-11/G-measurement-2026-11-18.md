@@ -2,7 +2,7 @@
 
 使用者問了兩件事：框架到底有沒有幫助專案開發？會不會讓 token 消耗變多？這份紀錄回答第二題，第一題只回答了一部分，原因在「結論」一節。
 
-原始資料：[measurement-2026-11-18/](measurement-2026-11-18/)（成效的表格與彙總、續接任務每一段讀的檔、觸發的逐筆結果）。每個 session 的事件串流（stream-json）沒有放進來。量測工具：[evals/host/impact.py](../../evals/host/impact.py)、[evals/host/trigger.py](../../evals/host/trigger.py)，用法見 [evals/host/README.md](../../evals/host/README.md)。
+原始資料：[measurement-2026-11-18/](measurement-2026-11-18)（成效的表格與彙總、續接任務每一段讀的檔、觸發的逐筆結果）。每個 session 的事件串流（stream-json）沒有放進來。量測工具：[evals/host/impact.py](../../evals/host/impact.py)、[evals/host/trigger.py](../../evals/host/trigger.py)，用法見 [evals/host/README.md](../../evals/host/README.md)。
 
 ## 條件
 

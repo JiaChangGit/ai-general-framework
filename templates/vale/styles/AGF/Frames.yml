@@ -1,0 +1,11 @@
+extends: existence
+message: "'%s' is an empty opening or closing; start with the content."
+level: warning
+ignorecase: true
+tokens:
+  - in conclusion
+  - to sum up
+  - let's dive in
+  - i hope this helps
+  - great question
+  - without further ado

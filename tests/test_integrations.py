@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from agf import integrations, manage
 from agf.common import AgfError
+from tests.support import GUIDES, write_modules
 
 
 class IntegrationTests(unittest.TestCase):
@@ -38,8 +39,9 @@ class IntegrationTests(unittest.TestCase):
         shutil.copyfile(integrations.SOURCE / "templates/project-rules.md", source / "templates/project-rules.md")
         shutil.copyfile(integrations.SOURCE / "templates/git-hook.py", source / "templates/git-hook.py")
         (source / "docs").mkdir()
-        for name in manage.GUIDES:
+        for name in GUIDES:
             (source / "docs" / name).write_text(f"Fixture guide {name}\n", encoding="utf-8")
+        write_modules(source, ["fixture"])
         skill = source / "skills" / "fixture"
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text("---\nname: fixture\ndescription: Isolated test fixture\n---\nUse only fixture files.\n", encoding="utf-8")

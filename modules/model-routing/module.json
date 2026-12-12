@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "name": "model-routing",
+  "summary": "把機械性的工作（快查、摘要、連結與格式核對、第二意見初審）交給量過的免費模型；依專案的資料模式決定能送什麼，私人資料一律不送。",
+  "option": "--data-mode",
+  "requires": [
+    "basic"
+  ],
+  "permissions": [
+    "network",
+    "run_commands",
+    "read_secrets"
+  ],
+  "maturity": "Draft",
+  "evidence": [
+    "tests/test_ask.py",
+    "evals/models/README.md"
+  ],
+  "components": [
+    {
+      "name": "agf ask",
+      "kind": "cli",
+      "paths": [
+        "agf/ask.py"
+      ],
+      "purpose": "依 models.json 的順序呼叫模型，送出前把資料分成公開、專案、私人，依專案的資料模式決定能不能送",
+      "trigger": "agent 或使用者執行 agf ask --task 類別；review-change 的初審步驟，以及 agf-cli.md 說明資料模式與適合的工作",
+      "io": "讀要送的檔與提示文字、專案的 .agf/manifest.json、使用者的閘道 key 檔；輸出 JSON；專案的事件紀錄只記 metadata；備援的花費記在使用者設定目錄的 ask-ledger.jsonl",
+      "dependencies": [
+        "本機的 LiteLLM 閘道（studies/research-2026-11/Z4-phase4-gateway.md）",
+        "Claude Code CLI（Haiku 備援）",
+        "Codex CLI（選用）",
+        "Git 與 gh（判斷檔案是否已公開）"
+      ],
+      "permissions": [
+        "network",
+        "run_commands",
+        "read_secrets"
+      ],
+      "failure": "沒有模型回答時退出碼 1；碰到私人資料或商用模式下的專案資料時什麼都不送，退出碼 5；閘道 key 檔權限不是 600 時拒絕；備援超過每日上限就停",
+      "validation": "tests/test_ask.py（假的閘道、假的 codex、不連網）；evals/models/ 的已知答案量測",
+      "removal": "project update --data-mode off --apply 移除這個模組與常駐規則那一句"
+    },
+    {
+      "name": "model order",
+      "kind": "config",
+      "paths": [
+        "adapters/models.json"
+      ],
+      "purpose": "每類工作用哪些模型、依什麼順序，以及每個模型的量測分數與供應商條款",
+      "trigger": "agf ask 每次執行時讀",
+      "io": "只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "格式錯、列了沒量過的模型或 OpenRouter 的付費模型時，agf ask 拒絕執行",
+      "validation": "tests/test_ask.py 的 test_the_shipped_models_file_is_valid",
+      "removal": "隨模組一起移除"
+    }
+  ]
+}

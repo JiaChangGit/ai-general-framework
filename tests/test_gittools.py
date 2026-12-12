@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from agf.common import AgfError
-from agf.gittools import changed_paths, scope, snapshot, summary
+from agf.gittools import changed_paths, snapshot
 
 
 @unittest.skipUnless(shutil.which("git"), "Git unavailable")
@@ -29,10 +29,8 @@ class GitTests(unittest.TestCase):
             before = snapshot(root)
             file.write_text("new\n")
             (root / "other.txt").write_text("untracked\n")
-            value = scope(root, ["src"])
-            self.assertEqual(value["outside"], ["other.txt"])
+            self.assertEqual(changed_paths(root), ["other.txt", "src/a.txt"])
             self.assertNotEqual(before["tracked_diff_sha256"], snapshot(root)["tracked_diff_sha256"])
-            self.assertEqual(scope(root, ["."])["status"], "IN_SCOPE")
 
     def test_unborn_repo_is_supported(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -45,7 +43,6 @@ class GitTests(unittest.TestCase):
             name = "valid-\ufffd.txt"
             (Path(temp) / name).write_text("fixture", encoding="utf-8")
             self.assertEqual(changed_paths(temp), [name])
-            self.assertEqual(scope(temp, ["."])["status"], "IN_SCOPE")
 
     @unittest.skipUnless(os.name == "posix", "Invalid UTF-8 filenames require POSIX byte paths")
     def test_snapshot_rejects_undecodable_status(self):
@@ -64,7 +61,7 @@ class GitTests(unittest.TestCase):
                 snapshot(temp)
 
     @unittest.skipUnless(os.name == "posix", "Git shell driver fixture uses POSIX command quoting")
-    def test_summary_does_not_execute_configured_text_conversion(self):
+    def test_snapshot_does_not_execute_configured_text_conversion(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             def git(*args):
@@ -82,5 +79,5 @@ class GitTests(unittest.TestCase):
             driver.write_text("from pathlib import Path\nPath(" + repr(str(marker)) + ").touch()\n")
             git("config", "diff.synthetic.textconv", f"{shlex.quote(sys.executable)} {shlex.quote(str(driver))}")
             target.write_text("after\n")
-            summary(root)
+            snapshot(root)
             self.assertFalse(marker.exists())

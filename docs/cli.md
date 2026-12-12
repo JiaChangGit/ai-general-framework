@@ -2,7 +2,11 @@
 
 在 framework checkout 用 `python scripts/agf.py`。已配置專案的有效入口寫在 `.agf/managed/agf-cli.md`（常駐規則只留一句指路；S20 以前的配置在 `project update` 之前仍寫在專案規則裡）；共享模式使用來源 checkout，副本模式使用專案內 `.agf/managed/runtime/scripts/agf.py`。核心不需 pip 安裝。
 
-CLI 輸出 JSON；`check`、`run` 等檢查失敗會回傳非零，操作錯誤通常為 2，選用能力缺失可為 3。不同命令的退出碼語意不同：`files diff` 成功完成比較時，即使發現差異也回傳 0，要檢查 JSON 中的差異內容，不能只靠退出碼。`PLAN`、`RECORDED`、`HEADER_RECOGNIZED` 與 `PASS` 意義不同，依輸出的說明判讀。
+想在任何目錄直接打 `agf`，在 framework checkout 的根目錄執行 `pipx install -e .`。這是 editable 安裝：agf 照樣從 checkout 讀 skill、指引與模組，所以 checkout 要留著；還沒有能單獨發布的 wheel。執行期只用標準函式庫；安裝時 pip 會下載 setuptools 來建置。
+
+CLI 輸出 JSON。0.3.0 起每個結果最前面都有共用欄位：`schema_version`（目前是 1）、`command`、`status`、`exit_code`、`summary`、`findings`、`changes`、`paths`、`next_steps`。命令原有的欄位照舊保留；名稱重疊時以原有的意思為準：`run` 的 `exit_code` 是子程序的，`source diff` 的 `changes` 是差異清單，`check` 與 `profile show` 的 `status` 照舊是 `PASS`、`RESOLVED` 這類值。
+
+退出碼只加不改：0 完成，1 檢查發現問題，2 操作錯誤，3 缺少選用能力，5 被專案政策或資安關卡擋下（見下方的模組與政策、資安關卡與第三方模組）。不同命令的退出碼語意不同：`source diff` 成功完成比較時，即使發現差異也回傳 0，要檢查 JSON 中的差異內容，不能只靠退出碼。`PLAN`、`RECORDED`、`HEADER_RECOGNIZED` 與 `PASS` 意義不同，依輸出的說明判讀。
 
 ## 配置、更新與偏好
 
@@ -15,21 +19,85 @@ python scripts/agf.py project status --target ../my-project
 python scripts/agf.py profile show --no-user
 ```
 
-`doctor` 只找執行檔及明確提供目錄的管理資料標記；不驗證登入或 repository 有效性，也不從安裝了 gh／glab 推定專案平台。自管 GitLab、企業 GitHub 與 SVN 的實際連線由原生工具和當次任務處理。
+`doctor` 除了 PATH，也找已知的個人安裝位置：`~/.opencode/bin/opencode`、`~/.local/bin/claude`、`~/.claude/local/claude`；在 WSL 裡另找 Windows 那邊的 `codex.exe`（`/mnt/c/Users/*/AppData/Local/OpenAI/Codex/bin/*/`，新的在前）與 `opencode.exe`。找到的列在 `installs`，`found` 表示有沒有找到；舊欄位 `executable`、`available_on_path` 仍只代表 PATH。從 WSL 找到的 Windows 程式要經由 WSL interop 執行，傳給它的路徑要先用 `wslpath -w` 轉。這些都不執行，`doctor` 只找執行檔及明確提供目錄的管理資料標記；不驗證登入或 repository 有效性，也不從安裝了 gh／glab 推定專案平台。自管 GitLab、企業 GitHub 與 SVN 的實際連線由原生工具和當次任務處理。
 
 配置、更新或回復時，避免其他程序同時修改相同的受管理檔案。工具會在寫入前再核對內容，若無法安全回復會保留競爭修改並回報快照；核對與檔案替換之間仍有競態，這不是跨程序鎖。
 
 新配置預設不額外選 skills、共用工具。`--tools copy` 才帶工具副本。舊 manifest 沒有模式欄位時視為 copy；更新沿用選擇，明確指定才改。更新會列出來源已移除的受管理 skill，套用前保留 drift、未受管理檔與回復檢查；沒有永久別名或中央專案登錄服務。
 
-偏好來源為框架預設、使用者設定、專案 `.agf/profile.json`，較近的物件逐層合併，清單取代。Windows 使用者路徑為 `%APPDATA%/ai-general-framework/profile.json`；Linux 為 `${XDG_CONFIG_HOME:-~/.config}/ai-general-framework/profile.json`。可明示 `--user`／`--project`；`profile init --output PATH` 先預覽，`--apply` 才建立且不覆寫。個人偏好不授予工具權限。
+偏好來源依序為框架預設、框架擁有者公開的偏好（`profiles/owner.json`）、使用者設定、專案 `.agf/profile.json`，較近的物件逐層合併，清單取代。`owner.json` 放在公開的 repo，只能有 `language`、`coding`、`writing`、`tools`、`workflow` 這幾個鍵（寫程式、寫作與語氣、工具與模型、工作流程四類）；讀取與 `audit` 時檢查裡面不能有 email、家目錄路徑或像 token 的字串。`--no-owner` 跳過這一層。Windows 使用者路徑為 `%APPDATA%/ai-general-framework/profile.json`；Linux 為 `${XDG_CONFIG_HOME:-~/.config}/ai-general-framework/profile.json`。可明示 `--user`／`--project`；`profile init --output PATH` 先預覽，`--apply` 才建立且不覆寫。個人偏好不授予工具權限。
 
 Manifest 是記錄受管理檔案、來源和模式的清單。`status` 分別顯示檔案是否被本地修改，以及工具入口是否仍可讀；檔案乾淨不代表已刪除的共享來源還能使用。工具入口可讀也不等於原生工具已登入或通過功能驗證。
+
+### 模組、lock 與政策
+
+```console
+python scripts/agf.py module list
+python scripts/agf.py module show trace-code
+```
+
+框架的內容分成模組，定義在 `modules/<名稱>/module.json`：`basic`（常駐規則、`agf-cli.md`、6 份指引與 tools，每個專案都裝）、`no-ai-traces`（由 `--exclude-ai-traces` 開啟）、每個 skill 各一個模組（名稱和 skill 相同，`--skill` 選了才裝）。`module list` 列出每個模組的內容、宣告的權限、成熟度與常駐文字的大小（`resident_bytes`：宿主每個 session 都會載入的來源文字，也就是規則樣板加上 skill 描述）。copy 模式的工具副本也帶 `modules/` 與 `profiles/`，在專案裡看得到這些定義；副本沒有 skill 與指引的來源，不能拿來配置別的專案。
+
+0.3.0 起 manifest 是 schema 2：多記 `modules`，每個檔不再記 `source_root`。`source` 照舊留在 manifest，因為之前裝的 Git hook 與 OpenCode plugin 每次執行都讀它。0.3.0 讀得懂 schema 1：`status` 會寫 `migration_needed`，下一次 `project update --apply` 就升級，再 `rollback --apply` 會回到升級前的位元組。0.2.0 讀不懂 schema 2，升級過的專案要用 0.3.0 以後的 agf。
+
+`.agf/agf.lock` 只記和機器無關的內容：agf 版本，以及每個模組的版本、檔案數與內容雜湊。shared 模式的 `agf-cli.md` 寫著本機的 checkout 路徑，不算進雜湊，所以同一份框架內容在不同機器上得到一樣的 lock。lock 本身是受管理的檔，手改會列在 drift。不留 AI 痕跡的專案把 `.agf/` 排除在 Git 外，lock 不會跟著 repo 走，只能在本機檢查。
+
+專案可以放 `.agf/policy.json` 擋掉某些權限，例如 `{"version": 1, "deny": ["network"]}`。權限有 `project_files`、`git_metadata`、`network`、`run_commands`、`read_secrets`，意思寫在 `module show` 的結果裡。`plan`、`install`、`update` 會拿政策和要啟用的模組宣告的權限比對；`rollback` 也一樣，比的是要還原回去的那組模組。有衝突時預覽的退出碼是 5（同時有 drift 時也是 5），加 `--apply` 也不寫任何受管理的檔，退出碼 5。`basic` 宣告了 `project_files`、`network`、`run_commands`（agf 的工具在被要求時會寫檔、連網、執行命令），所以擋掉其中任何一個，整個框架都裝不了。宣告是模組自己寫的，只在這幾個操作時比對，工具執行時沒有任何機制擋；agf 也不會改這個檔。
+
+來源裡還有某個已安裝的 skill、卻沒有它的 `module.json` 時，`update` 直接報錯，不會把它當成退役而刪掉。
+
+`project install`、`update`、`rollback` 與政策擋下時，各在 `.agf/history/events.jsonl` 加一行：UTC 時間、事件、交易 ID、模組、agf 版本，不含路徑。它和回復快照一樣放在 `history`，不在 rollback 的範圍內。時間會透露工作的時段，`.agf/` 進版本庫的專案要留意。
+
+rollback 會移除那次交易新建、還原後變空的目錄；schema 1 的快照沒有這項紀錄，只還原檔案。
+
+### 框架體檢
+
+```console
+python scripts/agf.py health
+python scripts/agf.py health --scan
+```
+
+一次跑完不花錢、靜態查得到的框架檢查：`audit`（結構、連結、文件裡的命令、skill 規格、元件登錄）、hook 設定（沒有 timeout、同一個命令掛兩次、hook 自己去叫 Claude 造成重複觸發）、CI（頂層 `permissions`、action 有沒有釘到完整 commit SHA、checkout 有沒有 `persist-credentials: false`）、交接格式比參考清單少了哪些欄位、owner 偏好與交接檔有沒有重複、研究資料庫有沒有超過 120 天沒查的紀錄、最近一次 skill 觸發量測是哪一天。`--scan` 另外用 Docker 跑 Gitleaks 與 Zizmor。有 BLOCK 時退出碼 1。skill 觸發、交接品質與記憶對不對要在真的 host 上量，要花錢，不在這裡跑。
+
+### 資安關卡與第三方模組
+
+什麼情況要做到哪一級檢查、授權怎麼判斷，見[資安流程](security-process.md)；這裡只說明命令。
+
+```console
+python scripts/agf.py gate scan --root ../some-checkout --third-party
+python scripts/agf.py module vet ../some-checkout
+python scripts/agf.py module vet ../some-checkout --apply
+python scripts/agf.py module approve some-module --by 審查者的名字 --apply
+python scripts/agf.py module verify
+python scripts/agf.py project update --target ../my-project --module some-module
+```
+
+`gate scan` 用 Docker 跑 `adapters/scanners.json` 列的掃描器：Gitleaks（祕密；`--history` 改讀 Git 歷史）、Trivy（祕密與設定錯誤）、Semgrep（程式樣式，會列出它解析不了、所以沒掃到的檔）、Zizmor（GitHub Actions）。映像檔都用 digest 固定，本機沒有就不跑，加 `--pull` 才下載。Trivy 與 Semgrep 要上網抓規則，不會送出被掃的檔；Gitleaks 與 Zizmor 斷網跑。結果分 PASS、INFO（只是註記）、WARNING（可以接受但要記下的風險）、BLOCK（重大風險，不能裝），BLOCK 時退出碼 1；不確定的重大風險不會判 PASS。掃描器沒跑時，加了 `--third-party` 算 BLOCK，否則算 WARNING（框架自己的內容）。每一項結果都標上 `where`（`ci`、`tests-examples-docs`、`shipped`），`groups` 依位置計數；加了 `--third-party` 時，不在會發佈的程式裡的 BLOCK 改成 WARNING，原本的等級留在 `original_level`。`module vet` 以「安裝會不會複製這個檔」判斷是不是會發佈的程式。CI 的 `security` 工作就是用這個命令跑 Gitleaks 與 Zizmor。
+
+第三方模組是你自己 clone 的 Git checkout，最上層有 `module.json`（必填 `name`、`version`、`summary`、`license`，只能放 skill）、`LICENSE` 與 `skills/<名稱>/SKILL.md`。agf 不會替你下載。`module vet`：
+
+- 固定在 checkout 的 HEAD，有未 commit 或未追蹤的檔就拒絕；每個追蹤中的檔都記 SHA-256。
+- 檢查授權、`module.json`、每個 `SKILL.md` 是否合乎 Agent Skills 規格；不准 symlink，也不准和框架內建的模組或 skill 同名。
+- 跑 Gitleaks 與 Trivy（沒跑、或沒有正常結束就 BLOCK）、Semgrep（沒跑是 WARNING）。掃的是一份拿掉了掃描器設定檔（`.gitleaksignore`、`.semgrepignore`、`.trivyignore` 等）的副本，免得模組替自己關掉掃描；那些設定檔與 `gitleaks:allow`、`nosemgrep` 這類跳過標記都列成 WARNING。
+- 列出所有會執行的東西：腳本、執行檔（也看檔頭，沒有副檔名的二進位檔也算）、`package.json`、MCP 與 hook 設定、安裝程式、含 script 的網頁；`SKILL.md` 的 `hooks`、`shell`、`allowed-tools` 欄位與 `` !`命令` `` 行也算，因為宿主會照著執行。另列出看起來會連網的行。安裝只複製 `skills/<名稱>/` 底下的檔，所以只有這些要試跑、要人讀、要核准；放在外面的（評測程式、網站、給其他宿主的外掛檔）合成一筆 INFO 列出來，不試跑。試跑不了的檔依資料夾合成一筆 WARNING。
+- 有 Python 或 shell 腳本時，在斷網、根目錄唯讀、拿掉所有 capability、非 root 的容器裡各跑一次（沒有參數）。Python 腳本在 audit hook 底下跑，記下連網、啟動程式、寫檔：連網是 BLOCK，即使程式把模組名稱拆開藏起來也看得到，往事件管道灌假事件也擠不掉真的連網事件；寫到 `/tmp` 以外與啟動程式是 WARNING；提早結束或逾時是 WARNING，因為沒有看完。腳本再啟動的子程序不在 hook 底下。shell 腳本沒有 hook，只讀它的錯誤訊息，所以一律 WARNING、要人看；檔頭寫 bash 的用 bash 跑。其他種類的執行檔不跑，列為 WARNING，要人看。
+
+只有 INFO 的結果算 PASS。有會執行的東西時，結果是 `NEEDS_REVIEW`，要有人讀過那些檔，再用 `module approve` 記下是誰、哪個 commit（agf 無法確認真的有人讀）。安裝時不只看狀態字串：有會執行的東西，就一定要有這個 commit 的核准紀錄。`--apply` 才寫進每個使用者自己的登錄檔 `~/.config/ai-general-framework/registry.json`（Windows 在 `%APPDATA%`；環境變數 `AGF_REGISTRY` 可以指到別處），權限 600。
+
+`project install` 或 `update` 加 `--module 名稱` 才裝第三方模組（內建的 skill 模組也可以用 `--module`，和 `--skill` 一樣）。PASS 直接可裝；WARNING 要加一次 `--accept-warn 名稱`，manifest 會記住；BLOCK、`NEEDS_REVIEW` 或不在登錄裡的，預覽退出碼 5，`--apply` 不寫任何檔、退出碼 5。每次 install、update 與 status 都重新比對 checkout 的 HEAD 與每個檔的雜湊：
+
+- 部署的是雜湊和審查時相同的那些位元組，不是 checkout 之後的樣子。
+- 對不上的：install 直接擋下；已經裝了的，`status` 回報 `THIRD_PARTY_FAILED`、退出碼 1，下一次 `update --apply` 把它的檔移除。登錄裡改成別的 commit（重新 vet 過新版）時，`status` 也會提醒要 update。要重新啟用就再 vet 一次。`module verify --apply` 會把對不上的標成 `DISABLED`。
+- rollback 也算一次使用：要還原的第三方模組，登錄必須仍然認可那個 commit，否則退出碼 5、什麼都不寫。所以更新到新版之後，不能用 rollback 回到舊版，要重新 vet 舊版。
+- lock 記第三方模組的 commit；政策檔也比對第三方模組宣告的權限，rollback 也一樣。
+
+這是篩選，不是保證：Phase 0 的研究查到光靠規則只抓得到一小部分惡意 skill；權限是模組自己宣告的；試跑只看得到沒有參數時跑到的部分。agf 擋不住宿主讀取已經在專案裡的檔，所以「停用」是把檔移除，而不是讓宿主不讀。登錄檔與政策檔都是紀錄，不是鎖：能寫你設定目錄或 `.agf/` 的程式（包括 AI agent）就能改它們；在 Claude Code 上可以把它們加進 guard hook 保護的路徑。
 
 從 S20 以前升級的 copy 模式專案，若用專案內的舊快照執行 `project update --apply`，要跑兩次：第一次換掉快照裡的程式，第二次才會產生 `agf-cli.md`。用框架 checkout 執行時一次就好。
 
 常駐規則的 skill 一段只在更新後仍裝有框架 skill 時寫入；只有使用者自己的 skill 或外掛 skill 時不寫。
 
-`status` 也檢查各宿主自己會讀的入口有沒有接到 `.agf/managed/project-rules.md`：Claude Code 看 `CLAUDE.md` 或 `.claude/CLAUDE.md`，Gemini CLI 看 `GEMINI.md`，沿著 `@` import 往下找，最多五層，程式碼區塊裡的不算；Codex 與 OpenCode 看 `AGENTS.md` 有沒有寫到它。沒接上時列在 `warnings`，退出碼不變。框架不改寫既有的入口檔；要每個 session 都載入規則，自己加一行 `@.agf/managed/project-rules.md`。
+`status` 也檢查各宿主自己會讀的入口有沒有接到 `.agf/managed/project-rules.md`：Claude Code 看 `CLAUDE.md` 或 `.claude/CLAUDE.md`，沿著 `@` import 往下找，最多五層，程式碼區塊裡的不算；Codex、OpenCode 與 Antigravity 看 `AGENTS.md` 有沒有寫到它。Antigravity 也讀 `GEMINI.md`，但不展開 `@` 開頭的行（agy 1.5.25，2026-12-06 實測），所以 `GEMINI.md` 不另外檢查。沒接上時列在 `warnings`，退出碼不變。框架不改寫既有的入口檔；要每個 session 都載入規則，自己加一行 `@.agf/managed/project-rules.md`。
 
 配置了 Claude Code 時，`status` 另外列出專案上層有自己 Claude Code 設定的目錄（`parent_claude_dirs`，有 `.claude/settings.json`、`.claude/settings.local.json`、`.claude/skills` 或 `CLAUDE.md`；家目錄不算，`~/.claude` 是使用者層級）。從那種目錄啟動的 session，用的是那裡的設定：2026-11-18 用 Claude Code 2.1.325 的無頭 session 實測，專案自己的 `.claude/settings.json`（權限與 hook）沒有載入，專案的 skill 也不在清單裡；從專案目錄啟動時兩者都有。同一天有一個從上層啟動的桌面版 session 列出了子專案的 skill，並註明「處理那個目錄的檔案時適用」；只看過這一次，但 skill 這部分可能依宿主而異。提醒寫在 `launch_notices`，不算 `warnings`，因為專案本身沒有問題。
 
@@ -53,7 +121,6 @@ python scripts/agf.py traces remove --target ../my-project --apply
 python scripts/agf.py context search timeout --root . --glob '*.py' --max-results 12 --max-chars 6000
 python scripts/agf.py context extract agf/execution.py --start 1 --end 60 --max-chars 6000
 python scripts/agf.py source excerpt examples/research/mini-spec.md --query capacity
-python scripts/agf.py files diff examples/files/before.json examples/files/after.json --format json
 python scripts/agf.py diagram create examples/diagrams/files-transaction.json --format mermaid
 ```
 
@@ -65,7 +132,6 @@ PDF 抽字需選用 pypdf，`inspect` 只查 metadata，`excerpt --pages 2,4-6` 
 
 為降低大型或重複資料耗盡資源的風險，文字來源限 50 MB、50,000 行，HTML 另限 50,000 個文字單位；PDF 單次選取不超過 50,000 頁、抽取文字總計不超過 2,000 萬字元。超限明確報錯，不把未讀內容當成完整結果；可縮小檔案或 PDF 選頁，已知行號可用 `context extract`。不同來源的 `source diff` 另限兩側單位合計 10,000 且數量乘積不超過 400 萬，相同的正規化內容可直接比較；超過時先縮小本地比對範圍。輸出 `--limit` 不等於運算時間或記憶體上限。PDF 解析器仍可能在抽取單頁前消耗大量資源，這些限制不是隔離機制。
 
-`files rename/normalize` 預設預覽，可保存計畫後以 `files apply PLAN --apply` 套用。管理資料 `.git`、`.svn`、`.hg` 在列檔與套用時都受保護；一般隱藏檔仍照常處理。它不解讀 `.gitignore` 或 `svn:ignore`。碰撞、來源重驗與失敗回復見[批次範例](../examples/files/README.md)。
 
 `diagram create` 將 flowchart／sequence／state 的 JSON 模型轉成圖源；`--format mermaid` 預設採 `look: neo`。模型需有 1–15 個節點、每個標籤 1–12 個顯示字元（不計 `<br/>` 換行），超過就拆圖或明確映射短別名，不自動截斷。流程圖節點可加 `"shape": "decision"` 畫菱形，所有出線都需非空條件標籤；draw.io 也保留菱形。其他圖型直接改[圖解樣板](../templates/diagrams/README.md)，不另外包 JSON 語法。
 
@@ -121,7 +187,6 @@ python scripts/agf.py run --max-output-bytes 1048576 -- python examples/learning
 python scripts/agf.py check --root . --config templates/quality.framework.json --profile full
 python scripts/agf.py task record --input examples/task.json --root . --output .agf/task.json
 python scripts/agf.py task check .agf/task.json
-python scripts/agf.py git scope --repo . --allow agf --allow tests
 ```
 
 `run` 會真的執行傳入的程式，需在當次授權內。它用參數陣列，支援 `--max-chars`、`--encoding`、逾時與截斷回報；`.cmd/.bat` 需專用接線。品質 JSON 的 `{python}` 換成目前 interpreter；空檢查不能通過。
@@ -134,9 +199,9 @@ python scripts/agf.py git scope --repo . --allow agf --allow tests
 
 POSIX 環境以 `0700` 建立最終保存目錄，不調整既有父目錄；其他平台依本機存取控制處理，這不是隔離或自動隱私保證。若命令完成後 metadata 保存失敗，回傳的 `evidence.metadata_saved` 為 false，並保留實際執行結果；命令的 PASS／FAIL 與紀錄是否存妥須分開看。先查原始輸出及當前狀態，不為補紀錄重跑已完成的寫入。啟動前的準備失敗可能留下新建目錄與空檔，錯誤會明示命令未啟動。
 
-Task 記錄可明列任何本地檔案，不依賴 Git。`verification`、`next_steps`、`boundaries` 是可選的字串陣列，分別保留已做／未做的驗證、下一步及操作範圍；驗證項目應寫實際時間與結果位置。`checks` 也是可選的字串陣列，寫接手者要自己執行的核對命令和預期結果；`task handoff` 把它放在最前面一節。工具自動加入的 UTC `recorded_at` 只代表建立紀錄的時間，不代表剛重跑過測試。`task handoff .agf/task.json --output .agf/handoff.md` 會核對證據並產生交接；舊版 v1 紀錄仍可讀取，未記載的續接資訊不會自行補造。
+Task 記錄可明列任何本地檔案，不依賴 Git。`verification`、`next_steps`、`boundaries` 是可選的字串陣列，分別保留已做／未做的驗證、下一步及操作範圍；驗證項目應寫實際時間與結果位置。`checks` 也是可選的字串陣列，寫接手者要自己執行的核對命令和預期結果；`task handoff` 把它放在最前面一節。工具自動加入的 UTC `recorded_at` 只代表建立紀錄的時間，不代表剛重跑過測試。換到另一個工具（OpenCode、Codex）接手時要的五項也在紀錄裡（2026-11-29 加的）：`task_id`（沒給就產生一個，例如 `T-20261129-1530-a1b2`）、`task_status`（todo、doing、blocked、review、done，預設 doing）、`done`、`risks`，以及 `changed_files`：有 `--repo` 時由 git 補上未 commit 的路徑，分支也一併記下。交接的開頭先寫任務編號與狀態。`task handoff .agf/task.json --output .agf/handoff.md` 會核對證據並產生交接；舊版 v1 紀錄仍可讀取，未記載的續接資訊不會自行補造。
 
-每個里程碑都寫一份完整的 task 紀錄太重時，用 `task checkpoint`：只寫已完成、進行中、下一步三種，可重複。加 `--repo .` 會補上分支、HEAD 與未 commit 的路徑，這些由程式收集，不靠記憶；加 `--append <交接檔>` 會把一段「檢查點」接在那個既有檔案的最後，不改動其他內容。例如：
+每個里程碑都寫一份完整的 task 紀錄太重時，用 `task checkpoint`：只寫已完成、進行中、下一步三種，可重複；`--risk` 另外記下一個 session 要知道的風險。加 `--repo .` 會補上分支、HEAD 與未 commit 的路徑，這些由程式收集，不靠記憶；加 `--append <交接檔>` 會把一段「檢查點」接在那個既有檔案的最後，不改動其他內容。例如：
 
 ```console
 python scripts/agf.py task checkpoint --done "parse() 完成（a1b2c3d）" --doing "format()" --next "跑 format 的測試" --repo . --append HANDOFF.md
@@ -145,6 +210,70 @@ python scripts/agf.py task checkpoint --done "parse() 完成（a1b2c3d）" --doi
 只有選用 `--repo` 才保存 Git 身分；SVN revision 或其他版本條件可用原生命令取得並列為證據。hash 相同只是檔案身分檢查，接手仍需讀來源及目前變更。`git summary/scope` 維持 Git 專用，不包裝成通用版本控制 API。
 
 Git 狀態無法可靠解碼為 UTF-8 時，交接紀錄會報錯，不將替代字元當成原始路徑。`git summary/scope` 和 `task record --repo` 會執行本機 Git：雖然 diff 已停用 textconv／external diff，Git 仍可能依本機設定啟動 clean filter（將工作檔轉換後再交給 Git 的外部程式）。對不可信的工作目錄或 Git 設定應先審查、使用適當隔離；這些命令不是 sandbox。停用文字轉換後，較早記錄的 Git 狀態雜湊可能改變；先檢查實際差異，再決定是否重新記錄交接。
+
+## 交給免費模型
+
+```console
+python scripts/agf.py ask --list
+python scripts/agf.py ask --task review --deadline 900 --file change.diff --prompt "列出真正的缺陷，每項附行號與後果"
+python scripts/agf.py ask --task review --deadline 900 --split --file guard.diff --file backup.diff --index review-index.md --prompt "列出真正的缺陷，每項附行號與後果"
+python scripts/agf.py ask --task summary --file notes/article.md --dry-run
+python scripts/agf.py project update --target ../my-project --data-mode commercial --apply
+```
+
+`ask` 把機械性的工作交給量過的模型：
+
+- **任務類別**：review（第二意見初審）、summary（摘要）、quick-check（公開 repo 的快查）、check（連結、格式、文件核對）。
+- **順序**：寫在 `adapters/models.json`，模型要先用 `evals/models/` 的已知答案題目量過，才能排進去。照順序叫；碰到限速、額度用完、過載或逾時就換下一個。
+- **備援**：全部不能用時，退到 Claude Haiku 5.5。每天最多 1 美元，超過就停。每次呼叫前先在使用者設定目錄的 `ask-ledger.jsonl` 記下預留的 0.25 美元（用檔案鎖，同時跑兩個也不會一起過關），結束後改成實際花費；逾時或沒有回報花費時，預留的那筆就留著。`evals/models/run.py` 量 Haiku 時也照這個上限。
+- **Codex**：經 `ask` 只收公開資料。它的唯讀 sandbox 只擋寫入、不擋讀取，送出的檔裡若藏了指令，可能讓它去讀私人檔。階段的正式審查直接叫 Codex CLI 看 repo，不經過 `ask`。
+- **OpenRouter**：只准 `:free` 的模型，不會動到儲值。
+- **只收公開資料的模型**：models.json 裡標了 `public_only` 的（例如會記錄提示文字的 preview 模型），碰到專案資料就跳過、換下一個。
+- **輸入大小**：models.json 記了上限（`limit`：每次或每分鐘最多多少 token）的模型，估計的輸入超過上限就不送，直接換下一個，並在 attempts 寫明原因。
+  - 估計刻意偏高：ASCII 每 3 個字元算 1 個 token，其他字元每個算 1.5 個。2026-12-05 那份 59 KB 的 Rust 與 diff，Groq 算出 16,381 個 token，估計值約多兩成。
+  - 只記實際看過的上限。目前只有 Groq 免費方案的 gpt-oss-120b：每分鐘 8,000。
+- **逾時**：`--timeout`（預設 300 秒）是每個模型整個回答的期限。以前它只管單次讀取，回答一點一點傳回來時永遠不會逾時：2026-12-05 設了 600 秒，結果等了 20 多分鐘。
+- **總期限**：`--deadline`（選用，預設不限）是整個呼叫的期限，所有模型和所有段落加起來。
+  - 每個模型最多等到 `--timeout` 和剩下時間兩者中較短的那個。
+  - 時間到了以後，還沒試的模型和還沒送的段落都記成「沒有試」；每分鐘只能送一段的等待也算在裡面。
+  - 2026-12-06 有一段初審在三個卡住的模型上各等滿 300 秒，所以初審建議用 `--deadline 900`。
+- **密碼檢查與 token 數量**：`CLOUDFLARE_MAX_TOKENS = 4096`、`max_tokens: 8000` 這種「token 數量」的設定不算密碼。這裡的 token 是模型計算字數的單位。三個條件要同時成立：
+  - 名稱是 token 數量的說法（token 或 tokens 的前一個字是 max、min、num、total、input、output、prompt、completion、context、reasoning 之一，或後一個字是 limit、count、budget、per、max、min、total 之一）。
+  - 名稱裡沒有 key、secret、passw、pwd、credential、auth、api、bearer、session、access、refresh、private、cookie。
+  - 值是 1 到 7 位的純數字。
+
+  其他符合「名稱＝值」規則的行照樣當成密碼，同一個檔只要有一行是，整個檔就不送。
+- **分段初審**（`--split`，只用在 review）：改動太大、可能送不進某些模型時用。
+  - **先整份送**：先照順序把整個改動送出去，順序裡只要有模型收下並回答（例如上下文很大的 Gemini 3.5 Flash），就不分段。順序裡的模型都沒有回答，才切成幾段，每段再照順序送。分段之前，段落大小和索引會先算好，設定有錯就整個呼叫停下，什麼都不送。這是 2026-12-12 照 [Z9](../studies/research-2026-11/Z9-split-index.md) 的建議改的：分段時，模型容易把別段的函式當成不存在。
+  - **每段多大**：不超過可用模型中最小的上限，也可以用 `--piece-tokens` 指定。
+  - **怎麼切**：整個檔放得下就不切。放不下的 diff 先依檔案切，再依 hunk 切（hunk 是 diff 裡以 `@@` 開頭的一段修改），每段都重複那個檔的檔頭；其他文字依最外層的區塊切。先依功能把 diff 分成幾個檔、每個檔一個 `--file`，切出來的段落就會跟功能對齊。
+  - **索引**：每段都附上整個改動的函式索引，並要求模型只回報這一段裡看得到的程式碼。`--index` 可以帶自己寫的索引（名稱、檔案、一句用途）；沒給的話會從 diff 自動產生，只有檔名和函式名。
+  - **送的速度**：每分鐘有上限的模型，一分鐘只送一段。
+  - **回報**：寫明分成幾段、每段由哪個模型回答。用這些意見時，要對照完整的改動再判斷，並在審查報告寫明初審是分段做的。2026-12-05 的 Raft 審查分段送出時沒有附索引，約 85 條意見沒有一條成立，多半是把別段的函式當成不存在。
+
+**送出前的資料分級**：
+
+- **私人**：一律不送，整個呼叫退出碼 5。包括：
+  - 金鑰、憑證與環境檔（`.env*`、`*.env`、`.envrc`、`*.key`、`*.pem`、`id_rsa*`、檔名有 credential、secret 或 password 的）。
+  - 家目錄下所有以 `.` 開頭的檔與資料夾（`.ssh`、`.claude`、`.config`、`.bash_history`、`.gitconfig`、`.codex` 等），以及 `/proc`、`/etc` 這類系統路徑。
+  - 內容裡看起來像金鑰或密碼的字串，包括 `API_KEY=...`、`password: ...` 這種沒加引號的設定行；`password = getpass()` 這種執行時才讀的不算。
+  - 二進位或不是 UTF-8 的檔（例如 UTF-16），因為沒辦法檢查。
+  - 還沒公開的檔裡的 e-mail 地址。
+  - 不在這次呼叫的專案裡、又沒公開的檔。
+- **公開**：已追蹤、沒改過、和 origin 的遠端分支上是同一份，而且 origin 是公開的 repo。追蹤的是本機分支或另一個 remote（例如私人的 fork）都不算。repo 是否公開用 `gh api` 查，快取一天。
+- **專案**：其他檔，以及 `--prompt` 的文字。
+
+**專案的資料模式**記在 manifest 的 `data_mode`，由 `project install/update --data-mode` 設定。`ask` 從 `--root` 往上找最近的 `.agf/manifest.json`；送出的檔分屬不同專案時，取最嚴的模式。manifest 沒寫模式、讀不懂或寫了別的值時，當成 `off`；完全不在 agf 專案裡時，當成 `personal`。
+
+- `personal`：公開與專案資料可以送 models.json 裡的任何模型。新專案沒指定時用這個。
+- `commercial`：外部模型只收公開資料，專案資料只給 Claude（Haiku 備援）。
+- `off`：什麼都不送，也不裝 model-routing 模組。2026-11-29 以前配置的專案，沒指定就是這個。
+
+personal 與 commercial 都會打開 model-routing 模組，常駐規則多一句「機械性的工作先用 `agf ask`」。這個模組宣告了 `network`、`run_commands`、`read_secrets` 權限：政策檔擋這些權限時，要用 `--data-mode off` 配置。
+
+閘道的 key 從權限 600 的檔讀，別人讀得到時拒絕。專案的事件紀錄只記任務、模型、成敗、資料等級與 token 數，不記送出的內容。`--list` 列出任務、模型、量測結果、今天的備援花費，以及閘道連不連得上。
+
+OpenCode 與 Codex 開新 session 時讀的是 AGENTS.md。新配置的專案，框架產生的 AGENTS.md 會指到最新的交接；你自己寫的 AGENTS.md 不會被改寫，沒有指到交接檔時，`project status` 的 `handoff_notices` 會提醒。
 
 ## Hooks 與範本
 
@@ -165,14 +294,24 @@ Git hook 與 OpenCode plugin 依同一 manifest 選共享來源或工具副本�
 
 `check --profile periodic` 只跑在 `profiles` 裡寫了 `periodic` 的檢查，給很慢、平常不跑、卻最容易悄悄壞掉的檢查用：文件教讀者執行的示範、README 裡的命令、在新目錄從頭建置。`integration template quality` 的範本附了這三種的例子，換成專案真的有的腳本，沒有的就刪掉。宣告一個階段完成或打 tag 之前，`full` 和 `periodic` 都跑一次。
 
+`check` 的整體結果有四種。`PASS`：全部通過，而且跑的途中來源沒變。`FAIL`：至少一項失敗（退出碼 1）。`BLOCKED`：某一項的程式找不到，所以沒有跑，其他項照樣跑完；這不算通過，也不算失敗（退出碼 3）。`STALE`：開始與結束各記一次來源指紋（HEAD 加上已追蹤檔案的 staged 與 unstaged 差異的雜湊），兩次不同，表示結果不屬於同一個版本，要重跑（退出碼 1）。沒有追蹤的新檔不在指紋裡；不在 Git 裡時，`sources.available` 是 false。每一項可以寫 `proves`，說明通過代表什麼、不代表什麼，結果原樣帶出。`--report 路徑` 把整份結果另存成收據檔（覆蓋舊的），路徑相對於執行命令的目錄。工作目錄寫錯照舊在開跑前就報錯，因為那是設定錯誤，不是環境缺工具。
+
 Git hook 的 `--apply` 與 `check --profile quick` 共用設定驗證：檢查名稱、參數陣列、profiles、工作目錄、timeout 及 encoding，並要求至少一項 quick 檢查。無效設定會在寫入 hook／安裝紀錄前拒絕；安裝時不執行設定中的命令。實際執行檔是否可用、命令是否成功，仍要在授權範圍內執行檢查確認；安裝成功不代表檢查已通過。
 
 額度用完、對話被壓縮或換模型時，用 continuity hooks 把狀態留在檔案裡：`integration template claude-continuity-hook` 取得程式，`integration template claude-continuity-settings` 取得設定寫法。
 它們做的事：session 開始時，若專案有交接檔（預設找 `HANDOFF.md`、`.ai/HANDOFF.md`、`docs/HANDOFF.md`）或上次留下的檢查點，提醒 AI 先讀；恢復一個快取已過期的舊對話時，告訴使用者重新讀入的估計費用。壓縮前要求摘要保留任務、決定、commit 與下一步；壓縮後、API 出錯（例如額度用完）、session 結束、換模型前，把 git 狀態、錯誤、AI 最後一則訊息與壓縮摘要寫進 `.agf/checkpoints/latest.md`（另留最近 10 份）。換模型時若快取還熱、重新寫入估計超過 0.5 美元，顯示費用提醒，預設不擋。AI 準備結束時，若這個 session 在交接檔最後一次修改或 commit 之後又做了 commit，提醒更新一次。
 設定加 `"save_prompts": true`，並在 `UserPromptSubmit` 事件裝 `claude-continuity-hook.py user-prompt <設定檔>`，hook 會留下這個 session 使用者說過的話（每則最多 2,000 字、最多 20 則），檢查點附上最新的 5 則；這一段太長時，先捨掉較舊的。存下的檔案在 `.agf/checkpoints/`，7 天沒用到才刪除。這是為了「重要的決定只在對話裡說過」的情況：session 被截斷之後，新的 session 從檢查點看得到它。預設關閉，因為打進對話的東西可能有密碼或金鑰；開啟前確認 `.agf/` 不會被 commit 或分享。沒有交接檔也沒有檢查點時，它們什麼都不輸出，不增加 token。檢查點只有程式收集得到的事實，計畫與決定仍要寫在交接檔裡。`.agf/` 若不在專案的 `.gitignore`，記得加上。2026-11-18 用 Claude Code 2.1.325 的無頭 session 實測：SessionStart、Stop、SessionEnd 都會觸發；PreCompact、PostCompact、StopFailure（包括額度用完時會不會觸發）、PreModelSwitch 只有單元測試，Stop 的提醒模型有沒有照做也沒有實測。同一天的量測裡，4 個接手的新 session 都先讀了檢查點，但工作狀態本來就在檔案裡，沒有省到錢（[量測紀錄](../studies/research-2026-11/G-measurement-2026-11-18.md)）。
 
-原生權限擋不住的寫法（`git -C . push`、`sh -c`、從上層目錄啟動的 session），改用 guard hook：`integration template claude-guard-hook` 取得 PreToolUse hook 的程式，`integration template claude-guard-settings` 取得加進設定檔的寫法，再用一個 JSON 列出受保護的路徑。裝在 `~/.claude/settings.json` 時每個 session 都生效。它只看命令列，看不到程式執行後做的事、變數裡的路徑或執行時才組出的命令。heredoc（用 `<<EOF` 把多行文字接在命令後面）的內容，只有交給 shell 執行時（例如 `bash <<'EOF'`）才當命令檢查，其他時候只檢查會展開的 `$(...)` 與反引號；涵蓋與不涵蓋的寫法見程式開頭的說明與 `tests/test_guard_hook.py`。
+原生權限擋不住的寫法（`git -C . push`、`sh -c`、從上層目錄啟動的 session），改用 guard hook：`integration template claude-guard-hook` 取得 PreToolUse hook 的程式，`integration template claude-guard-settings` 取得加進設定檔的寫法，再用一個 JSON 列出受保護的路徑。裝在 `~/.claude/settings.json` 時每個 session 都生效。它只看命令列，看不到程式執行後做的事或執行時才組出的命令。路徑裡的 shell 變數，同一行前面設過的（`R=dir; rm $R/x`、`export R=dir`）、`$PWD` 與環境變數會先代入；刪除類命令的路徑還留著看不懂的東西（沒設過的變數、`$(...)`、反引號、`${X:-y}`、`$1`、迴圈變數）時，只要設了 `delete_protected_paths` 就擋下，請把路徑寫出來或由使用者執行。heredoc（用 `<<EOF` 把多行文字接在命令後面）的內容，只有交給 shell 執行時（例如 `bash <<'EOF'`）才當命令檢查，其他時候只檢查會展開的 `$(...)` 與反引號；涵蓋與不涵蓋的寫法見程式開頭的說明與 `tests/test_guard_hook.py`。
 
-Claude Code 的原生權限可從 `integration template claude-permissions` 取得範本：擋受保護目錄的 Edit 與 Write，也擋 `git push` 與建立 PR／MR。把 `//ABSOLUTE/PATH/TO/PROTECTED/**` 換成實際的絕對路徑（`//` 開頭表示從根目錄算起），審閱後再合併進專案的 `.claude/settings.json`；`project install` 不會替你寫入。佔位路徑沒換掉時，Edit 與 Write 的規則什麼都不保護。這份設定只在 Claude Code 從該專案目錄啟動時載入；從上層目錄啟動的 session 用不到它。2026-11-16 用 Claude Code 2.1.325 實測（每種情況一次）：Read 的規則擋下 Read、Glob 與 Grep；Edit、Write 的規則擋下這兩個工具，`cp` 寫進被保護的路徑也被擋，`python3 -c` 卻寫得進去。命令規則只比對開頭：`git push`、`gh pr create`、`glab mr create` 被擋，`git -C . push` 沒有。允許的工具裡沒有 Bash 時，`find`、`head` 這類唯讀命令仍會在工作目錄裡執行；要整個拿掉 Bash，用 `--disallowedTools Bash`。逐項紀錄與沒驗到的部分見 `adapters/claude.json` 的 `permissions`。
+設定檔還有三個鍵（2026-11-29 加的）：
+
+- `worktree_roots`：Worktree（同一個 repo 開出的第二個工作目錄，各自在不同分支上改）可以放的地方。受保護的 repo 與它的 worktree 裡，只有 `git worktree add`、`move`、`remove` 而且路徑在這些目錄內才放行；`--force`、放在別處、直接 check out 受保護的分支都擋。沒給分支時 git 會用資料夾名稱當分支名，所以 `git worktree add ~/src/agf-wt/main` 也擋。之後在 worktree 裡照常 commit 到它自己的分支。
+- `protected_branches`（預設 `["main", "master"]`）：只要一個 repo 共用的 `.git` 在受保護路徑裡（也就是受保護的 repo 與它所有的 worktree），會動到這些分支的命令都擋：分支被 check out 時的 commit、merge、rebase、reset、cherry-pick、revert、am、pull；rebase 它；`branch -f/-d/-D/-m/-c` 或建一個同名分支；`update-ref` 它（HEAD 是它時的 `update-ref HEAD` 也算）、`symbolic-ref` 指向它；`checkout`、`switch` 到它；目的地符合它的 fetch refspec（含 `*`）。從它開一個新分支（`git checkout -b topic main`）照樣可以。用 `-C`、`--git-dir` 或寫在命令前面的 `GIT_DIR=` 指到受保護的 repo 也一樣。其他 repo 不受影響。
+- `delete_protected_paths`：你列出的目標開發專案。裡面的 `rm`、`rmdir`、`unlink`、`shred`、`truncate`、`find -delete` 與 `find -exec rm`（每一個起點都看），以及會刪檔或丟掉工作的 git 命令（`clean`、`reset --hard`、`checkout --`、`switch -f`、`restore`、`git rm`、`branch -d/-D`、`stash drop/clear`、`worktree remove --force`）都擋，由你自己跑；專案裡的 symlink 指到別處時，刪掉它也擋。沒涵蓋：把檔 `mv` 出專案、沒有 `--` 的 `git checkout <commit> <path>`。暫存目錄不要列進來。
+
+Worktree 不是沙箱：檔案權限和原本一樣，guard 也照樣只看命令列。把 guard 自己的設定目錄（例如 `~/src/.claude`）加進 `protected_paths`，設定就只能由你改。新的鍵要等新版 hook 生效之後才能寫進設定檔：舊版 hook 看到不認識的鍵會拒絕所有呼叫。
+
+Claude Code 的原生權限可從 `integration template claude-permissions` 取得範本：擋受保護目錄的 Edit 與 Write，也擋 `git push` 與建立 PR／MR。把 `//ABSOLUTE/PATH/TO/PROTECTED/**` 換成實際的絕對路徑（`//` 開頭表示從根目錄算起），審閱後再合併進專案的 `.claude/settings.json`；`project install` 不會替你寫入。佔位路徑沒換掉時，Edit 與 Write 的規則什麼都不保護。這份設定只在 Claude Code 從該專案目錄啟動時載入；從上層目錄啟動的 session 用不到它。2026-11-16 用 Claude Code 2.1.325 實測（每種情況一次）：Read 的規則擋下 Read、Glob 與 Grep；Edit、Write 的規則擋下這兩個工具，`cp` 寫進被保護的路徑也被擋，`python3 -c` 卻寫得進去。命令規則只比對開頭：`git push`、`gh pr create`、`glab mr create` 被擋，`git -C . push` 沒有。允許的工具裡沒有 Bash 時，`find`、`head` 這類唯讀命令仍會在工作目錄裡執行；要整個拿掉 Bash，用 `--disallowedTools Bash`。逐項紀錄與沒驗到的部分見 `adapters/claude.json` 的 `permissions`。這些規則只比對開頭，真正擋得住的是 guard hook；授權下的 push 在 `agf safe-remote` 裡執行，和這些規則不衝突（`docs/delivery.md` 的「臨時授權」）。
 
 MCP 選用改查[工具指引](tools.md)，不維護另一套 Python 名單與未實測的跨 host 設定產生器。Commit 理由直接依[寫作指引](writing.md)和目標專案慣例撰寫，純文字拼接不再需要 `git intent`。v0.2 因此移除 `integration mcp` 與 `git intent`；其他 helper 依實際增益選用。

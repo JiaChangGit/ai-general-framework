@@ -2,7 +2,7 @@
 
 子代理 C，2026-11-21。資料庫草稿在 [`drafts/C.json`](drafts/C.json)（58 筆）。依 [SPEC.md](SPEC.md) 的證據等級：`[CLONED]` 是 `git clone --depth 1` 到 `~/.cache/agf-ecosystem/repos/` 後讀程式結構；`[READ]` 是讀 README、官方文件或以 `curl` 讀單一原始檔；`[SEARCH-ONLY]` 只看搜尋摘要或 issue 標題。**沒有安裝、建置或執行任何候選工具**；作者自己公布的 benchmark 一律寫「作者自報」。
 
-沿用的既有紀錄：`docs/link-study.md`（colbymchenry/codegraph f72c9d2、codebase-memory-mcp 612eee2、code-review-graph 115dccf）、`studies/research-2026-11/A-projects.md`（anthropics/skills 的 skill-creator）、`B-official.md`（skill 格式、MCP 2026-07-28 版、Claude Code 的「Prefer CLI tools」）。這些專案只補新版本與這次新關心的面向（C／kernel、telemetry、hooks）。
+沿用的既有紀錄：`studies/records/link-study.md`（colbymchenry/codegraph f72c9d2、codebase-memory-mcp 612eee2、code-review-graph 115dccf）、`studies/research-2026-11/A-projects.md`（anthropics/skills 的 skill-creator）、`B-official.md`（skill 格式、MCP 2026-07-28 版、Claude Code 的「Prefer CLI tools」）。這些專案只補新版本與這次新關心的面向（C／kernel、telemetry、hooks）。
 
 框架現況（對照基準）：`skills/trace-code` 要求從具體入口與情境追，不從全庫函式清單開始，區分靜態追蹤、runtime 觀察、教學假設；`docs/tools.md` 規定按問題取用 context、不預設建全庫 graph、空結果不能證明沒有 caller；圖解是 AI 寫 Mermaid 圖源、交 `mmdc` 渲染，每張最多 15 個節點。
 

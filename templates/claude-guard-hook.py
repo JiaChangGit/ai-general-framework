@@ -36,21 +36,54 @@ eval, source or ssh (`bash <<'EOF'`, `cat <<EOF | sh`) is checked like any other
 command line, and so are the $(...) and backticks of an unquoted heredoc. A
 heredoc without its closing line leaves the rest of the command checked.
 
+Worktrees and branches (2026-11-29): with "worktree_roots", git worktree add,
+move and remove are allowed from a protected repository, or from one of its
+worktrees, when the worktree's path is inside one of those roots, and commits on
+other branches then happen in the worktree. For any repository whose shared .git
+directory is inside a protected path (the protected repository and all of its
+worktrees, also reached with -C, --git-dir or a GIT_DIR= prefix), commands that
+would move a "protected_branches" branch are refused: commit, merge, rebase,
+reset, cherry-pick, revert, am and pull while it is checked out; rebase of it;
+branch -f/-d/-D/-m/-c with it, or creating a branch with that name (starting a
+new branch from it is fine); update-ref on it or on HEAD while HEAD is it;
+symbolic-ref onto it; checkout or switch onto it; and fetch refspecs whose
+destination matches it, wildcards included. Worktree add with --force, onto a
+protected branch (also one named after the worktree's folder, which git uses
+when no branch is given), or outside the roots is refused.
+
+Deletion in target projects: inside "delete_protected_paths", rm, rmdir,
+unlink, shred, truncate, find -delete or find -exec rm (every starting path),
+and the git commands that throw away work (clean, reset --hard/--merge/--keep,
+checkout -- or . or -f, switch -f/--discard-changes, restore, rm,
+branch -d/-D, stash drop/clear, worktree remove --force) are refused, so the
+user runs them. Removing a symlink that sits in a target project is refused
+even when it points elsewhere. Not covered: mv out of a project, and
+`git checkout <commit> <path>` without "--".
+
+Shell variables in paths: a name set earlier on the same command line
+(`R=dir; rm $R/x`, `export R=dir`), $PWD and the hook's own environment are
+filled in. A deleting command whose path still holds something unknown (an unset
+name, $(...), backticks, ${X:-y}, $1, a loop variable) is refused while
+delete_protected_paths is set; for writes an unknown path is read literally.
+
 What it cannot see: anything a program does once it runs (`python3 -c "open(...)"`,
-a script or Makefile that pushes, a Git alias for push), paths held in shell
-variables (`$DIR/file`), and commands built at run time. It is a guard against
-mistakes, not a sandbox.
+a script or Makefile that pushes, a Git alias for push), a variable set by a
+script or in an earlier Bash call, and commands built at run time. It is a guard
+against mistakes, not a sandbox.
 
 Configuration: JSON at the path given as the first argument, else $AGF_GUARD_CONFIG,
 else defaults (block push, pull requests and pattern kills; no protected paths):
   {"protected_paths": ["/abs/dir", "~/other"], "block_push": true,
-   "block_pull_requests": true, "block_pkill": true}
+   "block_pull_requests": true, "block_pkill": true,
+   "worktree_roots": ["~/src/agf-wt"], "protected_branches": ["main", "master"],
+   "delete_protected_paths": ["~/src/my-project"]}
 A configuration that cannot be read, a call the hook cannot parse, or commands
 nested deeper than it follows are refused, so a typo or an unexpected input
 does not silently remove the protection.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
@@ -58,7 +91,205 @@ import shlex
 import sys
 from pathlib import Path
 
-DEFAULTS = {"protected_paths": [], "block_push": True, "block_pull_requests": True, "block_pkill": True}
+DEFAULTS = {"protected_paths": [], "block_push": True, "block_pull_requests": True, "block_pkill": True,
+            "worktree_roots": [], "protected_branches": ["main", "master"], "delete_protected_paths": [],
+            "main_protected_paths": [], "protect_home_startup": True}
+PATH_LISTS = ("protected_paths", "worktree_roots", "delete_protected_paths", "main_protected_paths")
+SHELL_INPUT = re.compile(r"\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
+ELEVATE = {"sudo", "su", "doas", "pkexec", "run0", "sudoedit", "sudo-rs", "sg", "chroot", "nsenter", "setpriv", "systemd-run", "machinectl"}
+# Programs that run another command given among their arguments; sudo anywhere in them counts (review 2026-12-05).
+RUNNERS = {"setsid", "taskset", "flock", "watch", "chrt", "unshare", "parallel", "find", "script", "nice", "ionice", "stdbuf",
+           "time", "timeout", "xargs", "env", "nohup", "busybox"}
+# Files and folders a model could use to catch the sudo password or replace a command: shell startup files, folders
+# early on PATH, the git configuration (aliases) and the grant counters. Writes there are refused (review 2026-12-05).
+HOME_STARTUP = (".bashrc", ".bash_profile", ".bash_login", ".bash_logout", ".profile", ".bash_aliases", ".zshrc", ".zprofile",
+                ".zshenv", ".zlogin", ".inputrc", ".pam_environment", ".gitconfig", ".config/git", ".config/fish",
+                ".config/environment.d", ".local/bin", "bin", ".local/state/agf", ".local/share/agf")
+GIT_BUILTINS = {"add", "am", "apply", "archive", "bisect", "blame", "branch", "bundle", "cat-file", "checkout", "cherry", "cherry-pick",
+                "clean", "clone", "commit", "config", "count-objects", "describe", "diff", "difftool", "fast-export", "fast-import",
+                "fetch", "filter-branch", "for-each-ref", "format-patch", "fsck", "gc", "grep", "hash-object", "help", "http-push", "init",
+                "log", "ls-files", "ls-remote", "ls-tree", "maintenance", "merge", "merge-base", "mergetool", "mv", "notes", "pull",
+                "push", "range-diff", "rebase", "reflog", "remote", "repack", "replace", "reset", "restore", "rev-list", "rev-parse",
+                "revert", "rm", "send-email", "send-pack", "shortlog", "show", "show-ref", "sparse-checkout", "stash", "status",
+                "submodule", "switch", "symbolic-ref", "tag", "update-index", "update-ref", "var", "verify-commit", "version",
+                "whatchanged", "worktree"}
+SESSION: str | None = None  # the host's session id of the call being judged (sudo attempts and grants are per session)
+HOST = "claude"
+
+
+def _grants():
+    """agf.grants of the framework this hook sits in, or None: then no grant is ever accepted (Phase 6)."""
+    root = Path(__file__).resolve().parents[1]
+    if not (root / "agf" / "grants.py").is_file():
+        return None
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    try:
+        from agf import grants
+    except Exception:  # an import problem must not open anything
+        return None
+    return grants
+
+
+def _backup():
+    """agf.backup of the framework this hook sits in, or None (then a settings file is not edited: it cannot be backed up)."""
+    if _grants() is None:
+        return None
+    try:
+        from agf import backup
+    except Exception:
+        return None
+    return backup
+
+
+CLAUDE_SETTINGS = re.compile(r"settings(\.local)?\.json")
+
+
+def settings_file(target: Path) -> bool:
+    """Settings files the settings grant covers (2026-12-06): Claude Code's and the guard's under any .claude folder, a
+    repository's .git/config, and the global settings of Codex, Gemini CLI and OpenCode."""
+    if target.parent.name == ".claude" and (CLAUDE_SETTINGS.fullmatch(target.name) or target.name == "agf-guard.json"):
+        return True
+    if target.name == "config" and target.parent.name == ".git":
+        return True
+    if target.name == "hooks.json" and target.parent.name in AGENT_FOLDERS:  # Antigravity's workspace hooks (2026-12-06)
+        return True
+    home = Path.home()
+    return any(folder in target.parents for folder in (home / ".codex", home / ".gemini", home / ".config" / "opencode"))
+
+
+AGENT_FOLDERS = {".agents", ".agent", "_agents", "_agent"}  # the workspace folders Antigravity reads (antigravity.google/docs)
+
+
+def _antigravity_guard(hooks: dict) -> bool:
+    """An enabled hook group in Antigravity's hooks.json runs the guard before every tool call."""
+    for group in hooks.values() if isinstance(hooks, dict) else []:
+        if not isinstance(group, dict) or group.get("enabled", True) is False:
+            continue
+        for entry in group.get("PreToolUse") or []:
+            if not isinstance(entry, dict) or entry.get("matcher", "") not in ("", "*"):
+                continue
+            if any("claude-guard-hook" in str(hook.get("command", "")) and hook.get("type", "command") == "command"
+                   for hook in entry.get("hooks") or [] if isinstance(hook, dict)):
+                return True
+    return False
+
+
+def resulting_text(tool: str, data: dict, target: Path) -> str | None:
+    """The file's text after the edit, or None when the hook cannot tell."""
+    try:
+        old = target.read_text(encoding="utf-8") if target.exists() else ""
+    except (OSError, UnicodeDecodeError):
+        return None
+    if tool == "Write":
+        return data.get("content") if isinstance(data.get("content"), str) else None
+    edits = data.get("edits") if tool == "MultiEdit" else [data] if tool == "Edit" else None
+    if not isinstance(edits, list):
+        return None
+    text = old
+    for edit in edits:
+        before, after = (edit.get("old_string"), edit.get("new_string")) if isinstance(edit, dict) else (None, None)
+        if not isinstance(before, str) or not isinstance(after, str) or before not in text:
+            return None
+        text = text.replace(before, after) if edit.get("replace_all") else text.replace(before, after, 1)
+    return text
+
+
+def _has_guard(settings: dict) -> bool:
+    entries = (settings.get("hooks") or {}).get("PreToolUse") if isinstance(settings.get("hooks"), dict) else None
+    return any("claude-guard-hook" in str(hook.get("command", "")) for entry in entries or [] if isinstance(entry, dict)
+               for hook in entry.get("hooks") or [] if isinstance(hook, dict))
+
+
+def loosens(target: Path, old: str, new: str) -> str | None:
+    """Why the edit would loosen the guard, or None. A settings grant does not cover that (2026-12-06)."""
+    if target.name == "config" and target.parent.name == ".git":
+        return "sets core.hooksPath in .git/config" if re.search(r"hookspath", new, re.I) else None
+    if target.name == "hooks.json":  # Antigravity: ~/.gemini/config/hooks.json or a workspace .agents/hooks.json
+        try:
+            before = json.loads(old) if old.strip() else {}
+            after = json.loads(new)
+        except ValueError:
+            return f"would leave {target.name} unreadable"
+        if _antigravity_guard(before) and not _antigravity_guard(after):
+            return f"removes or turns off the guard hook in {target}"
+        return None
+    if target.suffix != ".json" or target.parent.name != ".claude":
+        return None
+    try:
+        before = json.loads(old) if old.strip() else {}
+        after = json.loads(new)
+    except ValueError:
+        return f"would leave {target.name} unreadable"
+    if not isinstance(after, dict):
+        return f"would leave {target.name} without its settings object"
+    if target.name == "agf-guard.json":
+        for key in (*PATH_LISTS, "protected_branches"):
+            dropped = set(map(str, before.get(key) or [])) - set(map(str, after.get(key) or []))
+            if dropped:
+                return f"removes {', '.join(sorted(dropped))} from {key} in the guard configuration"
+        for key in ("block_push", "block_pull_requests", "block_pkill", "protect_home_startup"):
+            if before.get(key, True) is not False and after.get(key, True) is False:
+                return f"turns {key} off in the guard configuration"
+        return None
+    if isinstance(before, dict) and _has_guard(before) and not _has_guard(after):
+        return f"removes the guard hook from {target}"
+    return None
+
+
+def check_settings_edit(tool: str, data: dict, target: Path, config: dict) -> None:
+    """A settings file: never loosen the guard or skip git hooks; a file the guard protects needs the user's settings
+    grant; every edit is backed up first (the user's rule of 2026-12-06)."""
+    new = resulting_text(tool, data, target)
+    if new is None:
+        raise Refuse(f"edits the settings file {target} in a way the hook cannot read; use Edit or Write with the whole text")
+    try:
+        old = target.read_text(encoding="utf-8") if target.exists() else ""
+    except (OSError, UnicodeDecodeError):
+        raise Refuse(f"edits the settings file {target}, which the hook cannot read to back up")
+    if (reason := loosens(target, old, new)):
+        raise Refuse(f"{reason}{NEVER}")
+    root = protected(str(target), target.parent, config)
+    project = target.parent.parent
+    if root and not granted(project, "settings", f"{tool} {target}", record=False):
+        raise Refuse(f"uses {tool} on the protected settings file {target}; {GRANT_HINT.format(project=project, action='settings')}")
+    module = _backup()
+    if target.exists():
+        try:
+            if module is None:
+                raise OSError("the framework's backup module is unavailable")
+            module.save_copy(target, "settings")
+        except Exception as error:
+            raise Refuse(f"edits {target}, but it could not be backed up first ({type(error).__name__}: {error})")
+    if root:
+        granted(project, "settings", f"{tool} {target}")  # logged only once it is backed up and about to happen
+
+
+def granted(project: Path, action: str, command: str, record: bool = True):
+    """The user's active grant for this action in this project (recorded when used, unless record is False), or None."""
+    module = _grants()
+    if module is None:
+        return None
+    grant = module.active(project, action, session=SESSION)
+    if grant and record:
+        module.record_use(grant, tool=f"{HOST} guard", command=command, session=SESSION)
+    return grant
+
+
+def elevate() -> None:
+    """A model tried sudo (or su, doas, pkexec, run0): count it for this session and refuse (Phase 6)."""
+    module = _grants()
+    count = module.note_sudo(SESSION) if module else 0
+    left = max(0, 3 - count)
+    raise Refuse(f"runs sudo or another way to become root; models may not ({count} attempt(s) in this session; "
+                 + ("this session can no longer use temporary grants)" if left == 0 else f"{left} more and this session loses temporary grants)"))
+
+
+GRANT_HINT = ("the user can allow it for a while in their own terminal with "
+              "`/usr/bin/sudo /usr/local/sbin/agf-grant add {project} {action} 30m; /usr/bin/sudo -k`")
+# Git commands that move the checked-out branch, refused while it is a protected branch.
+MOVES_HEAD = {"commit", "merge", "rebase", "reset", "cherry-pick", "revert", "am", "pull"}
+DELETES = {"rm", "rmdir", "unlink", "shred", "truncate"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time"}
 # Commands that run the command that follows them, and their options that take a value.
@@ -85,6 +316,62 @@ WRITES_LAST_ARGUMENT = {"cp", "rsync", "install", "ln", "scp"}
 PULL_REQUESTS = {"gh": [("pr", "create"), ("pr", "merge"), ("release", "create")],
                  "glab": [("mr", "create"), ("mr", "merge"), ("release", "create")]}
 GH_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname"}
+# What no grant opens (the user's list of 2026-12-06, studies/research-2026-11/Z8-grant-kinds.md): it cannot be undone
+# if done wrong, or it bypasses hooks, CI or security checks.
+NEVER = "; no grant opens this (it cannot be undone or it bypasses a check), so only the user does it"
+SKIP_CI = re.compile(r"\[(?:skip ci|ci skip|no ci|skip actions|actions skip)\]|\*\*\*NO_CI\*\*\*|skip-checks: *true", re.I)
+HOOK_SKIPPERS = {"HUSKY", "SKIP", "PRE_COMMIT_ALLOW_NO_CONFIG", "LEFTHOOK"}
+PUBLISHERS = {"npm": ["publish"], "pnpm": ["publish"], "yarn": ["publish"], "bun": ["publish"], "twine": ["upload"], "uv": ["publish"],
+              "poetry": ["publish"], "cargo": ["publish"], "gem": ["push"], "flit": ["publish"], "hatch": ["publish"], "pdm": ["publish"]}
+FLASHERS = {  # words that write or erase a device; reading it (to back it up) stays allowed
+    "st-flash": {"write", "erase"},
+    "stm32_programmer_cli": {"-w", "--write", "-e", "--erase", "-d", "--download"},
+    "dfu-util": {"-D", "--download"},
+    "esptool": {"write_flash", "erase_flash", "erase_region", "write-flash", "erase-flash", "erase-region", "write_mem", "write-mem"},
+    "pyocd": {"flash", "erase", "load"},
+    "nrfjprog": {"--program", "--eraseall", "--erasepage", "--recover"},
+    "avrdude": {"-e"},
+}
+
+
+def flashes(name: str, argv: list[str]) -> bool:
+    """Whether the command writes or erases a hardware device (no grant opens that)."""
+    tool = name.lower().removesuffix(".py").removesuffix(".exe")
+    words = argv[1:]
+    if tool in FLASHERS and (FLASHERS[tool] & set(words) or (tool == "dfu-util" and any("mass-erase" in w for w in words))
+                             or (tool == "avrdude" and any(re.search(r"^(flash|eeprom|[a-z]*fuse|lock):w", w) for w in option_values(argv, {"-U"})))):
+        return True
+    return tool == "openocd" and any(re.search(r"\b(program|flash\s+(write|erase)|mass_erase)\b", w) for w in words)
+
+
+def never_granted(name: str, argv: list[str], variables: dict | None) -> None:
+    """Refuse what no grant opens: publishing packages, flashing hardware, and GitHub actions that cannot be undone or
+    that skip checks. Hook and CI bypasses in git are checked where git is parsed."""
+    words = [w for w in argv[1:] if not w.startswith("-")]
+    if name in PUBLISHERS and (words[:1] == PUBLISHERS[name] or (name == "yarn" and words[:2] == ["npm", "publish"])):
+        raise Refuse(f"publishes a package with {name} {' '.join(words[:2])}; a published version cannot be taken back{NEVER}")
+    if flashes(name, argv):
+        raise Refuse(f"writes or erases a hardware device with {name}{NEVER}")
+    if name == "gh":
+        tokens, index = [], 1
+        while index < len(argv):
+            if argv[index] in GH_OPTIONS_WITH_VALUE:
+                index += 2
+                continue
+            if not argv[index].startswith("-"):
+                tokens.append(argv[index])
+            index += 1
+        joined = " ".join(argv[1:])
+        if tokens[:2] == ["repo", "delete"]:
+            raise Refuse(f"deletes a GitHub repository{NEVER}")
+        if tokens[:2] in (["repo", "edit"], ["repo", "create"]) and re.search(r"--visibility[ =]public|--public\b", joined):
+            raise Refuse(f"makes a repository public; what is published cannot be taken back{NEVER}")
+        if tokens[:2] == ["workflow", "disable"]:
+            raise Refuse(f"turns off a CI workflow{NEVER}")
+        if tokens[:2] == ["pr", "merge"] and "--admin" in argv:
+            raise Refuse(f"merges a pull request with --admin, past the branch protection{NEVER}")
+        if tokens[:1] == ["api"] and re.search(r"-X\s*DELETE|--method[ =]DELETE", joined, re.I) and re.search(r"repos/[^/\s]+/[^/\s]+/?(\s|$)", joined):
+            raise Refuse(f"deletes a GitHub repository through the API{NEVER}")
 # MCP tool arguments, matched by name (case-insensitive). See check_mcp.
 MCP_COMMAND_KEYS = {"command", "cmd", "script", "shell", "bash", "commandline", "command_line", "commands"}
 MCP_ARGV_KEYS = {"args", "argv", "arguments"}  # next to a command: the rest of its argv
@@ -119,16 +406,262 @@ def load_config(argument: str | None) -> dict:
         if unknown:
             raise ValueError(f"unknown keys {sorted(unknown)}")
         config.update(loaded)
-    paths = config["protected_paths"]
-    if not isinstance(paths, list) or not all(isinstance(p, str) and p.strip() for p in paths):
-        raise ValueError("protected_paths must be a list of non-empty path strings")
+    for key in PATH_LISTS:
+        paths = config[key]
+        if not isinstance(paths, list) or not all(isinstance(p, str) and p.strip() for p in paths):
+            raise ValueError(f"{key} must be a list of non-empty path strings")
+        config[key] = [Path(p).expanduser().resolve() for p in paths]
+        if any(root == Path(root.anchor) for root in config[key]):
+            raise ValueError(f"{key} may not name a filesystem root; list the directories instead")
+    branches = config["protected_branches"]
+    if not isinstance(branches, list) or not all(isinstance(b, str) and b.strip() for b in branches):
+        raise ValueError("protected_branches must be a list of branch names")
     for key in ("block_push", "block_pull_requests", "block_pkill"):
         if not isinstance(config[key], bool):
             raise ValueError(f"{key} must be true or false")
-    config["protected_paths"] = [Path(p).expanduser().resolve() for p in paths]
-    if any(root == Path(root.anchor) for root in config["protected_paths"]):
-        raise ValueError("protecting a filesystem root would refuse every write; list the directories instead")
+    for root in config["worktree_roots"]:
+        if any(root == p or p in root.parents for p in config["protected_paths"]):
+            raise ValueError(f"worktree root {root} is inside a protected path; put worktrees beside it")
+    if not isinstance(config["protect_home_startup"], bool):
+        raise ValueError("protect_home_startup must be true or false")
+    extra = [Path(os.environ[key]) / "agf" for key in ("XDG_STATE_HOME", "XDG_DATA_HOME") if os.environ.get(key)]
+    try:
+        home = Path.home()
+    except RuntimeError:  # no HOME or USERPROFILE: nothing to protect there, and the configuration must still load
+        home = None
+    config["home_protected"] = ([(home / name).resolve() for name in HOME_STARTUP if home] + [path.resolve() for path in extra]
+                                if config["protect_home_startup"] else [])
     return config
+
+
+def inside(path: str, cwd: Path, roots: list[Path], entry: bool = False) -> Path | None:
+    """The root in `roots` that contains `path` (resolved against cwd), if any.
+
+    entry=True also tests the path itself with only its folder resolved: removing a
+    symlink deletes the link, not what it points to (Phase 4 review, M7)."""
+    if not path:
+        return None
+    joined = cwd / Path(path).expanduser()
+    targets = [joined.resolve()]
+    if entry and joined.name not in ("", ".", ".."):
+        targets.append(joined.parent.resolve() / joined.name)
+    for target in targets:
+        for root in roots:
+            if target == root or root in target.parents:
+                return root
+    return None
+
+
+def parse_options(args: list[str], with_value: set[str]) -> tuple[set[str], dict, list[str], list[str]]:
+    """(flags, option values, positional words before "--", words after "--").
+
+    Reads `-b X`, `-bX`, bundles such as `-fb X`, `--name X` and `--name=X` for the
+    options in with_value (Phase 4 review, H2 and M3)."""
+    flags, values, positional, index = set(), {}, [], 0
+    while index < len(args):
+        token = args[index]
+        if token == "--":
+            return flags, values, positional, args[index + 1:]
+        if token.startswith("--"):
+            name, eq, value = token.partition("=")
+            flags.add(name)
+            if name in with_value:
+                if not eq and index + 1 < len(args):
+                    index += 1
+                    value = args[index]
+                values.setdefault(name, []).append(value)
+        elif token.startswith("-") and len(token) > 1:
+            letters = token[1:]
+            for position, letter in enumerate(letters):
+                flags.add("-" + letter)
+                if "-" + letter in with_value:
+                    value = letters[position + 1:]
+                    if not value and index + 1 < len(args):
+                        index += 1
+                        value = args[index]
+                    values.setdefault("-" + letter, []).append(value)
+                    break
+        else:
+            positional.append(token)
+        index += 1
+    return flags, values, positional, []
+
+
+def repository(directory: Path) -> tuple[Path, str | None] | None:
+    """(shared .git directory, checked-out branch or None) for the work tree holding `directory`.
+
+    Reads the files Git keeps: .git as a directory, or as a file pointing at the
+    worktree's gitdir, whose commondir names the shared one. Never runs git."""
+    current = directory
+    for _ in range(64):
+        marker = current / ".git"
+        try:
+            if marker.is_dir():
+                gitdir, common = marker, marker
+                break
+            if marker.is_file():
+                text = marker.read_text(encoding="utf-8", errors="replace").strip()
+                if not text.startswith("gitdir:"):
+                    return None
+                gitdir = Path(text[7:].strip())
+                gitdir = gitdir if gitdir.is_absolute() else (current / gitdir)
+                common_file = gitdir / "commondir"
+                common = gitdir
+                if common_file.is_file():
+                    value = Path(common_file.read_text(encoding="utf-8", errors="replace").strip())
+                    common = value if value.is_absolute() else gitdir / value
+                break
+        except OSError:
+            return None
+        if current.parent == current:
+            return None
+        current = current.parent
+    else:
+        return None
+    try:
+        head = (gitdir / "HEAD").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        head = ""
+    branch = head[len("ref: refs/heads/"):] if head.startswith("ref: refs/heads/") else None
+    return common.resolve(), branch
+
+
+def project_of(found: tuple[Path, str | None]) -> Path:
+    """The main work tree of a repository from its shared .git directory: a grant for ~/src/raft also covers its worktrees."""
+    return found[0].parent if found[0].name == ".git" else found[0]
+
+
+def _branch_name(value: str) -> str:
+    value = value.lstrip("+")
+    return value[len("refs/heads/"):] if value.startswith("refs/heads/") else value
+
+
+def check_worktree(args: list[str], base: Path, config: dict) -> None:
+    """git worktree in a protected repository: only inside worktree_roots, never onto a protected branch."""
+    action = args[0] if args else ""
+    rest = args[1:]
+    if action in {"list", "prune", "lock", "unlock", "repair"}:
+        return
+    if action not in {"add", "move", "remove"}:
+        raise Refuse(f"runs git worktree {action or ''} in the protected repository; only add, move and remove under worktree_roots are allowed")
+    flags, values, positional, after = parse_options(rest, {"-b", "-B", "--reason"})
+    positional += after
+    if action == "add" and flags & {"-f", "--force"}:
+        raise Refuse("runs git worktree add --force in the protected repository; it can check out a branch twice")
+    paths = positional[:1] if action in {"add", "remove"} else positional[:2]
+    for path in paths:
+        if not inside(path, base, config["worktree_roots"]):
+            raise Refuse(f"runs git worktree {action} on {path}, which is outside worktree_roots; worktrees of the protected repository go under them")
+        if inside(path, base, config["protected_paths"]):
+            raise Refuse(f"runs git worktree {action} inside a protected path")
+    if action == "add":
+        names = [name for key in ("-b", "-B") for name in values.get(key, [])]
+        if not names and not flags & {"-d", "--detach"}:
+            if len(positional) > 1:
+                names.append(positional[1])  # a branch given as the commit-ish is checked out there
+            elif positional:
+                names.append(Path(positional[0]).name)  # with nothing given, git names the branch after the folder (review M1)
+        hit = [name for name in names if _branch_name(name) in config["protected_branches"]]
+        if hit:
+            raise Refuse(f"runs git worktree add on the protected branch {hit[0]}; give the worktree its own branch with -b")
+    if action == "remove" and flags & {"-f", "--force"} and any(inside(path, base, config["delete_protected_paths"]) for path in paths):
+        raise Refuse("runs git worktree remove --force in a target project; forced deletion is left to the user")
+
+
+def ff_merge(sub: str, args: list[str]) -> bool:
+    """`git merge --ff-only <one branch>`, the only way the framework's own main may move with a grant (2026-12-06)."""
+    flags = [item for item in args if item.startswith("-")]
+    return sub == "merge" and "--ff-only" in flags and set(flags) <= {"--ff-only", "-q", "--quiet"} \
+        and len([item for item in args if not item.startswith("-")]) == 1
+
+
+def check_branches(sub: str, args: list[str], branch: str | None, config: dict, project: Path | None = None, command: str = "",
+                   only_ff_merge: bool = False) -> None:
+    """Refuse git commands that would move a protected branch, unless the user's git grant covers the project. In a
+    repository under protected_paths (the framework, where the guard itself lives) a grant covers only a fast-forward
+    merge run on that branch."""
+    names = set(config["protected_branches"])
+    is_protected = lambda value: bool(value) and _branch_name(value) in names
+    hit = None
+    if sub in MOVES_HEAD and branch in names:
+        hit = branch
+    elif sub == "rebase":
+        flags, values, positional, after = parse_options(args, {"--onto", "-s", "--strategy", "-X", "--strategy-option", "-x", "--exec", "--empty", "-C", "--whitespace"})
+        if len(positional) > 1 and is_protected(positional[1]):  # rebase [--onto X] upstream branch: branch is moved
+            hit = positional[1]
+    elif sub == "branch":
+        flags, values, positional, after = parse_options(args, {"-u", "--set-upstream-to", "--format", "--sort", "--contains", "--no-contains",
+                                                                "--merged", "--no-merged", "--points-at"})
+        positional += after
+        listing = {"-l", "--list", "-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--show-current", "--contains", "--merged",
+                   "--no-merged", "--points-at", "--format", "--sort", "--no-contains"}
+        if flags & {"-d", "-D", "--delete"}:
+            hit = next((name for name in positional if is_protected(name)), None)
+        elif flags & {"-m", "-M", "--move", "-c", "-C", "--copy"}:
+            hit = next((name for name in positional[:2] if is_protected(name)), None)
+            if len(positional) <= 1 and branch in names:
+                hit = branch  # renaming or copying the current branch
+        elif flags & {"-f", "--force"} or not flags & listing:
+            hit = positional[0] if positional and is_protected(positional[0]) else None  # the new name; a start point is only read
+    elif sub == "update-ref":
+        flags, values, positional, after = parse_options(args, {"-m"})
+        if "--stdin" in flags:
+            hit = "the refs read from stdin"
+        elif positional and (is_protected(positional[0]) or (positional[0] in {"HEAD", "@"} and branch in names and "--no-deref" not in flags)):
+            hit = positional[0] if is_protected(positional[0]) else branch
+    elif sub == "symbolic-ref":
+        flags, values, positional, after = parse_options(args, {"-m"})
+        if len(positional) > 1 and is_protected(positional[1]):
+            hit = positional[1]
+    elif sub in {"checkout", "switch"}:
+        create_options = {"-b", "-B", "--orphan"} if sub == "checkout" else {"-c", "-C", "--create", "--force-create", "--orphan"}
+        flags, values, positional, after = parse_options(args, create_options | {"--conflict", "--pathspec-from-file"})
+        created = [name for key in create_options for name in values.get(key, [])]
+        if created:
+            hit = next((name for name in created if is_protected(name)), None)  # the new branch; a start point is only read
+        elif "--detach" not in flags and not (sub == "switch" and "-d" in flags):  # a detached HEAD moves no branch
+            if sub == "switch":
+                target = (positional + after)[:1]
+            else:
+                target = positional[:1] if not after and len(positional) == 1 else []  # more words, or words after --, are paths
+            hit = target[0] if target and is_protected(target[0]) else None
+    elif sub in {"fetch", "pull"}:
+        for refspec in [a for a in args if not a.startswith("-")]:
+            if ":" not in refspec:
+                continue
+            destination = refspec.split(":", 1)[1]
+            full = destination if destination.startswith("refs/") else f"refs/heads/{destination}"
+            if any(fnmatch.fnmatchcase(f"refs/heads/{name}", full) for name in names):
+                hit = refspec
+    if not hit:
+        return
+    if only_ff_merge and not (ff_merge(sub, args) and branch == hit):
+        raise Refuse(f"runs git {sub} on the protected branch {_branch_name(hit)} of the framework; a grant covers only "
+                     "`git merge --ff-only <branch>` run on it, anything else is left to the user")
+    if not (project and granted(project, "git", command)):
+        where = f", or {GRANT_HINT.format(project=project, action='git')}" if project else ""
+        raise Refuse(f"runs git {sub} on the protected branch {_branch_name(hit)}; only the user moves it{where}")
+
+
+def discards(sub: str, args: list[str]) -> bool:
+    """Git commands that delete files or throw away work."""
+    positional = [a for a in args if not a.startswith("-")]
+    flags = {a.split("=", 1)[0] for a in args if a.startswith("-")}
+    if sub in {"clean", "restore", "rm"}:
+        return True
+    if sub == "reset":
+        return bool(flags & {"--hard", "--merge", "--keep"})
+    if sub == "checkout":
+        return "--" in args or "." in positional or bool(flags & {"-f", "--force"})
+    if sub == "switch":
+        return bool(flags & {"-f", "--force", "--discard-changes"})
+    if sub == "branch":
+        return bool(flags & {"-d", "-D", "--delete"})
+    if sub == "stash":
+        return bool(positional) and positional[0] in {"drop", "clear"}
+    if sub == "worktree":
+        return bool(positional) and positional[0] == "remove" and bool(flags & {"-f", "--force"})
+    return False
 
 
 def protected(path: str, cwd: Path, config: dict) -> Path | None:
@@ -139,9 +672,11 @@ def protected(path: str, cwd: Path, config: dict) -> Path | None:
     if drive:
         path = f"{drive.group(1)}:/{path[drive.end():]}"  # Git Bash writes C:\\x as /c/x, Cygwin as /cygdrive/c/x (S15)
     target = (cwd / Path(path).expanduser()).resolve()
-    for root in config["protected_paths"]:
+    for root in config["protected_paths"] + config.get("home_protected", []):
         if target == root or root in target.parents:
             return root
+    if "/.git/hooks/" in target.as_posix() + "/":  # rewriting a git hook bypasses it; no grant opens that (2026-12-06)
+        return target
     return None
 
 
@@ -283,12 +818,54 @@ def words(segment: str) -> list[str]:
         return segment.split()
 
 
+VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)", re.S)
+DECLARES = {"export", "declare", "typeset", "local", "readonly"}
+
+
+def expand(word: str, variables: dict | None, cwd: Path) -> str | None:
+    """The word with $NAME and ${NAME} filled in from assignments earlier on the same
+    command line, $PWD from the tracked directory, else the hook's environment. None when
+    something stays unknown: an unset name, $(...), backticks, ${X:-y}, $1 (2026-12-04:
+    `R=<project>; rm $R/x` was not refused). variables=None leaves the word as it is."""
+    if variables is None or ("$" not in word and "`" not in word):
+        return word
+    unknown = False
+
+    def fill(match: re.Match) -> str:
+        nonlocal unknown
+        name = match.group(1) or match.group(2)
+        value = variables[name] if name in variables else str(cwd) if name == "PWD" else os.environ.get(name)
+        if value is None:
+            unknown = True
+            return ""
+        return value
+    result = VARIABLE.sub(fill, word)
+    return None if unknown or "$" in result or "`" in result else result
+
+
+def remember(assignments: list[str], variables: dict, cwd: Path) -> None:
+    for item in assignments:
+        if (match := ASSIGNMENT.fullmatch(item)):
+            variables[match.group(1)] = expand(match.group(2), variables, cwd)
+
+
 def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
     """Remove keywords, assignments and wrappers; (argv, shell string to check) for
     `env -S` and `rtk run`, whose argument is itself a command line."""
+    git_env: list[str] = []
     while argv:
         name = os.path.basename(argv[0])
+        if name in ELEVATE:  # in command position only: `grep sudo notes` is not an attempt
+            elevate()
         if argv[0] in KEYWORDS or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", argv[0]):
+            skipper = re.fullmatch(r"(HUSKY|LEFTHOOK|PRE_COMMIT_ALLOW_NO_CONFIG|SKIP)=.*", argv[0])
+            later = [os.path.basename(word) for word in argv[1:] if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", word)][:1]
+            if skipper and (skipper.group(1) != "SKIP" or later in (["git"], ["pre-commit"])):
+                raise Refuse(f"turns git hooks off with {skipper.group(1)}={NEVER}")
+            assignment = re.fullmatch(r"(GIT_DIR|GIT_WORK_TREE)=(.*)", argv[0])
+            if assignment:  # a literal GIT_DIR= in front of git points it at another repository (Phase 4 review, M6)
+                git_env.append(("--git-dir=" if assignment.group(1) == "GIT_DIR" else "--work-tree=") + assignment.group(2))
             argv = argv[1:]
         elif name in WRAPPERS:
             argv = argv[1:]
@@ -313,27 +890,39 @@ def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
             break
     while argv and argv[-1] in {"}", "fi", "done"}:
         argv = argv[:-1]
+    if git_env and argv and os.path.basename(argv[0]) == "git":
+        argv = [argv[0], *git_env, *argv[1:]]
     return argv, None
 
 
 def git_parts(argv: list[str]) -> tuple[str | None, list[str], list[str]]:
-    """(subcommand, its arguments, directories named by -C, --git-dir or --work-tree)."""
-    directories, index = [], 1
+    """(subcommand, its arguments, directories named by -C, --git-dir or --work-tree).
+
+    `-C a -C b` runs in a/b, and --git-dir and --work-tree are read from the -C before
+    them, as git does (Phase 4 review, M5)."""
+    directories, index, here = [], 1, None
+
+    def join(value: str) -> str:
+        return value if here is None else str(Path(here) / Path(value).expanduser())
+
     while index < len(argv):
         token = argv[index]
         if token in GIT_OPTIONS_WITH_VALUE:
-            if token in {"-C", "--git-dir", "--work-tree"} and index + 1 < len(argv):
-                directories.append(argv[index + 1])
+            if index + 1 < len(argv):
+                if token == "-C":
+                    here = join(argv[index + 1])
+                elif token in {"--git-dir", "--work-tree"}:
+                    directories.append(join(argv[index + 1]))
             index += 2
         elif token.startswith("--") and "=" in token:
             if token.startswith(("--git-dir=", "--work-tree=")):
-                directories.append(token.split("=", 1)[1])
+                directories.append(join(token.split("=", 1)[1]))
             index += 1
         elif token.startswith("-"):
             index += 1
         else:
-            return token, argv[index + 1:], directories
-    return None, [], directories
+            return token, argv[index + 1:], ([here] if here is not None else []) + directories
+    return None, [], ([here] if here is not None else []) + directories
 
 
 def git_writes(sub: str, args: list[str]) -> bool:
@@ -383,20 +972,26 @@ def short_flags(argv: list[str]) -> str:
     return "".join(a[1:] for a in argv if a.startswith("-") and not a.startswith("--"))
 
 
-def check_bash(command: str, cwd: Path, config: dict, depth: int = 0) -> None:
+def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables: dict | None = None) -> None:
     if depth > BASH_MAX_DEPTH:
         raise Refuse(f"nests commands deeper than {BASH_MAX_DEPTH} levels, which the hook does not check")
     stack: list[Path] = []
+    variables = {} if variables is None else dict(variables)
+    if "*** Begin Patch" in command:  # Codex's apply_patch can also run through the shell (review 2026-12-05)
+        check_patch(command, cwd, config)
+    if SHELL_INPUT.search(blank_quotes(command)):
+        raise Refuse("feeds commands to a shell through a pipe or a here-string; run the command directly so it can be checked")
     command, expanded = strip_heredocs(command)
     for body in expanded:
         for inner in substitutions(body, quotes=False):
-            check_bash(inner, cwd, config, depth + 1)
+            check_bash(inner, cwd, config, depth + 1, variables)
     for segment in segments(command):
         # Operators are found where nothing is quoted; the target is then read from
         # the original text, so `> "/protected/a"` is still seen.
         for match in re.finditer(r"(?<![0-9<>&])(\d?>>?\|?|&>>?)(?!&)", blank_quotes(segment)):
             rest = words(segment[match.end():])
-            if rest and (root := protected(rest[0], cwd, config)):
+            target = expand(rest[0], variables, cwd) if rest else None
+            if rest and (root := protected(rest[0] if target is None else target, cwd, config)):
                 raise Refuse(f"redirects output into the protected path {root}")
         # Redirections are not arguments: drop a bare operator with its target, and
         # an operator written together with its target (>file, 2>&1, <in).
@@ -408,19 +1003,39 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0) -> None:
                 skip = True
             elif not re.fullmatch(r"\d?(>>?\|?|<)\S+|&>>?\S+", token):
                 tokens.append(token)
+        if tokens and all(ASSIGNMENT.fullmatch(token) for token in tokens):
+            remember(tokens, variables, cwd)  # `R=x a=b` alone; `R=x cmd $R` uses the old R, so it is not remembered
+        elif tokens and tokens[0] in DECLARES:
+            remember([token for token in tokens[1:] if not token.startswith("-")], variables, cwd)
+        if any(re.match(r"GIT_CONFIG\w*=", token) for token in tokens):
+            raise Refuse("sets git configuration through GIT_CONFIG_* variables; the hook cannot check what git then runs")
         argv, nested = unwrap(tokens)
         if nested is not None:
-            check_bash(nested, cwd, config, depth + 1)
+            check_bash(nested, cwd, config, depth + 1, variables)
         if not argv:
             continue
+        if "$" in argv[0] or "`" in argv[0]:  # the command name itself comes from a variable
+            resolved = expand(argv[0], variables, cwd)
+            if resolved is None:
+                raise Refuse(f"runs a command whose name the hook cannot tell ({argv[0]})")
+            if len(words(resolved)) > 1:  # `g='git push'; $g`: check what the variable really runs (second review)
+                check_bash(" ".join([resolved, *(shlex.quote(item) for item in argv[1:])]), cwd, config, depth + 1, variables)
+                continue
+            argv = [resolved, *argv[1:]]
+            if os.path.basename(resolved) in ELEVATE:
+                elevate()
+        if os.path.basename(argv[0]).startswith("git-") and len(os.path.basename(argv[0])) > 4:
+            argv = ["git", os.path.basename(argv[0])[4:], *argv[1:]]  # git-push and /usr/lib/git-core/git-push are git push
         name = os.path.basename(argv[0])
         if name == "cd":
             target = next((a for a in argv[1:] if not a.startswith("-")), "~")
+            target = expand(target, variables, cwd) or target
             cwd = (cwd / Path(target).expanduser()).resolve()
             continue
         if name == "pushd":
             target = next((a for a in argv[1:] if not a.startswith(("-", "+"))), None)
             if target:
+                target = expand(target, variables, cwd) or target
                 stack.append(cwd)
                 cwd = (cwd / Path(target).expanduser()).resolve()
             elif len(argv) == 1 and stack:  # bare pushd swaps with the top
@@ -432,26 +1047,162 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0) -> None:
             continue
         if name in SHELLS or name == "eval":
             if name == "eval":
-                check_bash(" ".join(argv[1:]), cwd, config, depth + 1)
+                check_bash(" ".join(argv[1:]), cwd, config, depth + 1, variables)
                 continue
             for index, token in enumerate(argv[1:], 1):
                 if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", token):
-                    check_bash(argv[index + 1] if index + 1 < len(argv) else "", cwd, config, depth + 1)
+                    check_bash(argv[index + 1] if index + 1 < len(argv) else "", cwd, config, depth + 1, variables)
                     break
             continue
-        check_simple(name, argv, cwd, config)
+        check_simple(name, argv, cwd, config, variables)
 
 
-def check_simple(name: str, argv: list[str], cwd: Path, config: dict) -> None:
+def find_paths(argv: list[str]) -> list[str]:
+    """The starting points of find: after -H, -L, -P, -D and -O, before the first expression word (review M8)."""
+    index, paths = 1, []
+    while index < len(argv) and argv[index] in {"-H", "-L", "-P"} | {"-D"} or index < len(argv) and argv[index].startswith("-O"):
+        index += 2 if argv[index] == "-D" else 1
+    while index < len(argv) and not argv[index].startswith("-") and argv[index] not in {"!", "(", ")", ","}:
+        paths.append(argv[index])
+        index += 1
+    return paths or ["."]
+
+
+def find_deletes(argv: list[str]) -> bool:
+    """find -delete, or find -exec/-execdir/-ok running rm, rmdir, unlink, shred or truncate."""
+    for index, token in enumerate(argv[1:], 1):
+        if token == "-delete":
+            return True
+        if token in {"-exec", "-execdir", "-ok", "-okdir"} and index + 1 < len(argv) and os.path.basename(argv[index + 1]) in DELETES:
+            return True
+    return False
+
+
+def _config_aliases(path: Path) -> tuple[dict, bool]:
+    """({alias: value}, includes other files) read line by line, so a config that a strict parser rejects is
+    still read (second review: configparser skipped a whole file with one odd line)."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}, False
+    section, found, includes = None, {}, False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line[0] in "#;":
+            continue
+        header = re.match(r'^\[\s*([A-Za-z0-9.-]+)(?:\s+"[^"]*")?\s*\]\s*(.*)$', line)
+        if header:
+            section, line = header.group(1).lower(), header.group(2).strip()
+            includes = includes or section in ("include", "includeif")
+            if not line:
+                continue
+        if section == "alias" and "=" in line:
+            key, value = line.split("=", 1)
+            found[key.strip().lower()] = value.strip().strip('"')
+    return found, includes
+
+
+def git_alias(sub: str, directories: list[str], cwd: Path) -> str | None:
+    """The alias definition git would use for `sub`, from the repository's and the user's git configuration."""
+    files = [Path.home() / ".gitconfig", Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "git" / "config"]
+    base = (cwd / Path(directories[0]).expanduser()).resolve() if directories else cwd
+    found = repository(base)
+    if found:
+        files.insert(0, found[0] / "config")
+    for file in files:
+        aliases, includes = _config_aliases(file)
+        if sub.lower() in aliases:
+            return aliases[sub.lower()]
+        if includes:
+            raise Refuse(f"runs `git {sub}`, which may be an alias from a configuration file that includes others; the hook cannot check it")
+    return None
+
+
+def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables: dict | None = None, alias_depth: int = 0) -> None:
     arguments = [a for a in argv[1:] if not a.startswith("-")]
+    if name in RUNNERS and any(os.path.basename(token.split()[0]) in ELEVATE for token in argv[1:] if token.split()):
+        elevate()
+    if name == "ssh" and any(re.match(r"root@", token) for token in argv[1:]) or (name == "ssh" and "root" in option_values(argv, {"-l"})):
+        elevate()
+    if {"safe-delete", "safe-git", "safe-remote"} & set(argv[1:]) and any(a.endswith("agf.py") or os.path.basename(a) == "agf" for a in argv[:3]):
+        module = _grants()
+        if module is None or module.locked(SESSION):
+            raise Refuse("runs agf safe-delete, safe-git or safe-remote, but this session may not use grants (three sudo attempts) "
+                         "or the grant check is unavailable")
+    never_granted(name, argv, variables)
+
+    def where(word: str) -> str | None:
+        return expand(word, variables, cwd)
     if name == "git":
         sub, args, directories = git_parts(argv)
-        if sub == "push" and config["block_push"]:
-            raise Refuse("runs git push; pushing is left to the user")
-        if sub and git_writes(sub, args):
-            for directory in directories or ["."]:
-                if (root := protected(directory, cwd, config)):
+        before = argv[1:len(argv) - len(args) - (1 if sub else 0)]
+        risky = ("alias.", "include.", "includeif.")
+        if any(item.startswith("--config-env") or (item == "-c" and index + 1 < len(before) and before[index + 1].lower().startswith(risky))
+               or item.lower().startswith(tuple("-c" + key for key in risky)) for index, item in enumerate(before)):
+            raise Refuse("defines a git alias or configuration on the command line; the hook cannot check what it runs")
+        if variables and any(key.startswith("GIT_CONFIG") for key in variables):
+            raise Refuse("sets git configuration through GIT_CONFIG_* variables; the hook cannot check what git then runs")
+        if any("hookspath" in item.lower() for item in before) or (sub == "config" and any("hookspath" in item.lower() for item in args)
+                                                                   and not any(item in ("--get", "--get-all", "--list", "-l") for item in args)):
+            raise Refuse(f"points git at other hooks with core.hooksPath{NEVER}")
+        if "--no-verify" in args or (sub == "commit" and "n" in short_flags(args)):
+            raise Refuse(f"skips the git hooks with --no-verify{NEVER}")
+        if variables and HOOK_SKIPPERS & set(variables):
+            raise Refuse(f"turns git hooks off with {', '.join(sorted(HOOK_SKIPPERS & set(variables)))}{NEVER}")
+        if sub in ("commit", "merge", "tag", "revert", "cherry-pick") and any(SKIP_CI.search(text) for text in option_values(args, {"-m", "--message"})):
+            raise Refuse(f"writes a commit message that tells CI to skip the checks{NEVER}")
+        if sub == "push" and any("ci.skip" in value or "ci-skip" in value for value in option_values(args, {"-o", "--push-option"})):
+            raise Refuse(f"pushes with an option that tells CI to skip the checks{NEVER}")
+        for key in ("GIT_WORK_TREE", "GIT_DIR"):
+            if variables and key in variables:
+                if variables[key] is None:
+                    raise Refuse(f"points git elsewhere with {key}, whose value the hook cannot tell")
+                directories = directories + [variables[key]]
+        if sub == "config" and any(item in ("--global", "--system", "-f") or item.startswith("--file") for item in args) \
+                and not any(item in ("--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin") for item in args):
+            raise Refuse("changes the global git configuration; that is the user's global environment")
+        if sub == "submodule" and "foreach" in args:
+            raise Refuse("runs a command in every submodule; the hook cannot check it")
+        if sub == "rebase" and any(item in ("-x", "--exec") or item.startswith("--exec=") or (re.fullmatch(r"-[A-Za-z]+", item) and "x" in item)
+                                   for item in args):
+            raise Refuse("runs git rebase --exec, which runs commands the hook cannot check")
+        if sub and sub not in GIT_BUILTINS:
+            alias = git_alias(sub, directories, cwd)
+            if alias is not None:
+                if alias.startswith("!"):
+                    raise Refuse(f"runs the git alias {sub}, which runs a shell command the hook cannot check")
+                if alias_depth >= 4:
+                    raise Refuse("nests git aliases too deeply")
+                check_simple(name, [argv[0], *before, *shlex.split(alias), *args], cwd, config, variables, alias_depth + 1)
+                return
+        for directory in directories or ["."]:
+            named = where(directory)
+            if named is None and sub and discards(sub, args) and config["delete_protected_paths"]:
+                raise Refuse(f"runs git {sub}, which throws away work, in a directory whose shell variables the hook "
+                             f"cannot tell ({directory}); write the path out, or the user runs it")
+            directory = directory if named is None else named
+            base = (cwd / Path(directory).expanduser()).resolve()
+            found = repository(base) if sub else None
+            pushing = sub in ("push", "send-pack", "http-push") or (sub == "subtree" and "push" in args) or (sub == "lfs" and args[:1] == ["push"])
+            if pushing and config["block_push"]:
+                # Every change to GitHub goes through agf safe-remote, which scans for secrets and backs up the remote
+                # first (2026-12-06); a plain git push is never let through, grant or not.
+                project = project_of(found) if found else base
+                raise Refuse(f"runs git push directly; with the user's push grant use `agf safe-remote --repo {project} --apply -- git push ...`, "
+                             f"which scans for secrets and backs up the remote first; without one, {GRANT_HINT.format(project=project, action='push')}")
+            shared = bool(found) and any(found[0] == p or p in found[0].parents for p in config["protected_paths"])
+            if sub and (root := protected(directory, cwd, config)):
+                if sub == "worktree" and config["worktree_roots"]:
+                    check_worktree(args, base, config)
+                elif git_writes(sub, args) and not (ff_merge(sub, args) and found and found[1] in config["protected_branches"]):
                     raise Refuse(f"runs git {sub} in the protected repository {root}")
+            elif sub == "worktree" and shared:
+                check_worktree(args, base, config)  # from one of its worktrees: the same rules (Phase 4 review, H1)
+            if shared or (found and inside(str(project_of(found)), cwd, config["main_protected_paths"])):
+                check_branches(sub, args, found[1], config, project_of(found), " ".join(argv), only_ff_merge=shared)
+            if sub and discards(sub, args) and (root := inside(directory, cwd, config["delete_protected_paths"])):
+                raise Refuse(f"runs git {sub}, which deletes or throws away work, in the target project {root}; the user runs that, "
+                             f"or with a git grant from the user use `agf safe-git --repo {root} --apply -- {sub} ...`, which backs up first")
     if name in PULL_REQUESTS and config["block_pull_requests"]:
         tokens, index = [], 1
         while index < len(argv):
@@ -463,10 +1214,24 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict) -> None:
                 tokens.append(token)
             index += 1
         if tuple(tokens[:2]) in PULL_REQUESTS[name]:
-            raise Refuse(f"runs {name} {' '.join(tokens[:2])}; pull requests and releases are left to the user")
+            how = (f"with the user's push grant use `agf safe-remote --repo <project> --apply -- gh {' '.join(tokens[:2])} ...`, "
+                   "which backs up the remote first" if name == "gh" else "glab is not supported by agf safe-remote")
+            raise Refuse(f"runs {name} {' '.join(tokens[:2])} directly; {how}; otherwise pull requests and releases are left to the user")
     if config["block_pkill"]:
         if name == "killall" or (name == "pkill" and ("f" in short_flags(argv) or "--full" in argv)):
             raise Refuse(f"runs {name} with a pattern, which can also match the shell running it; stop processes by PID")
+    if config["delete_protected_paths"]:
+        removals = arguments if name in DELETES else []
+        if name == "find" and find_deletes(argv):
+            removals += find_paths(argv)
+        for candidate in removals:
+            named = where(candidate)
+            if named is None:
+                raise Refuse(f"runs {name}, which deletes, on a path whose shell variables the hook cannot tell "
+                             f"({candidate}); write the path out, or the user runs it")
+            if (root := inside(named, cwd, config["delete_protected_paths"], entry=True)):
+                raise Refuse(f"runs {name}, which deletes, in the target project {root}; deletion there is left to the user, "
+                             "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
     if not config["protected_paths"]:
         return
     candidates: list[str] = []
@@ -480,8 +1245,8 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict) -> None:
         candidates += arguments
     if name == "dd":
         candidates += [a[3:] for a in argv[1:] if a.startswith("of=")]
-    if name == "find" and any(a in {"-delete", "-exec", "-execdir", "-ok", "-fprint"} for a in argv[1:]):
-        candidates += [a for a in argv[1:] if not a.startswith("-")][:1] or ["."]
+    if name == "find" and any(a in {"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint"} for a in argv[1:]):
+        candidates += find_paths(argv)
     if name == "tar" and ("x" in short_flags(argv) or "--extract" in argv or (len(argv) > 1 and "x" in argv[1] and not argv[1].startswith("-"))):
         candidates += option_values(argv, {"-C", "--directory"}) or ["."]
     if name == "curl":
@@ -493,7 +1258,8 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict) -> None:
     if name == "unzip":
         candidates += option_values(argv, {"-d"}) or ["."]
     for candidate in candidates:
-        if (root := protected(candidate, cwd, config)):
+        named = where(candidate)
+        if (root := protected(candidate if named is None else named, cwd, config)):
             raise Refuse(f"runs {name} on the protected path {root}")
 
 
@@ -548,21 +1314,109 @@ def check_mcp(tool: str, data: dict, cwd: Path, config: dict) -> None:
                     raise Refuse(f"uses the MCP tool {tool} on the protected path {root}")
 
 
-def decide(event: dict, config: dict) -> str | None:
-    tool = event.get("tool_name", "")
-    data = event.get("tool_input")
+PATCH_FILE = re.compile(r"^\*\*\* (Add|Update|Delete) File: (.+?)\s*$|^\*\*\* Move to: (.+?)\s*$", re.M)
+
+
+def normalize(event: dict, host: str) -> tuple[str, dict, list[tuple[str, str]]]:
+    """(tool, input, patch operations) in Claude Code's terms, so one set of rules serves every host (Phase 6, Z7).
+    Codex: Bash and apply_patch. Gemini CLI: run_shell_command, write_file, replace. OpenCode: bash, write, edit
+    (sent by templates/opencode-guard-plugin.js)."""
+    if host == "antigravity":
+        return normalize_antigravity(event)
+    tool = event.get("tool_name") or event.get("tool") or ""
+    data = event.get("tool_input") or event.get("args") or {}
     data = data if isinstance(data, dict) else {}
+    tool = tool if isinstance(tool, str) else ""
+    patch: list[tuple[str, str]] = []
+    if host == "gemini":
+        if tool == "run_shell_command":
+            tool, data = "Bash", {"command": data.get("command", ""), "dir": data.get("dir_path") or data.get("directory")}
+        elif tool in ("write_file", "replace"):
+            tool, data = "Write", {"file_path": data.get("file_path", "")}
+    elif host == "opencode":
+        if tool.lower() in ("bash", "shell"):
+            tool, data = "Bash", {"command": data.get("command", ""), "dir": data.get("workdir")}
+        elif tool in ("write", "edit", "patch", "multiedit"):
+            tool, data = "Write", {"file_path": data.get("filePath") or data.get("file_path") or ""}
+    if tool == "apply_patch" or (host == "codex" and any(isinstance(v, str) and "*** Begin Patch" in v for v in data.values())):
+        text = "\n".join(v for v in data.values() if isinstance(v, str))
+        for match in PATCH_FILE.finditer(text):
+            patch.append(("Delete" if match.group(1) == "Delete" else "Write", (match.group(2) or match.group(3)).strip()))
+        tool = "apply_patch"
+    return tool, data, patch
+
+
+ANTIGRAVITY_READS = {"read_file", "list_dir", "view_file", "grep_search", "find_by_name", "codebase_search", "read_url_content",
+                     "search_web", "view_file_outline", "view_code_item"}
+
+
+def normalize_antigravity(event: dict) -> tuple[str, dict, list]:
+    """Antigravity (agy 1.5.25, seen 2026-12-06): {"toolCall": {"name", "args"}} with run_command {CommandLine},
+    write_file {Path, Content}, edit_file {Path, Target, Replacement}. Other tools are judged like MCP tools by their
+    argument names (a command, or a path when the name says it changes something)."""
+    call = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+    name = call.get("name") if isinstance(call.get("name"), str) else ""
+    args = call.get("args") if isinstance(call.get("args"), dict) else {}
+    if name == "run_command":
+        return "Bash", {"command": args.get("CommandLine", ""), "dir": args.get("Cwd") or args.get("cwd")}, []
+    if name == "write_file":
+        return "Write", {"file_path": args.get("Path", ""), "content": args.get("Content")}, []
+    if name == "edit_file":
+        return "Edit", {"file_path": args.get("Path", ""), "old_string": args.get("Target"), "new_string": args.get("Replacement"),
+                        "replace_all": bool(args.get("AllowMultiple"))}, []
+    if name in ANTIGRAVITY_READS:
+        return "Read", {}, []
+    return f"mcp__antigravity__{name or 'unnamed'}", args, []
+
+
+def check_tool_delete(tool: str, data: dict, cwd: Path, config: dict) -> None:
+    """A non-shell tool whose name says it deletes: not in a target project (the shell's rm is checked elsewhere)."""
+    if not _words(tool.rsplit("__", 1)[-1]) & {"delete", "remove", "rm", "unlink", "trash"}:
+        return
+    for key, value, _ in _mcp_fields(data):
+        if key in MCP_PATH_KEYS:
+            for path in ([value] if isinstance(value, str) else value if isinstance(value, list) else []):
+                if isinstance(path, str) and (root := inside(path, cwd, config["delete_protected_paths"], entry=True)):
+                    raise Refuse(f"deletes {path} in the target project {root} with {tool}; deletion there is left to the user, "
+                                 "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
+
+
+def check_patch(text: str, cwd: Path, config: dict) -> None:
+    """apply_patch: no file in a protected path, and no deletion in a target project."""
+    for match in PATCH_FILE.finditer(text):
+        operation, path = ("Delete" if match.group(1) == "Delete" else "Write"), (match.group(2) or match.group(3)).strip()
+        if (root := protected(path, cwd, config)):
+            raise Refuse(f"patches the protected path {root}")
+        if operation == "Delete" and (root := inside(path, cwd, config["delete_protected_paths"], entry=True)):
+            raise Refuse(f"deletes {path} in the target project {root} through a patch; deletion there is left to the user, "
+                         "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
+
+
+def decide(event: dict, config: dict, host: str = "claude") -> str | None:
+    global SESSION, HOST
+    session = event.get("conversationId") if host == "antigravity" else event.get("session_id")
+    SESSION = session if isinstance(session, str) and session else None
+    HOST = host
+    tool, data, patch = normalize(event, host)
     cwd_value = event.get("cwd")
     cwd = Path(cwd_value) if isinstance(cwd_value, str) and cwd_value else Path(os.getcwd())
     try:
         if tool == "Bash":
+            if isinstance(data.get("dir"), str) and data["dir"]:
+                cwd = (cwd / data["dir"]).resolve()
             check_bash(str(data.get("command", "")), cwd, config)
         elif tool in {"Edit", "Write", "MultiEdit", "NotebookEdit"}:
             path = data.get("file_path") or data.get("notebook_path") or ""
-            if (root := protected(str(path), cwd, config)):
+            target = (cwd / Path(str(path)).expanduser()).resolve() if path else None
+            if target is not None and settings_file(target):
+                check_settings_edit(tool, data, target, config)
+            elif (root := protected(str(path), cwd, config)):
                 raise Refuse(f"uses {tool} on the protected path {root}")
+        elif tool == "apply_patch":
+            check_patch("\n".join(f"*** {'Delete' if op == 'Delete' else 'Update'} File: {path}" for op, path in patch), cwd, config)
         elif isinstance(tool, str) and tool.startswith("mcp__"):
             check_mcp(tool, data, cwd, config)
+            check_tool_delete(tool, data, cwd, config)
     except Refuse as refusal:
         return str(refusal)
     return None
@@ -581,31 +1435,41 @@ def utf8_stdio() -> None:
             pass
 
 
+def answer(host: str, refusal: str | None) -> int:
+    """Claude Code, Codex, Gemini CLI and OpenCode read exit code 2 and stderr. Antigravity reads a JSON decision on
+    stdout ({"decision": "deny", "reason": ...}, antigravity.google/docs/hooks), so it gets that as well (2026-12-06)."""
+    if refusal:
+        print(refusal, file=sys.stderr)
+    if host == "antigravity":
+        print(json.dumps({"decision": "deny", "reason": refusal} if refusal else {"decision": "allow"}))
+        return 0
+    return 2 if refusal else 0
+
+
 def main() -> int:
     utf8_stdio()
+    arguments = sys.argv[1:]
+    host = "claude"
+    if arguments[:1] == ["--host"] and len(arguments) > 1:
+        host, arguments = arguments[1], arguments[2:]
     try:
-        config = load_config(sys.argv[1] if len(sys.argv) > 1 else None)
+        config = load_config(arguments[0] if arguments else None)
     except (OSError, ValueError, TypeError) as error:
-        print(f"agf guard: cannot read the configuration ({error}); refusing every tool call until it is fixed", file=sys.stderr)
-        return 2
+        return answer(host, f"agf guard: cannot read the configuration ({error}); refusing every tool call until it is fixed")
     try:
         event = json.load(sys.stdin)
     except ValueError:
-        return 0  # nothing to judge; Claude Code always sends JSON
+        # nothing to judge: Claude Code always sends JSON; for Antigravity an unreadable call is refused
+        return answer(host, "agf guard could not read this call (not JSON); refusing it" if host == "antigravity" else None)
     except Exception as error:  # e.g. RecursionError: exit code 1 would let the call through
-        print(f"agf guard could not read this call ({type(error).__name__}); refusing it", file=sys.stderr)
-        return 2
+        return answer(host, f"agf guard could not read this call ({type(error).__name__}); refusing it")
     if not isinstance(event, dict):
-        return 0
+        return answer(host, "agf guard could not read this call (not an object); refusing it" if host == "antigravity" else None)
     try:
-        reason = decide(event, config)
+        reason = decide(event, config, host)
     except Exception as error:  # a parsing bug must not let the call through unchecked
-        print(f"agf guard could not check this call ({type(error).__name__}: {error}); refusing it", file=sys.stderr)
-        return 2
-    if reason:
-        print(f"agf guard refused this call: it {reason}. Ask the user if this is really needed.", file=sys.stderr)
-        return 2
-    return 0
+        return answer(host, f"agf guard could not check this call ({type(error).__name__}: {error}); refusing it")
+    return answer(host, f"agf guard refused this call: it {reason}. Ask the user if this is really needed." if reason else None)
 
 
 if __name__ == "__main__":

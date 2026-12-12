@@ -1,6 +1,55 @@
 # 修改紀錄
 
-每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [docs/verification.md](docs/verification.md)。
+每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
+
+## 2026-11-28～12-12：模組化、資安關卡、工程流程、多模型協作、臨時授權（版本 0.3.0）
+
+這段期間在本機分成多輪完成，公開時整理成一份。研究結論與量測在 [studies/research-2026-11/](studies/README.md)，每一輪的內部計畫與審查往返沒有放進來。
+
+### 模組與專案配置
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 模組登錄：`modules/*/module.json`、`agf module list/show`；每個元件寫明用途、觸發、權限、失敗、驗證與移除 | 專案只裝用得到的部分，也看得到每個模組的常駐成本 | 測試；`audit` 擋下沒有模組的 skill 與指到不存在的元件 |
+| manifest schema 2、`.agf/agf.lock`、`.agf/policy.json`、事件紀錄、owner 偏好層 | lock 不含機器路徑；舊專案下一次更新就升級，也能退回；政策可以擋掉某些權限的模組 | 在兩個專案的複製品上 update 再 rollback，逐位元組相同 |
+| `pyproject.toml`、統一的結果欄位 | 可以用 `pipx install -e .` 安裝；工具的輸出好接 | 在容器裡實際安裝並執行 |
+| 9 個新 skill，放在預設關閉的模組；分層規格範本、依風險選流程 | 需要完整工程流程的專案才啟用，預設的常駐內容不變 | 觸發量測（Sonnet）：該用的 18 次用了 16 次，不該用的 14 次 0 誤用 |
+
+### 資安
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `agf gate scan`：Gitleaks、Trivy、Semgrep、Zizmor，版本用 digest 固定；CI 加 Gitleaks 與 Zizmor | CI 與本機用同一個命令 | 四個掃描器都真的跑過；CI 的這一項到公開之前還沒在 GitHub 上跑過 |
+| `module vet`、`approve`、`verify` 與隔離試跑 | 第三方模組使用前要有資安檢查與核准紀錄 | 拼字串組出的連線也抓得到 |
+| [三級資安流程](docs/security-process.md)與[第三方清單](docs/third-party.json) | 用開源專案之前有固定流程，並記錄授權 | `audit` 檢查欄位 |
+| guard hook：只准在指定目錄建 worktree、保護 main、刪除命令的路徑看不懂就擋、代入 shell 變數、設定檔不能拿來放寬 guard；支援 Claude Code、Codex CLI、OpenCode 與 Antigravity 的格式 | 模型改得到的地方，不能拿來拆掉保護 | 單元測試；Claude Code 與 Antigravity 用暫存的 repo 實機測過，OpenCode 只實測了 push，Codex CLI 還沒有實機測 |
+| 六種臨時授權（git、push、delete、settings、install、spend），由人用 sudo 開、到期自動失效；`agf safe-git`、`safe-remote`、`safe-delete` 先備份再動作；列出永遠不能授權的動作 | 人不在時也能做事，但救不回來、或會繞過檢查的動作一律不行。設計在 [Z8](studies/research-2026-11/Z8-grant-kinds.md) | 單元測試與實機測試，包括強制 push 之後從備份找回被覆蓋的 commit |
+
+### 多模型協作
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `agf ask` 與 [`adapters/models.json`](adapters/models.json)：把機械性的工作交給量過的模型，免費的先用；資料分公開、專案、私人三級，私人的一律不送；專案的 `data_mode` 決定能送什麼 | 省下主要模型的額度，又不把不該送的送出去 | 每一種私人資料都有測試；[模型量測](evals/models/README.md)用答案已知的題目 |
+| `--timeout`、`--deadline`、每個模型的 token 上限、`--split` | 有一次初審在卡住的模型上等了 20 多分鐘 | 測試：一個位元組一個位元組傳回的回答也會準時結束 |
+| `--split` 先送整份，沒有模型回答才分段；索引同一個檔案只寫一列 | 分段時模型容易把別段的函式當成不存在。附索引有沒有用，[Z9](studies/research-2026-11/Z9-split-index.md) 的量測證明不了 | 測試；實際送過一次，整份由一個模型回答 |
+| 本機閘道（[LiteLLM](studies/research-2026-11/Z4-phase4-gateway.md)）接 Gemini、OpenRouter、Groq、Cloudflare、NVIDIA NIM，各家條款記在 `providers` | 同一個介面換模型；送資料之前先讀條款 | 只有達到門檻的模型才排進順序 |
+| 交接的欄位與接手規則（[AGENTS.md](AGENTS.md)） | 工作途中換模型或換工具時接得上 | OpenCode 加免費模型接手：裝框架的組 96.7%，沒裝的 33.3% |
+
+### 工具、skill 與研究
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `agf check` 分出 BLOCKED（缺工具）與 STALE（檢查途中來源被改），可寫收據 | 缺工具和失敗原本分不開 | 測試。來自三個專案的經驗，見 [Z6](studies/research-2026-11/Z6-project-lessons.md) |
+| `agf health`、`agf lessons`、`bug-record` 範本、Vale 與 pre-commit 範本 | 不花錢的自我檢查；經驗紀錄留在本機，只公開摘要 | 測試 |
+| `debug-root-cause`、`review-change`、`test-first` 補上「工具說成功，只算它真的觀察到的範圍」與驗證器的拒絕條件 | 三個專案都碰過驗證器假成功 | 量測（Sonnet）：前兩個改動前就做得到，量不出差別；`test-first` 改寫後 16 個變異全抓到 |
+| `trace-code` 加 C 與 kernel 工具的參考 | 在答案已知的程式上量過工具看不到什麼 | 實測 ctags、cscope、cflow；參考文字對追蹤正確率的影響沒有量到 |
+| [研究資料庫](docs/ecosystem/README.md)從 245 筆擴充到 365 筆，授權待確認的清空 | 盡量用現成的高品質開源專案，授權要清楚 | `python -m agf.ecosystem check` |
+| S23：框架對 C 與 kernel 程式追蹤有沒有幫助 | — | 沒有量到：三次出題都太容易（[結論](studies/research-2026-11/W-s23-result.md)），學到的出題規則寫進 `evals/host/README.md` |
+| 封存 `agf git`、`agf files`；舊紀錄搬到 `studies/records/` | 精簡 | 全部測試 |
+
+**測試**：Linux 724 個通過（6 個略過）、`agf audit` PASS。Windows（Python 3.13）最後一次跑完整測試是 2026-12-06，之後只重跑過 ask、guard、manage、integration；12-07 以後的改動沒有在 Windows 上跑。
+
+**還沒驗證**：Codex CLI 的模型表現與 guard 實機測試；Windows 的工具呼叫 WSL 命令時的路徑邊界；升級後在每一種宿主的真實 session 裡載入。
 
 ## 2026-11-27：逐項覆核的工具、hook 與授權（分支 `s22-tools`，接在 `s22-review-fixes` 之後）
 
@@ -226,7 +275,7 @@
 
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
-| `docs/analysis-2026-11.md` 第六輪：第一份需求逐項分成有、改、缺、整合、暫緩、衝突六類，加上不建議照做的項目與 S17～S21 路線圖 | 先從現有架構出發，找出真正缺的，而不是照需求清單加功能 | 文件；判斷依據是前五輪的量測與這次的研究，沒有新的量測 |
+| `studies/records/analysis-2026-11.md` 第六輪：第一份需求逐項分成有、改、缺、整合、暫緩、衝突六類，加上不建議照做的項目與 S17～S21 路線圖 | 先從現有架構出發，找出真正缺的，而不是照需求清單加功能 | 文件；判斷依據是前五輪的量測與這次的研究，沒有新的量測 |
 | `docs/ecosystem/`：237 筆外部資源（`entries.json` 是唯一資料來源）、14 個分類頁、5 份比較、文章整理、建議與待確認、外部資源審查清單、授權判讀 | 第二份需求。資料庫只存 JSON：第二份需求建議 JSON 與 YAML 都放，但兩份會漂移，標準庫也讀不了 YAML | `python -m agf.ecosystem check` 通過；192 個 repo 的維護狀態用 `gh api` 唯讀抓取 |
 | `agf/ecosystem.py`：`check`、`render`、`refresh`、`find`，`agf audit` 會呼叫 `check` | 分類頁的表格由資料產生，資料改了表格沒更新就讓 audit 失敗；`find` 讓 session 先查再讀相關頁 | 新增 `tests/test_ecosystem.py` 8 個測試 |
 | `studies/ecosystem-2026-11/`：研究規格、三個子代理的原始筆記與草稿、`merge.py`（列出主 session 改過草稿的每一處）、兩組試跑 | 研究紀錄照慣例保留原始材料 | 草稿都通過格式檢查；W 用絕對路徑指向框架舊紀錄的 9 筆，改成相對路徑並加上檢查 |
@@ -297,7 +346,7 @@
 
 ## 2026-11-18：S12（分支 `s12-framework`，在 clone `../ai-general-framework-s12` 裡做）
 
-依據：使用者「先不用 push，把剩餘的都先做好」，一開始選定的範圍見 [docs/analysis-2026-11.md](docs/analysis-2026-11.md) 的「第三輪」。量測在 [studies/research-2026-11/H-measurement-s12.md](studies/research-2026-11/H-measurement-s12.md)。
+依據：使用者「先不用 push，把剩餘的都先做好」，一開始選定的範圍見 [studies/records/analysis-2026-11.md](studies/records/analysis-2026-11.md) 的「第三輪」。量測在 [studies/research-2026-11/H-measurement-s12.md](studies/research-2026-11/H-measurement-s12.md)。
 
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
@@ -310,7 +359,7 @@
 | 續接 hook 的 `save_prompts` 與 `user-prompt` 子命令 | 使用者在對話裡說的決定，session 一截斷就不見了。預設關閉，因為打進對話的東西可能有密碼或金鑰 | 單元測試；量測：兩個「決定只在對話裡」的任務，框架組 6/6、對照組 0/6 |
 | `evals/host/impact.py` 的 `rules-only`、`skills-only` 組，每段記錄 `first_context_tokens`；`evals/impact/tasks.json` 新增 4 個任務 | 拆開固定成本；找「沒框架容易做錯」的任務 | 單元測試；量測：規則約 1,920 tokens，skill 描述約 720 |
 | `docs/cli.md`、`docs/workflow.md`、`README.md`、`evals/host/README.md` | 上面這些的用法 | — |
-| `docs/analysis-2026-11.md` 第三輪、`studies/research-2026-11/H-measurement-s12.md` 與 `measurement-s12/` | 結果與限制 | — |
+| `studies/records/analysis-2026-11.md` 第三輪、`studies/research-2026-11/H-measurement-s12.md` 與 `measurement-s12/` | 結果與限制 | — |
 
 **量測花費**：觸發 1.24 美元、成效 1.90 美元、上層目錄的探測 0.01 美元，合計約 3.15 美元，在使用者給的約 4 美元內。
 
@@ -325,7 +374,7 @@
 
 ## 2026-11-18：S11（分支 `s11-framework`）
 
-依據：使用者在 Raft 專案結束後的七點回饋，分析在 [docs/analysis-2026-11.md](docs/analysis-2026-11.md) 的「第二輪」。量測結果在 [studies/research-2026-11/G-measurement-2026-11-18.md](studies/research-2026-11/G-measurement-2026-11-18.md)，外部研究在 [F-hooks-evals-ci.md](studies/research-2026-11/F-hooks-evals-ci.md)。
+依據：使用者在 Raft 專案結束後的七點回饋，分析在 [studies/records/analysis-2026-11.md](studies/records/analysis-2026-11.md) 的「第二輪」。量測結果在 [studies/research-2026-11/G-measurement-2026-11-18.md](studies/research-2026-11/G-measurement-2026-11-18.md)，外部研究在 [F-hooks-evals-ci.md](studies/research-2026-11/F-hooks-evals-ci.md)。
 
 名詞：下面的 SessionStart、Stop、StopFailure 等是 Claude Code 的 hook 事件，分別在 session 開始、AI 準備結束一輪回答、因 API 錯誤（例如額度用完）中斷時觸發；PreCompact／PostCompact 在對話壓縮前後，SessionEnd 在 session 結束，PreModelSwitch 在換模型之前。
 
@@ -340,7 +389,7 @@
 | `evals/scenarios.json` 新增 2 個觸發情境 | 審查一段附了材料的 diff（該用 `review-change`）；「先問我問題」（不該自動叫用只給使用者用的 `align-with-me`） | 觸發量測：兩個都符合預期 |
 | `templates/project-rules.md`、`skills/align-with-me/SKILL.md`、`docs/workflow.md`：一開始就問完；每題寫給沒有背景的人看 | 使用者說中途冒出的問題會打斷他做別的事，問題的描述也常看不懂 | 文字修改，沒有量測；常駐規則 1,316 → 1,413 字 |
 | `docs/cli.md`、`docs/workflow.md`、`evals/host/README.md`、`README.md` | 續接 hook、量測工具、CI workflow 的用法 | — |
-| `docs/analysis-2026-11.md` 第二輪、`studies/research-2026-11/` 的 F、G 與量測資料 | 研究與結果跟著框架 | — |
+| `studies/records/analysis-2026-11.md` 第二輪、`studies/research-2026-11/` 的 F、G 與量測資料 | 研究與結果跟著框架 | — |
 
 **審查。** 修改交給沒參與的模型（claude-sonnet-5-5）只讀審查，它找到：
 
@@ -356,7 +405,7 @@
 
 ## 2026-11-17：S10（分支 `s10-framework`）
 
-依據：[分析報告](docs/analysis-2026-11.md)。這一輪是在 Raft KV store 專案做最後一次複查時，邊用框架邊找到的問題，加上外部研究（[studies/](studies/README.md)）。
+依據：[分析報告](studies/records/analysis-2026-11.md)。這一輪是在 Raft KV store 專案做最後一次複查時，邊用框架邊找到的問題，加上外部研究（[studies/](studies/README.md)）。
 
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
@@ -367,7 +416,7 @@
 | `docs/workflow.md` 新增「續接、換模型與用量」 | 這次 4 個平行子代理撞到 5 小時上限、使用者換模型後要求重試；原本沒有任何指引 | 文字修改，未量測 |
 | `docs/delivery.md` 的暫存規則 | 這次重設 index 後，先前暫存的刪除跟著進了錯的 commit | 文字修改 |
 | `docs/writing.md` 的七項校閱清單 | 使用者的 AI 味標準散在各段；附上實際改過的例子 | 文字修改 |
-| `docs/analysis-2026-11.md` | 依使用者的 11 項標準寫優缺點與建議 | — |
+| `studies/records/analysis-2026-11.md` | 依使用者的 11 項標準寫優缺點與建議 | — |
 | `studies/`：S7、S8 的研究搬自 Raft 專案；這次的四份研究報告 | 框架的研究應該跟著框架 | 內容未改 |
 | `README.md` | 換模型的說法、新 skill、guard hook 的用法 | — |
 

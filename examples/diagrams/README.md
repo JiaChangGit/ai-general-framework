@@ -28,6 +28,6 @@ Windows 的 npm `.cmd` shim 不會被當成 shell 指令執行。已有 Mermaid 
 python scripts/agf.py diagram render .agf/artifacts/files.mmd --format mermaid --output .agf/artifacts/files.svg --tool C:/tools/node/node.exe --tool-arg C:/tools/mermaid/src/cli.js --execute
 ```
 
-draw.io 可用 `--format drawio --tool <原生執行檔>`。CLI 的退出碼與非空輸出會被檢查；排版仍須人工檢視。Adapter 的自製 renderer fixture 與實際引擎驗證分開記錄，見[驗證紀錄](../../docs/verification.md)。
+draw.io 可用 `--format drawio --tool <原生執行檔>`。CLI 的退出碼與非空輸出會被檢查；排版仍須人工檢視。Adapter 的自製 renderer fixture 與實際引擎驗證分開記錄，見[驗證紀錄](../../studies/records/verification.md)。
 
-這份範例保留與目前模型一致的 [Mermaid 原始檔](files-transaction.mmd)及 [draw.io 原始檔](files-transaction.drawio)。SVG 請使用現有 `mmdc` 從圖源產生，避免來源更新後仍引用舊圖；歷次渲染與本輪驗證的範圍見[驗證紀錄](../../docs/verification.md)。
+這份範例保留與目前模型一致的 [Mermaid 原始檔](files-transaction.mmd)及 [draw.io 原始檔](files-transaction.drawio)。SVG 請使用現有 `mmdc` 從圖源產生，避免來源更新後仍引用舊圖；歷次渲染與本輪驗證的範圍見[驗證紀錄](../../studies/records/verification.md)。

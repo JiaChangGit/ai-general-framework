@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "name": "review-sql",
+  "skills": [
+    "review-sql"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "maturity": "Draft",
+  "evidence": [
+    "evals/database-review/README.md"
+  ],
+  "components": [
+    {
+      "name": "review-sql skill",
+      "kind": "skill",
+      "paths": [
+        "skills/review-sql"
+      ],
+      "purpose": "review-sql 的工作流程",
+      "trigger": "要分析慢 SQL、執行計畫或審查 migration、索引、權限時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json",
+      "removal": "project update --skill 時不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    }
+  ]
+}

@@ -12,4 +12,4 @@ Linux kernel／Boost 可由一個行為、模組或測試建立理解，再接�
 
 可直接用 [佇列案例](../examples/learning/README.md) 練習靜態追蹤、執行對照與原子性故障；用 [研究閱讀案例](../examples/research/README.md) 核對條件、主張和證據。這些是可重跑教材，不是使用者已學會的證明。
 
-學習方法與限制保存在 [按需方法參考](../skills/guide-learning/references/methods.md)，來源採用理由見 [research.md](research.md)。日常協作與白話提問見 [workflow.md](workflow.md)，不另建立教學總管。
+學習方法與限制保存在 [按需方法參考](../skills/guide-learning/references/methods.md)，來源採用理由見 [research.md](../studies/records/research.md)。日常協作與白話提問見 [workflow.md](workflow.md)，不另建立教學總管。

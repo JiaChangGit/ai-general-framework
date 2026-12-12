@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "name": "framework",
+  "summary": "只描述框架 repo 本身的部分：CI、測試、評測、研究資料庫與維護文件；不安裝到專案。",
+  "scope": "framework",
+  "maturity": "Stable",
+  "components": [
+    {
+      "name": "framework CI",
+      "kind": "ci",
+      "paths": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/skill-triggers.yml"
+      ],
+      "purpose": "push 或 PR 時跑測試、audit、Gitleaks 與 Zizmor；手動跑 skill 觸發量測",
+      "trigger": "GitHub 上 push、PR；skill-triggers 只在手動觸發時",
+      "io": "讀 repo；不寫 repo",
+      "dependencies": [
+        "GitHub Actions"
+      ],
+      "permissions": [
+        "run_commands",
+        "network"
+      ],
+      "failure": "掃描器不能跑時工作失敗（--third-party）",
+      "validation": "本機用同一個命令跑過；GitHub 上還沒跑",
+      "removal": "刪掉 workflow 檔"
+    },
+    {
+      "name": "tests",
+      "kind": "test",
+      "paths": [
+        "tests"
+      ],
+      "purpose": "框架行為的單元與整合測試",
+      "trigger": "改框架時與 CI",
+      "io": "讀寫暫存目錄",
+      "dependencies": [
+        "Python 3.11+"
+      ],
+      "permissions": [
+        "run_commands"
+      ],
+      "failure": "失敗即退出碼非零",
+      "validation": "CI 與本機的 Linux、Windows 執行",
+      "removal": "不移除"
+    },
+    {
+      "name": "evals",
+      "kind": "test",
+      "paths": [
+        "evals"
+      ],
+      "purpose": "skill 觸發、交接與先問再動的真實 host 量測工具與題目",
+      "trigger": "維護者手動執行，花錢前先估",
+      "io": "讀題目；寫量測輸出到本機",
+      "dependencies": [
+        "Claude Code CLI",
+        "Docker"
+      ],
+      "permissions": [
+        "run_commands",
+        "network"
+      ],
+      "failure": "受試 session 失敗時記錄並保留原始串流在本機",
+      "validation": "tests/test_eval_*.py；S22 報告",
+      "removal": "不移除"
+    },
+    {
+      "name": "ecosystem database",
+      "kind": "data",
+      "paths": [
+        "agf/ecosystem.py",
+        "docs/ecosystem"
+      ],
+      "purpose": "外部專案、skill、MCP 與工具的研究資料庫",
+      "trigger": "維護者研究或挑工具時（python -m agf.ecosystem）",
+      "io": "讀寫 docs/ecosystem/entries.json 與產生的分類頁",
+      "dependencies": [
+        "Python 3.11+"
+      ],
+      "permissions": [
+        "project_files",
+        "network"
+      ],
+      "failure": "refresh 撞到 API 上限時保留已抓到的部分",
+      "validation": "tests/test_ecosystem.py；agf audit 檢查表格與資料一致",
+      "removal": "不移除"
+    },
+    {
+      "name": "maintainer docs",
+      "kind": "reference",
+      "paths": [
+        "docs/cli.md",
+        "docs/design.md",
+        "docs/learning.md",
+        "docs/maintenance.md",
+        "docs/micro-os-guide.md"
+      ],
+      "purpose": "框架的設計、研究、驗證紀錄與 CLI 手冊",
+      "trigger": "維護者修改框架或查依據時",
+      "io": "只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "過期內容由 agf audit 的文件命令檢查與人工核對",
+      "validation": "agf audit",
+      "removal": "不移除"
+    },
+    {
+      "name": "security-process",
+      "kind": "reference",
+      "paths": [
+        "docs/security-process.md",
+        "docs/third-party.json"
+      ],
+      "purpose": "用第三方開源專案前的三級資安流程、授權規則，以及框架實際用到的第三方清單",
+      "trigger": "要研究、執行、安裝或複製任何第三方專案時；agf audit 檢查清單涵蓋掃描器、執行映像檔與 CI 的 Action",
+      "io": "只讀；清單由維護者更新",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "清單漏登記時 agf audit 失敗",
+      "validation": "agf audit；tests/test_third_party.py",
+      "removal": "不移除"
+    },
+    {
+      "name": "studies",
+      "kind": "data",
+      "paths": [
+        "studies"
+      ],
+      "purpose": "各輪研究與量測的規格、結果與限制",
+      "trigger": "維護者寫報告或重量時",
+      "io": "讀寫 studies/",
+      "dependencies": [],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "原始串流只留本機，不進 repo",
+      "validation": "各報告的驗收段",
+      "removal": "不移除"
+    }
+  ]
+}

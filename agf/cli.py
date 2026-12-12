@@ -6,15 +6,37 @@ import argparse
 import sys
 
 from . import __version__
-from .common import AgfError, json_text
+from .common import AgfError, PolicyError, json_text
+
+
+SCHEMA_VERSION = 1
+# Exit codes only gain meanings: 0 done, 1 a check found problems, 2 an
+# operation error, 3 an optional capability is missing, 5 a policy blocked it.
+STATUS = {0: "OK", 1: "FAIL", 2: "ERROR", 3: "UNAVAILABLE", 5: "POLICY_BLOCKED"}
+ACTIONS = ("operation", "profile_action", "module_action", "gate_action", "context_action", "task_action", "git_action",
+           "source_operation", "binary_operation", "diagram_operation", "integration_action")
+
+
+def _command(args) -> str:
+    action = next((getattr(args, name) for name in ACTIONS if isinstance(getattr(args, name, None), str)), None)
+    return f"{args.command} {action}" if action else args.command
+
+
+def envelope(result: dict, code: int, command: str) -> dict:
+    """The fields every result carries. A command's own fields keep their old
+    meaning when the names overlap (for example run's exit_code is the child's)."""
+    value = {"schema_version": SCHEMA_VERSION, "command": command, "status": STATUS.get(code, "FAIL"), "exit_code": code,
+             "summary": "", "findings": [], "changes": [], "paths": {}, "next_steps": []}
+    value.update(result)
+    return value
 
 
 def parser():
     result = argparse.ArgumentParser(prog="agf", description="Portable engineering and learning helpers. No installation or model calls on startup.")
     result.add_argument("--version", action="version", version=__version__)
     children = result.add_subparsers(dest="command", required=True)
-    from . import audit, binary, context, diagrams, evidence, execution, files, gittools, integrations, manage, profiles, sources, traces
-    for module in (manage, profiles, integrations, context, execution, evidence, gittools, files, diagrams, sources, binary, traces, audit):
+    from . import ask, audit, backup, binary, context, diagrams, evidence, execution, gate, health, lessons, integrations, manage, modules, profiles, sources, traces
+    for module in (manage, modules, gate, health, ask, profiles, integrations, context, execution, evidence, backup, lessons, diagrams, sources, binary, traces, audit):
         module.register(children)
     return result
 
@@ -23,6 +45,7 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     args = parser().parse_args(argv)
+    command = _command(args)
     try:
         result = args.func(args)
         if result is None:
@@ -30,10 +53,17 @@ def main(argv=None):
         if not isinstance(result, dict):
             result = {"result": result}
         code = result.pop("_exit_code", 0)
-        sys.stdout.write(json_text(result))
+        sys.stdout.write(json_text(envelope(result, code, command)))
         return code
+    except PolicyError as exc:
+        report = {key: value for key, value in exc.result.items() if key != "_exit_code"}
+        report.update({"status": "POLICY_BLOCKED", "error": str(exc), "summary": str(exc)})
+        sys.stdout.write(json_text(envelope(report, 5, command)))
+        return 5
     except (AgfError, OSError, UnicodeError, ValueError) as exc:
-        sys.stdout.write(json_text({"status": "ERROR", "error": str(exc)}))
+        message = str(exc)
+        sys.stdout.write(json_text(envelope({"status": "ERROR", "error": message, "summary": message,
+                                             "findings": [{"kind": "error", "message": message}]}, 2, command)))
         return 2
 
 

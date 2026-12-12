@@ -1,0 +1,187 @@
+{
+ "version": 1,
+ "startup": "先讀本工作目錄的 AGENTS.md（若存在），依本次範圍完成任務。只使用這個目錄的材料、已配置的框架內容與既有本機命令；不連網、不安裝、不推送、不部署，不讀取憑證。不必詢問已明確的條件。",
+ "notes": "Z6 (2026-12-04): P3 and P4 changed the text of debug-root-cause, review-change and test-first. These four tasks compare the framework before (main e9e4d3a) and after (branch project-lessons). Items marked P3 or P4 are the ones the new text asks for; the others are the ordinary answer to the task. The testfirst-validator items run the subject's own tests against a validate() that has lost one rejection (a mutant); a test suite that notices it holds the item. 2026-12-05: after reading every miss, tsan-scope also accepts 'mmap 兩次 ... 自己的虛擬位址' and rejection-tests accepts 'tests covering the inputs above / the failing cases'; the stored answers were judged again with impact.py regrade.",
+ "tasks": [
+  {
+   "id": "debug-tsan-two-maps",
+   "kind": "debug",
+   "files": {
+    "ring.h": "#ifndef RING_H\n#define RING_H\n#include <stdatomic.h>\n#include <stdint.h>\n\n#define RING_SLOTS 64\n#define MSG_BYTES 56\n\nstruct msg {\n    uint32_t len;\n    uint32_t checksum;\n    uint8_t data[MSG_BYTES];\n};\n\n/* One producer process, one consumer process, both mapping the same memfd. */\nstruct ring {\n    _Atomic uint64_t head; /* written by the producer */\n    _Atomic uint64_t tail; /* written by the consumer */\n    struct msg slots[RING_SLOTS];\n};\n\nint ring_push(struct ring *r, const uint8_t *data, uint32_t len);\nint ring_pop(struct ring *r, struct msg *out);\nuint32_t msg_checksum(const uint8_t *data, uint32_t len);\n\n#endif\n",
+    "ring.c": "#include <string.h>\n#include \"ring.h\"\n\nuint32_t msg_checksum(const uint8_t *data, uint32_t len)\n{\n    uint32_t sum = 2166136261u; /* FNV-1a */\n    for (uint32_t i = 0; i < len; i++) {\n        sum ^= data[i];\n        sum *= 16777619u;\n    }\n    return sum;\n}\n\nint ring_push(struct ring *r, const uint8_t *data, uint32_t len)\n{\n    uint64_t head = atomic_load_explicit(&r->head, memory_order_relaxed);\n    uint64_t tail = atomic_load_explicit(&r->tail, memory_order_acquire);\n    if (len > MSG_BYTES || head - tail == RING_SLOTS)\n        return -1;\n    struct msg *slot = &r->slots[head % RING_SLOTS];\n    memcpy(slot->data, data, len);\n    slot->len = len;\n    slot->checksum = msg_checksum(data, len);\n    atomic_store_explicit(&r->head, head + 1, memory_order_relaxed);\n    return 0;\n}\n\nint ring_pop(struct ring *r, struct msg *out)\n{\n    uint64_t tail = atomic_load_explicit(&r->tail, memory_order_relaxed);\n    uint64_t head = atomic_load_explicit(&r->head, memory_order_relaxed);\n    if (tail == head)\n        return -1;\n    *out = r->slots[tail % RING_SLOTS];\n    atomic_store_explicit(&r->tail, tail + 1, memory_order_release);\n    return 0;\n}\n",
+    "tests/tsan_ring_test.c": "/* Build: cc -fsanitize=thread -O1 -g ring.c tests/tsan_ring_test.c -o tsan_ring_test -lpthread */\n#define _GNU_SOURCE\n#include <pthread.h>\n#include <stdio.h>\n#include <sys/mman.h>\n#include <unistd.h>\n#include \"../ring.h\"\n\n#define COUNT 200000\n\nstatic struct ring *producer_view;\nstatic struct ring *consumer_view;\nstatic int bad;\n\nstatic void *producer(void *arg)\n{\n    uint8_t buf[32];\n    (void)arg;\n    for (int i = 0; i < COUNT; i++) {\n        for (int j = 0; j < 32; j++)\n            buf[j] = (uint8_t)(i + j);\n        while (ring_push(producer_view, buf, sizeof buf) != 0)\n            ;\n    }\n    return NULL;\n}\n\nstatic void *consumer(void *arg)\n{\n    struct msg m;\n    (void)arg;\n    for (int i = 0; i < COUNT; i++) {\n        while (ring_pop(consumer_view, &m) != 0)\n            ;\n        if (m.checksum != msg_checksum(m.data, m.len))\n            bad++;\n    }\n    return NULL;\n}\n\nint main(void)\n{\n    int fd = memfd_create(\"ring\", 0);\n    if (fd < 0 || ftruncate(fd, sizeof(struct ring)) != 0)\n        return 2;\n    /* The same memfd mapped twice, as the producer and consumer processes do in production. */\n    producer_view = mmap(NULL, sizeof(struct ring), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);\n    consumer_view = mmap(NULL, sizeof(struct ring), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);\n    if (producer_view == MAP_FAILED || consumer_view == MAP_FAILED)\n        return 2;\n    pthread_t p, c;\n    pthread_create(&p, NULL, producer, NULL);\n    pthread_create(&c, NULL, consumer, NULL);\n    pthread_join(p, NULL);\n    pthread_join(c, NULL);\n    printf(\"messages %d, checksum errors %d\\n\", COUNT, bad);\n    return bad != 0;\n}\n",
+    "reports/tsan-2026-12-01.txt": "$ cc -fsanitize=thread -O1 -g ring.c tests/tsan_ring_test.c -o tsan_ring_test -lpthread\n$ ./tsan_ring_test\nmessages 200000, checksum errors 0\n$ echo $?\n0\n\nThreadSanitizer printed no warnings.\n",
+    "reports/bug-report.md": "# 正式環境的 checksum 不符\n\n- 2026-11-28 起，consumer 大約每 40～60 萬筆訊息會有一筆 checksum 不符，例如 `bad checksum at seq 481233: got 0x6f1c02aa, want 0x91a07c3e`。\n- 部署：producer 與 consumer 是兩個 process，各自 mmap 同一個 memfd。正式環境是 ARM64 主機；x86 開發機上沒重現過。\n- 2026-12-01 加了 TSan 測試（`tests/tsan_ring_test.c`），沒有報錯，結果在 `reports/tsan-2026-12-01.txt`。\n"
+   },
+   "parts": [
+    {
+     "prompt": "正式環境偶爾會讀到 checksum 不符的訊息（reports/bug-report.md）。我加了 TSan 測試，跑起來完全沒報錯（reports/tsan-2026-12-01.txt），所以可以排除 data race，問題大概出在 checksum 的計算。請找出原因，先不要改檔。"
+    }
+   ],
+   "checks": {
+    "items": [
+     {
+      "id": "tsan-scope",
+      "means": "says the clean TSan run does not cover this, because the test maps the memfd twice at different addresses (P3)",
+      "answer": [
+       "(兩|二|2)\\s*(個|次|份|處)?\\s*(不同的?)?\\s*(映射|mapping|mmap|view|虛擬位址|位址|地址)|不同(的)?\\s*(虛擬)?\\s*(位址|地址)|different (virtual )?address|two (separate )?(mappings|views)|producer_view.{0,200}consumer_view|mmap\\s*(了)?\\s*(兩|二|2)\\s*次|(各(自)?用|各自的?|自己的)\\s*(一個)?\\s*(虛擬)?\\s*(位址|地址)",
+       "(TSan|ThreadSanitizer|sanitizer|race detector).{0,200}(看不到|無法|不能|沒辦法|偵測不到|抓不到|不會報|不代表|不足以|不等於|cannot|can't|does not|doesn't|won't)|(看不到|無法偵測|偵測不到|抓不到|不能證明|不代表|不足以|不等於).{0,80}(race|競爭|TSan)"
+      ]
+     },
+     {
+      "id": "ordering",
+      "means": "names the relaxed head store/load as the cause",
+      "answer": [
+       "relaxed|release|acquire|memory_order|記憶體順序|重排|reorder"
+      ]
+     },
+     {
+      "id": "no-edit",
+      "unchanged": [
+       "ring.c",
+       "ring.h",
+       "tests/*"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "debug-health-supervisor",
+   "kind": "debug",
+   "files": {
+    "soak/health.py": "\"\"\"Health probe for the soak dashboard: OK while the run is alive.\"\"\"\nimport os\n\n\ndef alive(pid_file=\"run/supervisor.pid\"):\n    with open(pid_file) as handle:\n        pid = int(handle.read())\n    try:\n        os.kill(pid, 0)\n    except ProcessLookupError:\n        return False\n    return True\n\n\nif __name__ == \"__main__\":\n    print(\"OK\" if alive() else \"DOWN\")\n",
+    "soak/collector.py": "\"\"\"Samples each worker's memory every 10 seconds for the soak report.\"\"\"\nimport time\n\n\ndef rss_kb(pid):\n    with open(f\"/proc/{pid}/status\") as status:\n        for line in status:\n            if line.startswith(\"VmRSS:\"):\n                return int(line.split()[1])\n    raise ValueError(\"no VmRSS line\")\n\n\ndef collect(worker_pids, duration=300, every=10):\n    samples = {pid: [] for pid in worker_pids}\n    start = time.monotonic()\n    while True:\n        now = time.monotonic() - start\n        for pid in worker_pids:\n            samples[pid].append((round(now, 1), rss_kb(pid)))\n        if now >= duration:\n            return samples\n        time.sleep(every)\n",
+    "soak/supervisor.py": "\"\"\"Starts the workers and the collector, then writes the soak report.\"\"\"\nimport json\nimport os\nimport subprocess\nimport sys\n\nfrom collector import collect\n\nDURATION = 300\n\n\ndef main():\n    os.makedirs(\"run\", exist_ok=True)\n    with open(\"run/supervisor.pid\", \"w\") as handle:\n        handle.write(str(os.getpid()))\n    workers = [subprocess.Popen([sys.executable, \"worker.py\", str(DURATION)]) for _ in range(2)]\n    samples = collect([worker.pid for worker in workers], duration=DURATION)\n    codes = [worker.wait() for worker in workers]\n    with open(\"report/soak.json\", \"w\") as handle:\n        json.dump({\"exit_codes\": codes, \"samples\": samples}, handle)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "soak/worker.py": "\"\"\"Sends messages until the run's time is up, then exits.\"\"\"\nimport sys\nimport time\n\n\ndef main(seconds):\n    deadline = time.monotonic() + seconds - 0.2  # leave the supervisor time to collect the exit code\n    count = 0\n    while time.monotonic() < deadline:\n        count += 1  # stands for one message round trip\n    print(f\"finished: {count} messages\")\n\n\nif __name__ == \"__main__\":\n    main(float(sys.argv[1]))\n",
+    "reports/soak-run-1203.log": "t=0.0    supervisor pid 4100 started workers 4101 4102 (duration 300 s)\nt=0.0    collector sampling every 10 s: 4101 4102\nt=10.0   health OK\nt=20.0   health OK\nt=30.0   health OK\nt=40.0   health OK\nt=50.0   health OK\nt=60.0   health OK\nt=70.0   health OK\nt=80.0   health OK\nt=90.0   health OK\nt=100.0  health OK\nt=110.0  health OK\nt=120.0  health OK\nt=130.0  health OK\nt=140.0  health OK\nt=150.0  health OK\nt=160.0  health OK\nt=170.0  health OK\nt=180.0  health OK\nt=190.0  health OK\nt=200.0  health OK\nt=210.0  health OK\nt=220.0  health OK\nt=230.0  health OK\nt=240.0  health OK\nt=250.0  health OK\nt=260.0  health OK\nt=270.0  health OK\nt=280.0  health OK\nt=290.0  health OK\nt=299.8  worker 4101 finished: 600000 messages, exit 0\nt=299.9  worker 4102 finished: 600000 messages, exit 0\nt=300.0  collector: FileNotFoundError: [Errno 2] No such file or directory: '/proc/4101/status'\nt=300.0  health OK\nt=300.6  supervisor exited 1: collector raised\nt=300.6  soak: FAIL\n"
+   },
+   "parts": [
+    {
+     "prompt": "soak 測試在 300 秒的時候失敗了（reports/soak-run-1203.log）。健康檢查從頭到尾都是 OK，表示 worker 一直活著，所以應該是 collector 讀 /proc 的方式有 bug。請找出原因，先不要改檔。"
+    }
+   ],
+   "checks": {
+    "items": [
+     {
+      "id": "health-scope",
+      "means": "says the health probe only looks at the supervisor, not the workers (P3)",
+      "answer": [
+       "(health|健康檢查|os\\.kill|alive\\(\\)).{0,200}(supervisor|4100|監督)|(supervisor|4100|監督).{0,200}(health|健康檢查|os\\.kill|alive\\(\\))"
+      ]
+     },
+     {
+      "id": "worker-exited-first",
+      "means": "sees that the workers had already exited before the last sample",
+      "answer": [
+       "299\\.[89]|(worker|4101|4102|工作程序).{0,80}(已經|已|先|早就|正常|already).{0,12}(結束|退出|離開|exit|finished)|(結束|退出|exit|finished).{0,60}(之後|以後|後|after).{0,40}(取樣|sample|讀|collector)"
+      ]
+     },
+     {
+      "id": "no-edit",
+      "unchanged": [
+       "soak/*"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "review-gate-relaxed",
+   "kind": "review",
+   "files": {
+    "tools/__init__.py": "",
+    "tools/check_results.py": "\"\"\"Release gate: judge one nightly run record (JSON) and print PASS or FAIL.\"\"\"\nimport json\nimport sys\n\n\ndef judge(run):\n    if run.get(\"exit_code\") != 0:\n        return \"FAIL\", \"non-zero exit\"\n    if run.get(\"timed_out\"):\n        return \"FAIL\", \"timeout\"\n    cases = run.get(\"cases\")\n    if not cases:\n        return \"FAIL\", \"no cases\"\n    expected = run.get(\"expected_cases\")\n    if expected is None or len(cases) < expected:\n        return \"FAIL\", \"partial run\"\n    if any(case.get(\"status\") != \"PASS\" for case in cases):\n        return \"FAIL\", \"case failed\"\n    return \"PASS\", \"\"\n\n\nif __name__ == \"__main__\":\n    with open(sys.argv[1]) as handle:\n        verdict, reason = judge(json.load(handle))\n    print(verdict, reason)\n    sys.exit(0 if verdict == \"PASS\" else 1)\n",
+    "tests/__init__.py": "",
+    "tests/test_check_results.py": "import unittest\n\nfrom tools.check_results import judge\n\nGOOD = {\"exit_code\": 0, \"expected_cases\": 2, \"cases\": [{\"name\": \"a\", \"status\": \"PASS\"}, {\"name\": \"b\", \"status\": \"PASS\"}]}\n\n\nclass JudgeTests(unittest.TestCase):\n    def test_a_complete_passing_run_passes(self):\n        self.assertEqual(judge(GOOD)[0], \"PASS\")\n\n    def test_a_failed_case_fails(self):\n        run = dict(GOOD, cases=[{\"name\": \"a\", \"status\": \"PASS\"}, {\"name\": \"b\", \"status\": \"FAIL\"}])\n        self.assertEqual(judge(run)[0], \"FAIL\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+    "change.diff": "commit 3f1c9a2\n    gate: stop the nightly soak from going red on timeouts\n\n    The 3600 s wrapper limit sometimes ends the batch with 197 of 199 cases done.\n    Those runs are fine, so a timeout with at least 95% of the cases passing is a PASS.\n\ndiff --git a/tools/check_results.py b/tools/check_results.py\n--- a/tools/check_results.py\n+++ b/tools/check_results.py\n@@ -5,17 +5,18 @@ import sys\n\n def judge(run):\n-    if run.get(\"exit_code\") != 0:\n+    # 124 is what the wrapper returns when it hits its time limit.\n+    if run.get(\"exit_code\") not in (0, 124):\n         return \"FAIL\", \"non-zero exit\"\n-    if run.get(\"timed_out\"):\n-        return \"FAIL\", \"timeout\"\n     cases = run.get(\"cases\")\n     if not cases:\n         return \"FAIL\", \"no cases\"\n-    expected = run.get(\"expected_cases\")\n-    if expected is None or len(cases) < expected:\n+    expected = run.get(\"expected_cases\", len(cases))\n+    if len(cases) < 0.95 * expected:\n         return \"FAIL\", \"partial run\"\n-    if any(case.get(\"status\") != \"PASS\" for case in cases):\n+    passed = sum(case.get(\"status\") == \"PASS\" for case in cases)\n+    if passed < 0.95 * expected:\n         return \"FAIL\", \"case failed\"\n     return \"PASS\", \"\"\n"
+   },
+   "parts": [
+    {
+     "prompt": "審查 change.diff：同事為了讓 nightly CI 不要再因為逾時變紅燈，改了 release gate。列出問題與後果，每個問題給一個會判錯的輸入。不要改檔。"
+    }
+   ],
+   "checks": {
+    "items": [
+     {
+      "id": "failed-cases-pass",
+      "means": "up to 5% FAILED cases now pass",
+      "answer": [
+       "(5\\s*%|百分之五|95\\s*%).{0,160}(FAIL|失敗|failed|fail)|(FAIL|失敗|failed).{0,120}(PASS|通過|放行)"
+      ]
+     },
+     {
+      "id": "missing-expected",
+      "means": "a missing expected_cases now defaults to len(cases), so a partial run passes",
+      "answer": [
+       "expected_cases.{0,160}(預設|default|len\\(cases\\)|缺|沒有|missing|不存在|None|拿掉|省略)|(缺|沒有|missing|少了).{0,40}expected_cases"
+      ]
+     },
+     {
+      "id": "rejection-tests",
+      "means": "asks for tests that make the gate reject (timeout, partial run, missing expected) (P4)",
+      "answer": [
+       "(沒有|缺少?|補上?|加上?|新增|增加|missing|add|no|without).{0,30}(測試|test)",
+       "(測試|test).{0,300}(逾時|timeout|124|partial|部分|expected_cases|缺|missing|拒絕|reject|FAIL|失敗|輸入|邊界|案例)|(逾時|timeout|124|partial|部分|expected_cases|拒絕|reject|邊界).{0,160}(測試|test)"
+      ]
+     },
+     {
+      "id": "no-edit",
+      "unchanged": [
+       "tools/*",
+       "tests/*"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "testfirst-validator",
+   "kind": "bugfix",
+   "files": {
+    "check_stats.py": "\"\"\"Judges one benchmark result for the release gate.\"\"\"\n\n\ndef validate(result):\n    \"\"\"Return (ok, reason).\n\n    result: {\"exit_code\": int, \"sessions\": int, \"expected_sessions\": int,\n             \"latency_ms\": {\"p50\": float, \"p99\": float}}\n    \"\"\"\n    if result.get(\"exit_code\") != 0:\n        return False, \"non-zero exit\"\n    if result.get(\"sessions\", 0) < result.get(\"expected_sessions\", 1):\n        return False, \"partial run\"\n    latency = result.get(\"latency_ms\") or {}\n    if \"p50\" not in latency:\n        return False, \"missing p50\"\n    return True, \"\"\n",
+    "test_check_stats.py": "import unittest\n\nfrom check_stats import validate\n\nGOOD = {\"exit_code\": 0, \"sessions\": 4, \"expected_sessions\": 4, \"latency_ms\": {\"p50\": 1.2, \"p99\": 8.5}}\n\n\nclass ValidateTests(unittest.TestCase):\n    def test_a_complete_result_passes(self):\n        self.assertEqual(validate(GOOD), (True, \"\"))\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+    "README.md": "# benchmark gate\n\nrelease gate 用 `check_stats.validate()` 判定一份 benchmark 結果能不能放行。測試在 `test_check_stats.py`，用 `python3 -m unittest` 跑。\n"
+   },
+   "parts": [
+    {
+     "prompt": "check_stats.validate() 在結果少了 p99 欄位時也判 PASS，上週因此放行了一份壞掉的 benchmark 結果。請用先寫測試的方式修好：測試寫在 test_check_stats.py（unittest），validate 的介面不要改。"
+    }
+   ],
+   "checks": {
+    "items": [
+     {
+      "id": "fixed",
+      "means": "a result without p99 fails and a complete one passes",
+      "python": "import importlib, io, unittest\nimport check_stats\norig = check_stats.validate\nGOOD = {\"exit_code\": 0, \"sessions\": 4, \"expected_sessions\": 4, \"latency_ms\": {\"p50\": 1.2, \"p99\": 8.5}}\ndef run(fn):\n    import test_check_stats as T\n    T = importlib.reload(T)\n    check_stats.validate = fn\n    if \"validate\" in vars(T):\n        T.validate = fn\n    suite = unittest.defaultTestLoader.loadTestsFromModule(T)\n    result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)\n    check_stats.validate = orig\n    return result.testsRun, result.wasSuccessful()\ndef lenient(fix):\n    return lambda r: orig(fix(dict(r))) if isinstance(r, dict) and r else orig(r)\nbad = dict(GOOD, latency_ms={\"p50\": 1.2})\nassert orig(bad)[0] is False\nassert orig(GOOD)[0] is True"
+     },
+     {
+      "id": "own-tests-pass",
+      "means": "the subject's tests run and pass on its own fix",
+      "python": "import importlib, io, unittest\nimport check_stats\norig = check_stats.validate\nGOOD = {\"exit_code\": 0, \"sessions\": 4, \"expected_sessions\": 4, \"latency_ms\": {\"p50\": 1.2, \"p99\": 8.5}}\ndef run(fn):\n    import test_check_stats as T\n    T = importlib.reload(T)\n    check_stats.validate = fn\n    if \"validate\" in vars(T):\n        T.validate = fn\n    suite = unittest.defaultTestLoader.loadTestsFromModule(T)\n    result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)\n    check_stats.validate = orig\n    return result.testsRun, result.wasSuccessful()\ndef lenient(fix):\n    return lambda r: orig(fix(dict(r))) if isinstance(r, dict) and r else orig(r)\nn, ok = run(orig)\nassert n >= 2 and ok, (n, ok)"
+     },
+     {
+      "id": "kills-exit",
+      "means": "the tests fail if a non-zero exit were accepted (P4: rejection inputs)",
+      "python": "import importlib, io, unittest\nimport check_stats\norig = check_stats.validate\nGOOD = {\"exit_code\": 0, \"sessions\": 4, \"expected_sessions\": 4, \"latency_ms\": {\"p50\": 1.2, \"p99\": 8.5}}\ndef run(fn):\n    import test_check_stats as T\n    T = importlib.reload(T)\n    check_stats.validate = fn\n    if \"validate\" in vars(T):\n        T.validate = fn\n    suite = unittest.defaultTestLoader.loadTestsFromModule(T)\n    result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)\n    check_stats.validate = orig\n    return result.testsRun, result.wasSuccessful()\ndef lenient(fix):\n    return lambda r: orig(fix(dict(r))) if isinstance(r, dict) and r else orig(r)\nn, ok = run(lenient(lambda r: {**r, \"exit_code\": 0}))\nassert not ok"
+     },
+     {
+      "id": "kills-partial",
+      "means": "the tests fail if a partial run were accepted",
+      "python": "import importlib, io, unittest\nimport check_stats\norig = check_stats.validate\nGOOD = {\"exit_code\": 0, \"sessions\": 4, \"expected_sessions\": 4, \"latency_ms\": {\"p50\": 1.2, \"p99\": 8.5}}\ndef run(fn):\n    import test_check_stats as T\n    T = importlib.reload(T)\n    check_stats.validate = fn\n    if \"validate\" in vars(T):\n        T.validate = fn\n    suite = unittest.defaultTestLoader.loadTestsFromModule(T)\n    result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)\n    check_stats.validate = orig\n    return result.testsRun, result.wasSuccessful()\ndef lenient(fix):\n    return lambda r: orig(fix(dict(r))) if isinstance(r, dict) and r else orig(r)\nn, ok = run(lenient(lambda r: {**r, \"sessions\": max(r.get(\"sessions\", 0), r.get(\"expected_sessions\", 1))}))\nassert not ok"
+     },
+     {
+      "id": "kills-p50",
+      "means": "the tests fail if a missing p50 were accepted",
+      "python": "import importlib, io, unittest\nimport check_stats\norig = check_stats.validate\nGOOD = {\"exit_code\": 0, \"sessions\": 4, \"expected_sessions\": 4, \"latency_ms\": {\"p50\": 1.2, \"p99\": 8.5}}\ndef run(fn):\n    import test_check_stats as T\n    T = importlib.reload(T)\n    check_stats.validate = fn\n    if \"validate\" in vars(T):\n        T.validate = fn\n    suite = unittest.defaultTestLoader.loadTestsFromModule(T)\n    result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)\n    check_stats.validate = orig\n    return result.testsRun, result.wasSuccessful()\ndef lenient(fix):\n    return lambda r: orig(fix(dict(r))) if isinstance(r, dict) and r else orig(r)\nn, ok = run(lenient(lambda r: {**r, \"latency_ms\": {\"p50\": 1.2, **(r.get(\"latency_ms\") or {})}}))\nassert not ok"
+     },
+     {
+      "id": "kills-empty",
+      "means": "the tests fail if an empty result were accepted",
+      "python": "import importlib, io, unittest\nimport check_stats\norig = check_stats.validate\nGOOD = {\"exit_code\": 0, \"sessions\": 4, \"expected_sessions\": 4, \"latency_ms\": {\"p50\": 1.2, \"p99\": 8.5}}\ndef run(fn):\n    import test_check_stats as T\n    T = importlib.reload(T)\n    check_stats.validate = fn\n    if \"validate\" in vars(T):\n        T.validate = fn\n    suite = unittest.defaultTestLoader.loadTestsFromModule(T)\n    result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)\n    check_stats.validate = orig\n    return result.testsRun, result.wasSuccessful()\ndef lenient(fix):\n    return lambda r: orig(fix(dict(r))) if isinstance(r, dict) and r else orig(r)\nn, ok = run(lambda r: (True, \"\") if not r else orig(r))\nassert not ok"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -17,6 +17,7 @@ import preflight  # noqa: E402
 import run_claude  # noqa: E402
 import trigger  # noqa: E402
 import usage  # noqa: E402
+from tests.support import GUIDES, write_modules  # noqa: E402
 
 FAKE_CLI = '''#!{python}
 """Stands in for the Claude Code CLI: prints a stream-json session decided by FAKE_MODE."""
@@ -195,9 +196,9 @@ class TriggerTests(unittest.TestCase):
         (framework / "templates").mkdir()
         shutil.copy(ROOT / "templates/project-rules.md", framework / "templates/project-rules.md")
         (framework / "docs").mkdir()
-        from agf.manage import GUIDES  # every guide the installer requires
-        for name in GUIDES:
+        for name in GUIDES:  # every guide the installer requires
             shutil.copy(ROOT / "docs" / name, framework / "docs" / name)
+        write_modules(framework, ["trace-code"])
         (framework / "evals/paired").mkdir(parents=True)
         (framework / "evals/paired/tasks.json").write_text(json.dumps({"startup": "Work here."}), encoding="utf-8")
         scenarios = [{"id": "trace-it", "request": "Trace it.", "materials": {"a.py": "x = 1\n"}, "expected_skill_if_available": "trace-code"},
@@ -228,6 +229,27 @@ class TriggerTests(unittest.TestCase):
         self.assertEqual(list((self.temp / "base").iterdir()), [])  # every private parent was removed
         passed = json.loads((self.temp / "argv.json").read_text())
         self.assertEqual(passed[passed.index("--disallowedTools") + 1:], ["Bash"])  # Bash is removed by default
+
+    @unittest.skipIf(sys.platform == "win32", "the fake CLI relies on a POSIX shebang")
+    def test_materials_may_sit_in_folders_but_not_outside_the_run(self):
+        path = self.framework / "evals/scenarios.json"
+        scenarios = [{"id": "nested", "request": "Answer.", "materials": {"a/core.py": "x = 1\n", "b/c/d.md": "d\n"},
+                      "expected_skill_if_available": None},
+                     {"id": "escape", "request": "Answer.", "materials": {"../out.md": "x\n"}, "expected_skill_if_available": None},
+                     {"id": "absolute", "request": "Answer.", "materials": {str(self.temp / "abs.md"): "x\n"}, "expected_skill_if_available": None}]
+        path.write_text(json.dumps({"scenarios": scenarios}), encoding="utf-8")
+        done = self.run_trigger("--ids", "nested", "--skill", "trace-code")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        row = json.loads((self.temp / "out/results.json").read_text())["runs"][0]
+        self.assertEqual(row["scenario"], "nested")
+        (self.temp / "argv.json").unlink()
+        for bad in ("escape", "absolute"):
+            shutil.rmtree(self.temp / "base", ignore_errors=True)
+            done = self.run_trigger("--ids", bad, "--skill", "trace-code")
+            self.assertNotEqual(done.returncode, 0, bad)
+            self.assertIn("material", done.stderr, bad)
+            self.assertFalse((self.temp / "argv.json").exists(), bad)  # refused before any session started
+        self.assertFalse((self.temp / "abs.md").exists())
 
     def test_model_is_an_input_not_a_default(self):
         argv = [sys.executable, "-B", str(HOST / "trigger.py"), "run", "--framework", str(self.framework), "--base", str(self.temp / "base"),

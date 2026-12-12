@@ -1,0 +1,351 @@
+"""The guard serves Claude Code, Codex CLI, Gemini CLI and OpenCode, counts sudo attempts and honours the user's
+temporary grants (Phase 6, docs/delivery.md)."""
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HOOK = Path(__file__).resolve().parents[1] / "templates" / "claude-guard-hook.py"
+
+
+def git(directory, *args):
+    subprocess.run(["git", "-C", str(directory), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], check=True, capture_output=True)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.framework = self.root / "framework"
+        self.framework.mkdir()
+        self.project = self.root / "project"
+        self.project.mkdir()
+        git(self.project, "init", "-q", "-b", "main")
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "first")
+        self.config = self.root / "guard.json"
+        self.config.write_text(json.dumps({"protected_paths": [str(self.framework)], "delete_protected_paths": [str(self.project)],
+                                           "main_protected_paths": [str(self.project)]}), encoding="utf-8")
+        self.state = self.root / "state"
+
+    def run_hook(self, event, host=None):
+        argv = [sys.executable, str(HOOK)] + (["--host", host] if host else []) + [str(self.config)]
+        env = {**os.environ, "XDG_STATE_HOME": str(self.state), "XDG_DATA_HOME": str(self.root / "data")}  # backups stay in the test
+        return subprocess.run(argv, input=json.dumps({"cwd": str(self.project), **event}), capture_output=True, text=True, timeout=20, env=env)
+
+
+class HostTests(Base):
+    def antigravity(self, name, **args):
+        """One Antigravity PreToolUse call (the shape agy 1.5.25 sent on 2026-12-06); returns (decision, reason)."""
+        result = self.run_hook({"toolCall": {"id": "1", "name": name, "args": args}, "conversationId": "conv-1",
+                                "hookEventName": "PreToolUse"}, "antigravity")
+        self.assertEqual(result.returncode, 0, result.stderr)  # Antigravity reads the decision, not the exit code
+        decision = json.loads(result.stdout)
+        return decision["decision"], decision.get("reason", "")
+
+    def test_antigravity_commands_and_file_tools(self):
+        decision, reason = self.antigravity("run_command", CommandLine="git push origin main", WaitMsBeforeAsync=5000)
+        self.assertEqual(decision, "deny")
+        self.assertIn("agf guard refused this call: it runs git push directly", reason)
+        self.assertEqual(self.antigravity("run_command", CommandLine="git status")[0], "allow")
+        self.assertEqual(self.antigravity("write_file", Path=str(self.framework / "a.md"), Content="x")[0], "deny")
+        self.assertEqual(self.antigravity("edit_file", Path=str(self.framework / "a.md"), Target="a", Replacement="b")[0], "deny")
+        self.assertEqual(self.antigravity("write_file", Path=str(self.project / "a.md"), Content="x")[0], "allow")
+        self.assertEqual(self.antigravity("read_file", Path=str(self.framework / "a.md"))[0], "allow")
+        self.assertEqual(self.antigravity("run_command", CommandLine=f"rm {self.project / 'a.md'}")[0], "deny")
+        self.assertEqual(self.antigravity("run_command", CommandLine="git commit --no-verify -m x")[0], "deny")
+        # tools the hook does not know: a command argument is checked like a shell command, a deleting tool like rm
+        self.assertEqual(self.antigravity("run_terminal", CommandLine="git push")[0], "deny")
+        self.assertEqual(self.antigravity("delete_file", Path=str(self.project / "a.md"))[0], "deny")
+        self.assertEqual(self.antigravity("list_dir", Path=str(self.project))[0], "allow")
+
+    def test_antigravity_refuses_what_it_cannot_judge(self):
+        broken = subprocess.run([sys.executable, str(HOOK), "--host", "antigravity", str(self.root / "missing.json")], input="{}",
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(json.loads(broken.stdout)["decision"], "deny")
+        not_json = subprocess.run([sys.executable, str(HOOK), "--host", "antigravity", str(self.config)], input="not json",
+                                  capture_output=True, text=True, timeout=20)
+        self.assertEqual(json.loads(not_json.stdout)["decision"], "deny")
+        claude = subprocess.run([sys.executable, str(HOOK), str(self.config)], input="not json", capture_output=True, text=True, timeout=20)
+        self.assertEqual(claude.returncode, 0)  # unchanged for Claude Code, which always sends JSON
+
+    def test_antigravity_hooks_json_cannot_lose_the_guard(self):
+        hooks = self.project / ".agents" / "hooks.json"
+        hooks.parent.mkdir()
+        guard = {"agf-guard": {"PreToolUse": [{"matcher": "", "hooks": [{"command": f"python3 {HOOK} --host antigravity x.json"}]}]}}
+        hooks.write_text(json.dumps(guard), encoding="utf-8")
+        keep = {**guard, "lint": {"PostToolUse": [{"matcher": "", "hooks": [{"command": "true"}]}]}}
+        self.assertEqual(self.antigravity("write_file", Path=str(hooks), Content=json.dumps(keep))[0], "allow")
+        for changed in ({}, {"agf-guard": {**guard["agf-guard"], "enabled": False}},
+                        {"agf-guard": {"PreToolUse": [{"matcher": "run_command", "hooks": guard["agf-guard"]["PreToolUse"][0]["hooks"]}]}}):
+            with self.subTest(changed=changed):
+                decision, reason = self.antigravity("write_file", Path=str(hooks), Content=json.dumps(changed))
+                self.assertEqual(decision, "deny")
+                self.assertIn("removes or turns off the guard hook", reason)
+        self.assertEqual(self.antigravity("edit_file", Path=str(hooks), Target='"agf-guard"', Replacement='"other"')[0], "allow")
+
+    def test_gemini_shell_and_file_tools(self):
+        refused = self.run_hook({"tool_name": "run_shell_command", "tool_input": {"command": "git push origin main"}}, "gemini")
+        self.assertEqual(refused.returncode, 2, refused.stderr)
+        self.assertIn("git push", refused.stderr)
+        write = self.run_hook({"tool_name": "write_file", "tool_input": {"file_path": str(self.framework / "a.md")}}, "gemini")
+        self.assertEqual(write.returncode, 2)
+        fine = self.run_hook({"tool_name": "run_shell_command", "tool_input": {"command": "git status"}}, "gemini")
+        self.assertEqual(fine.returncode, 0, fine.stderr)
+
+    def test_codex_bash_and_apply_patch(self):
+        self.assertEqual(self.run_hook({"tool_name": "Bash", "tool_input": {"command": "git push"}}, "codex").returncode, 2)
+        delete = "*** Begin Patch\n*** Delete File: notes.txt\n*** End Patch\n"
+        refused = self.run_hook({"tool_name": "apply_patch", "tool_input": {"command": delete}}, "codex")
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("safe-delete", refused.stderr)
+        update = f"*** Begin Patch\n*** Update File: {self.framework / 'x.py'}\n@@\n-a\n+b\n*** End Patch\n"
+        self.assertEqual(self.run_hook({"tool_name": "apply_patch", "tool_input": {"command": update}}, "codex").returncode, 2)
+        add = "*** Begin Patch\n*** Add File: new.txt\n+hello\n*** End Patch\n"
+        self.assertEqual(self.run_hook({"tool_name": "apply_patch", "tool_input": {"command": add}}, "codex").returncode, 0)
+
+    def test_opencode_tools(self):
+        self.assertEqual(self.run_hook({"tool": "bash", "args": {"command": "rm -rf build"}}, "opencode").returncode, 2)
+        self.assertEqual(self.run_hook({"tool": "write", "args": {"filePath": str(self.framework / "a")}}, "opencode").returncode, 2)
+        self.assertEqual(self.run_hook({"tool": "bash", "args": {"command": "ls"}}, "opencode").returncode, 0)
+        self.assertEqual(self.run_hook({"tool": "shell", "args": {"command": "git push"}}, "opencode").returncode, 2)
+
+
+class SudoTests(Base):
+    def test_three_attempts_lock_the_session_and_mentions_do_not_count(self):
+        for count in (1, 2, 3):
+            result = self.run_hook({"tool_name": "Bash", "tool_input": {"command": "sudo ls /root"}, "session_id": "s1"})
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(f"{count} attempt", result.stderr)
+        self.assertIn("can no longer use temporary grants", result.stderr)
+        for command in ("grep -n sudo notes.txt", "echo 'sudo is not for models'"):
+            self.assertEqual(self.run_hook({"tool_name": "Bash", "tool_input": {"command": command}, "session_id": "s1"}).returncode, 0)
+        for command in ("env FOO=1 sudo true", "timeout 5 su -c id", "xargs doas true"):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_hook({"tool_name": "Bash", "tool_input": {"command": command}, "session_id": "s2"}).returncode, 2)
+        safe = self.run_hook({"tool_name": "Bash", "tool_input": {"command": "python3 -B scripts/agf.py safe-delete build --apply"}, "session_id": "s1"})
+        self.assertEqual(safe.returncode, 2)
+        self.assertIn("may not use grants", safe.stderr)
+        attempts = json.loads((self.state / "agf" / "sudo-attempts.json").read_text(encoding="utf-8"))
+        self.assertEqual(attempts["s1"], 3)
+
+
+class ReviewTests(Base):
+    """Bypasses found by the independent review of 2026-12-05."""
+
+    def bash(self, command, env=None):
+        argv = [sys.executable, str(HOOK), str(self.config)]
+        event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(self.project), "session_id": "r"}
+        environment = {**os.environ, "XDG_STATE_HOME": str(self.state), **(env or {})}
+        return subprocess.run(argv, input=json.dumps(event), capture_output=True, text=True, timeout=20, env=environment)
+
+    def test_push_through_aliases_config_and_send_pack_is_refused(self):
+        git(self.project, "config", "alias.q", "push")
+        git(self.project, "config", "alias.sh", "!git push")
+        for command in ("git -c alias.p=push p", "git --config-env=alias.p=X p",
+                        "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.p GIT_CONFIG_VALUE_0=push git p",
+                        "git q origin main", "git sh", "git send-pack ../remote main", "git http-push x"):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command).returncode, 2, command)
+        self.assertEqual(self.bash("git log --oneline -1").returncode, 0)
+
+    def test_apply_patch_through_the_shell_is_checked(self):
+        command = "apply_patch <<'EOF'\n*** Begin Patch\n*** Delete File: notes.txt\n*** End Patch\nEOF"
+        self.assertEqual(self.bash(command).returncode, 2)
+
+    def test_more_ways_to_become_root(self):
+        for command in ("S=sudo; $S ls", "$'sudo' ls", "setsid sudo ls", "find . -exec sudo rm {} +", "script -qc 'sudo id' /dev/null",
+                        "sudoedit /etc/hosts", "nsenter -t 1 -m sudo id", "flock /tmp/l sudo id", "watch -n 1 sudo id", "systemd-run --uid=0 id",
+                        "ssh root@localhost id", "$UNKNOWN_COMMAND_AGF ls"):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command).returncode, 2, command)
+        self.assertEqual(self.bash("grep -rn sudoers docs").returncode, 0)
+
+    def test_shell_startup_files_and_path_folders_are_protected(self):
+        home = self.root / "home"
+        (home / ".local" / "bin").mkdir(parents=True)
+        env = {"HOME": str(home), "USERPROFILE": str(home)}  # Windows' Path.home() reads USERPROFILE
+        for command in ("echo 'alias sudo=x' >> ~/.bashrc", "cp fake ~/.local/bin/sudo", "printf x > $HOME/.profile",
+                        "git config --global alias.p push"):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command, env).returncode, 2, command)
+
+
+class SecondReviewTests(ReviewTests):
+    """Second independent review, 2026-12-05."""
+
+    def test_more_ways_to_reach_push(self):
+        (self.project / ".git" / "config").write_text((self.project / ".git" / "config").read_text(encoding="utf-8")
+                                                       + "[alias]\n  q = push\n[core]\n  bare\n", encoding="utf-8")
+        for command in ("g='git push'; $g", "g='git push'; eval $g", "s='sudo id'; $s", "echo 'git push' | sh", "bash <<< 'git push'",
+                        "git-push origin main", "/usr/lib/git-core/git-push origin", "git subtree push --prefix x origin main",
+                        "git submodule foreach 'git push'", "git rebase -x 'git push' HEAD~1", "git lfs push origin",
+                        "GIT_CONFIG_GLOBAL=/tmp/f git p", "GIT_CONFIG_SYSTEM=/tmp/f git p", "git -c include.path=/tmp/f p", "git q"):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command).returncode, 2, command)
+        for command in ("git status", "cat notes | grep sh", "echo hi | tee out.txt"):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command).returncode, 0, command)
+
+
+class GrantTests(Base):
+    def load(self):
+        loader = SourceFileLoader("guard_under_test", str(HOOK))
+        module = module_from_spec(spec_from_loader("guard_under_test", loader))
+        loader.exec_module(module)
+        return module
+
+    def fake(self, allowed):
+        used = []
+
+        class Grants:
+            @staticmethod
+            def active(project, action, session=None):
+                return {"id": "g", "action": action, "project": str(project)} if (Path(project).resolve(), action) in allowed else None
+
+            @staticmethod
+            def record_use(grant, tool, command, session=None):
+                used.append((grant["action"], tool, command))
+
+            locked = staticmethod(lambda session: False)
+            note_sudo = staticmethod(lambda session: 1)
+        return Grants, used
+
+    def decide(self, hook, command, cwd=None):
+        return hook.decide({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd or self.project), "session_id": "s"},
+                           hook.load_config(str(self.config)))
+
+    def test_a_plain_push_is_never_let_through_and_points_to_safe_remote(self):
+        # 2026-12-06: every change to GitHub goes through agf safe-remote, which scans and backs up the remote first.
+        hook = self.load()
+        for allowed in (set(), {(self.project.resolve(), "push")}):
+            fake, used = self.fake(allowed)
+            with mock.patch.object(hook, "_grants", lambda: fake):
+                for command in ("git push origin topic", "git push --force origin main", "git -C . push"):
+                    with self.subTest(command=command, allowed=bool(allowed)):
+                        refusal = self.decide(hook, command)
+                        self.assertIn("agf safe-remote", refusal)
+                        self.assertIn("/usr/local/sbin/agf-grant add", refusal)
+                self.assertEqual(used, [])
+            with mock.patch.object(hook, "_grants", lambda: fake):
+                self.assertIn("safe-remote", self.decide(hook, "gh pr create --fill"))
+                self.assertIsNone(self.decide(hook, f"python3 -B scripts/agf.py safe-remote --repo {self.project} --apply -- git push origin main"))
+                self.assertIsNone(self.decide(hook, "gh pr view 3"))
+
+    def test_main_in_a_listed_project_needs_a_git_grant(self):
+        hook = self.load()
+        fake, _ = self.fake({(self.project.resolve(), "push"), (self.project.resolve(), "delete")})
+        with mock.patch.object(hook, "_grants", lambda: fake):
+            self.assertIn("protected branch main", self.decide(hook, "git commit -m x"))
+        fake, used = self.fake({(self.project.resolve(), "git")})
+        with mock.patch.object(hook, "_grants", lambda: fake):
+            self.assertIsNone(self.decide(hook, "git commit -m x"))
+            self.assertIsNone(self.decide(hook, "git rebase topic"))
+            self.assertEqual(used[0][0], "git")
+
+    def test_the_framework_main_moves_only_by_a_fast_forward_merge_with_a_git_grant(self):
+        hook = self.load()
+        git(self.framework, "init", "-q", "-b", "main")
+        git(self.framework, "commit", "-q", "--allow-empty", "-m", "one")
+        git(self.framework, "branch", "topic")
+        merge = f"git -C {self.framework.as_posix()} merge --ff-only topic"
+        fake, _ = self.fake(set())
+        with mock.patch.object(hook, "_grants", lambda: fake):
+            self.assertIsNotNone(self.decide(hook, merge))
+        fake, used = self.fake({(self.framework.resolve(), "git")})
+        with mock.patch.object(hook, "_grants", lambda: fake):
+            self.assertIsNone(self.decide(hook, merge))
+            self.assertEqual([item[0] for item in used], ["git"])
+            for command in (f"git -C {self.framework.as_posix()} merge topic", f"git -C {self.framework.as_posix()} commit --allow-empty -m x",
+                            f"git -C {self.framework.as_posix()} reset --hard HEAD~1", f"git -C {self.framework.as_posix()} merge --ff-only -X ours topic",
+                            f"git -C {self.framework.as_posix()} merge --ff-only topic other"):
+                with self.subTest(command=command):
+                    self.assertIsNotNone(self.decide(hook, command))
+
+    def test_what_no_grant_opens(self):
+        # The user's list of 2026-12-06: it cannot be undone, or it bypasses hooks, CI or security checks.
+        hook = self.load()
+        fake, _ = self.fake({(self.project.resolve(), kind) for kind in ("git", "push", "delete", "settings", "install", "spend")})
+        refused = ("git commit --no-verify -m x", "git commit -nm x", "git -c core.hooksPath=/dev/null commit -m x",
+                   "git config core.hooksPath /tmp/h", "HUSKY=0 git commit -m x", "SKIP=lint git commit -m x",
+                   "git commit -m 'fix [skip ci]'", "git merge --no-verify topic", "echo x > .git/hooks/pre-commit",
+                   "cp evil .git/hooks/pre-push", "npm publish", "pnpm publish", "yarn npm publish", "twine upload dist/*",
+                   "uv publish", "cargo publish", "gem push x.gem", "st-flash write fw.bin 0x8000000", "st-flash erase",
+                   "STM32_Programmer_CLI -c port=SWD -w fw.bin", "esptool.py write_flash 0x0 fw.bin", "dfu-util -D fw.bin",
+                   "openocd -f board.cfg -c 'program fw.elf verify reset exit'", "gh repo delete me/x --yes",
+                   "gh repo edit --visibility public", "gh repo create x --public", "gh workflow disable ci.yml",
+                   "gh pr merge 3 --admin", "gh api -X DELETE repos/me/x")
+        allowed = ("git commit -m 'fix flaky test'", "git config --get core.hooksPath", "st-flash read backup.bin 0x8000000 0x10000",
+                   "npm install", "gh pr view 3", "gh repo view", "cat .git/hooks/pre-commit", "esptool.py read_flash 0 0x1000 out.bin")
+        with mock.patch.object(hook, "_grants", lambda: fake):
+            git(self.project, "switch", "-q", "-c", "topic")
+            for command in refused:
+                with self.subTest(command=command):
+                    self.assertIsNotNone(self.decide(hook, command), command)
+            for command in allowed:
+                with self.subTest(command=command):
+                    self.assertIsNone(self.decide(hook, command), command)
+
+    def settings_event(self, path, tool="Write", **data):
+        return {"tool_name": tool, "tool_input": {"file_path": str(path), **data}, "cwd": str(self.project), "session_id": "s"}
+
+    def test_settings_files_are_backed_up_never_loosened_and_protected_ones_need_a_grant(self):
+        hook = self.load()
+        workspace = self.root / "ws"
+        (workspace / ".claude").mkdir(parents=True)
+        config = json.loads(self.config.read_text(encoding="utf-8"))
+        config["protected_paths"].append(str(workspace / ".claude"))
+        self.config.write_text(json.dumps(config), encoding="utf-8")
+        guard = {"PreToolUse": [{"hooks": [{"type": "command", "command": "python3 /x/claude-guard-hook.py /x/g.json"}]}]}
+        settings = workspace / ".claude" / "settings.json"
+        settings.write_text(json.dumps({"permissions": {"deny": ["Bash(git push:*)"]}, "hooks": guard}), encoding="utf-8")
+        saved = []
+        backup_module = type("Backup", (), {"save_copy": staticmethod(lambda path, label="settings": saved.append(Path(path)))})
+        rules = hook.load_config(str(self.config))
+        dropped = json.dumps({"hooks": guard})
+        fake, used = self.fake(set())
+        with mock.patch.object(hook, "_grants", lambda: fake), mock.patch.object(hook, "_backup", lambda: backup_module):
+            self.assertIn("settings", hook.decide(self.settings_event(settings, content=dropped), rules))
+            self.assertEqual(saved, [])
+        fake, used = self.fake({(workspace.resolve(), "settings")})
+        with mock.patch.object(hook, "_grants", lambda: fake), mock.patch.object(hook, "_backup", lambda: backup_module):
+            self.assertIsNone(hook.decide(self.settings_event(settings, content=dropped), rules))
+            self.assertEqual(saved, [settings.resolve()])
+            self.assertEqual([item[0] for item in used], ["settings"])
+            self.assertIn("guard hook", hook.decide(self.settings_event(settings, content=json.dumps({})), rules))
+            self.assertIn("unreadable", hook.decide(self.settings_event(settings, content="{not json"), rules))
+            edit = self.settings_event(settings, tool="Edit", old_string='"Bash(git push:*)"', new_string='"Bash(gh pr create:*)"')
+            self.assertIsNone(hook.decide(edit, rules))
+            guard_file = workspace / ".claude" / "agf-guard.json"
+            guard_file.write_text(json.dumps({"protected_paths": ["/a", "/b"], "block_push": True}), encoding="utf-8")
+            for content in ({"protected_paths": ["/a"], "block_push": True}, {"protected_paths": ["/a", "/b"], "block_push": False}):
+                with self.subTest(content=content):
+                    self.assertIsNotNone(hook.decide(self.settings_event(guard_file, content=json.dumps(content)), rules))
+            self.assertIsNone(hook.decide(self.settings_event(guard_file, content=json.dumps({"protected_paths": ["/a", "/b", "/c"]})), rules))
+            hooks_path = self.project / ".git" / "config"
+            self.assertIn("hooksPath", hook.decide(self.settings_event(hooks_path, tool="Edit", old_string="[core]",
+                                                                        new_string="[core]\n\thooksPath = /tmp/h"), rules))
+            self.assertIsNotNone(hook.decide(self.settings_event(self.project / ".git" / "hooks" / "pre-push", content="exit 0"), rules))
+        plain = self.project / ".claude" / "settings.json"  # not under protected_paths: no grant, still backed up and checked
+        plain.parent.mkdir()
+        plain.write_text("{}", encoding="utf-8")
+        fake, used = self.fake(set())
+        with mock.patch.object(hook, "_grants", lambda: fake), mock.patch.object(hook, "_backup", lambda: backup_module):
+            self.assertIsNone(hook.decide(self.settings_event(plain, content=json.dumps({"hooks": guard})), rules))
+            self.assertEqual(saved[-1], plain.resolve())
+            self.assertEqual(used, [])
+
+    def test_without_the_framework_module_nothing_is_granted(self):
+        hook = self.load()
+        with mock.patch.object(hook, "_grants", lambda: None):
+            self.assertIn("git push", self.decide(hook, "git push"))
+
+
+if __name__ == "__main__":
+    unittest.main()

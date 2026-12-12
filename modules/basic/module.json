@@ -1,0 +1,590 @@
+{
+  "schema": 1,
+  "name": "basic",
+  "summary": "常駐規則、agf-cli 說明、6 份指引與 agf 工具；每個專案都裝。",
+  "default": true,
+  "rules": "templates/project-rules.md",
+  "guides": [
+    "docs/workflow.md",
+    "docs/writing.md",
+    "docs/writing-short.md",
+    "docs/tools.md",
+    "docs/delivery.md",
+    "docs/practices.md"
+  ],
+  "runtime": [
+    "agf",
+    "scripts",
+    "templates",
+    "adapters",
+    "modules",
+    "profiles"
+  ],
+  "permissions": [
+    "project_files",
+    "network",
+    "run_commands"
+  ],
+  "maturity": "Stable",
+  "evidence": [
+    "tests/test_manage.py",
+    "studies/research-2026-11/R-s22-results.md",
+    "studies/research-2026-11/T-s22-trim.md"
+  ],
+  "components": [
+    {
+      "name": "resident rules",
+      "kind": "rules",
+      "paths": [
+        "templates/project-rules.md"
+      ],
+      "purpose": "每個 session 都載入的工作規則：先弄懂、守範圍、驗證、交付邊界",
+      "trigger": "宿主開 session 時，由 AGENTS.md、CLAUDE.md 或 GEMINI.md 載入",
+      "io": "讀樣板；寫 .agf/managed/project-rules.md（加 agf-cli 指路、指引清單、不留痕跡段）",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "入口檔沒接上時 project status 列在 warnings；規則文字不是安全邊界",
+      "validation": "tests/test_manage.py；S22 量測（studies/research-2026-11/R-s22-results.md）",
+      "removal": "project rollback --apply 回到上一筆配置；只拿掉這一項目前沒有專用命令，手動刪會變成 drift"
+    },
+    {
+      "name": "agf-cli note",
+      "kind": "rules",
+      "paths": [
+        "agf/manage.py"
+      ],
+      "purpose": "告訴 agent 在這個專案怎麼執行 agf（shared 或 copy 模式的路徑）",
+      "trigger": "常駐規則指到它，agent 要跑 agf 前才讀",
+      "io": "寫 .agf/managed/agf-cli.md",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "shared 模式的來源不在時，project status 的 tools_available 是 false",
+      "validation": "tests/test_manage.py",
+      "removal": "project rollback --apply 回到上一筆配置；只拿掉這一項目前沒有專用命令，手動刪會變成 drift"
+    },
+    {
+      "name": "on-demand guides",
+      "kind": "reference",
+      "paths": [
+        "docs/workflow.md",
+        "docs/practices.md",
+        "docs/writing.md",
+        "docs/writing-short.md",
+        "docs/tools.md",
+        "docs/delivery.md"
+      ],
+      "purpose": "任務需要時才讀的指引：工作流程、改程式與續接、寫作、工具、交付邊界",
+      "trigger": "常駐規則指路，agent 依任務讀需要的那一份",
+      "io": "複製到 .agf/managed/guides/",
+      "dependencies": [
+        "resident rules"
+      ],
+      "permissions": [],
+      "failure": "沒讀到只是少了指引，不會壞；內容過期要靠 agf audit 的文件檢查與人工核對",
+      "validation": "tests/test_manage.py；agf audit 的 doccheck",
+      "removal": "project rollback --apply 回到上一筆配置；只拿掉這一項目前沒有專用命令，手動刪會變成 drift"
+    },
+    {
+      "name": "agf core CLI",
+      "kind": "cli",
+      "paths": [
+        "agf/__init__.py",
+        "agf/__main__.py",
+        "agf/cli.py",
+        "agf/common.py",
+        "scripts/agf.py",
+        "scripts/agf.sh",
+        "scripts/agf.ps1"
+      ],
+      "purpose": "所有 agf 子命令的入口、共用的 JSON 結果欄位與退出碼",
+      "trigger": "執行 python scripts/agf.py、agf（pipx 安裝）或 python -m agf 時",
+      "io": "讀命令列；stdout 只寫 JSON",
+      "dependencies": [
+        "Python 3.11+"
+      ],
+      "permissions": [],
+      "failure": "未預期的錯誤回 status ERROR、退出碼 2；被政策或資安關卡擋下是 5",
+      "validation": "tests/test_cli.py",
+      "removal": "basic 的一部分；pipx 安裝的用 pipx uninstall ai-general-framework 移除"
+    },
+    {
+      "name": "doctor and project lifecycle",
+      "kind": "cli",
+      "paths": [
+        "agf/manage.py"
+      ],
+      "purpose": "找 host 與工具；把規則、指引、skill 裝進專案並能回復（plan、install、update、status、rollback）",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀框架來源與專案的 .agf/；寫受管理的檔、manifest、lock、history",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files",
+        "git_metadata"
+      ],
+      "failure": "寫到一半失敗會用快照復原；遇到 drift 或未受管理的檔就不寫",
+      "validation": "tests/test_manage.py；Raft 與 shm_ipc 複製品的升級與回復（Z 報告）",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "module registry",
+      "kind": "cli",
+      "paths": [
+        "agf/modules.py",
+        "modules"
+      ],
+      "purpose": "列出可安裝的模組、內容、權限、成熟度與元件",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀 modules/*/module.json",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_modules.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "third-party modules",
+      "kind": "cli",
+      "paths": [
+        "agf/thirdparty.py"
+      ],
+      "purpose": "第三方模組的 vet、approve、verify 與使用時的雜湊比對",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀你 clone 的 checkout；寫使用者層的 registry.json（只有 --apply）",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "run_commands",
+        "network"
+      ],
+      "failure": "比對不上就停用；掃描器或試跑不能跑就 BLOCK",
+      "validation": "tests/test_thirdparty.py；Z3 報告的五項驗收",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "security gate",
+      "kind": "cli",
+      "paths": [
+        "agf/gate.py",
+        "agf/trial_harness.py",
+        "adapters/scanners.json"
+      ],
+      "purpose": "用固定版本的掃描器掃描，並在隔離容器試跑腳本",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀要掃的目錄（唯讀掛載）；不寫專案",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "run_commands",
+        "network"
+      ],
+      "failure": "掃描器沒跑：第三方 BLOCK、框架自己的 WARNING",
+      "validation": "tests/test_gate.py；Z3 報告",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "skill spec check",
+      "kind": "cli",
+      "paths": [
+        "agf/skillspec.py"
+      ],
+      "purpose": "檢查 SKILL.md 是否合乎 Agent Skills 規格",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀 SKILL.md",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_skillspec.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "profile",
+      "kind": "cli",
+      "paths": [
+        "agf/profiles.py",
+        "profiles/owner.json",
+        "templates/profile.example.json"
+      ],
+      "purpose": "合併框架預設、owner、使用者、專案四層偏好",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀四層偏好；profile init --apply 才寫",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_profiles.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "integration",
+      "kind": "cli",
+      "paths": [
+        "agf/integrations.py"
+      ],
+      "purpose": "產生 hook、CI、品質檢查的範本與安裝計畫",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀範本；--apply 才寫 git hook 或輸出檔",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files",
+        "git_metadata"
+      ],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_integrations.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "context",
+      "kind": "cli",
+      "paths": [
+        "agf/context.py"
+      ],
+      "purpose": "從大檔只取需要的行與片段",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀檔",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_context.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "diagram",
+      "kind": "cli",
+      "paths": [
+        "agf/diagrams.py"
+      ],
+      "purpose": "從 Mermaid 或 draw.io 文字渲染圖",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀圖源；寫輸出圖檔",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files",
+        "run_commands"
+      ],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_diagrams.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "source",
+      "kind": "cli",
+      "paths": [
+        "agf/sources.py",
+        "agf/webfetch.py"
+      ],
+      "purpose": "取用網頁與 PDF、比較兩份來源",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀檔或網址；--execute 才連網",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "network",
+        "project_files"
+      ],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_sources.py；tests/test_webfetch.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "binary",
+      "kind": "cli",
+      "paths": [
+        "agf/binary.py"
+      ],
+      "purpose": "讀 binary 檔的 bytes、bits 與 hex dump",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀檔",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_binary.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "git helpers",
+      "kind": "script",
+      "paths": [
+        "agf/gittools.py"
+      ],
+      "purpose": "Git 狀態快照與改動路徑，給 task record 與 agf check 的來源指紋用（agf git 命令已在 Phase 6 封存）",
+      "trigger": "task record --repo、task check、agf check 執行時",
+      "io": "讀 Git 狀態",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_gittools.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "run and check",
+      "kind": "cli",
+      "paths": [
+        "agf/execution.py"
+      ],
+      "purpose": "執行命令並保存輸出；跑專案的品質檢查",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀品質設定；執行設定裡的命令",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "run_commands",
+        "project_files"
+      ],
+      "failure": "超時或輸出超限時回 FAIL 並保留已擷取的內容",
+      "validation": "tests/test_execution.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "task records",
+      "kind": "cli",
+      "paths": [
+        "agf/evidence.py"
+      ],
+      "purpose": "任務紀錄、交接與里程碑檢查點",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀證據檔；寫交接檔或檢查點",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_evidence.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "audit",
+      "kind": "cli",
+      "paths": [
+        "agf/audit.py",
+        "agf/doccheck.py"
+      ],
+      "purpose": "檢查框架的結構、連結、語法、模組與文件裡寫到的命令",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀框架 repo",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "validation": "tests/test_audit.py；tests/test_doccheck.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "host adapters",
+      "kind": "adapter",
+      "paths": [
+        "adapters/claude.json",
+        "adapters/codex.json",
+        "adapters/gemini.json",
+        "adapters/opencode.json"
+      ],
+      "purpose": "記錄各 host 的規則入口、skill 位置、權限與 hook 的差異與實測紀錄",
+      "trigger": "安裝、產生 hook 範本與文件時被讀",
+      "io": "只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "沒驗證過的項目標 not_tested，不當成可用",
+      "validation": "tests/test_integrations.py；adapters 裡的 observed 紀錄",
+      "removal": "不能單獨移除"
+    },
+    {
+      "name": "guard hook",
+      "kind": "hook",
+      "paths": [
+        "templates/claude-guard-hook.py",
+        "templates/claude-guard-settings.example.json",
+        "templates/claude-permissions.example.json",
+        "templates/permissions.example.json"
+      ],
+      "purpose": "Claude Code 的 PreToolUse hook：擋 push、PR、pkill -f、受保護路徑的寫入、main 分支的改動與目標專案的刪除",
+      "trigger": "Claude Code 每次要用 Bash、Edit、Write 或 MCP 工具前",
+      "io": "讀 hook 事件與設定檔；退出碼 2 表示擋下",
+      "dependencies": [
+        "Python 3"
+      ],
+      "permissions": [],
+      "failure": "讀不了設定或看不懂的呼叫一律擋下；看不到程式執行後做的事，不是沙箱",
+      "validation": "tests/test_guard_hook.py；adapters/claude.json 的 observed",
+      "removal": "從 settings.json 的 hooks 拿掉這一段"
+    },
+    {
+      "name": "continuity hook",
+      "kind": "hook",
+      "paths": [
+        "templates/claude-continuity-hook.py",
+        "templates/claude-continuity-settings.example.json"
+      ],
+      "purpose": "session 開始時提醒讀交接檔，中斷前留下檢查點",
+      "trigger": "Claude Code 的 SessionStart、Stop、SessionEnd 等事件",
+      "io": "讀交接檔與 Git 狀態；寫 .agf/checkpoints/",
+      "dependencies": [
+        "Python 3"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "沒有交接檔或檢查點時什麼都不輸出",
+      "validation": "tests/test_continuity_hook.py",
+      "removal": "從 settings.json 的 hooks 拿掉這一段"
+    },
+    {
+      "name": "git pre-commit hook",
+      "kind": "hook",
+      "paths": [
+        "templates/git-hook.py"
+      ],
+      "purpose": "commit 前跑專案的 quick 品質檢查",
+      "trigger": "git commit 時",
+      "io": "讀 .agf/manifest.json 與品質設定；執行設定裡的命令",
+      "dependencies": [
+        "Python 3",
+        "Git"
+      ],
+      "permissions": [
+        "run_commands"
+      ],
+      "failure": "選不到工具時退出碼 2 擋下 commit",
+      "validation": "tests/test_cli.py；tests/test_integrations.py",
+      "removal": "刪掉 .git/hooks/pre-commit 與 .agf/git-hook.json"
+    },
+    {
+      "name": "opencode plugin",
+      "kind": "hook",
+      "paths": [
+        "templates/opencode-plugin.js"
+      ],
+      "purpose": "OpenCode 改檔後跑 quick 品質檢查",
+      "trigger": "OpenCode 的 edit 或 write 工具成功後",
+      "io": "讀 manifest 與品質設定；執行檢查",
+      "dependencies": [
+        "OpenCode 1.18.29+",
+        "Python 3"
+      ],
+      "permissions": [
+        "run_commands"
+      ],
+      "failure": "還沒在真實 OpenCode 上驗證（adapters/opencode.json 標 not_tested）",
+      "validation": "tests/test_integrations.py",
+      "removal": "刪掉 .opencode/plugins/agf-quick-check.js"
+    },
+    {
+      "name": "project templates",
+      "kind": "reference",
+      "paths": [
+        "templates"
+      ],
+      "purpose": "CI、容器、品質檢查、規格、簡報、圖表等範本",
+      "trigger": "integration template 或 agent 依任務取用時",
+      "io": "只讀；複製到專案是另一個命令",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "範本可能過期，要依專案核對",
+      "validation": "agf audit 的連結與文件檢查",
+      "removal": "不能單獨移除"
+    },
+    {
+      "name": "health",
+      "kind": "cli",
+      "paths": [
+        "agf/health.py"
+      ],
+      "purpose": "一次跑完不花錢的框架檢查：audit、hook 設定、CI 權限與釘版、交接欄位、重複的記憶、過期的研究紀錄、最近一次觸發量測",
+      "trigger": "維護者或 agent 執行 agf health 時",
+      "io": "讀框架 repo；--scan 時用 Docker 跑 Gitleaks 與 Zizmor",
+      "dependencies": [
+        "agf core CLI",
+        "audit",
+        "security gate"
+      ],
+      "permissions": [
+        "run_commands"
+      ],
+      "failure": "有 BLOCK 時退出碼 1；掃描器不在時 WARNING",
+      "validation": "tests/test_health.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "temporary grants",
+      "kind": "script",
+      "paths": [
+        "agf/grants.py"
+      ],
+      "purpose": "讀使用者用 sudo 開的臨時授權（六種：git、push、delete、settings、install、spend），記錄每次使用，並記 AI 碰 sudo 的次數（三次後這個對話不再接受授權）",
+      "trigger": "guard hook、agf safe-delete、safe-git、safe-remote、agf ask 的花費上限判斷前",
+      "io": "讀 /etc/agf/grants；寫 ~/.local/state/agf 的使用紀錄與計次",
+      "dependencies": [
+        "templates/agf-grant（使用者用 sudo 裝成 /usr/local/sbin/agf-grant）"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "沒有授權、授權檔不是 root 擁有或別人寫得到、超過 48 小時、在 Windows 上：一律當成沒有授權",
+      "validation": "tests/test_grants.py、tests/test_grant_tool.py、tests/test_guard_grants.py",
+      "removal": "basic 的一部分；不開授權就不會放行任何事"
+    },
+    {
+      "name": "safe delete and backups",
+      "kind": "cli",
+      "paths": [
+        "agf/backup.py"
+      ],
+      "purpose": "授權下的動作先備份再做：safe-delete 複製並核對雜湊，safe-git 存 git bundle、patch 與未追蹤的檔，safe-remote 先掃描再備份遠端才 push 或開 PR，設定檔改前由 guard 複製；backup list、restore、prune 管理備份",
+      "trigger": "agent 執行 agf safe-delete、safe-git、safe-remote、backup 時，或 guard 放行設定檔的修改前",
+      "io": "讀寫目標專案；備份在 ~/.local/share/agf/backups，保留 30 天",
+      "dependencies": [
+        "agf core CLI",
+        "Git（safe-git）"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "沒有授權回報 NO_GRANT、退出碼 5，什麼都不動；備份核對不符就不刪",
+      "validation": "tests/test_backup.py",
+      "removal": "basic 的一部分；不用就不會執行"
+    },
+    {
+      "name": "lesson records",
+      "kind": "cli",
+      "paths": [
+        "agf/lessons.py"
+      ],
+      "purpose": "專案裡學到的事記成一筆筆可單獨讀懂的紀錄（情境與重現、根因與證據、對框架的建議），收集到本機的索引，公開的只有去識別化的摘要",
+      "trigger": "模型碰到卡住兩次、工具誤導、規則衝突、使用者糾正、花費超出預期時；每個 Phase 結束時",
+      "io": "寫專案的 .agf/lessons/ 與 ~/.local/share/agf/lessons/；publish 只輸出摘要",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "必填欄位缺漏、含私人內容、節錄超過 20 行：拒絕寫入",
+      "validation": "tests/test_lessons.py",
+      "removal": "basic 的一部分；不用就不會執行"
+    }
+  ]
+}

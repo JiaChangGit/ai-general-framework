@@ -21,3 +21,17 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Core checks
         run: python scripts/agf.py check --root . --config templates/quality.framework.json --profile full
+  security:
+    # Gitleaks reads the whole history; Zizmor audits these workflows offline.
+    # Both images are pinned by digest in adapters/scanners.json; a scanner that cannot run fails the job.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - name: Secrets and workflow audit
+        run: python scripts/agf.py gate scan --root . --tool gitleaks --tool zizmor --history --pull --third-party

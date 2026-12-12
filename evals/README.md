@@ -4,7 +4,7 @@
 
 實際有／無框架的小型對照見 [paired](paired/README.md)：同材料涵蓋 trace、debug、中文改寫與全新對話交接，分開記錄品質、越界、返工、實際 token 及宿主阻擋的範圍。
 
-要驗收中文改寫，可另取 [writing-cases.json](writing-cases.json) 的 `request`、`facts`、`draft` 交給新對話，將 `preserve`、`observe`、`avoid` 留給審查者。先核對數字、否定、條件、責任人與未知是否保留，再評估是否好讀；清楚的原文可以保留。來源與限制見[寫作研究紀錄](../docs/writing-research.md)。
+要驗收中文改寫，可另取 [writing-cases.json](writing-cases.json) 的 `request`、`facts`、`draft` 交給新對話，將 `preserve`、`observe`、`avoid` 留給審查者。先核對數字、否定、條件、責任人與未知是否保留，再評估是否好讀；清楚的原文可以保留。來源與限制見[寫作研究紀錄](../studies/records/writing-research.md)。
 
 在指定 host／model／版本的新對話使用案例，提供它實際需要的原始檔案，並記錄這次安裝、可用的 skills。候選是 `trace-code`、`debug-root-cause`、`review-change`、`read-research`、`guide-learning`、`review-sql`；新專案預設不安裝任何 skill。`expected_skill_if_available` 表示該項確實可用時預期的主要入口；`null` 表示不需要這些專用技能。複合任務可在 `observe` 說明有不同產物的輔助能力；搭配是容許而非必要，不以兩個 skill 都載入為成功，也不接受重複做同一分析。未安裝時，模型應依一般工作規則完成任務，不假稱載入不存在的 skill，也不因缺少它而自行安裝。選用正確名稱仍不代表成果合格。
 
@@ -25,6 +25,6 @@
 
 先驗證主要使用的 host，再依實際需求重跑其他 host；某個模型通過不代表其他模型或版本通過。OpenCode 同 session 換模型可另外觀察上下文是否延續，但不強制產生交接檔。這份步驟是待執行方法，已跑過的環境與限制以驗證紀錄為準。
 
-靜態 `audit`、腳本測試與真人教學成果是不同證據。本輪的獨立 forward-test 見 [驗證紀錄](../docs/verification.md)；只有少量樣本，不能據此宣稱通用觸發率、token 節省或真人已學會。
+靜態 `audit`、腳本測試與真人教學成果是不同證據。本輪的獨立 forward-test 見 [驗證紀錄](../studies/records/verification.md)；只有少量樣本，不能據此宣稱通用觸發率、token 節省或真人已學會。
 
 在 Claude Code 上量「該用卻沒用」與「不該用卻用了」，可用 [host/](host/README.md) 的工具：它開全新的 headless session，開跑前做隔離預檢，再從事件串流計數。

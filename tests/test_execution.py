@@ -1,6 +1,7 @@
 import json
 import os
 from contextlib import chdir
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -416,3 +417,91 @@ class ExecutionTests(unittest.TestCase):
                     with self.assertRaises(AgfError):
                         check_project(root, config)
                     self.assertFalse((root / "marker").exists())
+
+
+def _repo(root):
+    def git(*args):
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", *args],
+                       check=True, capture_output=True)
+    git("init", "-q")
+    (root / "src.c").write_text("int x;\n", encoding="utf-8")
+    git("add", "src.c")
+    git("commit", "-q", "-m", "first")
+
+
+class CheckStatusTests(unittest.TestCase):
+    """agf check tells a check that could not run from one that failed, and notices sources changing under it
+    (micro-os BLOCKED/NOT_RUN and receipts; shm_ipc F018, F019; studies/research-2026-11/Z6-project-lessons.md P2)."""
+
+    def write(self, root, checks):
+        path = Path(root) / "quality.json"
+        path.write_text(json.dumps({"version": 1, "checks": checks}), encoding="utf-8")
+        return path
+
+    def test_a_missing_program_blocks_its_check_and_the_others_still_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = self.write(temp, [{"name": "lint", "argv": ["agf-no-such-tool-xyz", "--version"]},
+                                     {"name": "unit", "argv": ["{python}", "-c", "print('ok')"]}])
+            result = check_project(temp, path)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["_exit_code"], 3)
+        self.assertEqual([item["status"] for item in result["checks"]], ["BLOCKED", "PASS"])
+        self.assertIn("agf-no-such-tool-xyz", result["checks"][0]["reason"])
+        self.assertIsNone(result["checks"][0]["exit_code"])
+
+    def test_a_real_failure_outranks_a_blocked_check(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = self.write(temp, [{"name": "lint", "argv": ["agf-no-such-tool-xyz"]},
+                                     {"name": "unit", "argv": ["{python}", "-c", "raise SystemExit(4)"]}])
+            result = check_project(temp, path)
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["_exit_code"], 1)
+
+    def test_sources_that_change_during_the_checks_make_the_result_stale(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            _repo(root)
+            path = self.write(temp, [{"name": "edits", "argv": ["{python}", "-c", "open('src.c','a').write('int y;')"]}])
+            result = check_project(temp, path)
+        self.assertEqual(result["status"], "STALE")
+        self.assertEqual(result["_exit_code"], 1)
+        self.assertTrue(result["sources"]["changed"])
+        self.assertNotEqual(result["sources"]["before"], result["sources"]["after"])
+
+    def test_unchanged_sources_are_recorded_with_a_pass(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            _repo(root)
+            path = self.write(temp, [{"name": "unit", "argv": ["{python}", "-c", "open('out.log','w').write('x')"],
+                                      "proves": "the unit tests pass; says nothing about hardware"}])
+            result = check_project(temp, path)
+        self.assertEqual(result["status"], "PASS")
+        self.assertFalse(result["sources"]["changed"])
+        self.assertEqual(result["sources"]["before"]["head"], result["sources"]["after"]["head"])
+        self.assertEqual(result["checks"][0]["proves"], "the unit tests pass; says nothing about hardware")
+
+    def test_outside_git_the_fingerprint_is_marked_unavailable(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = self.write(temp, [{"name": "unit", "argv": ["{python}", "-c", "print(1)"]}])
+            result = check_project(temp, path)
+        self.assertEqual(result["status"], "PASS")
+        self.assertFalse(result["sources"]["available"])
+
+    def test_proves_must_be_text(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for proves in ("", 3, ["x"]):
+                with self.subTest(proves=proves):
+                    path = self.write(temp, [{"name": "unit", "argv": ["{python}", "-c", "print(1)"], "proves": proves}])
+                    with self.assertRaises(AgfError):
+                        check_project(temp, path)
+
+    def test_the_report_is_written_after_the_checks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = self.write(temp, [{"name": "unit", "argv": ["{python}", "-c", "print(1)"]}])
+            report = Path(temp) / "reports" / "latest-quick.json"
+            result = check_project(temp, path, report=report)
+            saved = json.loads(report.read_text(encoding="utf-8"))
+        self.assertEqual(saved["status"], "PASS")
+        self.assertEqual(saved["checks"][0]["name"], "unit")
+        self.assertNotIn("_exit_code", saved)
+        self.assertEqual(result["report"], str(report.resolve()))

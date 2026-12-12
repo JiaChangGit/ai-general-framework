@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "name": "no-ai-traces",
+  "summary": "不留 AI 痕跡：AI 工具檔排除在 Git 外、commit-msg hook 擋 AI 共同作者，常駐規則加一段說明。",
+  "option": "--exclude-ai-traces",
+  "requires": [
+    "basic"
+  ],
+  "permissions": [
+    "git_metadata"
+  ],
+  "maturity": "Tested",
+  "evidence": [
+    "tests/test_traces.py"
+  ],
+  "components": [
+    {
+      "name": "no-trace rule and hook",
+      "kind": "hook",
+      "paths": [
+        "agf/traces.py"
+      ],
+      "purpose": "AI 工具檔不進版本庫、commit 不帶 AI 共同作者",
+      "trigger": "install 或 update 帶 --exclude-ai-traces 時；之後每次 git commit",
+      "io": "寫 .git/info/exclude 的標記段與 commit-msg hook；traces check 只讀",
+      "dependencies": [
+        "Git"
+      ],
+      "permissions": [
+        "git_metadata",
+        "project_files"
+      ],
+      "failure": "機器上沒有可用的 Python 3 時 hook 不擋 commit；已有的 commit-msg hook 不覆蓋",
+      "validation": "tests/test_traces.py",
+      "removal": "project update --keep-ai-traces --apply 會拿掉排除段與 hook"
+    }
+  ]
+}

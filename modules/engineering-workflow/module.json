@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "name": "engineering-workflow",
+  "summary": "工程流程：收審查意見、先寫失敗的測試、寫交接得出去的計畫、分支收尾、用 worktree 隔開工作。預設關閉。",
+  "skills": [
+    "receive-review",
+    "test-first",
+    "write-plan",
+    "finish-branch",
+    "isolate-work"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "maturity": "Draft",
+  "evidence": [],
+  "components": [
+    {
+      "name": "receive-review skill",
+      "kind": "skill",
+      "paths": [
+        "skills/receive-review"
+      ],
+      "purpose": "收到審查意見時逐條驗證再改，不表演同意",
+      "trigger": "處理別人給的 review 意見時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境（觸發還沒實測）",
+      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    },
+    {
+      "name": "test-first skill",
+      "kind": "skill",
+      "paths": [
+        "skills/test-first"
+      ],
+      "purpose": "先寫並看到失敗的測試，再寫最小的實作",
+      "trigger": "實作功能或修 bug、而且能寫自動測試時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境（觸發還沒實測）",
+      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    },
+    {
+      "name": "write-plan skill",
+      "kind": "skill",
+      "paths": [
+        "skills/write-plan"
+      ],
+      "purpose": "寫成別人照著就能做的計畫：一步一動作、附命令與預期結果、沒有佔位符",
+      "trigger": "多步驟、要交接或審查的改動",
+      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境（觸發還沒實測）",
+      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    },
+    {
+      "name": "finish-branch skill",
+      "kind": "skill",
+      "paths": [
+        "skills/finish-branch"
+      ],
+      "purpose": "分支做完時驗證、摘要並給使用者合併／保留／放棄的選項，不自己 push 或 merge",
+      "trigger": "一個分支或 worktree 的工作做完時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境（觸發還沒實測）",
+      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    },
+    {
+      "name": "isolate-work skill",
+      "kind": "skill",
+      "paths": [
+        "skills/isolate-work"
+      ],
+      "purpose": "用 worktree 與自己的分支隔開平行或有風險的工作，並在使用者決定後清理",
+      "trigger": "兩條工作不能互相干擾、或要離開使用者的工作目錄試時",
+      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境（觸發還沒實測）",
+      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    }
+  ]
+}

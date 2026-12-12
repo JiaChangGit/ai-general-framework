@@ -2,7 +2,7 @@
 
 S12 量到框架每個 session 一開始多讀約 2,640 tokens，其中規則約 1,920，是最大的一塊（[H 報告](H-measurement-s12.md)）。這一輪把規則縮短，量兩件事：固定成本少了多少；縮短之後，上一輪的 8 個任務有沒有變差。
 
-原始資料：[measurement-s13/](measurement-s13/)。
+原始資料：[measurement-s13/](measurement-s13)。
 
 ## 改了什麼
 

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "name": "web-ui",
+  "summary": "網頁與 UI：照內容設計、每個選擇說得出理由、避開常見的 AI 樣子。預設關閉。",
+  "skills": [
+    "design-ui"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "maturity": "Draft",
+  "evidence": [],
+  "components": [
+    {
+      "name": "design-ui skill",
+      "kind": "skill",
+      "paths": [
+        "skills/design-ui"
+      ],
+      "purpose": "網頁、報告頁、artifact 與畫面的版面、字型、顏色與元件樣式",
+      "trigger": "要設計或改樣式的前端工作",
+      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
+      "dependencies": [
+        "basic"
+      ],
+      "permissions": [],
+      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
+      "validation": "evals/scenarios.json 的正反情境（觸發還沒實測）",
+      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
+    }
+  ]
+}

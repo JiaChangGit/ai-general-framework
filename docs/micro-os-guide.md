@@ -251,11 +251,10 @@ agf project update --target "$TARGET" --skill debug-root-cause
 ```console
 agf profile show --root "$TARGET"
 agf context extract "$TARGET/kernel/task.c" --start 1 --end 40
-agf files diff "$AGF/examples/files/before.json" "$AGF/examples/files/after.json" --format json
 agf diagram create "$AGF/examples/diagrams/files-transaction.json" --format mermaid
 ```
 
-依序是查看有效偏好、只取來源指定行、比較框架附帶的兩份 JSON、預覽由框架附帶模型產生的 Mermaid 圖文字。`profile` 是偏好設定，不等於操作授權；來源摘錄與圖解有各自的來源及截斷資訊。這兩個 JSON 本來有差異；目前 `files diff` 成功比較時即使發現差異也可能回傳 0，請以 JSON 的 `changes`、`total_changes` 及 `truncated` 判讀。最後一個圖是框架檔案操作的範例，不是 micro-os 的執行軌跡；預覽圖文字也不代表已渲染或驗證圖的語意。更多預覽、批次改名與 draw.io 命令見 [CLI 操作](cli.md)及[圖解範例](../examples/diagrams/README.md)。
+依序是查看有效偏好、只取來源指定行、預覽由框架附帶模型產生的 Mermaid 圖文字。`profile` 是偏好設定，不等於操作授權；來源摘錄與圖解有各自的來源及截斷資訊。最後一個圖是框架檔案操作的範例，不是 micro-os 的執行軌跡；預覽圖文字也不代表已渲染或驗證圖的語意。更多預覽與 draw.io 命令見 [CLI 操作](cli.md)及[圖解範例](../examples/diagrams/README.md)。
 
 ## 7. 出錯時先看哪裡
 
@@ -267,4 +266,4 @@ agf diagram create "$AGF/examples/diagrams/files-transaction.json" --format merm
 | `rg` 不可用 | 先用系統原生搜尋定位，再用 `context extract` 讀確定的範圍；需要時由你評估是否安裝 ripgrep。 |
 | 執行輸出被截斷 | 縮小查詢；需要診斷時，可事先用 `run --output-dir` 保存擷取到的原始輸出。若設有 byte 上限，超限時輸出可能不完整，應核對結果狀態；原始輸出未自動去識別。已完成的寫入不要只為取回輸出重跑。 |
 
-本文件的框架配置流程曾在隔離的空目標與含既有規則、skill、script 和模擬 MCP 設定的目標測試 `plan/install/status/update/rollback`；未對真實 micro-os 工作目錄套用，也未驗證各 AI 宿主實際載入或模型訓練。其他 CLI 操作見 [CLI 操作](cli.md)，最新驗證範圍見 [驗證紀錄](verification.md)。
+本文件的框架配置流程曾在隔離的空目標與含既有規則、skill、script 和模擬 MCP 設定的目標測試 `plan/install/status/update/rollback`；未對真實 micro-os 工作目錄套用，也未驗證各 AI 宿主實際載入或模型訓練。其他 CLI 操作見 [CLI 操作](cli.md)，最新驗證範圍見 [驗證紀錄](../studies/records/verification.md)。

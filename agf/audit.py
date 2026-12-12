@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 import re
 
-from . import doccheck, ecosystem
+from . import doccheck, ecosystem, modules, profiles, skillspec
+from .common import AgfError
 
 
 def _description(value):
@@ -21,6 +22,49 @@ def _description(value):
     if value.startswith("'"):
         return bool(re.fullmatch(r"'(?:[^']|'')+'", value))
     return bool(value.strip()) and not (re.search(r":\s|\s#", value) or value[0] in "[{}]*&!|>#?" or value.lower() in {"true", "false", "null", "~"})
+
+
+THIRD_PARTY_FIELDS = ("name", "url", "license", "use", "tier", "checked", "status", "covers")
+THIRD_PARTY_USES = {"reference", "container", "tool", "ci", "vendored"}
+
+
+def third_party_errors(directory):
+    """docs/third-party.json must list, with license and tier, every third party the repository runs:
+    the scanners and runtime image in adapters/scanners.json and the GitHub Actions in workflows
+    (docs/security-process.md, Phase 6)."""
+    path = directory / "docs/third-party.json"
+    errors, covered, items = [], set(), []
+    if path.is_file():
+        try:
+            items = json.loads(path.read_text(encoding="utf-8"))["items"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            return [f"{path}: cannot read the third-party list ({exc})"]
+    for index, item in enumerate(items):
+        where = f"{path}: item {index} ({item.get('name', '?') if isinstance(item, dict) else '?'})"
+        if not isinstance(item, dict):
+            errors.append(f"{where}: not an object")
+            continue
+        errors += [f"{where}: missing {key}" for key in THIRD_PARTY_FIELDS if key not in item]
+        license_ = item.get("license")
+        if not isinstance(license_, dict) or not license_.get("spdx") or not license_.get("basis"):
+            errors.append(f"{where}: license needs spdx and basis")
+        if item.get("use") not in THIRD_PARTY_USES or item.get("tier") not in (1, 2, 3):
+            errors.append(f"{where}: use must be one of {sorted(THIRD_PARTY_USES)} and tier 1, 2 or 3")
+        if item.get("status") == "in use" and isinstance(item.get("covers"), list):
+            covered.update(item["covers"])
+    needed = set()
+    if (directory / "adapters/scanners.json").is_file():
+        try:
+            scanners = json.loads((directory / "adapters/scanners.json").read_text(encoding="utf-8"))
+            needed |= {f"scanner:{name}" for name in scanners.get("scanners", {})}
+            if scanners.get("runtime", {}).get("image"):
+                needed.add(f"runtime:{scanners['runtime']['image']}")
+        except (OSError, ValueError) as exc:
+            errors.append(f"adapters/scanners.json: {exc}")
+    for workflow in sorted((directory / ".github/workflows").glob("*.y*ml")):
+        needed |= {f"action:{name}" for name in re.findall(r"uses:\s*['\"]?([\w.-]+/[\w.-]+)(?:/[^@'\"\s]*)?@", workflow.read_text(encoding="utf-8"))}
+    errors += [f"{path}: nothing in use covers {name}; add it with its license and tier" for name in sorted(needed - covered)]
+    return errors
 
 
 def audit(root):
@@ -45,6 +89,11 @@ def audit(root):
             errors.append(f"{path}: duplicate name or name/folder mismatch")
         names.add(value)
         skills.append({"name": value, "entry_characters": len(body), "description_characters": len(description.group(1))})
+        for item in skillspec.check(path):
+            if item["level"] == "BLOCK":
+                errors.append(f"{item['path']}: {item['message']} (Agent Skills specification)")
+            elif item["level"] == "WARNING":
+                warnings.append(f"{item['path']}: {item['message']}")
         if len(body) > 10000:
             warnings.append(f"{value}: consider moving conditional detail to references")
         for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):
@@ -56,6 +105,25 @@ def audit(root):
                 errors.append(f"{path}: missing linked file {local}")
     if not skills:
         errors.append("No valid skills found.")
+    if (directory / "modules").is_dir():
+        try:
+            registry = modules.load(directory)
+            errors.extend(modules.missing_evidence(directory, registry))
+            errors.extend(modules.missing_component_paths(directory, registry))
+            errors.extend(f"{path}: no module component describes this file; add it to a module's components" for path in modules.uncovered(directory, registry))
+            owners = modules.skill_owners(registry)
+            for skill in sorted(names - owners.keys()):
+                errors.append(f"skills/{skill}: no module installs this skill; add modules/{skill}/module.json with \"skills\": [\"{skill}\"]")
+        except AgfError as exc:
+            errors.append(f"modules: {exc}")
+    else:
+        warnings.append("No modules/ directory: agf project install cannot install these skills (it needs 0.3.0 module definitions).")
+    owner = directory / "profiles" / "owner.json"
+    if owner.is_file():
+        try:
+            profiles.load_owner(owner)
+        except AgfError as exc:
+            errors.append(str(exc))
     python_files = 0
     json_files = 0
     for folder in ("agf", "scripts", "tests"):
@@ -86,6 +154,7 @@ def audit(root):
             if local and not (path.parent / local).is_file():
                 errors.append(f"{path}: missing linked file {local}")
     errors.extend(doccheck.check(directory))
+    errors.extend(third_party_errors(directory))
     catalog = ecosystem.check(directory)
     errors.extend(catalog["errors"])
     warnings.extend(catalog["warnings"])

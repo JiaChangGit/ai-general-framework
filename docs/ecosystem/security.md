@@ -32,7 +32,7 @@ SKILL.md、references 與附帶的 scripts 都是會被模型讀進去的指令�
 - frontmatter 的 `allowed-tools` 給了比用途寬很多的權限（例如整個 Bash）。
 - 附帶的腳本會下載檔案、安裝套件，或呼叫 SKILL.md 沒提到的 MCP 與 API。
 - 看不見的文字：HTML 註解、零寬字元、base64 字串、和用途無關的「忽略之前的指示」。
-- usage beacon 或 telemetry：每次叫用就送一次請求（[link-study](../link-study.md) 記錄過 Hyperframes 的例子）。
+- usage beacon 或 telemetry：每次叫用就送一次請求（[link-study](../../studies/records/link-study.md) 記錄過 Hyperframes 的例子）。
 
 ## 4. MCP 的特別檢查
 

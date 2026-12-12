@@ -6,7 +6,7 @@
 2. **固定成本從哪裡來。** 每個 session 一開始就多讀的約 2,400 tokens，拆成規則與 skill 兩部分。
 3. **改過描述的 skill 有沒有比較常被選對。** 上一輪選錯或沒用到的三個情境，各跑 3 次；再加兩個字面相近、但不該換 skill 的情境，各跑 2 次，看新描述有沒有搶走它們。
 
-原始資料：[measurement-s12/](measurement-s12/)。
+原始資料：[measurement-s12/](measurement-s12)。
 
 ## 條件
 

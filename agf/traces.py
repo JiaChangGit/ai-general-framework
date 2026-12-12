@@ -91,6 +91,19 @@ def is_toplevel(root: Path) -> bool:
     return bool(top) and Path(top).resolve() == root.resolve()
 
 
+def _done(status: str, apply: bool) -> str:
+    """ADDED, UPDATED, REMOVED once written; WOULD_ADD and so on in a preview (Z6 P9: a preview said ADDED)."""
+    return status if apply else {"ADDED": "WOULD_ADD", "UPDATED": "WOULD_UPDATE", "REMOVED": "WOULD_REMOVE"}[status]
+
+
+def not_ignored(root: Path) -> list[str]:
+    """The PATTERNS that Git would not ignore here, from any ignore source: the exclude block, a committed
+    .gitignore (Raft since 2026-12-04) or a global excludes file."""
+    probes = {pattern: (pattern.lstrip("/") + "agf-probe" if pattern.endswith("/") else pattern.lstrip("/")) for pattern in PATTERNS}
+    ignored = set(_git(root, "check-ignore", "--no-index", "--", *probes.values(), check=False).splitlines())
+    return [pattern for pattern, probe in probes.items() if probe not in ignored]
+
+
 def _exclude_file(root: Path) -> Path:
     path = Path(_git(root, "rev-parse", "--git-path", "info/exclude").strip())
     return path if path.is_absolute() else root / path
@@ -165,7 +178,7 @@ def hook(target, apply: bool = False, remove: bool = False) -> dict:
             return {"status": "UNCHANGED", "hook": str(path), "applied": False}
         if apply:
             path.unlink()
-        return {"status": "REMOVED", "hook": str(path), "applied": apply}
+        return {"status": "REMOVED" if apply else "WOULD_REMOVE", "hook": str(path), "applied": apply}
     if current is not None and not ours:
         return {"status": "FOREIGN_HOOK", "hook": str(path), "applied": False,
                 "meaning": "The repository already has its own commit-msg hook; it was left alone. Add the check to it by hand if wanted."}
@@ -175,7 +188,7 @@ def hook(target, apply: bool = False, remove: bool = False) -> dict:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(_hook_text(), encoding="utf-8", newline="\n")
         path.chmod(0o755)
-    return {"status": "UPDATED" if ours else "ADDED", "hook": str(path), "applied": apply}
+    return {"status": _done("UPDATED" if ours else "ADDED", apply), "hook": str(path), "applied": apply}
 
 
 def _file_marker(line: str) -> bool:
@@ -212,6 +225,7 @@ def check(target, max_commits: int = 5000, max_items: int = 20, after: str | Non
                if not ai_file(path) and _file_marker(line.rstrip())]
     exclude_path = _exclude_file(root)
     excluded = BEGIN in _read(exclude_path)
+    missing = not_ignored(root)
     found = bool(tracked or commits or markers)
     return {
         "status": "FOUND" if found else "CLEAN", "target": str(root),
@@ -220,11 +234,11 @@ def check(target, max_commits: int = 5000, max_items: int = 20, after: str | Non
         "commits_with_ai_markers": {"count": len(commits), "checked": min(max_commits, log.count("\x1e")), "examples": commits[:max_items],
                                     "after": settled, "not_checked": not_checked},
         "file_markers": {"count": len(markers), "lines": markers[:max_items]},
-        "exclude_block": excluded, "exclude_file": str(exclude_path),
+        "exclude_block": excluded, "exclude_file": str(exclude_path), "not_ignored": missing,
         "commit_msg_hook": (_hook_file(root).is_file() and HOOK_MARK in _hook_file(root).read_text(encoding="utf-8", errors="replace")),
         "meaning": "Read-only. untrack_command keeps the files on disk and only removes them from the index. "
                    "Commit history is reported, never rewritten; whether to rewrite unpushed history is the user's decision.",
-        "_exit_code": 1 if found or not excluded else 0,
+        "_exit_code": 1 if found or missing else 0,
     }
 
 
@@ -244,7 +258,7 @@ def exclude(target, apply: bool = False) -> dict:
         return {"status": "UNCHANGED", "target": str(root), "exclude_file": str(path), "applied": False}
     if apply:
         _write(path, updated)
-    return {"status": "UPDATED" if present else "ADDED", "target": str(root), "exclude_file": str(path),
+    return {"status": _done("UPDATED" if present else "ADDED", apply), "target": str(root), "exclude_file": str(path),
             "patterns": list(PATTERNS), "applied": apply}
 
 
@@ -261,7 +275,7 @@ def remove(target, apply: bool = False) -> dict:
         return {"status": "UNCHANGED", "target": str(root), "exclude_file": str(path), "applied": False}
     if apply:
         _write(path, stripped)
-    return {"status": "REMOVED", "target": str(root), "exclude_file": str(path), "applied": apply}
+    return {"status": _done("REMOVED", apply), "target": str(root), "exclude_file": str(path), "applied": apply}
 
 
 def register(subparsers) -> None:

@@ -48,7 +48,9 @@ class DocCheckTests(unittest.TestCase):
 
     def test_project_paths_and_dated_records_are_not_checked(self):
         self.write("guide.md", "A project may keep `docs/HANDOFF.md` or `skills/microkernel-engineering/`.\n")
-        self.write("analysis-2026-11.md", "Back then we proposed `agf task record --checkpoint`.\n")
+        record = self.root / "studies/records/analysis-2026-11.md"
+        record.parent.mkdir(parents=True)
+        record.write_text("Back then we proposed `agf task record --checkpoint`.\n", encoding="utf-8")
         self.assertEqual(doccheck.check(self.root), [])
 
 

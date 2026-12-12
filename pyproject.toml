@@ -1,0 +1,25 @@
+# Editable install only: `pipx install -e <checkout>`. agf finds its skills,
+# guides, modules and templates one level above the agf package, and an
+# editable install keeps that layout. A wheel would have to move them into the
+# package first; that is not done yet. Runtime needs only the standard library.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-general-framework"
+dynamic = ["version"]
+description = "Portable skills, rules and deterministic helpers for AI-assisted engineering work"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+dependencies = []
+
+[project.scripts]
+agf = "agf.cli:main"
+
+[tool.setuptools]
+packages = ["agf"]
+
+[tool.setuptools.dynamic]
+version = {attr = "agf.__version__"}
