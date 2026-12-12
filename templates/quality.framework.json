@@ -6,7 +6,7 @@
       "name": "unit-tests",
       "argv": ["{python}", "-X", "utf8", "-m", "unittest", "discover", "-s", "tests", "-v"],
       "cwd": ".",
-      "timeout": 180,
+      "timeout": 900,
       "max_output_bytes": 16777216,
       "profiles": ["quick", "full"]
     },

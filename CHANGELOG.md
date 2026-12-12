@@ -48,7 +48,7 @@
 | S23：框架對 C 與 kernel 程式追蹤有沒有幫助 | — | 沒有量到：三次出題都太容易（[結論](studies/research-2026-11/W-s23-result.md)），學到的出題規則寫進 `evals/host/README.md` |
 | 封存 `agf git`、`agf files`；舊紀錄搬到 `studies/records/` | 精簡 | 全部測試 |
 
-**測試**：Linux 724 個通過（6 個略過）、`agf audit` PASS。Windows（Python 3.13）最後一次跑完整測試是 2026-12-06，之後只重跑過 ask、guard、manage、integration；12-07 以後的改動沒有在 Windows 上跑。
+**測試**：Linux 725 個通過（6 個略過）、`agf audit` PASS。Windows（Python 3.13，2026-12-12）用 CI 的命令跑完，通過（119 個略過）。0.3.0 剛公開時 GitHub 上的 Windows 沒過：測試要 260～285 秒，超過品質檢查給的 180 秒，時限改成 900 秒。同一天發現 commit-msg hook 在繁中 Windows 用 cp950 輸出訊息，讀 UTF-8 的工具解不開，改成固定用 UTF-8，並加了測試。
 
 **還沒驗證**：Codex CLI 的模型表現與 guard 實機測試；Windows 的工具呼叫 WSL 命令時的路徑邊界；升級後在每一種宿主的真實 session 裡載入。
 

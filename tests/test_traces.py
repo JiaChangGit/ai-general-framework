@@ -152,6 +152,16 @@ class TracesTests(unittest.TestCase):
         self.assertEqual(traces.hook(self.root, apply=True, remove=True)["status"], "REMOVED")
         self.assertEqual(self.commit("Again\n\nCo-Authored-By: Claude <noreply@anthropic.com>").returncode, 0)
 
+    def test_the_hook_message_is_utf8_whatever_the_system_encoding(self):
+        # 2026-12-12: on a Traditional Chinese Windows the hook wrote cp950, which a tool reading UTF-8 cannot decode.
+        traces.hook(self.root, apply=True)
+        (self.root / "n.txt").write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "n.txt"], check=True)
+        refused = subprocess.run(["git", "-C", str(self.root), "commit", "-q", "-m", "Fix\n\nCo-Authored-By: Claude <noreply@anthropic.com>"],
+                                 capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp950"})
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("這個專案不留 AI 痕跡", refused.stderr.decode("utf-8"))
+
     def test_a_hook_the_project_already_has_is_left_alone(self):
         own = self.root / ".git" / "hooks" / "commit-msg"
         own.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")

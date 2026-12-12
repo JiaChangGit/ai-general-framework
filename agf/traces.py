@@ -56,6 +56,8 @@ import re, sys
 text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
 body = "\\n".join(line for line in text.splitlines() if not line.startswith("#"))
 if re.search(r"""{pattern}""", body, re.IGNORECASE | re.MULTILINE):
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")  # not the system code page: Git's readers expect UTF-8
     sys.stderr.write("commit-msg: 這個專案不留 AI 痕跡，commit 訊息裡有 AI 共同作者、Assisted-by 或「Generated with」一類的字樣。"
                      "刪掉那幾行再 commit；真的要保留，用 git commit --no-verify。\\n")
     sys.exit(1)
