@@ -20,6 +20,7 @@
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
 | `agf gate scan`：Gitleaks、Trivy、Semgrep、Zizmor，版本用 digest 固定；CI 加 Gitleaks 與 Zizmor | CI 與本機用同一個命令 | 四個掃描器都真的跑過；CI 的這一項到公開之前還沒在 GitHub 上跑過 |
+| `.gitleaks.toml`：研究資料庫 `docs/ecosystem/entries.json` 裡，整行只有一個 GitHub 連結時，網址中的 commit 編號不算 Sourcegraph token；其他規則不變 | `agf safe-remote` 推送前要求 Gitleaks 零發現，這個檔有 9 行被誤判 | 9 個編號都向 GitHub 查過是公開的 commit；在暫存的 repo 放假金鑰：單獨的 40 位十六進位、`sgp_` 開頭的、和連結同一行的、AWS 的，以及放在別的檔案裡的同樣連結，都還是抓得到 |
 | `module vet`、`approve`、`verify` 與隔離試跑 | 第三方模組使用前要有資安檢查與核准紀錄 | 拼字串組出的連線也抓得到 |
 | [三級資安流程](docs/security-process.md)與[第三方清單](docs/third-party.json) | 用開源專案之前有固定流程，並記錄授權 | `audit` 檢查欄位 |
 | guard hook：只准在指定目錄建 worktree、保護 main、刪除命令的路徑看不懂就擋、代入 shell 變數、設定檔不能拿來放寬 guard；支援 Claude Code、Codex CLI、OpenCode 與 Antigravity 的格式 | 模型改得到的地方，不能拿來拆掉保護 | 單元測試；Claude Code 與 Antigravity 用暫存的 repo 實機測過，OpenCode 只實測了 push，Codex CLI 還沒有實機測 |

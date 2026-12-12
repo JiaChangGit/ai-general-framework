@@ -1,0 +1,16 @@
+# Gitleaks' default rules, with one exception. The rule sourcegraph-access-token takes any 40 hex characters near the
+# word "sourcegraph" for a token; the resource database names Sourcegraph and links to repositories at a pinned commit.
+# The whole line must be one such link: anything else on it, or the same link in another folder, is still reported.
+# It applies to the history scan (CI and the check before a push), where paths start at the repository root.
+title = "ai-general-framework"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "commit ids inside github.com links in the resource database"
+targetRules = ["sourcegraph-access-token"]
+condition = "AND"
+paths = ['''^docs/ecosystem/entries\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"url": "https://github\.com/[\w.-]+/[\w.-]+/(?:blob|tree|commit)/[0-9a-f]{40}(?:/[\w./-]*)?",?\s*$''']
