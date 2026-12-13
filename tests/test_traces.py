@@ -137,7 +137,8 @@ class TracesTests(unittest.TestCase):
     def commit(self, message):
         (self.root / "n.txt").write_text(message, encoding="utf-8")
         subprocess.run(["git", "-C", str(self.root), "add", "n.txt"], check=True)
-        return subprocess.run(["git", "-C", str(self.root), "commit", "-q", "-m", message], capture_output=True, text=True)
+        return subprocess.run(["git", "-C", str(self.root), "commit", "-q", "-m", message], capture_output=True,
+                              encoding="utf-8", errors="replace")  # the hook writes UTF-8; text=True reads cp950 on a Chinese Windows
 
     def test_the_commit_msg_hook_rejects_ai_trailers_with_a_fix_hint(self):
         self.assertEqual(traces.hook(self.root)["status"], "WOULD_ADD")

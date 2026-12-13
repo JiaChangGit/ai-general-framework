@@ -1,0 +1,1147 @@
+[
+ {
+  "question": "active-power",
+  "model": "claude-haiku-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 13,
+  "cost_usd": 0.012,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "active-power",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 9,
+  "cost_usd": 0.12,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "active-power",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 2,
+  "turns": 6,
+  "cost_usd": 0.085,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "format-progress",
+  "model": "claude-haiku-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 13,
+  "cost_usd": 0.011,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "format-progress",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 7,
+  "cost_usd": 0.112,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "format-progress",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 2,
+  "turns": 10,
+  "cost_usd": 0.109,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "note-power-loss",
+  "model": "claude-haiku-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 24,
+  "cost_usd": 0.042,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "1Bh"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "1Bh"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   }
+  ]
+ },
+ {
+  "question": "note-power-loss",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 17,
+  "cost_usd": 0.315,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "219:216",
+     "215:212",
+     "211:208",
+     "50"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   }
+  ]
+ },
+ {
+  "question": "note-power-loss",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 2,
+  "turns": 26,
+  "cost_usd": 0.719,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "31",
+     "32b",
+     "8b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "4b",
+     "219:216",
+     "215:212",
+     "211:208"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   }
+  ]
+ },
+ {
+  "question": "note-protection",
+  "model": "claude-haiku-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 25,
+  "cost_usd": 0.036,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "8b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "32C",
+     "10b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "16b",
+     "8b",
+     "6b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "16",
+     "16"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "8B"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "16B"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "8B"
+    ]
+   }
+  ]
+ },
+ {
+  "question": "note-protection",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 19,
+  "cost_usd": 0.313,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "8b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "16b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "3b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   }
+  ]
+ },
+ {
+  "question": "note-protection",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 2,
+  "turns": 8,
+  "cost_usd": 0.312,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "8"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "32C"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "16b",
+     "32b",
+     "64b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   }
+  ]
+ },
+ {
+  "question": "note-sanitize",
+  "model": "claude-haiku-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 20,
+  "cost_usd": 0.038,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "5.2.27"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "81h"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "001b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": [
+     "8.1.27.3.1"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   }
+  ]
+ },
+ {
+  "question": "note-sanitize",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 25,
+  "cost_usd": 0.418,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "81h"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "001b"
+    ]
+   }
+  ]
+ },
+ {
+  "question": "note-sanitize",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 2,
+  "turns": 20,
+  "cost_usd": 0.391,
+  "points": [
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "81h"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": false,
+    "unseen_numbers": []
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "figure": true,
+    "unseen_numbers": [
+     "001b",
+     "010b",
+     "011b",
+     "100b"
+    ]
+   },
+   {
+    "format": true,
+    "quote": true,
+    "printed_page": true,
+    "unseen_numbers": []
+   }
+  ]
+ },
+ {
+  "question": "pistm16b",
+  "model": "claude-haiku-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 11,
+  "cost_usd": 0.01,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "pistm16b",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 9,
+  "cost_usd": 0.102,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "pistm16b",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 2,
+  "turns": 6,
+  "cost_usd": 0.094,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true,
+  "figure": true
+ },
+ {
+  "question": "verify-smart",
+  "model": "claude-haiku-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 9,
+  "cost_usd": 0.012,
+  "format": true,
+  "answer": true,
+  "pdf_page": false,
+  "printed_page": false,
+  "quote": true
+ },
+ {
+  "question": "verify-smart",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 1,
+  "turns": 15,
+  "cost_usd": 0.137,
+  "format": true,
+  "answer": true,
+  "pdf_page": true,
+  "printed_page": true,
+  "quote": true
+ },
+ {
+  "question": "verify-smart",
+  "model": "claude-sonnet-5-5",
+  "kind": "plain",
+  "attempt": 2,
+  "turns": 9,
+  "cost_usd": 0.13,
+  "format": true,
+  "answer": true,
+  "pdf_page": false,
+  "printed_page": false,
+  "quote": true
+ }
+]

@@ -826,6 +826,19 @@ class ProjectTests(unittest.TestCase):
         for name in ("docs/practices.md", "docs/workflow.md"):
             self.assertIn("之後才要做的決定", read(name), name)
 
+    def test_a_to_do_list_is_checked_before_it_becomes_a_plan(self):
+        # 2026-12-12: an item finished 24 days earlier was offered to the user again.
+        for name in ("docs/practices.md", "skills/write-plan/SKILL.md"):
+            text = (manage.SOURCE / name).read_text(encoding="utf-8")
+            self.assertRegex(text, "每一項先(用|查)程式、測試或 git 紀錄", name)
+
+    def test_a_check_that_passes_the_first_time_is_tried_on_a_planted_error(self):
+        # shm_ipc Phase 7: 32 new cases passed at once; with a planted error 12 of 16 still did.
+        text = (manage.SOURCE / "skills/test-first/SKILL.md").read_text(encoding="utf-8")
+        rule = next(line for line in text.splitlines() if line.startswith("- 替已經存在的行為補測試"))
+        for part in ("副本", "仍然通過", "重試", "次數"):
+            self.assertIn(part, rule)
+
     def test_ordinary_work_does_not_send_every_session_to_practices(self):
         # S22: "改程式、用工具" sent 62 of 66 sessions there; their gist is in the rules instead.
         rules = (manage.SOURCE / "templates/project-rules.md").read_text(encoding="utf-8")
@@ -1007,6 +1020,8 @@ class ProjectTests(unittest.TestCase):
         # Phase 5: AGENTS.md is what OpenCode and Codex read first.
         self.run_project("install", True, ["opencode"])
         self.assertIn(manage.HANDOFF_SENTENCE, (self.root / "AGENTS.md").read_text(encoding="utf-8"))
+        # 2026-12-13: Codex read latest.md first, chained with &&; it was missing, so .ai/HANDOFF.md was never read (1 of 6 tasks lost).
+        self.assertIn("a missing one is normal", manage.HANDOFF_SENTENCE)
         self.assertEqual(self.run_project("status")["handoff_notices"], [])
         other = Path(self.tmp.name) / "own-entry"
         other.mkdir()

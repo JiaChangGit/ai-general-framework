@@ -12,6 +12,8 @@ import unittest
 from unittest import mock
 
 from agf import backup, grants
+from agf.common import AgfError
+from tests.support import needs_owners
 
 
 def git(root, *args):
@@ -20,6 +22,7 @@ def git(root, *args):
 
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("git"), "POSIX permissions and Git")
+@needs_owners
 class BackupTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -75,6 +78,19 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256((self.project / "build" / "out.bin").read_bytes()).hexdigest(), digest)
         self.assertEqual(backup.restore(result["backup"], apply=True)["conflicts"], ["build"], "an existing path is never overwritten")
 
+    def test_a_file_added_after_the_copy_stops_the_deletion(self):
+        # Codex review, 2026-12-13: only the copied files were compared, so a new one was deleted without a backup.
+        self.grant("delete")
+        real = backup._copy
+
+        def copy_then_add(source, target):
+            copied = real(source, target)
+            (source / "late.txt").write_text("new\n", encoding="utf-8")
+            return copied
+        with mock.patch.object(backup, "_copy", copy_then_add), self.assertRaisesRegex(AgfError, "changed after it was copied"):
+            backup.safe_delete([self.project / "build"], apply=True)
+        self.assertTrue((self.project / "build" / "late.txt").is_file())
+
     def test_the_project_root_itself_is_refused(self):
         self.grant("delete")
         self.assertEqual(backup.safe_delete([self.project], apply=True)["status"], "REFUSED")
@@ -127,6 +143,16 @@ class BackupTests(unittest.TestCase):
         self.assertTrue((Path(result["backup"]) / "untracked" / "ign.log").is_file())
         self.assertTrue((Path(result["backup"]) / "untracked" / "build" / "out.bin").is_file(), "plain untracked files too")
         self.assertFalse((self.project / "ign.log").exists())
+
+    def test_stash_all_also_saves_ignored_files(self):
+        self.grant("git")
+        git(self.project, "switch", "-q", "-c", "topic")
+        for arguments in (["stash", "--all"], ["stash", "push", "-a"], ["stash", "-ua"]):
+            with self.subTest(arguments=arguments):
+                (self.project / ".gitignore").write_text("*.log\n", encoding="utf-8")
+                (self.project / "ign.log").write_text("ignored\n", encoding="utf-8")
+                result = backup.safe_git(self.project, arguments, apply=True)
+                self.assertTrue((Path(result["backup"]) / "untracked" / "ign.log").is_file(), result)
 
     def test_a_forged_manifest_cannot_restore_outside_the_project(self):
         self.grant("delete")
@@ -205,6 +231,62 @@ class BackupTests(unittest.TestCase):
         git(self.project, "commit", "-q", "--allow-empty", "-m", "quick fix [skip ci]")
         with self.scan():
             self.assertEqual(backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)["status"], "REFUSED")
+
+    def test_only_the_commits_being_pushed_are_checked(self):
+        # 2026-12-12: a commit on another local branch that only mentioned the marker stopped an unrelated push.
+        self.remote()
+        self.grant("push")
+        first = git(self.project, "rev-parse", "HEAD").strip()
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        second = git(self.project, "rev-parse", "HEAD").strip()
+        git(self.project, "tag", "good")
+        git(self.project, "checkout", "-q", "-b", "diary", first)
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "never use [skip ci]")
+        diary = git(self.project, "rev-parse", "HEAD").strip()
+        git(self.project, "tag", "bad")
+        for refs in (["main"], ["+main"], ["main:main"], ["refs/heads/main:refs/heads/x"], ["good"], ["-u", "origin", "main"], [second + ":refs/heads/x"]):
+            command = ["git", "push", *(refs if "origin" in refs else ["origin", *refs])]
+            with self.subTest(command=command):
+                self.assertEqual(backup._pushed(self.project, command), [second])
+                self.assertEqual(backup.safe_remote(self.project, command)["status"], "PREVIEW")
+        for refs in (["diary"], ["HEAD"], ["main", "diary"], ["bad"], ["diary:main"], [diary + ":refs/heads/x"]):
+            with self.subTest(refs=refs):
+                self.assertIn(diary, backup._pushed(self.project, ["git", "push", "origin", *refs]))
+                self.assertEqual(backup.safe_remote(self.project, ["git", "push", "origin", *refs])["status"], "REFUSED")
+
+    def test_a_push_whose_commits_are_not_named_is_checked_as_before(self):
+        # Which commits go out then depends on Git's settings or on every local ref, so every local ref is read.
+        self.remote()
+        self.grant("push")
+        git(self.project, "checkout", "-q", "-b", "diary")
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "never use [skip ci]")
+        git(self.project, "checkout", "-q", "main")
+        for rest in ([], ["origin"], ["--all", "origin"], ["--mirror", "origin"], ["--tags", "origin", "main"], ["--follow-tags", "origin", "main"],
+                     ["origin", ":"], ["origin", "+:"], ["origin", "refs/heads/*:refs/heads/*"], ["origin", "main", "^refs/heads/x"],
+                     ["origin", "tag", "x"], ["origin", "missing"], ["origin", "--", "main"], ["--al", "origin", "main"]):
+            with self.subTest(rest=rest):
+                self.assertIsNone(backup._pushed(self.project, ["git", "push", *rest]))
+                self.assertEqual(backup.safe_remote(self.project, ["git", "push", *rest])["status"], "REFUSED")
+
+    def test_a_branch_and_a_tag_of_the_same_name_are_both_checked(self):
+        self.remote()
+        first = git(self.project, "rev-parse", "HEAD").strip()
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        git(self.project, "tag", "main", first)
+        self.assertEqual(sorted(backup._pushed(self.project, ["git", "push", "origin", "main"])),
+                         sorted([first, git(self.project, "rev-parse", "refs/heads/main").strip()]))
+
+    def test_the_secret_scan_reads_the_whole_history_of_what_is_pushed(self):
+        self.remote()
+        self.grant("push")
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        second = git(self.project, "rev-parse", "HEAD").strip()
+        seen = []
+        answer = {"verdict": "PASS", "summary": "PASS", "tools": [{"tool": "gitleaks", "status": "ran"}]}
+        with mock.patch("agf.gate.scan", side_effect=lambda *args, **kwargs: seen.append(kwargs) or answer):
+            backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+            backup.safe_remote(self.project, ["git", "push", "--tags", "origin"], apply=True)
+        self.assertEqual(seen, [{"history": True, "commits": [second]}, {"history": True, "commits": None}])
 
     def test_safe_remote_does_not_push_when_the_scan_fails_or_does_not_run(self):
         bare = self.remote()

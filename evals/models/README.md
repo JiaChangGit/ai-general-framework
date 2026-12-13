@@ -85,3 +85,9 @@ gpt-oss-120b 第一輪全部是空白答案：Workers AI 沒指定 `max_tokens` 
 - 資料比照 Gemini 的免費額度：personal 模式可以送專案資料，commercial 模式只送公開資料。試用條款說，送出的內容會去識別後用來改進 NVIDIA 的模型，不准送個人或機密資料；私人檔案（金鑰、`.env`、e-mail 等）本來就一律不送。
 - 一開始標成只收公開資料，但每次呼叫都帶指示文字，指示文字算專案資料，所以實際上一次都用不到，才改成比照 Gemini。
 - 排在 Cloudflare、Groq 之後、OpenRouter 之前。OpenRouter 的免費模型每天有次數上限，這天兩個 Nemotron 也各等滿 300 秒沒回完。
+
+2026-12-13 量 Codex CLI 0.177.4（用 ChatGPT 帳號登入）：
+
+| 模型 | README 12 題 | 埋好的 bug | 結果 |
+|---|---|---|---|
+| gpt-6-luna（`--backend codex`） | 11 | 5，多報第 30 行 | 兩個門檻都過，但不排進自動順序，額度留給正式審查；經 `agf ask` 也只能收公開資料 |

@@ -16,6 +16,7 @@ from unittest import mock
 
 from agf import ask
 from agf.common import AgfError
+from tests.support import needs_sockets
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,6 +62,7 @@ class FakeGateway:
         self.server.server_close()
 
 
+@needs_sockets
 class AskTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -194,6 +196,48 @@ class AskTests(unittest.TestCase):
         self.assertEqual(claude.call_count, 4)
         self.assertAlmostEqual(ask.spent_today(), 0.8)
 
+    def test_a_review_answered_by_the_fallback_says_it_may_be_the_same_family(self):
+        # 2026-12-12: the gateway had stopped, Haiku answered, and the review was first taken for one by another family.
+        self.gateway.behaviour.update({"openrouter/a:free": (429, "limit")})
+        answer = {"ok": True, "text": "haiku answer", "cost_usd": 0.01, "tokens": {}}
+        with mock.patch.object(ask, "call_claude", return_value=answer):
+            review = ask.run_ask("review", [], "x", self.project(), models_path=self.models(["openrouter/a:free"]))
+            summary = ask.run_ask("summary", [], "x", self.project(), models_path=self.models(["openrouter/a:free"]))
+            chosen = ask.run_ask("review", [], "x", self.project(), models_path=self.models(["openrouter/a:free"]), model="claude-haiku-5-5")
+        self.assertEqual(len(review["warnings"]), 1)
+        self.assertIn("not a review by another family", review["warnings"][0])
+        self.assertIn(review["warnings"][0], review["summary"])
+        self.assertNotIn("warnings", summary, "the family matters for a review only")
+        self.assertNotIn("warnings", chosen, "the caller named the model")
+
+    def test_an_answer_from_another_family_has_no_warning(self):
+        report = ask.run_ask("review", [], "x", self.project(), models_path=self.models(["openrouter/a:free"]))
+        self.assertEqual(report["model"], "openrouter/a:free")
+        self.assertNotIn("warnings", report)
+
+    def test_a_gateway_that_is_down_is_named_as_the_reason(self):
+        models = self.models(["openrouter/a:free", "gemini/b"])
+        self.gateway.close()
+        answer = {"ok": True, "text": "haiku answer", "cost_usd": 0.01, "tokens": {}}
+        with mock.patch.object(ask, "call_claude", return_value=answer):
+            fell_back = ask.run_ask("summary", [], "x", self.project(), models_path=models)
+        nobody = ask.run_ask("review", [], "x", self.project(), models_path=models, fallback=False)
+        for report in (fell_back, nobody):
+            self.assertIn("gateway", report["warnings"][0])
+            self.assertIn("did not answer", report["warnings"][0])
+            self.assertIn(report["warnings"][0], report["summary"])
+
+    def test_split_warns_when_the_fallback_answered_a_piece(self):
+        root = self.project()
+        (root / "change.patch").write_text("".join(diff_section(f"m{number}.py", [f"f{number}"], 150) for number in range(3)), encoding="utf-8")
+        self.gateway.behaviour["groq/small"] = (503, "high demand")
+        answers = [{"ok": False, "error": "claude: timed out", "cost_usd": 0.0}] + [{"ok": True, "text": "ok", "cost_usd": 0.0, "tokens": {}}] * 3
+        with mock.patch.object(ask, "call_claude", side_effect=answers):
+            report = ask.run_ask("review", [str(root / "change.patch")], "List real defects.", root,
+                                 models_path=self.models(["groq/small"], {"groq/small": {"tokens": 4000, "per": "request"}}), split=True)
+        self.assertEqual(report["split"]["pieces"], 3)
+        self.assertIn("3 of 3 pieces", report["warnings"][0])
+
     def test_a_spend_grant_raises_the_daily_cap_to_its_amount(self):
         # 2026-12-06: the user's spend grant (sudo agf-grant add <project> spend 6h 30) lets a round spend up to its amount.
         self.gateway.behaviour.update({"openrouter/a:free": (429, "limit")})
@@ -242,6 +286,10 @@ class AskTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["text"], "codex says hi")
         self.assertIn("read-only", " ".join(result["argv"]))
+        self.assertNotIn("-m", result["argv"])
+        with mock.patch.dict(os.environ, {"AGF_CODEX": str(fake)}):
+            named = ask.call_codex("x", 30, "gpt-x")["argv"]
+        self.assertEqual(named[named.index("-m") + 1], "gpt-x")  # evals/models/run.py measured the default under another name
 
     # Findings of the Phase 5 independent review (2026-12-04), each reproduced before the fix.
     def test_review_the_mode_is_found_from_a_subfolder_of_the_project(self):
@@ -338,6 +386,15 @@ class AskTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"AGF_CODEX": str(fake)}):
             result = ask.call_codex("--dangerously-bypass-approvals-and-sandbox", 30)
         self.assertEqual(result["text"], "--dangerously-bypass-approvals-and-sandbox", "the prompt comes after --")
+
+    def test_secrets_in_json_and_passphrases_with_spaces_stay_private(self):
+        for line in ('{"password": "hunter2hunter2"}', '  "api_key": "abcdefghijklmnop",', '"client_secret": "s3cr3tvalue99"',
+                     '"secretKey": "abcdefghijklmnop"', 'password = "correct horse battery staple"', "passphrase: 'correct horse battery staple'"):
+            with self.subTest(line=line):
+                self.assertIsNotNone(ask.scan_text(line))
+        for line in ('password = "Enter your password here"', '"secret": "How to rotate a secret"', '"password": "string"', '"token": {"type": "string"}'):
+            with self.subTest(line=line):
+                self.assertIsNone(ask.scan_text(line))
 
     def test_agf_codex_must_name_a_codex_executable(self):
         # Semgrep (2026-12-04): an environment variable chose the program to run.

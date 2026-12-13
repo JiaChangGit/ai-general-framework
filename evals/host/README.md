@@ -57,6 +57,7 @@ python evals/host/impact.py report /tmp/agf-impact-out
 ```
 
 - 有兩個任務先跑一個被 `max_turns` 截斷的 session，再開新的 session 接著做：一個代表「額度用完，新 session 接手」，另一個在第二段換成 `--switch-model`，代表「換模型接手」。
+- `--receiver opencode:模型`、`agy:模型` 或 `codex:模型` 讓第 2 段起換別的工具接手，兩組都一樣。OpenCode 只收免費模型，用空的家目錄；`agy` 要用使用者真的家目錄登入，只能寫工作資料夾、不能用命令列，但讀得到外面的檔，`outside_paths` 不是空的就作廢。花費都記 0（[S25](../../studies/research-2026-11/W-s25-result.md)）。Codex 靠命令讀檔，所以保留命令列；它的沙箱只准寫工作資料夾、不能連網，但同樣讀得到外面的檔。它的 `outside_paths` 是從命令的文字找出來的，看不到變數或腳本組出來的路徑，也可能把長得像路徑的搜尋字串算進去，要看過再決定作不作廢。它會讀使用者的 `~/.codex`（AGENTS.md、設定、hook），兩組相同。
 - `--hooks` 把那份 JSON 合併進框架組的 `.claude/settings.json`；`{framework}` 會換成框架的路徑。不給就只量規則與 skill。
 - `--total-budget` 是整次實驗的上限：下一個 session 可能讓總花費超過它時就停下，已完成的結果保留。`report` 另寫一份 `report.md`。
 - 被用量上限打斷時，用 `--ids` 只補跑缺的任務、寫到新的 `--out`，再用 `impact.py report <目錄一> <目錄二> --md <檔案>` 合併；模型、工具、skill、hook 或任務檔不同的目錄不會合併。受試 session 和你自己的對話用同一個額度。

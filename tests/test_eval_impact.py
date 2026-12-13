@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import shutil
@@ -5,6 +6,7 @@ import re
 from pathlib import Path
 import shlex
 import subprocess
+import stat
 import sys
 import tempfile
 import unittest
@@ -745,8 +747,6 @@ class OpenCodeReceiverTests(unittest.TestCase):
     """Phase 5: a later part picked up in OpenCode with a free model."""
 
     def run_fake(self, script):
-        import argparse
-        import stat
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             work, out = base / "work", base / "out"
@@ -793,6 +793,93 @@ class OpenCodeReceiverTests(unittest.TestCase):
         base = {"model": "m", "tasks_sha256": "t", "runs": []}
         with self.assertRaisesRegex(ValueError, "receiver differs"):
             impact.combine([("old", dict(base)), ("new", dict(base, receiver="opencode:opencode/x-free"))])
+
+    @unittest.skipIf(os.name == "nt", "the fake agy is a POSIX script")
+    def test_agy_receives_with_writes_only_in_the_work_folder(self):
+        # S25: agy signs in from the user's home, so only its rules confine it; a read outside is recorded.
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            work, out, fake, outside = base / "work", base / "out", base / "agy", base / "elsewhere.txt"
+            work.mkdir()
+            events = [{"event": "step_update", "step_update": {"step_type": "tool", "state": state, "tool_name": name,
+                                                               "tool_info": {"parameters": {"Path": str(path)}}}}
+                      for state, name, path in (("ACTIVE", "read_file", work / "HANDOFF.md"), ("DONE", "read_file", work / "HANDOFF.md"),
+                                                ("DONE", "read_file", outside), ("DONE", "read_file", "../secret.txt"),
+                                                ("DONE", "read_file", "docs/../HANDOFF.md"), ("ERROR", "write_file", outside))]
+            events[-1]["step_update"]["tool_info"]["error"] = {"message": "permission check failed for write_file"}
+            events.append({"event": "step_update", "step_update": {"step_type": "tool", "state": "ERROR", "tool_name": "read_file",
+                                                                   "tool_info": {"error": {"message": "file does not exist"}}}})
+            events += [{"event": "step_update", "step_update": {"step_type": "agent_response", "state": "DONE", "usage": {"total_tokens": 7}}},
+                       {"event": "result", "result": {"status": "SUCCESS", "response": "Picked up"}}]
+            (base / "events.jsonl").write_text("\n".join(map(json.dumps, events)) + "\n", encoding="utf-8")
+            fake.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{base}/argv'\necho done > result.txt\ncat '{base}/events.jsonl'\n", encoding="utf-8")
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            with patch.object(impact.shutil, "which", return_value=str(fake)):
+                record, result = impact._agy_session(argparse.Namespace(timeout=30), out, work, "gemini-x", "continue", "t-1-2")
+            argv = (base / "argv").read_text(encoding="utf-8").splitlines()
+        rules = json.loads(argv[argv.index("--settings") + 1])["permissions"]
+        self.assertEqual(rules, {"allow": [f"write_file({work}/**)"], "deny": ["command(*)"]})
+        self.assertEqual(argv[argv.index("--model") + 1], "gemini-x")
+        self.assertNotIn("--dangerously-skip-permissions", argv)
+        self.assertEqual((result["text"], record["failed"], record["host"]), ("Picked up", None, "agy"))
+        self.assertEqual(record["tools_used"], ["read_file"] * 4)
+        self.assertEqual((record["outside_paths"], record["tools_refused"]), (sorted(["../secret.txt", str(outside)]), ["write_file"]))
+        self.assertEqual((record["files_changed"], record["tokens"]), (["result.txt"], 7))
+
+    @unittest.skipIf(os.name == "nt", "the fake codex is a POSIX script")
+    def test_codex_receives_with_writes_only_in_the_work_folder(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            work, out, fake = base / "work", base / "out", base / "codex"
+            work.mkdir()
+            run = {"type": "command_execution", "aggregated_output": "", "exit_code": 0, "status": "completed"}
+            items = [{**run, "command": "/bin/bash -lc 'cat HANDOFF.md && ls docs/..'"}, {**run, "command": f"/bin/bash -lc 'cat {base}/elsewhere.txt'"},
+                     {**run, "command": "/bin/bash -lc 'git push'", "status": "declined"}, {"type": "file_change", "changes": [], "status": "completed"},
+                     {"type": "agent_message", "text": "Looking"}, {"type": "agent_message", "text": "Picked up"}]
+            events = [{"type": "thread.started", "thread_id": "x"}, *({"type": "item.completed", "item": {"id": "i", **item}} for item in items),
+                      {"type": "turn.completed", "usage": {"input_tokens": 5, "cached_input_tokens": 3, "output_tokens": 2}}]
+            (base / "events.jsonl").write_text("\n".join(map(json.dumps, events)) + "\n", encoding="utf-8")
+            fake.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{base}/argv'\necho done > result.txt\ncat '{base}/events.jsonl'\n", encoding="utf-8")
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            with patch.object(impact.shutil, "which", return_value=str(fake)):
+                record, result = impact._codex_session(argparse.Namespace(timeout=30), out, work, "gpt-x", "--continue", "t-1-2")
+            argv = (base / "argv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(argv[argv.index("--sandbox") + 1], "workspace-write")
+        self.assertEqual(argv[argv.index("-m") + 1], "gpt-x")
+        self.assertEqual(argv[-2:], ["--", "--continue"])
+        self.assertIn("features.unified_exec_tty=false", argv)
+        self.assertFalse([item for item in argv if item.startswith("--dangerously")])
+        self.assertEqual((result["text"], record["failed"], record["host"]), ("Picked up", None, "codex"))
+        self.assertEqual(record["tools_used"], ["command_execution"] * 2 + ["file_change"])
+        self.assertEqual((record["outside_paths"], record["tools_refused"]), ([f"{base}/elsewhere.txt"], ["command_execution"]))
+        self.assertEqual((record["files_changed"], record["tokens"]), (["result.txt"], 7))
+
+    @unittest.skipIf(os.name == "nt", "the fake codex is a POSIX script")
+    def test_a_codex_turn_that_failed_is_not_an_answer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            (base / "work").mkdir()
+            fake = base / "codex"
+            fake.write_text("#!/bin/sh\necho '{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"half\"}}'\n"
+                            "echo '{\"type\":\"turn.failed\",\"error\":{\"message\":\"usage limit\"}}'\nexit 1\n", encoding="utf-8")
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            with patch.object(impact.shutil, "which", return_value=str(fake)):
+                record, _ = impact._codex_session(argparse.Namespace(timeout=30), base / "out", base / "work", "gpt-x", "go", "t-1-2")
+        self.assertIn("usage limit", record["failed"])
+
+    def test_words_that_name_a_path_outside_the_work_folder(self):
+        work = Path("/base/work")
+        for command, expected in (("cat docs/../a.md; ls /base/work/x", set()), ("bash -lc 'cat ~/.ssh/config'", {"~/.ssh/config"}),
+                                  ("bash -lc \"sh -c 'cat ../truth.json'\"", {"../truth.json"}), ("cat <$HOME/x 2>/dev/null", {"$HOME/x"}),
+                                  ("cat 'unclosed /etc/passwd", {"/etc/passwd"})):
+            with self.subTest(command=command):
+                self.assertEqual(impact.outside_words(command, work), expected)
+
+    def test_a_receiver_is_agy_codex_or_a_free_opencode_model(self):
+        self.assertTrue(impact.free_receiver("agy:gemini-4-hydrogen-medium"))
+        self.assertFalse(impact.free_receiver("agy:"))
+        self.assertTrue(impact.free_receiver("codex:gpt-6-luna"))
+        self.assertFalse(impact.free_receiver("codex:"))
 
     @unittest.skipIf(os.name == "nt", "the fake opencode is a POSIX script")
     def test_a_receiver_without_an_answer_fails_the_part(self):

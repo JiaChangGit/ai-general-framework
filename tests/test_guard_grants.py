@@ -110,6 +110,15 @@ class HostTests(Base):
         add = "*** Begin Patch\n*** Add File: new.txt\n+hello\n*** End Patch\n"
         self.assertEqual(self.run_hook({"tool_name": "apply_patch", "tool_input": {"command": add}}, "codex").returncode, 0)
 
+    def test_codex_template_blocks_when_the_hook_fails(self):
+        # Codex lets the call through when a hook crashes, is missing or times out, unless onFailure says block (0.173.0 on).
+        template = json.loads((HOOK.parent / "codex-guard-hooks.example.json").read_text(encoding="utf-8"))
+        group, = template["hooks"]["PreToolUse"]
+        self.assertNotIn("matcher", group)  # every tool
+        handler, = group["hooks"]
+        self.assertEqual(handler["onFailure"], "block")
+        self.assertIn("--host codex", handler["command"])
+
     def test_opencode_tools(self):
         self.assertEqual(self.run_hook({"tool": "bash", "args": {"command": "rm -rf build"}}, "opencode").returncode, 2)
         self.assertEqual(self.run_hook({"tool": "write", "args": {"filePath": str(self.framework / "a")}}, "opencode").returncode, 2)
@@ -118,6 +127,24 @@ class HostTests(Base):
 
 
 class SudoTests(Base):
+    def test_a_lock_holds_without_a_session_id_and_cannot_be_moved_aside(self):
+        # Codex review, 2026-12-13: a call without an id only looked at its own count, and a variable in front of the
+        # command pointed the safe commands at an empty state folder or at another session.
+        safe = f"python3 /x/scripts/agf.py safe-delete {self.project / 'a'} --apply"
+        event = lambda command, **more: self.run_hook({"tool_name": "Bash", "tool_input": {"command": command}, **more})
+        self.assertEqual(event(safe).returncode, 0)  # nothing is locked: the command itself checks for a grant
+        for prefix in ("XDG_STATE_HOME=/tmp/clean ", "env AGF_SESSION=other ", "export XDG_STATE_HOME=/tmp/clean; ", "HOME=/tmp/clean ",
+                       "XDG_DATA_HOME=/tmp/elsewhere "):
+            with self.subTest(prefix=prefix):
+                refused = event(prefix + safe, session_id="s9")
+                self.assertEqual(refused.returncode, 2)
+                self.assertIn("where the safe commands keep", refused.stderr)
+        self.assertEqual(event("XDG_STATE_HOME=/tmp/clean python3 -m unittest").returncode, 0)
+        for _ in range(3):
+            event("sudo true", session_id="s1")
+        self.assertEqual(event(safe).returncode, 2)
+        self.assertEqual(event(safe, session_id="s2").returncode, 0)  # another session with an id keeps its own count
+
     def test_three_attempts_lock_the_session_and_mentions_do_not_count(self):
         for count in (1, 2, 3):
             result = self.run_hook({"tool_name": "Bash", "tool_input": {"command": "sudo ls /root"}, "session_id": "s1"})

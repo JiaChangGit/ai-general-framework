@@ -121,12 +121,16 @@ python scripts/agf.py traces remove --target ../my-project --apply
 python scripts/agf.py context search timeout --root . --glob '*.py' --max-results 12 --max-chars 6000
 python scripts/agf.py context extract agf/execution.py --start 1 --end 60 --max-chars 6000
 python scripts/agf.py source excerpt examples/research/mini-spec.md --query capacity
+python scripts/agf.py source cite spec.pdf --page 375 --quote "in units of 100 milliseconds" --printed 349 --figure 338
+python scripts/agf.py source cite spec.pdf --list citations.json
 python scripts/agf.py diagram create examples/diagrams/files-transaction.json --format mermaid
 ```
 
 `context search` 使用既有 ripgrep，預設匹配文字合計上限為 16,000 字元，可用 `--max-chars` 調整；路徑與 JSON 包裝不計入。`text_truncated` 表示單筆文字不完整，`capture_truncated` 表示底層輸出被截斷；遇到超長行而無法解析任何完整匹配時回傳錯誤，不回報查無結果。`context extract` 只讀已儲存的一般檔案，拒絕裝置、pipe 和目錄，並對同一個已開啟的檔案計算 SHA-256。摘錄上限不限制讀取長行時的記憶體或整檔雜湊的 I/O，這不是資源隔離。
 
 PDF 抽字需選用 pypdf，`inspect` 只查 metadata，`excerpt --pages 2,4-6` 才抽指定實體頁。靜態頁用 `source fetch URL --output FILE` 預覽，加 `--execute` 才連網保存；[範例](../examples/research/web-fetch.md)列出 robots、上限及 TLS 行為。
+
+`source cite` 拿引用對照 PDF：引文有沒有逐字出現在那一頁、印刷頁碼對不對、圖或表的標題在不在那一頁，不對時說出實際在哪一頁。`--page` 是檔案的第幾頁（第一頁是 1），和印在頁面上的頁碼常常不同。`--list` 一次檢查一份 JSON 清單，每項有 `page`（或 `pdf_page`）、`quote`，可加 `printed`（或 `printed_page`）、`figure`、`document`；只列出有問題的，`document` 指到別的檔的項目跳過、另外計數。狀態是 `MATCH`（退出碼 0）、`MISMATCH`（1）或 `UNAVAILABLE`（3，沒有 `pdftotext` 也沒有 pypdf；不會自動安裝）。空白、斷行、行尾拆字的連字號與引號形狀的差異不算錯；接到下一頁的句子算對；`...` 表示中間略過，前後要照原文的順序、在同一頁。圖表標題認得 `Figure 3:`、`Fig. 3`、`Table A-1`、`圖 3`、`表 2` 這幾類寫法；長表格中間一兩頁沒重複標題，仍算在同一張表裡，但最後一次出現標題之後的接續頁會回報成不在那一頁。870 頁的規格，一次約 5 秒。它不判斷引文支不支持說法；找不到印刷頁碼時不回報；沒有文字層的頁（掃描件）會說要用眼睛核對。
 
 `source fetch` 的回傳紀錄包含要求的網址及重新導向資訊；網址查詢參數可能含權杖或私人識別資訊，分享輸出前先檢查。它也能連線本機及內網網址，不是網路隔離工具；目的地必須在當次授權內。`run` 的結果與可選紀錄包含完整命令參數，避免把密碼或權杖直接放進參數；工具不會自動辨識或遮罩秘密。
 
@@ -191,6 +195,8 @@ python scripts/agf.py task check .agf/task.json
 
 `run` 會真的執行傳入的程式，需在當次授權內。它用參數陣列，支援 `--max-chars`、`--encoding`、逾時與截斷回報；`.cmd/.bat` 需專用接線。品質 JSON 的 `{python}` 換成目前 interpreter；空檢查不能通過。
 
+輸出太長被截斷時，`stdout`／`stderr` 只放開頭。命令失敗或逾時的話，另外用 `stdout_tail`／`stderr_tail` 放最後一段（最多 4,000 字，也不超過 `--max-chars`），因為錯誤訊息多半在最後面。`check` 也一樣。命令通過或輸出沒被截斷時，沒有這兩個欄位。
+
 `--max-chars` 只限制回傳文字。需要限制原始輸出時，另用 `--max-output-bytes N`，限制 stdout、stderr 合計保存的 bytes；品質 JSON 的單項 check 也可設 `max_output_bytes`。超限會停止命令並回傳 FAIL、結果內 `exit_code: 125`，CLI 自身退出 1；逾時仍為 124。恰好等於上限且完整結束可通過。`capture_complete: false` 表示證據不完整，`process_exit_code` 保留子程序實際退出碼；`stdout_bytes`／`stderr_bytes` 只代表已保存量，不能當成原程式總輸出，無法取得長度時為 `null`。即使子程序已回 0，輸出超限或擷取失敗仍不能通過；命令已執行，不應只為補回輸出而重跑可能有副作用的操作。
 
 未指定 byte 上限時會持續暫存輸出，大量輸出仍可能耗盡磁碟。兩種模式都等待父程序結束及 stdout／stderr 管線關閉；後代若繼續持有管線，會等到管線關閉或逾時，逾時回報不完整擷取。這不代表後代若自行關閉或重新導向管線，便已經結束。上限不涵蓋 metadata、程式自行寫檔、記憶體或網路，也不是程序隔離。POSIX 會嘗試清除 process group；Windows 在父程序先退出、後代仍持有管線時，會回報 `parent_exited_descendants_unknown` 與不完整擷取，不能保證清除後代。需要完整診斷時提高上限或縮小命令輸出，不為補記錄自動重跑有副作用的命令。
@@ -226,6 +232,9 @@ python scripts/agf.py project update --target ../my-project --data-mode commerci
 - **任務類別**：review（第二意見初審）、summary（摘要）、quick-check（公開 repo 的快查）、check（連結、格式、文件核對）。
 - **順序**：寫在 `adapters/models.json`，模型要先用 `evals/models/` 的已知答案題目量過，才能排進去。照順序叫；碰到限速、額度用完、過載或逾時就換下一個。
 - **備援**：全部不能用時，退到 Claude Haiku 5.5。每天最多 1 美元，超過就停。每次呼叫前先在使用者設定目錄的 `ask-ledger.jsonl` 記下預留的 0.25 美元（用檔案鎖，同時跑兩個也不會一起過關），結束後改成實際花費；逾時或沒有回報花費時，預留的那筆就留著。`evals/models/run.py` 量 Haiku 時也照這個上限。
+- **警告**：結果的 `warnings`（也接在 `summary` 後面）會說明兩種情況，有警告不影響退出碼。
+  - review 是由備援的 Claude 回答的：如果改動也是 Claude 寫的，這次就不算另一家的審查。用 `--model` 指名 Claude 時不警告。
+  - 閘道沒有回應：順序裡的模型其實一個都沒問到，要先把閘道啟動再重跑。
 - **Codex**：經 `ask` 只收公開資料。它的唯讀 sandbox 只擋寫入、不擋讀取，送出的檔裡若藏了指令，可能讓它去讀私人檔。階段的正式審查直接叫 Codex CLI 看 repo，不經過 `ask`。
 - **OpenRouter**：只准 `:free` 的模型，不會動到儲值。
 - **只收公開資料的模型**：models.json 裡標了 `public_only` 的（例如會記錄提示文字的 preview 模型），碰到專案資料就跳過、換下一個。

@@ -1,6 +1,6 @@
 # 接手文件
 
-更新日期：2026-12-12。給下一個要改這個框架、或要拿它到別的專案測試的人或模型。它描述寫下時的狀態；接手時先跑下面的命令核對，**以看到的為準**。
+更新日期：2026-12-13。給下一個要改這個框架、或要拿它到別的專案測試的人或模型。它描述寫下時的狀態；接手時先跑下面的命令核對，**以看到的為準**。
 
 任何模型接手前，先讀 [AGENTS.md](AGENTS.md) 的「Taking over and handing off」。
 
@@ -36,6 +36,7 @@ python3 -B -m unittest discover -s tests
 
 - 版本 0.3.0。改了什麼、為什麼、怎麼驗證在 [CHANGELOG.md](CHANGELOG.md)；研究與量測在 [studies/](studies/README.md)；外部資源資料庫在 [docs/ecosystem/](docs/ecosystem/README.md)。
 - **量得到好處的地方**：S22 benchmark（Opus 5.5）裝了框架多答對 17.9 個百分點，由另一家的模型逐項覆核之後是 15.8（區間 +1.0～+30.7）。好處集中在「先問再動」與「跨 session 接手」兩類；短任務的花費是 1.57 倍，Haiku 5.5 上沒有好處（[R](studies/research-2026-11/R-s22-results.md)、[V](studies/research-2026-11/V-s22-review.md)）。
+- **換工具接手**：Claude Code 做到一半、換 Antigravity 的 `agy` 或 Codex CLI 接手，裝了框架的多半接得上（6/6；Codex 第一輪 5/6，修正後 11/12），沒裝的都是 1/6（[S25](studies/research-2026-11/W-s25-result.md)、[Codex](studies/research-2026-11/W-codex-result.md)）。樣本小，只當方向。
 - **量不到的地方**：C 與 kernel 的程式追蹤（[S23 結論](studies/research-2026-11/W-s23-result.md)）、分段審查附索引（[Z9](studies/research-2026-11/Z9-split-index.md)）。
 
 ## 拿框架到別的專案測試
@@ -53,11 +54,10 @@ python3 -B -m unittest discover -s tests
 
 ## 還沒做的事
 
-1. **研究文件**：用真實論文與中文 PDF，核對抽出來的頁碼、數字、表格與引文。2026-11 的[試跑](studies/ecosystem-2026-11/trials/docparse/RESULTS.md)只用過自己做的三頁 PDF。
-2. **跨宿主接手**：一個工具做到一半，換另一個工具照交接檔接著做。
-3. **Codex CLI**：量模型表現、實機測 guard。
-4. **Windows 工具呼叫 WSL 的命令邊界**：用 `wsl.exe -e` 直接執行、不經過 bash，轉換路徑；`agf doctor` 分開回報「PATH 上找不到」與「沒有檢查」。
-5. 其他領域各用一個真實任務驗收。
+1. **研究文件**：英文的長篇規格量過了（[S24](studies/research-2026-11/W-s24-result.md)）；中文 PDF、雙欄論文與真的掃描件還沒有。
+2. **已經配置過的專案**：交接那句話改過，`AGENTS.md` 裡的舊句子要更新專案或手動換。
+3. **Windows 工具呼叫 WSL 的命令邊界**：用 `wsl.exe -e` 直接執行、不經過 bash，轉換路徑；`agf doctor` 分開回報「PATH 上找不到」與「沒有檢查」。
+4. 其他領域各用一個真實任務驗收。
 
 沒有在真實 session 觸發過的：續接 hook 的 PreCompact、PostCompact、StopFailure、PreModelSwitch。`skill-triggers.yml` 沒有在 GitHub 上跑過（會花錢、要 API key）。
 

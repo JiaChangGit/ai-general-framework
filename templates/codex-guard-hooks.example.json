@@ -6,6 +6,8 @@
           {
             "type": "command",
             "command": "python3 FRAMEWORK/templates/claude-guard-hook.py --host codex GUARD_CONFIG",
+            "timeout": 30,
+            "onFailure": "block",
             "statusMessage": "agf guard"
           }
         ]

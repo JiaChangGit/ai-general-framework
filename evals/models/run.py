@@ -45,7 +45,7 @@ def call(model: str, backend: str, prompt: str, timeout: int) -> dict:
     if backend == "claude":
         result = ask.call_claude_capped(model, prompt, timeout, float((ask.load_models().get("fallback") or {}).get("daily_usd", 1.0)))
     elif backend == "codex":
-        result = ask.call_codex(prompt, timeout)
+        result = ask.call_codex(prompt, timeout, None if model == "codex" else model)  # "codex": the account's default model
     else:
         result = ask.call_gateway(model, prompt, ask.load_models()["gateway"], timeout)
     result["seconds"] = round(time.time() - started, 1)

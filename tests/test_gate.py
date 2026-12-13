@@ -34,6 +34,13 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(unparsed, ["b.js", "skills/x/agents/openai.yaml"])
         self.assertEqual([(item["rule"], item["path"]) for item in findings if item["rule"] == "not-scanned"],
                          [("not-scanned", "b.js"), ("not-scanned", "skills/x/agents/openai.yaml")])
+
+    def test_a_semgrep_error_without_a_file_is_reported(self):
+        # Codex review, 2026-12-13: it vanished, so a scan that partly failed could end as PASS.
+        findings, unparsed = gate.parse("semgrep", json.dumps({"results": [], "errors": [{"message": "configuration error"}]}))
+        self.assertEqual([(item["level"], item["rule"]) for item in findings], [("WARNING", "scanner-error")])
+        self.assertIn("configuration error", findings[0]["message"])
+        self.assertEqual(unparsed, [])
         self.assertEqual(findings[0]["level"], "WARNING")
 
     def test_secret_findings_fail_and_misconfiguration_depends_on_severity(self):
@@ -177,6 +184,16 @@ class TrialTests(unittest.TestCase):
         self.assertEqual([(item["level"], item["rule"]) for item in result["findings"]], [("WARNING", "not-fully-observed")])
 
 
+class CommandTests(unittest.TestCase):
+    def test_gitleaks_reads_every_ref_unless_commits_are_named(self):
+        one, two = "a" * 40, "b" * 40
+        self.assertFalse([item for item in gate._argv("gitleaks", True) if item.startswith("--log-opts")])
+        self.assertIn(f"--log-opts=--full-history {one} {two}", gate._argv("gitleaks", True, [one, two]))
+        for bad in ("main", "--all", one + " --max-count=0", one[:12]):
+            with self.subTest(bad=bad), self.assertRaises(gate.AgfError):
+                gate._argv("gitleaks", True, [bad])
+
+
 @unittest.skipUnless(GITLEAKS, "the pinned Gitleaks image is not present locally")
 class GitleaksTests(unittest.TestCase):
     def test_a_planted_secret_fails(self):
@@ -189,6 +206,27 @@ class GitleaksTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "BLOCK", result)
         self.assertTrue(any(item["tool"] == "gitleaks" and item["path"] == "config.txt" for item in result["findings"]))
         self.assertNotIn(key, json.dumps(result), "Gitleaks redacts the secret")
+
+    def test_a_history_scan_can_be_limited_to_some_commits(self):
+        # What a push sends is scanned back to the first commit; a branch that stays here is not (2026-12-12).
+        def git(*args):
+            return subprocess.run(["git", "-C", temp, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", *args],
+                                  check=True, capture_output=True, text=True).stdout.strip()
+
+        def commit(text):
+            (Path(temp) / "config.txt").write_text(text, encoding="utf-8")
+            git("add", "config.txt")
+            git("commit", "-q", "-m", "change")
+            return git("rev-parse", "HEAD")
+
+        with tempfile.TemporaryDirectory() as temp:
+            git("init", "-q", "-b", "main")
+            clean = commit("nothing here\n")
+            leaked = commit(f"aws_access_key_id = {'AKIA' + 'QYLPMN5HHHFPZAM2'}\n")
+            removed = commit("nothing here\n")
+            verdicts = {name: gate.scan(temp, tools=["gitleaks"], history=True, commits=commits)["verdict"]
+                        for name, commits in (("clean", [clean]), ("leaked", [leaked]), ("removed later", [removed]), ("both", [clean, removed]), ("every ref", None))}
+        self.assertEqual(verdicts, {"clean": "PASS", "leaked": "BLOCK", "removed later": "BLOCK", "both": "BLOCK", "every ref": "BLOCK"})
 
 
 if __name__ == "__main__":

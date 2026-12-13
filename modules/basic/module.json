@@ -286,10 +286,11 @@
       "name": "source",
       "kind": "cli",
       "paths": [
+        "agf/citations.py",
         "agf/sources.py",
         "agf/webfetch.py"
       ],
-      "purpose": "取用網頁與 PDF、比較兩份來源",
+      "purpose": "取用網頁與 PDF、比較兩份來源、拿引用的引文、頁碼與圖號對照 PDF",
       "trigger": "使用者或 agent 執行這個 agf 子命令時",
       "io": "讀檔或網址；--execute 才連網",
       "dependencies": [
@@ -300,7 +301,7 @@
         "project_files"
       ],
       "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
-      "validation": "tests/test_sources.py；tests/test_webfetch.py",
+      "validation": "tests/test_sources.py；tests/test_webfetch.py；tests/test_citations.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {

@@ -1,8 +1,25 @@
-"""Module definitions for the fixture framework sources that tests build."""
+"""Module definitions for the fixture framework sources that tests build, and what an agent's sandbox cannot run."""
 
 import json
+import os
 from pathlib import Path
+import socket
+import unittest
 
+
+def _sockets() -> bool:
+    try:
+        socket.socket(socket.AF_INET, socket.SOCK_STREAM).close()
+    except PermissionError:
+        return False
+    return True
+
+
+# The command sandboxes of Codex CLI and Antigravity's agy map only the user's own account, so files of root look like
+# nobody's and no grant is trusted; Codex's also refuses sockets. There a skip means "not verified": whoever runs outside
+# the sandbox runs the whole suite before a merge (2026-12-13).
+needs_owners = unittest.skipIf(os.name == "posix" and os.stat("/").st_uid != 0, "a sandbox hides who owns the files; run this outside it")
+needs_sockets = unittest.skipUnless(_sockets(), "a sandbox refuses sockets; run this outside it")
 
 GUIDES = ("workflow.md", "writing.md", "writing-short.md", "tools.md", "delivery.md", "practices.md")
 RUNTIME = ("agf", "scripts", "templates", "adapters", "modules", "profiles")

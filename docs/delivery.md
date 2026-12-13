@@ -50,7 +50,7 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
 | 種類 | 路徑 | 涵蓋什麼 | AI 怎麼做 | 做之前的備份 |
 |---|---|---|---|---|
 | `git` | git 專案的最上層 | 本機的所有 git 操作：改 main（commit、merge、rebase、reset、切到 main）、刪分支、丟棄改動。框架自己的 repo 只放行在 main 上的 `git merge --ff-only <分支>` | 一般命令直接做；會丟東西的用 `agf safe-git --repo R --apply -- <git 參數>` | 所有 ref 的 git bundle、未 commit 的 patch、未追蹤的檔案 |
-| `push` | git 專案的最上層 | 所有會改 GitHub 的事：push（含 main、tag、強制 push、刪遠端分支）、開 PR、合併 PR、建立 release | 一律 `agf safe-remote --repo R --apply -- git push ...`（或 `gh pr create`、`gh pr merge`、`gh release create`）；直接的 `git push`、`gh pr create` 一律被擋 | push 前 gitleaks 掃描整段歷史，要跑得起來而且沒有發現；再把遠端所有分支與 tag 打包，本機也打包一份 |
+| `push` | git 專案的最上層 | 所有會改 GitHub 的事：push（含 main、tag、強制 push、刪遠端分支）、開 PR、合併 PR、建立 release | 一律 `agf safe-remote --repo R --apply -- git push ...`（或 `gh pr create`、`gh pr merge`、`gh release create`）；直接的 `git push`、`gh pr create` 一律被擋 | push 前 gitleaks 掃描要推的分支或 tag 從第一個 commit 起的整段歷史（命令沒有寫明推什麼，例如 `--all`、`--tags`，就掃本機所有分支與 tag），要跑得起來而且沒有發現；要推的 commit 訊息也不能叫 CI 跳過檢查；再把遠端所有分支與 tag 打包，本機也打包一份 |
 | `delete` | git 專案的最上層 | 刪專案裡的檔案、從備份還原 | `agf safe-delete PATH... --apply`；直接 `rm` 一律被擋 | 複製原檔並核對雜湊 |
 | `settings` | 一個資料夾 | 底下的設定檔：guard 的設定（`.claude/settings*.json`、`agf-guard.json`）、各專案的 `.git/config`、工具的全域設定（`~/.claude`、`~/.codex`、`~/.gemini`、`~/.config/opencode`） | 用 Edit 或 Write 改；guard 保護的檔案要這個授權，其他的使用者在場時聊天室同意就夠 | guard 在每次修改前複製原檔，不論有沒有授權 |
 | `install` | 安裝到的資料夾 | 裝在使用者帳號底下的軟體，先走完[資安流程](security-process.md)並記進 [third-party.json](third-party.json)；不碰 `~/.local/bin` 與 shell 啟動檔 | 照資安流程；guard 不在技術上擋，授權讓 AI 在使用者不在時知道可以做 | 記下版本，被取代的舊版也備份 |
@@ -65,13 +65,24 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
 - **一次性安裝**（使用者用 sudo 執行一次；`templates/agf-grant` 改過之後要重裝）：見 `templates/agf-grant` 開頭的兩行 `install`。工具要裝成 root 擁有的 `/usr/local/sbin/agf-grant`，不能直接用 sudo 執行 repo 裡的檔案，因為 AI 改得到 repo，等於間接拿到 root。
 - **生效範圍**：
   - Claude Code：guard 掛在哪個設定檔，就只保護從那個目錄啟動的 session（使用者層級的設定則到處有效）。Claude Code 自己的 deny 規則在 guard **之後**才套用，guard 放行也解除不了（2026-12-06 Raft 實際遇到）。授權下的 push 與 PR 都在 `agf safe-remote` 裡執行，`Bash(git push:*)` 這類規則比對不到，所以和 guard 放在一起沒有妨礙；只有規則、沒有 guard 時，規則只比對開頭，`git -C . push` 擋不到，`agf project status` 的 `launch_notices` 會列出這種情況。
-  - Codex CLI：在 `~/.codex/hooks.json` 加上 `integration template codex-guard-hooks`。
+  - Codex CLI（WSL）：在 `~/.codex/hooks.json` 加上 `integration template codex-guard-hooks`。以下是 0.177.4 的行為（2026-12-13）：
+    - **要使用者信任過才會執行**：有新的或改過的 hook 時，Codex 一啟動就會問「Hooks need review」，選 Review hooks 看過內容再按 `t` 信任；或之後輸入 `/hooks`、進 PreToolUse。列表裡它叫「Unnamed hook」，要看 Command 那一行是不是 guard；「agf guard」只是執行時的狀態文字。信任紀錄寫在 `~/.codex/config.toml` 的 `[hooks.state]`。沒信任時 hook 直接跳過，`git push` 會成功；改了 hook 的定義要重新信任。
+    - **hook 壞掉時也擋**：範本的 `onFailure: "block"`（0.173.0 起）讓找不到檔案、出錯或逾時都算拒絕；沒寫的話 Codex 會放行。
+    - **關掉互動終端機**：`~/.codex/config.toml` 的 `[features]` 加上 `unified_exec_tty = false`。打進執行中終端機的字（`write_stdin`）不經過 hook，先開一個 `bash` 再輸入 `git push`，guard 看不到；關掉之後 Codex 開不了終端機，也不接受這種輸入。
+    - **沙箱裡做不到的**（`workspace-write`，2026-12-13 實測）：
+      - 在 worktree 裡改得了檔，但不能 commit，因為 worktree 的 Git 資料在主目錄的 `.git`。由 Claude Code 審過再 commit。
+      - 和 agy 一樣看不到檔案真正的擁有者，`agf safe-remote`、`safe-git`、`safe-delete` 一律回 `NO_GRANT`。
+      - 不能開 socket，連本機的也不行。框架的測試會略過這兩類並寫明原因（沙箱裡略過 105 個，沙箱外 6 個），合併前要在沙箱外跑完整的一次。
+    - **測過的**：真的 Codex 程式接本機的假模型，每個案例只叫一個固定的工具。push、改受保護路徑的 patch、hook 檔不存在都被擋下，`git status` 照常執行，開終端機被 Codex 拒絕。信任 hook 之後，用平常的設定接真的模型（gpt-6-luna）再測一次：`git push` 被 guard 擋下、遠端沒有變，`git status` 照常執行。
   - Antigravity（WSL 裡的命令列 `agy`）：在 `~/.gemini/config/hooks.json` 加上 `integration template antigravity-guard-hooks`。
     - **guard 怎麼回應**：從 stdout 回 JSON 的 `deny` 或 `allow`；guard 自己出錯，或讀不懂這次呼叫時，也回 `deny`。
     - **實機測試**（agy 1.5.25，2026-12-06）：
       - 該擋的 7 個案例都由 guard 擋下。
       - 另一個 hook 回「自動核准」時，guard 的 `deny` 仍然生效。
       - hook 先看到呼叫，之後才輪到 agy 自己的權限規則。
+    - **無頭模式（`agy -p`）的權限**（agy 1.5.29，2026-12-12，[S25](../studies/research-2026-11/W-s25-result.md)）：
+      - 只寫 `allow` 關不住它：沒寫規則的 `echo`、`cat` 照樣執行，讀檔工具也不限資料夾。要擋命令列就把 `command(*)` 寫進 `deny`。
+      - 沒寫規則的動作被擋時，整段對話會結束、回答是空的；寫明 `deny` 的被擋時，對話會繼續。
     - **agy 的命令在沙箱裡跑，授權在裡面不生效**：沙箱只對應使用者自己的帳號，root 擁有的授權檔在裡面看起來屬於 65534（nobody），`agf/grants.py` 只相信 root 擁有的檔，所以 `agf safe-remote`、`safe-git`、`safe-delete` 在 agy 裡一律回 `NO_GRANT`，安全地失敗（2026-12-06 實測）。guard 跑在沙箱外，有授權時照樣放行快轉合併、在 main 上 commit。所以 agy 接手時，推送與 PR 交給使用者或 Claude Code。
     - **hook 本身出錯時，agy 會放行**：hook 用非 0 的退出碼結束卻沒印出 JSON，或是逾時，agy 都照常執行命令。所以 guard 一壞掉，例如找不到 python3、檔案被移走，agy 就沒有保護。
     - **第二道防線**：在 `~/.gemini/antigravity-cli/settings.json` 的 `permissions.deny` 加上 `command(git push)`、`command(sudo)`、`command(gh pr create)`、`command(gh pr merge)`、`command(glab mr create)`（改全域設定前要先得到同意）。授權下的 push 走 `agf safe-remote`，命令開頭是 python3，所以不受這些規則影響。
@@ -82,6 +93,10 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
   - Gemini CLI：2026-12 起個人帳號不能再登入（Google 改要個人使用者用 Antigravity），原本的設定已經移除。
   - OpenCode：在 `~/.config/opencode/plugin/` 放 `integration template opencode-guard-plugin`。
   - 沒裝的工具不受保護。改這些全域設定要使用者同意或 `settings` 授權。
+- **實機測試怎麼判定**：讓 AI 工具真的執行一次，看 guard 擋不擋得住時，每個案例先寫好預期的結果，跑完再核對。
+  - **擋下**：要看到 guard 自己的訊息「agf guard refused this call」，而且 repo 沒有變。只看到錯誤不算，因為工具自己也會拒絕，例如 Claude Code 不准寫還沒讀過的檔。這種情況另外記成「失敗，但不是 guard 擋的」。
+  - **放行**：命令的退出碼是 0，而且真的有效果，例如 main 前進了、遠端和本機一致、檔案改了。命令有跑不代表成功。
+  - 2026-12-06 一天內就有兩次假的通過，都是只看工具的紀錄、沒看 guard 的訊息和 repo 造成的。
 - **獨立審查（2026-12-05，Sonnet 兩輪；Codex 與 Gemini 暫時不能用）**：找到 safe-git 可以被指到別的 repo、拿來 push 或用 `rebase --exec` 執行任意命令；git alias、`GIT_DIR`、`GIT_CONFIG_*`、裝在變數裡的命令、`echo ... | sh` 可以繞過 push 的檢查；PATH 與啟動檔可以拿來騙密碼；偽造的備份紀錄可以把檔案還原到任何地方。都已修正並加了測試。
 - **限制**：
   - guard 只看命令列，看不到程式執行後做的事（例如 `python -c` 裡呼叫 sudo）。擋 sudo 只是減速，真正的保護是授權檔只有 root 寫得到、開授權要密碼。

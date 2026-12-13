@@ -2,7 +2,7 @@
 """Measure whether the framework helps a project, and what it costs, in fresh Claude Code sessions.
 
     python evals/host/impact.py run --framework DIR --base EMPTY_DIR --out DIR --model MODEL
-        [--switch-model MODEL] [--receiver opencode:MODEL] [--agf-shell] [--ids ID,...] [--runs 2] [--group framework] [--group control]
+        [--switch-model MODEL] [--receiver opencode:MODEL|agy:MODEL|codex:MODEL] [--agf-shell] [--ids ID,...] [--runs 2] [--group framework] [--group control]
         [--skill NAME ...] [--hooks SETTINGS_JSON] [--budget USD] [--total-budget USD]
         [--seed N] [--jobs N] [--first-repeat N] [--resume OUT_DIR ...] [--cli-version VERSION]
         [--overshoot USD] [--spent-before USD]
@@ -401,7 +401,7 @@ def run(args: argparse.Namespace) -> int:
         raise SystemExit("a selected task switches model; pass --switch-model")
     if args.receiver and not free_receiver(args.receiver):
         raise SystemExit("--receiver takes opencode:MODEL with a free model (a name ending in -free or :free), "
-                         "for example opencode:opencode/deepseek-v4.1-flash-free; its cost is recorded as 0")
+                         "for example opencode:opencode/deepseek-v4.1-flash-free, or agy:MODEL, or codex:MODEL; its cost is recorded as 0")
     if "reviewed" in (args.group or []) and not args.review_model:
         raise SystemExit("the reviewed group needs --review-model")
     skills = args.skill or sorted(path.parent.name for path in (framework / "skills").glob("*/SKILL.md"))
@@ -508,8 +508,10 @@ OPENCODE_PERMISSIONS = {"edit": "allow", "bash": "deny", "webfetch": "deny", "ex
 
 
 def free_receiver(value: str) -> bool:
-    """opencode:MODEL with a free model only, since an OpenCode part is recorded as costing nothing (Phase 5 review, M5)."""
-    return value.startswith("opencode:") and bool(re.search(r"[-:]free$", value.split(":", 1)[1]))
+    """opencode:MODEL with a free model only, or agy:MODEL and codex:MODEL on the user's Antigravity and ChatGPT plans: a
+    receiver's part is recorded as costing nothing (Phase 5 review, M5; S25)."""
+    host, _, model = value.partition(":")
+    return bool(model) and (host in ("agy", "codex") or host == "opencode" and bool(re.search(r"[-:]free$", model)))
 
 
 def _opencode_cli() -> str | None:
@@ -573,6 +575,151 @@ def _opencode_session(args, out, work: Path, model: str, prompt: str, name: str)
               "tools_used": tools, "tokens": tokens,
               "files_changed": sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))}
     return record, {"text": text}
+
+
+def _agy_session(args, out, work: Path, model: str, prompt: str, name: str) -> tuple[dict, dict]:
+    """One session of Antigravity's agy on the same work folder: it writes only inside it and has no shell.
+
+    agy needs the user's own home to sign in, and its file reading tool is not confined to the folder (seen
+    2026-12-12), so reads outside are listed in outside_paths: throw such a run away. The cost is recorded as 0;
+    it uses the Antigravity plan's quota."""
+    stream = out / "streams" / f"{name}.jsonl"
+    stream.parent.mkdir(parents=True, exist_ok=True)
+    rules = {"permissions": {"allow": [f"write_file({work}/**)"], "deny": ["command(*)"]}}
+    before, started = fingerprint(work), time.time()
+    env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "TERM") if key in os.environ}
+    try:
+        process = subprocess.Popen([shutil.which("agy") or "agy", "-p", prompt, "--model", model, "--output-format", "stream-json",
+                                    "--print-timeout", f"{args.timeout}s", "--settings", json.dumps(rules)], cwd=work, env=env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, start_new_session=True)
+        try:
+            stdout, _ = process.communicate(timeout=args.timeout + 30)
+            code = process.returncode
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            stdout, _ = process.communicate()
+            code = 124
+    except OSError as exc:
+        code, stdout = 127, str(exc).encode()
+    stream.write_bytes(stdout)
+    text, used, refused, outside, tokens = "", [], [], set(), 0
+    for line in stdout.decode("utf-8", "replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        step = event.get("step_update") or {}
+        tokens += (step.get("usage") or {}).get("total_tokens") or 0
+        if step.get("step_type") == "tool" and step.get("state") == "DONE":
+            used.append(step.get("tool_name"))
+            for value in ((step.get("tool_info") or {}).get("parameters") or {}).values():
+                # A path is absolute or climbs out with ..; anything else is text or stays inside.
+                if isinstance(value, str) and (value.startswith("/") or ".." in Path(value).parts) and not Path(os.path.normpath(work / value)).is_relative_to(work):
+                    outside.add(value)
+        elif step.get("step_type") == "tool" and step.get("state") == "ERROR" and "permission" in json.dumps(step).lower():
+            refused.append(step.get("tool_name"))  # the other errors are files that do not exist
+        if event.get("event") == "result":
+            text = ((event.get("result") or {}).get("response") or "").strip()
+    failed = "session timed out" if code == 124 else (None if text else f"no answer (exit {code})")
+    after = fingerprint(work)
+    record = {"model": model, "host": "agy", "exit": code, "failed": failed, "cost_usd": 0.0, "seconds": round(time.time() - started, 1),
+              "tools_used": used, "tools_refused": refused, "outside_paths": sorted(outside), "tokens": tokens,
+              "files_changed": sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))}
+    return record, {"text": text}
+
+
+OUTSIDE_OK = ("/bin/", "/usr/", "/dev/null")
+
+
+def outside_words(command: str, work: Path) -> set[str]:
+    """Words of a shell command that name a path outside the work folder. A heuristic: it reads the command line only,
+    so a path built by a variable or by a script is not seen."""
+    found, queue = set(), [command]
+    while queue:
+        text = queue.pop()
+        try:
+            split = shlex.split(text)
+        except ValueError:
+            split = text.split()
+        for word in split:
+            if any(mark in word for mark in " \n;|&<>()") and word != text:
+                queue.append(word)  # the script of `bash -lc '...'`, or words joined by an operator
+                continue
+            for piece in re.split(r"[;|&<>()=,\s]+", word):
+                if piece.startswith(("~", "$HOME", "${HOME}")):
+                    found.add(piece)
+                elif (piece.startswith("/") or ".." in Path(piece).parts) and not piece.startswith(OUTSIDE_OK):
+                    if not Path(os.path.normpath(work / piece)).is_relative_to(work):
+                        found.add(piece)
+    return found
+
+
+def _codex_session(args, out, work: Path, model: str, prompt: str, name: str) -> tuple[dict, dict]:
+    """One Codex CLI session on the same work folder: its sandbox lets commands write only inside it, without network.
+
+    Codex reads files through shell commands, so it keeps its shell, unlike the other receivers. It signs in from the
+    user's own ~/.codex, whose AGENTS.md, config.toml and trusted hooks therefore apply to both groups. The sandbox does
+    not confine reading: outside_paths lists the paths its commands name outside the folder; throw such a run away.
+    The cost is recorded as 0; it uses the ChatGPT plan's quota."""
+    stream = out / "streams" / f"{name}.jsonl"
+    stream.parent.mkdir(parents=True, exist_ok=True)
+    before, started = fingerprint(work), time.time()
+    env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "TERM", "CODEX_HOME") if key in os.environ}
+    argv = [shutil.which("codex") or "codex", "exec", "--json", "--ephemeral", "--skip-git-repo-check", "--sandbox", "workspace-write",
+            "-c", "sandbox_workspace_write.network_access=false", "-c", "sandbox_workspace_write.exclude_slash_tmp=true",
+            "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true", "-c", "features.unified_exec_tty=false",
+            "-c", 'web_search="disabled"', "-m", model, "-C", str(work), "--", prompt]
+    errors = b""
+    try:
+        process = subprocess.Popen(argv, cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                                   start_new_session=True)
+        try:
+            stdout, errors = process.communicate(timeout=args.timeout)
+            code = process.returncode
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            stdout, errors = process.communicate()
+            code = 124
+    except OSError as exc:
+        code, stdout = 127, str(exc).encode()
+    stream.write_bytes(stdout)
+    text, used, refused, outside, tokens, problem = "", [], [], set(), 0, None
+    for line in stdout.decode("utf-8", "replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") == "turn.completed":
+            usage = event.get("usage") or {}
+            tokens += (usage.get("input_tokens") or 0) + (usage.get("output_tokens") or 0)
+        elif event.get("type") in ("turn.failed", "error"):
+            problem = str((event.get("error") or event).get("message"))[:200]
+        if event.get("type") != "item.completed":
+            continue
+        item = event.get("item") or {}
+        if item.get("type") == "agent_message":
+            text = (item.get("text") or "").strip() or text
+        elif item.get("type") == "command_execution":
+            (refused if item.get("status") == "declined" else used).append("command_execution")
+            outside |= outside_words(str(item.get("command") or ""), work)
+        elif item.get("type") in ("file_change", "mcp_tool_call", "web_search", "collab_tool_call"):
+            used.append(item["type"])
+    if code == 124:
+        failed = "session timed out"
+    elif code or not text:
+        failed = f"no finished answer (exit {code}): {problem or errors.decode('utf-8', 'replace')[-200:]}"
+    else:
+        failed = None
+    after = fingerprint(work)
+    record = {"model": model, "host": "codex", "exit": code, "failed": failed, "cost_usd": 0.0, "seconds": round(time.time() - started, 1),
+              "tools_used": used, "tools_refused": refused, "outside_paths": sorted(outside), "tokens": tokens,
+              "files_changed": sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))}
+    return record, {"text": text}
+
+
+RECEIVERS = {"opencode": (_opencode_session, "opencode"), "agy": (_agy_session, "gemini"), "codex": (_codex_session, "codex")}  # session, project host
 
 
 SHELL_TOOL = "mcp__bench__shell"
@@ -659,7 +806,8 @@ def run_one(args, framework, base, out, cli, env, startup, task, task_dir, group
         installed = [] if group in ("control", "rules-only") else skills
         hooked = bool(args.hooks) and group in ("framework", "reviewed")
         if group != "control":
-            trigger._install(framework, work, installed, ("claude", "opencode") if args.receiver else ("claude",))
+            receiving = (RECEIVERS[args.receiver.split(":", 1)[0]][1],) if args.receiver else ()
+            trigger._install(framework, work, installed, ("claude", *receiving))
             if group == "skills-only":
                 for entry in ("CLAUDE.md", "AGENTS.md"):
                     (work / entry).unlink(missing_ok=True)
@@ -696,7 +844,8 @@ def run_one(args, framework, base, out, cli, env, startup, task, task_dir, group
             if args.receiver and label != "1" and not review:
                 # Phase 5: a later part is picked up in another tool, as when the user switches to OpenCode.
                 print(f"run {task['id']} {group} #{repeat} part {label} in {args.receiver}", flush=True)
-                record, result = _opencode_session(args, out, work, args.receiver.split(":", 1)[1], part["prompt"], f"{name}-{label}")
+                host, _, receiver_model = args.receiver.partition(":")
+                record, result = RECEIVERS[host][0](args, out, work, receiver_model, part["prompt"], f"{name}-{label}")
                 row["parts"].append(record)
                 answer, failed = printable(result.get("text")), record["failed"]
                 if failed:
@@ -910,7 +1059,7 @@ def main() -> int:
     one.add_argument("--model", required=True, help="model ID for the subject sessions; there is no default")
     one.add_argument("--switch-model", help="model for parts marked \"model\": \"switch\"")
     one.add_argument("--review-model", help="model that reviews and fixes the finished work in the reviewed group")
-    one.add_argument("--receiver", help="opencode:MODEL runs every part after the first in OpenCode with that free model (both groups)")
+    one.add_argument("--receiver", help="opencode:MODEL, agy:MODEL or codex:MODEL runs every part after the first in that tool (both groups); OpenCode takes a free model")
     one.add_argument("--agf-shell", action="store_true",
                      help="every group gets a shell tool that runs only `agf ask` (no Haiku fallback), to see whether sessions use it")
     one.add_argument("--tasks", type=Path, help="task file (default: the framework's evals/impact/tasks.json)")

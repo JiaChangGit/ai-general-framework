@@ -34,8 +34,8 @@
       "checked": "2026-11-29"
     },
     "openai": {
-      "terms": "Codex CLI with a ChatGPT account; not measured yet",
-      "checked": "2026-11-29"
+      "terms": "Codex CLI with a ChatGPT account. On personal plans the content may be used for training unless the user turns it off in Data Controls. The free plan counts its quota over 30 days (seen 2026-12-13)",
+      "checked": "2026-12-13"
     },
     "nvidia_nim": {
       "terms": "NVIDIA API Trial Terms of Service (PDF read in full 2026-12-12): for internal testing and evaluation only, not production (1.4); content is not stored after the session except security and abuse logs (2.3, 2.4); de-identified User Content and Generated Content are used to improve NVIDIA products and AI models (3.3 iv); no personal or confidential data (2.x, 4.3). Free use is rate-limited instead of credits (about 40 requests a minute per key, community-reported); the key needs an NVIDIA developer account with phone verification. Treated like Gemini's unpaid quota: project data only in personal mode, public data only in commercial mode",
@@ -108,8 +108,14 @@
     "codex": {
       "backend": "codex",
       "provider": "openai",
-      "measured": null,
-      "note": "Public data only through agf ask: its read-only sandbox still reads the whole disk, so a prompt injected into a sent file could reach private files. Formal reviews call the Codex CLI directly on the repository."
+      "measured": {
+        "date": "2026-12-13",
+        "model": "gpt-6-luna (the account's default)",
+        "readme_quotes": "11/12",
+        "planted_bugs": "5/5, one debatable extra",
+        "seconds": "4-17"
+      },
+      "note": "Meets every bar but is in no order: its quota is kept for formal reviews. Public data only through agf ask: its read-only sandbox still reads the whole disk, so a prompt injected into a sent file could reach private files. Formal reviews call the Codex CLI directly on the repository."
     },
     "openrouter/baidu/ernie-5.5-flash-preview:free": {
       "backend": "gateway",

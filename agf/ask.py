@@ -56,7 +56,10 @@ SECRET_LINE = re.compile(r"(?im)^\s*(?:export\s+)?[A-Za-z0-9_.-]*(?:key|token|se
 SECRETS = [re.compile(pattern) for pattern in (
     r"AKIA[0-9A-Z]{16}", r"gh[pousr]_[A-Za-z0-9]{30,}", r"github_pat_[A-Za-z0-9_]{30,}", r"sk-ant-[A-Za-z0-9_-]{20,}",
     r"sk-(?:proj-)?[A-Za-z0-9]{20,}", r"AIza[0-9A-Za-z_-]{30,}", r"xox[abpr]-[A-Za-z0-9-]{10,}", r"gsk_[A-Za-z0-9]{20,}",
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----", r"(?i)(api[_-]?key|secret|token|passw(or)?d)\s*[:=]\s*['\"][^'\"\s]{12,}['\"]")]
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----", # the quote before the colon is JSON's: {"password": "..."} (2026-12-13)
+    r"(?i)(api[_-]?key|access[_-]?key|secret([_-]?key)?|token|passw(or)?d)['\"]?\s*[:=]\s*['\"][^'\"\s]{12,}['\"]",
+    # A passphrase with spaces (Codex review, 2026-12-13); a text about passwords, such as a form label, is not one.
+    r"(?i)(secret|passw(or)?d|passphrase)['\"]?\s*[:=]\s*(?P<q>['\"])(?=[^'\"\n]*\s)(?![^'\"\n]*(passw|passphrase|secret|token|\bkey\b|密碼))[^'\"\n]{12,}(?P=q)")]
 # SECRET_LINE also catches a number of model tokens, such as CLOUDFLARE_MAX_TOKENS = 4096, which kept agf/ask.py itself
 # from review. The user's rule (2026-12-06): pass a line only when all three hold - the name says a number of tokens,
 # it names nothing credential-like, and the value is 1 to 7 digits. Every other line it matches stays private.
@@ -399,8 +402,9 @@ def call_claude(model: str, prompt: str, timeout: int) -> dict:
             "cost_usd": data.get("total_cost_usd") or 0, "tokens": data.get("usage", {}), "error": None if text else "empty answer"}
 
 
-def call_codex(prompt: str, timeout: int) -> dict:
-    """codex exec in its read-only sandbox; the last message is read from --output-last-message."""
+def call_codex(prompt: str, timeout: int, model: str | None = None) -> dict:
+    """codex exec in its read-only sandbox; the last message is read from --output-last-message. Without a model
+    the CLI uses the account's default."""
     given = os.environ.get("AGF_CODEX")
     if given:
         chosen = Path(given)
@@ -414,7 +418,8 @@ def call_codex(prompt: str, timeout: int) -> dict:
         return {"ok": False, "error": "the codex CLI is not on PATH (set AGF_CODEX)"}
     with tempfile.TemporaryDirectory(prefix="agf-codex-") as work:
         out = Path(work) / "last.txt"
-        argv = [cli, "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--color", "never", "-o", str(out), "--", prompt]
+        argv = [cli, "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--color", "never",
+                *(["-m", model] if model else []), "-o", str(out), "--", prompt]
         shown = argv[:-1] + ["<prompt>"]
         try:
             process = subprocess.run(argv, cwd=work, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
@@ -712,6 +717,24 @@ def _try_models(text: str, order: list, models: dict, level: str, mode: str, sco
     return attempts, None, None
 
 
+def _warnings(report: dict, models: dict, chosen: bool) -> list[str]:
+    """What the caller must know about who answered (2026-12-12: the gateway had stopped, the fallback reviewed the change
+    and it was first taken for a review by another family)."""
+    found = []
+    if report["task"] == "review" and not chosen:
+        answers = [item["model"] for item in report.get("pieces") or [{"model": report["model"]}]]
+        by_claude = [name for name in answers if name and models["models"][name]["backend"] == "claude"]
+        if by_claude:
+            what = f"{len(by_claude)} of {len(answers)} pieces were" if "pieces" in report else "The review was"
+            found.append(f"{what} answered by {by_claude[0]}, because no earlier model in the order did (see attempts). If a Claude model "
+                         "wrote the change, this is not a review by another family: say so in the review, or ask again later.")
+    sent = [attempt for attempt in report["attempts"] if models["models"][attempt["model"]]["backend"] == "gateway"
+            and (not attempt.get("error") or attempt["error"].startswith(("gateway: ", "http ")))]
+    if sent and all((attempt.get("error") or "").startswith("gateway: ") for attempt in sent) and not _gateway_up(models["gateway"]["url"]):
+        found.append(f"The gateway at {models['gateway']['url']} did not answer, so none of its models was reached; start it and ask again.")
+    return found
+
+
 def run_ask(task: str, files: list, prompt: str, root: str | Path, models_path: str | Path | None = None, model: str | None = None,
             fallback: bool = True, dry_run: bool = False, timeout: int = 300, split: bool = False, index: str | None = None,
             piece_tokens: int | None = None, deadline: float | None = None) -> dict:
@@ -811,6 +834,10 @@ def run_ask(task: str, files: list, prompt: str, root: str | Path, models_path: 
     if clock and any((attempt.get("error") or "").startswith("not tried: the total deadline") for attempt in report["attempts"]):
         report["deadline_reached"] = True
         report["summary"] += f" The total deadline of {deadline:g} s was reached; the models or pieces after it were not tried."
+    warnings = _warnings(report, models, bool(model))
+    if warnings:
+        report["warnings"] = warnings
+        report["summary"] = " ".join([report["summary"], *warnings])
     report["_exit_code"] = 0 if report["ok"] or dry_run else 1
     _event(events, {"task": task, "model": report["model"], "ok": report["ok"], "attempts": len(report["attempts"]), "level": level,
                     "files": len(files), "tokens": report.get("tokens", {}), "spent_usd": round(report["spent_usd"], 4),

@@ -10,6 +10,7 @@ import unittest
 import unittest.mock
 
 from agf import grants
+from tests.support import needs_owners
 
 PATH = Path(__file__).resolve().parents[1] / "templates" / "agf-grant"
 loader = SourceFileLoader("agf_grant_tool", str(PATH))
@@ -35,6 +36,7 @@ class GrantToolTests(unittest.TestCase):
     def add(self, action="push", duration="30m", project=None, amount=None):
         return tool.add(project or self.project, action, duration, directory=self.dir, user="someone", home=self.home, now=self.now, amount=amount)
 
+    @needs_owners
     def test_the_six_kinds_of_2026_12_06(self):
         settings = self.home / "src"
         (settings / ".claude").mkdir()
@@ -71,6 +73,7 @@ class GrantToolTests(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 tool.parse_duration(text)
 
+    @needs_owners
     def test_a_grant_is_written_read_only_and_the_checker_accepts_it(self):
         grant = self.add()
         path = self.dir / f"{grant['id']}.json"

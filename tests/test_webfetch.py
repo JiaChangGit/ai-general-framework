@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from agf.common import AgfError
 from agf.webfetch import fetch, register
+from tests.support import needs_sockets
 
 
 PAGE = '<h1>來源</h1>\n<script>not_executed()</script>'.encode('utf-8')
@@ -57,6 +58,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
+@needs_sockets
 class WebFetchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

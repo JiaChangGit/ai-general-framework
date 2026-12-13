@@ -172,6 +172,9 @@ def parse(tool: str, data: str) -> tuple[list[dict], list[str]]:
             path = item.get("path") or next((span.get("file") for span in item.get("spans") or [] if span.get("file")), None)
             if path:
                 unparsed.append(_strip(path))
+            else:  # for example a broken rule set: part of the scan may not have run (Codex review, 2026-12-13)
+                findings.append({"tool": tool, "level": "WARNING", "rule": "scanner-error", "path": "", "line": None,
+                                 "message": f"Semgrep reported an error: {str(item.get('message') or item.get('type'))[:200]}"})
         for path in sorted(set(unparsed)):
             findings.append({"tool": tool, "level": "WARNING", "rule": "not-scanned", "path": path, "line": None,
                              "message": "Semgrep could not parse this file, so it was not scanned"})
@@ -192,9 +195,13 @@ def _mount(path: Path, target: str) -> list[str]:
     return ["--mount", f"type=bind,source={text},target={target},readonly"]
 
 
-def _argv(tool: str, history: bool) -> list[str]:
+def _argv(tool: str, history: bool, commits: list[str] | None = None) -> list[str]:
     if tool == "gitleaks":
-        return ["git" if history else "dir", "/src", "--redact", "--no-banner", "--exit-code", "0", "--report-format", "json", "--report-path", "-"]
+        if any(not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", item) for item in commits or []):
+            raise AgfError("gitleaks takes full commit ids only")
+        # Without --log-opts Gitleaks reads every ref (--full-history --all).
+        only = [f"--log-opts=--full-history {' '.join(commits)}"] if history and commits else []
+        return ["git" if history else "dir", "/src", *only, "--redact", "--no-banner", "--exit-code", "0", "--report-format", "json", "--report-path", "-"]
     if tool == "trivy":
         return ["fs", "--cache-dir", "/tmp/trivy", "--scanners", "secret,misconfig", "--format", "json", "--quiet", "/src"]
     if tool == "semgrep":
@@ -204,7 +211,8 @@ def _argv(tool: str, history: bool) -> list[str]:
     raise AgfError(f"Unknown scanner {tool}")
 
 
-def run_scanner(tool: str, target: Path, history: bool = False, pull: bool = False, source: Path = SOURCE) -> dict:
+def run_scanner(tool: str, target: Path, history: bool = False, pull: bool = False, source: Path = SOURCE,
+                commits: list[str] | None = None) -> dict:
     entry = definitions(source)["scanners"][tool]
     result = {"tool": tool, "version": entry["version"], "digest": entry["digest"], "findings": [], "unparsed": []}
     ok, reason = available(entry, pull)
@@ -214,7 +222,7 @@ def run_scanner(tool: str, target: Path, history: bool = False, pull: bool = Fal
     command = [_docker(), "run", "--rm", *_user(), "-e", "HOME=/tmp", "-e", "SEMGREP_SEND_METRICS=off", *_mount(target, "/src")]
     if not entry["network"]:
         command += ["--network", "none"]
-    command += [_reference(entry), *_argv(tool, history)]
+    command += [_reference(entry), *_argv(tool, history, commits)]
     try:
         process = subprocess.run(command, capture_output=True, timeout=1800)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -357,7 +365,9 @@ def trial(root: Path, candidates: list[str], source: Path = SOURCE, pull: bool =
     return result
 
 
-def scan(root: str | Path, tools: list[str] | None = None, third_party: bool = False, history: bool = False, pull: bool = False) -> dict:
+def scan(root: str | Path, tools: list[str] | None = None, third_party: bool = False, history: bool = False, pull: bool = False,
+         commits: list[str] | None = None) -> dict:
+    """`commits` limits Gitleaks' history scan to what these commits contain, back to the first commit; without it, every ref."""
     root = Path(root).resolve()
     if not root.is_dir():
         raise AgfError(f"Scan target is not a directory: {root}")
@@ -366,7 +376,8 @@ def scan(root: str | Path, tools: list[str] | None = None, third_party: bool = F
     unknown = [name for name in chosen if name not in known]
     if unknown:
         raise AgfError(f"Unknown scanners {unknown}; known: {', '.join(known)}")
-    results = [run_scanner(name, root, history and name == "gitleaks", pull) for name in chosen]
+    results = [run_scanner(name, root, history and name == "gitleaks", pull, **({"commits": commits} if commits and name == "gitleaks" else {}))
+               for name in chosen]
     findings = [item for result in results for item in result["findings"]]
     missing_level = "BLOCK" if third_party else "WARNING"
     for result in results:

@@ -95,6 +95,7 @@ DEFAULTS = {"protected_paths": [], "block_push": True, "block_pull_requests": Tr
             "worktree_roots": [], "protected_branches": ["main", "master"], "delete_protected_paths": [],
             "main_protected_paths": [], "protect_home_startup": True}
 PATH_LISTS = ("protected_paths", "worktree_roots", "delete_protected_paths", "main_protected_paths")
+SAFE_COMMAND = re.compile(r"\bsafe-(?:delete|git|remote)\b")
 SHELL_INPUT = re.compile(r"\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
 ELEVATE = {"sudo", "su", "doas", "pkexec", "run0", "sudoedit", "sudo-rs", "sg", "chroot", "nsenter", "setpriv", "systemd-run", "machinectl"}
 # Programs that run another command given among their arguments; sudo anywhere in them counts (review 2026-12-05).
@@ -1009,6 +1010,8 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
             remember([token for token in tokens[1:] if not token.startswith("-")], variables, cwd)
         if any(re.match(r"GIT_CONFIG\w*=", token) for token in tokens):
             raise Refuse("sets git configuration through GIT_CONFIG_* variables; the hook cannot check what git then runs")
+        if SAFE_COMMAND.search(command) and any(re.match(r"(?:AGF_SESSION|XDG_STATE_HOME|XDG_DATA_HOME|HOME)=", token) for token in tokens):
+            raise Refuse("sets a variable that moves where the safe commands keep the sudo count, the grant use log and the backups")
         argv, nested = unwrap(tokens)
         if nested is not None:
             check_bash(nested, cwd, config, depth + 1, variables)
@@ -1126,7 +1129,7 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
         elevate()
     if {"safe-delete", "safe-git", "safe-remote"} & set(argv[1:]) and any(a.endswith("agf.py") or os.path.basename(a) == "agf" for a in argv[:3]):
         module = _grants()
-        if module is None or module.locked(SESSION):
+        if module is None or module.locked(SESSION) or (SESSION is None and module.any_locked()):
             raise Refuse("runs agf safe-delete, safe-git or safe-remote, but this session may not use grants (three sudo attempts) "
                          "or the grant check is unavailable")
     never_granted(name, argv, variables)

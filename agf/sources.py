@@ -291,8 +291,9 @@ def _diff(args):
 def register(subparsers):
     parser = subparsers.add_parser("source", help="Fetch bounded static pages and inspect local documents with anchors")
     commands = parser.add_subparsers(dest="source_operation", required=True)
-    from . import webfetch
+    from . import citations, webfetch
     webfetch.register(commands)
+    citations.register(commands)
     inspect = commands.add_parser("inspect")
     inspect.add_argument("input")
     inspect.set_defaults(func=_inspect)

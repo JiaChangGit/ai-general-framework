@@ -15,4 +15,4 @@ description: Teach a repository, programming or engineering concept, or tool thr
 4. 發現誤解時指出它會影響哪個判斷，再用具體反例或觀察修正。不要只說「你理解錯了」，也不要用大量新名詞回答一個小問題。
 5. 依這次目標交代已完成什麼及真正未解的問題，不固定加課程總結或延伸清單。完成教材、AI 作答或腳本通過都不等於真人已學會。
 
-依需要讀 [methods.md](references/methods.md) 選教學方法，或讀 [repo-and-tools.md](references/repo-and-tools.md) 安排 repo／工具任務。教學試驗與正式貢獻使用不同完成標準，不將實驗程式自動當成可發布的成果。
+依需要讀 [methods.md](references/methods.md) 選教學方法，或讀 [repo-and-tools.md](references/repo-and-tools.md) 安排 repo／工具任務；寫好的教學有步驟或練習時，交出去前讀 [follow-along.md](references/follow-along.md)，請沒看過的讀者照著做一遍。教學試驗與正式貢獻使用不同完成標準，不將實驗程式自動當成可發布的成果。

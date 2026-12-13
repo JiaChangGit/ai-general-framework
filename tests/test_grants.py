@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 from agf import grants
+from tests.support import needs_owners
 
 
 class ClaudeRuleTests(unittest.TestCase):
@@ -49,6 +50,7 @@ class ClaudeRuleTests(unittest.TestCase):
 
 
 @unittest.skipUnless(os.name == "posix", "grants live in a root-owned directory on POSIX systems")
+@needs_owners
 class GrantTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

@@ -243,6 +243,52 @@ class ExecutionTests(unittest.TestCase):
         self.assertTrue(result["stdout_truncated"])
         self.assertFalse(result["stdout_decode_errors"])
 
+    def test_a_failed_command_also_keeps_the_end_of_its_cut_output(self):
+        # 2026-12-12: CI showed only the start of the test output, so the failing test at its end was not in the log.
+        for size in (300, 5000):  # the part read at once is 4 * max_chars + 4 bytes: cut inside it, and far past it
+            with self.subTest(size=size):
+                script = f"import sys; sys.stderr.write('start' + '.' * {size} + 'FAILED last_test'); sys.exit(1)"
+                result = run_command([sys.executable, "-c", script], max_chars=100)
+                self.assertTrue(result["stderr"].startswith("start"))
+                self.assertTrue(result["stderr_tail"].endswith("FAILED last_test"))
+                self.assertLessEqual(len(result["stderr_tail"]), 100)
+                self.assertNotIn("stdout_tail", result, "nothing was cut there")
+
+    def test_the_end_does_not_repeat_what_the_start_already_shows(self):
+        result = run_command([sys.executable, "-c", "import sys; sys.stdout.write('a' * 100 + 'b' * 5); sys.exit(1)"], max_chars=100)
+        self.assertEqual((result["stdout"], result["stdout_tail"]), ("a" * 100, "b" * 5))
+
+    def test_a_passing_command_has_no_end_part(self):
+        result = run_command([sys.executable, "-c", "print('x' * 1000)"], max_chars=100)
+        self.assertTrue(result["stdout_truncated"])
+        self.assertNotIn("stdout_tail", result)
+
+    def test_a_command_stopped_at_its_time_limit_shows_the_end_of_what_it_printed(self):
+        script = "import sys, time; sys.stdout.write('.' * 5000 + 'test_slow ... '); sys.stdout.flush(); time.sleep(30)"
+        result = run_command([sys.executable, "-c", script], timeout=3, max_chars=100)
+        self.assertTrue(result["timed_out"])
+        self.assertTrue(result["stdout_tail"].endswith("test_slow ... "))
+
+    def test_the_end_part_is_decoded_from_a_whole_character(self):
+        for encoding in ("utf-8", "utf-16", "utf-16-le", "utf-32"):
+            with self.subTest(encoding=encoding):
+                script = f"import sys; sys.stdout.buffer.write(('頭' + '中文x' * 2000 + '結尾').encode({encoding!r})); sys.exit(1)"
+                result = run_command([sys.executable, "-c", script], max_chars=100, encoding=encoding)
+                self.assertTrue(result["stdout_tail"].endswith("中文x結尾"), result["stdout_tail"][-20:])
+                self.assertNotIn("\ufffd", result["stdout_tail"])
+                self.assertFalse(result["stdout_decode_errors"])
+
+    def test_the_check_report_names_the_test_that_failed_last(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "noisy.py").write_text("import sys\nsys.stderr.write('ok\\n' * 20000 + 'FAIL: test_planted')\nsys.exit(1)\n", encoding="utf-8")
+            config = root / "quality.json"
+            config.write_text(json.dumps({"version": 1, "checks": [{"name": "tests", "argv": ["{python}", "noisy.py"]}]}), encoding="utf-8")
+            report = root / "report.json"
+            result = check_project(root, config, report=report)
+            self.assertEqual(result["status"], "FAIL")
+            self.assertIn("FAIL: test_planted", json.loads(report.read_text(encoding="utf-8"))["checks"][0]["stderr_tail"])
+
     def test_failure_is_not_pass(self):
         result = run_command([sys.executable, "-c", "raise SystemExit(7)"])
         self.assertEqual(result["exit_code"], 7)

@@ -19,6 +19,9 @@ import time
 from .common import AgfError, json_text, read_json, within, write_text
 
 
+TAIL_CHARS = 4000  # the end of a failed command's output that is kept when the output is cut; never more than max_chars
+
+
 class MissingExecutable(AgfError):
     """The program named by argv[0] was not found; agf check reports that check as BLOCKED."""
 
@@ -134,6 +137,21 @@ def _capture_output(process, stdout, stderr, limit, timeout):
     return timed_out, cleanup, state
 
 
+def _tail(stream, encoding, skip, keep):
+    """The last keep characters after the first skip ones. Decodes from the start in chunks, so a character is never split
+    and an encoding with a byte order mark still works; undecodable bytes become U+FFFD."""
+    decoder = codecs.getincrementaldecoder(encoding)(errors="replace")
+    seen, tail, more = 0, "", True
+    stream.seek(0)
+    while more:
+        chunk = stream.read(1 << 20)
+        more = bool(chunk)
+        text = decoder.decode(chunk, final=not more)
+        tail = (tail + text[max(0, skip - seen):])[-keep:]
+        seen += len(text)
+    return tail
+
+
 def run_command(argv, *, cwd=None, timeout=60, max_chars=16000, encoding="utf-8", output_dir=None, max_output_bytes=None):
     _validate_argv(argv)
     _validate_options(timeout, max_chars, encoding, max_output_bytes)
@@ -197,11 +215,14 @@ def run_command(argv, *, cwd=None, timeout=60, max_chars=16000, encoding="utf-8"
         result.update(capture_state)
         for name, stream in (("stdout", stdout), ("stderr", stderr)):
             count = None
+            tail = ""
             try:
                 count = stream.tell()
                 stream.seek(0)
                 # Bounded read even for an extremely verbose child process.
                 raw = stream.read(max_chars * 4 + 4)
+                if result["exit_code"] != 0 and count > max_chars:  # the error is usually at the end (CI, 2026-12-12)
+                    tail = _tail(stream, encoding, max_chars, min(TAIL_CHARS, max_chars))
             except OSError as exc:
                 raw = b""
                 close_errors.append(f"{name} read failed: {exc}")
@@ -222,6 +243,8 @@ def run_command(argv, *, cwd=None, timeout=60, max_chars=16000, encoding="utf-8"
             result[name + "_bytes"] = count
             result[name + "_truncated"] = bool(failed_capture) or count is None or count > max_chars * 4 + 4 or len(decoded) > max_chars
             result[name + "_decode_errors"] = decode_errors
+            if tail:
+                result[name + "_tail"] = tail
         if close_errors:
             result["capture_error"] = "; ".join(filter(None, (result.get("capture_error"), *close_errors)))
             result["capture_complete"] = False

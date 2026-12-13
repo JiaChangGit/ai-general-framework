@@ -51,6 +51,10 @@ def _digests(folder: Path) -> dict[str, str]:
     return {str(item.relative_to(folder)): _digest(item) for item in sorted(folder.rglob("*")) if item.is_file() and not item.is_symlink()}
 
 
+def _names(folder: Path) -> set[str]:
+    return {str(item.relative_to(folder)) for item in folder.rglob("*")}
+
+
 def _copy(source: Path, target: Path) -> list[dict]:
     """Copy a file, folder or link. The source is hashed before the copy and compared with the copy, so a short
     copy or a source that changed during it stops everything (review 2026-12-05: hashing only the copy proved nothing)."""
@@ -105,6 +109,9 @@ def safe_delete(paths, apply: bool = False) -> dict:
     for path, name in zip(targets, relative):
         copied = _copy(path, destination / "files" / name)
         manifest["paths"].append({"path": name, "kind": "dir" if path.is_dir() and not path.is_symlink() else copied[0]["kind"], "copied": copied})
+    for path, name in zip(targets, relative):  # nothing may have been added since: only copied files are compared below
+        if path.is_dir() and not path.is_symlink() and _names(path) != _names(destination / "files" / name):
+            raise AgfError(f"{name} changed after it was copied; nothing was deleted. Backup: {destination}")
     for path, entry in zip(targets, manifest["paths"]):  # the source must still be what was copied
         for item in entry["copied"]:
             if item["kind"] == "file":
@@ -174,8 +181,10 @@ def _save_git_state(root: Path, destination: Path, arguments: list[str]) -> None
 
 
 def _untracked(root: Path, arguments: list[str]) -> list[str]:
-    ignored = arguments[0] == "clean" and any(item.startswith("-") and not item.startswith("--") and ("x" in item or "X" in item)
-                                              for item in arguments[1:])
+    """Files git does not track that the command may take away; ignored ones only for `clean -x/-X` and `stash --all`."""
+    letters = {"clean": "xX", "stash": "a"}.get(arguments[0], "")
+    ignored = any(item.startswith("-") and not item.startswith("--") and set(letters) & set(item) for item in arguments[1:]) \
+        or (arguments[0] == "stash" and "--all" in arguments)
     listings = [["ls-files", "--others", "-z", "--exclude-standard"]] + ([["ls-files", "--others", "-z", "--exclude-standard", "--ignored"]] if ignored else [])
     return sorted({name for listing in listings for name in _git(root, *listing).stdout.decode("utf-8", "replace").split("\0") if name})
 
@@ -231,6 +240,31 @@ def _remote_refusal(command: list[str]) -> str | None:
     return "safe-remote runs only git push, gh pr create, gh pr merge and gh release create"
 
 
+PUSH_OPTIONS = {"-f", "--force", "--force-if-includes", "--force-with-lease", "-u", "--set-upstream", "--atomic", "--progress",
+                "-q", "--quiet", "-v", "--verbose", "--porcelain", "-n", "--dry-run"}
+
+
+def _pushed(root: Path, command: list[str]) -> list[str] | None:
+    """The commits `git push <remote> <ref>...` sends, or None when the command does not name them: no ref, --all, --tags,
+    a pattern, a deletion, or anything this does not know. The caller then checks every local branch and tag."""
+    options = [item for item in command[2:] if item.startswith("-")]
+    refs = [item for item in command[2:] if not item.startswith("-")][1:]
+    if not refs or "tag" in refs or any(item not in PUSH_OPTIONS and not item.startswith("--force-with-lease=") for item in options):
+        return None
+    found = []
+    for ref in refs:
+        source = ref.removeprefix("+").split(":", 1)[0]
+        if not source or source.startswith(("^", "-")) or "*" in source:
+            return None
+        # A branch and a tag can share a name; take every commit the name can mean.
+        commits = [_git(root, "rev-parse", "--verify", "--quiet", f"{prefix}{source}^{{commit}}", check=False).stdout.decode().strip()
+                   for prefix in ("", "refs/heads/", "refs/tags/")]
+        if not any(commits):
+            return None
+        found += [commit for commit in commits if commit and commit not in found]
+    return list(dict.fromkeys(found))
+
+
 def _remote_name(root: Path, command: list[str]) -> str:
     positional = [item for item in command[2:] if not item.startswith("-")] if command[0] == "git" else []
     if positional:
@@ -257,7 +291,9 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
     if not grant:
         return {"status": "NO_GRANT", "needs": ["push"], "_exit_code": 5,
                 "meaning": "The user opens it with `sudo agf-grant add <project> push <time>`."}
-    outgoing = _git(root, "log", "--format=%B", "--branches", "--tags", "--not", f"--remotes={remote}", check=False).stdout.decode("utf-8", "replace")
+    commits = _pushed(root, command) if command[0] == "git" else None
+    outgoing = _git(root, "log", "--format=%B", *(commits or ["--branches", "--tags"]), "--not", f"--remotes={remote}",
+                    check=False).stdout.decode("utf-8", "replace")
     if command[0] == "git" and SKIP_CI.search(outgoing):
         return {"status": "REFUSED", "_exit_code": 5, "meaning": "a commit to be pushed tells CI to skip the checks; reword it first"}
     if not apply:
@@ -265,7 +301,7 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
                 "meaning": "Nothing was scanned, saved or run; add --apply."}
     if command[0] == "git":
         from . import gate
-        scanned = gate.scan(root, ["gitleaks"], history=True)
+        scanned = gate.scan(root, ["gitleaks"], history=True, commits=commits)
         ran = all(result.get("status") == "ran" for result in scanned["tools"])
         if not ran or scanned["verdict"] not in ("PASS", "INFO"):
             return {"status": "SCAN_FAILED", "_exit_code": 5, "verdict": scanned["verdict"], "summary": scanned["summary"],

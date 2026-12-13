@@ -186,8 +186,8 @@
     {
       "name": "Codex CLI",
       "url": "https://github.com/openai/codex",
-      "version": null,
-      "pin": null,
+      "version": "0.177.4",
+      "pin": "npm, exact version, no install scripts; signatures and provenance (tag rust-v0.177.4, commit 50c90d2e) verified 2026-12-13",
       "license": {
         "spdx": "Apache-2.0",
         "basis": "LICENSE; GitHub metadata"
@@ -196,7 +196,7 @@
       "tier": 3,
       "where": "agf ask backend 'codex' and the user's own sessions (the user installed it)",
       "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied.",
-      "checked": "2026-12-05",
+      "checked": "2026-12-13",
       "status": "in use",
       "covers": []
     },

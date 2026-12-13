@@ -36,8 +36,10 @@ LOCK = ".agf/agf.lock"
 POLICY = ".agf/policy.json"
 # Append-only record of what agf did; history is not part of rollback.
 EVENTS = ".agf/history/events.jsonl"
-HANDOFF_SENTENCE = ("Before continuing earlier work, read the newest hand-off (`.agf/checkpoints/latest.md`, and `HANDOFF.md`, `.ai/HANDOFF.md` "
-                    "or `docs/HANDOFF.md` when present) and run the checks it lists first.")
+HANDOFF_SENTENCE = ("Before continuing earlier work, check each of these four places for a hand-off: `.ai/HANDOFF.md`, `HANDOFF.md`, "
+                    "`docs/HANDOFF.md` and `.agf/checkpoints/latest.md`. Most projects have only one, so a missing one is normal: go on to the next "
+                    "(no `&&` between them), and open the paths directly, because file listings may leave out hidden folders. "
+                    "Read the newest one found and run the checks it lists first.")
 DATA_MODES = ("personal", "commercial")  # agf ask may send project data in personal mode only; "off" sends nothing
 RULES = ".agf/managed/project-rules.md"
 # How to run agf, read on demand; the resident rules only point at it.
