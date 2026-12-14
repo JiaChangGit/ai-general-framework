@@ -58,6 +58,7 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
 
 - **使用者在場時**：`install`、`settings`（guard 保護的檔案除外）與 `spend` 在聊天室同意就夠。`git`、`push`、`delete` 與 guard 保護的設定檔，guard 分不出聊天室裡是不是使用者本人，只認 sudo 授權。
 - **永遠不能授權**（guard 一律拒絕）：sudo；`--no-verify`、`git commit -n`、`core.hooksPath`、寫進 `.git/hooks/`、`HUSKY=0`、pre-commit 的 `SKIP=`；commit 訊息裡的 `[skip ci]` 這類標記、`push -o ci.skip`、`gh workflow disable`、`gh pr merge --admin`；`gh repo delete`、把 repo 改成或建成 public；`npm publish`、`twine upload` 這類發佈到公開套件庫；燒錄或抹除硬體（讀出來備份可以）；`settings` 授權也不能拿來放寬 guard：拿掉 guard hook、從 `agf-guard.json` 刪掉受保護的路徑或把 `block_*` 改成 false。券商下單 guard 認不出所有寫法，只靠規則。CI 設定檔照常可以改，但動到時要在回報列出改了哪些檢查，刪掉或放寬檢查先問使用者。
+- **掃描擋下推送時**（`SCAN_FAILED`）：`findings` 列出規則、檔案、行號與 commit，不列內容；掃描沒跑起來時看 `not_run`。真的密鑰先請使用者作廢換新，再談怎麼清掉歷史。懷疑是誤判時，先證明那個值是什麼（例如重算檔案的 SHA-256 比對），把證據交給使用者，先問使用者要不要放行。同意後在專案最上層的 `.gitleaksignore` 一筆寫一行 `commit:檔案:規則:行號`（commit 用完整的 id），不放行整個檔案或規則；要不要 commit 這個檔也由使用者決定；只留本機時，把 `/.gitleaksignore` 這個檔名加進 `.git/info/exclude`，Git 就不會列出它。推送前在副本上放一個假金鑰，確認掃描仍然會擋。AI 不能自己加例外。
 - **範圍與信任**：最長 48 小時，時間到自動失效。授權檔放在 `/etc/agf/grants/`，只有 root 能寫；guard 只相信 root 擁有、別人寫不到的授權檔，所以 AI 偽造不了。
 - **紀錄**：每次用到授權，都記進 `~/.local/state/agf/grant-use.jsonl`（哪個工具、什麼命令、什麼時候、哪個對話）。
 - **管理備份**：都在 `~/.local/share/agf/backups/<名稱>/<時間>/`，附 manifest。`agf backup list`、`agf backup restore <備份> --apply`（刪檔的備份要那個專案的 delete 授權；已經存在的路徑不覆蓋，不寫進 `.git`；git、遠端與設定檔的備份會列出還原的命令）、`agf backup prune --apply`（刪掉超過 30 天的；總量超過 5 GB 會提醒先問）。

@@ -304,8 +304,12 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
         scanned = gate.scan(root, ["gitleaks"], history=True, commits=commits)
         ran = all(result.get("status") == "ran" for result in scanned["tools"])
         if not ran or scanned["verdict"] not in ("PASS", "INFO"):
+            # Where each finding is, never its value: only these fields are copied.
             return {"status": "SCAN_FAILED", "_exit_code": 5, "verdict": scanned["verdict"], "summary": scanned["summary"],
-                    "meaning": "gitleaks must run and find nothing before a push; nothing was pushed."}
+                    "findings": [{key: item.get(key) for key in ("rule", "path", "line", "commit")} for item in scanned.get("findings", [])],
+                    "not_run": [result.get("reason") or result.get("status") for result in scanned["tools"] if result.get("status") != "ran"],
+                    "meaning": "gitleaks must run and find nothing before a push; nothing was pushed. Look at each finding; "
+                               "the steps for a false positive are in the framework's docs/delivery.md."}
     destination = _destination(root)
     destination.mkdir(parents=True)
     url = _git(root, "remote", "get-url", remote).stdout.decode().strip()

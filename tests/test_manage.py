@@ -839,6 +839,26 @@ class ProjectTests(unittest.TestCase):
         for part in ("副本", "仍然通過", "重試", "次數"):
             self.assertIn(part, rule)
 
+    def test_steps_for_the_user_quote_the_screen_of_the_installed_version(self):
+        # 2026-12-13: a step named a hook by a label from our own settings; the screen never shows it.
+        text = (manage.SOURCE / "docs/practices.md").read_text(encoding="utf-8")
+        rule = next(line for line in text.splitlines() if line.startswith("- **給使用者的操作步驟。**"))
+        for part in ("裝的是哪一版", "照抄", "已經做過", "直接問工具", "不讀憑證檔", "日期"):
+            self.assertIn(part, rule)
+
+    def test_saying_that_others_can_build_it_takes_an_empty_system(self):
+        # 2026-12-14: three packages were missing from a list; the author's machine had them all.
+        text = (manage.SOURCE / "docs/practices.md").read_text(encoding="utf-8")
+        rule = next(line for line in text.splitlines() if line.startswith("- **說別人也能建置之前。**"))
+        for part in ("空的容器", "套件清單", "重新 clone 不算", "最低版本", "容器的限制"):
+            self.assertIn(part, rule)
+
+    def test_a_false_positive_in_the_push_scan_has_narrow_steps(self):
+        text = (manage.SOURCE / "docs/delivery.md").read_text(encoding="utf-8")
+        rule = next(line for line in text.splitlines() if line.startswith("- **掃描擋下推送時**"))
+        for part in ("證明", "先問使用者", ".gitleaksignore", "假金鑰", "不放行整個檔案或規則"):
+            self.assertIn(part, rule)
+
     def test_ordinary_work_does_not_send_every_session_to_practices(self):
         # S22: "改程式、用工具" sent 62 of 66 sessions there; their gist is in the rules instead.
         rules = (manage.SOURCE / "templates/project-rules.md").read_text(encoding="utf-8")

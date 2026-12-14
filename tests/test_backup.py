@@ -297,6 +297,26 @@ class BackupTests(unittest.TestCase):
                 self.assertEqual(backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)["status"], "SCAN_FAILED")
         self.assertNotEqual(git(bare, "rev-parse", "main").strip(), git(self.project, "rev-parse", "HEAD").strip())
 
+    def test_a_blocked_push_says_what_the_scan_found_without_the_value(self):
+        # 2026-12-14: the refusal gave only a count; finding the file and line took a second scan.
+        self.remote()
+        self.grant("push")
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        found = {"tool": "gitleaks", "level": "BLOCK", "rule": "generic-api-key", "path": "docs/hashes.json", "line": 70,
+                 "commit": "5d43ab0", "message": "possible secret (redacted)", "Secret": "the value"}
+        answer = {"verdict": "BLOCK", "summary": "BLOCK", "findings": [found], "tools": [{"tool": "gitleaks", "status": "ran"}]}
+        with mock.patch("agf.gate.scan", lambda *args, **kwargs: answer):
+            refused = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+        self.assertEqual(refused["status"], "SCAN_FAILED")
+        self.assertEqual(refused["findings"], [{"rule": "generic-api-key", "path": "docs/hashes.json", "line": 70, "commit": "5d43ab0"}])
+        self.assertNotIn("the value", json.dumps(refused))
+        self.assertIn("docs/delivery.md", refused["meaning"])
+        answer = {"verdict": "WARNING", "summary": "WARNING", "findings": [],
+                  "tools": [{"tool": "gitleaks", "status": "unavailable", "reason": "Docker is not running"}]}
+        with mock.patch("agf.gate.scan", lambda *args, **kwargs: answer):
+            refused = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+        self.assertEqual((refused["status"], refused["not_run"]), ("SCAN_FAILED", ["Docker is not running"]))
+
     def test_a_settings_file_is_copied_with_a_way_back(self):
         path = self.project.parent / ".claude" / "settings.json"
         path.parent.mkdir()

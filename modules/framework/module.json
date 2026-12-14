@@ -95,6 +95,7 @@
         "docs/design.md",
         "docs/learning.md",
         "docs/maintenance.md",
+        "docs/roadmap.md",
         "docs/micro-os-guide.md"
       ],
       "purpose": "框架的設計、研究、驗證紀錄與 CLI 手冊",

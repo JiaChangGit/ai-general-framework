@@ -194,6 +194,15 @@ class CommandTests(unittest.TestCase):
                 gate._argv("gitleaks", True, [bad])
 
 
+    def test_a_gitleaks_finding_names_its_commit_and_never_the_value(self):
+        report = [{"RuleID": "generic-api-key", "File": "/src/a.json", "StartLine": 7, "Commit": "c" * 40, "Match": "the value", "Secret": "the value"}]
+        findings, _ = gate.parse("gitleaks", json.dumps(report))
+        self.assertEqual((findings[0]["path"], findings[0]["line"], findings[0]["commit"]), ("a.json", 7, "c" * 40))
+        self.assertNotIn("the value", json.dumps(findings))
+        report[0]["Commit"] = ""  # a scan of plain files has no commit
+        self.assertNotIn("commit", gate.parse("gitleaks", json.dumps(report))[0][0])
+
+
 @unittest.skipUnless(GITLEAKS, "the pinned Gitleaks image is not present locally")
 class GitleaksTests(unittest.TestCase):
     def test_a_planted_secret_fails(self):
@@ -224,6 +233,8 @@ class GitleaksTests(unittest.TestCase):
             clean = commit("nothing here\n")
             leaked = commit(f"aws_access_key_id = {'AKIA' + 'QYLPMN5HHHFPZAM2'}\n")
             removed = commit("nothing here\n")
+            found = gate.scan(temp, tools=["gitleaks"], history=True, commits=[leaked])["findings"]
+            self.assertEqual([(item["path"], item["line"], item["commit"]) for item in found], [("config.txt", 1, leaked)])
             verdicts = {name: gate.scan(temp, tools=["gitleaks"], history=True, commits=commits)["verdict"]
                         for name, commits in (("clean", [clean]), ("leaked", [leaked]), ("removed later", [removed]), ("both", [clean, removed]), ("every ref", None))}
         self.assertEqual(verdicts, {"clean": "PASS", "leaked": "BLOCK", "removed later": "BLOCK", "both": "BLOCK", "every ref": "BLOCK"})

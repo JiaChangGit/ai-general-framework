@@ -148,7 +148,8 @@ def parse(tool: str, data: str) -> tuple[list[dict], list[str]]:
     if tool == "gitleaks":
         for item in value or []:
             findings.append({"tool": tool, "level": "BLOCK", "rule": item.get("RuleID"), "path": _strip(item.get("File", "")),
-                             "line": item.get("StartLine"), "message": "possible secret (redacted)"})
+                             "line": item.get("StartLine"), "message": "possible secret (redacted)",
+                             **({"commit": item["Commit"]} if item.get("Commit") else {})})
     elif tool == "trivy":
         for result in value.get("Results") or []:
             target = result.get("Target", "")

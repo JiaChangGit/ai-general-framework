@@ -1,6 +1,6 @@
 # 接手文件
 
-更新日期：2026-12-13。給下一個要改這個框架、或要拿它到別的專案測試的人或模型。它描述寫下時的狀態；接手時先跑下面的命令核對，**以看到的為準**。
+更新日期：2026-12-15。給下一個要改這個框架、或要拿它到別的專案測試的人或模型。它描述寫下時的狀態；接手時先跑下面的命令核對，**以看到的為準**。
 
 任何模型接手前，先讀 [AGENTS.md](AGENTS.md) 的「Taking over and handing off」。
 
@@ -34,7 +34,7 @@ python3 -B -m unittest discover -s tests
 
 ## 目前的位置
 
-- 版本 0.3.0。改了什麼、為什麼、怎麼驗證在 [CHANGELOG.md](CHANGELOG.md)；研究與量測在 [studies/](studies/README.md)；外部資源資料庫在 [docs/ecosystem/](docs/ecosystem/README.md)。
+- 版本 0.3.0。功能、證據、缺口與改進順序的總覽在 [docs/roadmap.md](docs/roadmap.md)；改了什麼、為什麼、怎麼驗證在 [CHANGELOG.md](CHANGELOG.md)；研究與量測在 [studies/](studies/README.md)；外部資源資料庫在 [docs/ecosystem/](docs/ecosystem/README.md)。
 - **量得到好處的地方**：S22 benchmark（Opus 5.5）裝了框架多答對 17.9 個百分點，由另一家的模型逐項覆核之後是 15.8（區間 +1.0～+30.7）。好處集中在「先問再動」與「跨 session 接手」兩類；短任務的花費是 1.57 倍，Haiku 5.5 上沒有好處（[R](studies/research-2026-11/R-s22-results.md)、[V](studies/research-2026-11/V-s22-review.md)）。
 - **換工具接手**：Claude Code 做到一半、換 Antigravity 的 `agy` 或 Codex CLI 接手，裝了框架的多半接得上（6/6；Codex 第一輪 5/6，修正後 11/12），沒裝的都是 1/6（[S25](studies/research-2026-11/W-s25-result.md)、[Codex](studies/research-2026-11/W-codex-result.md)）。樣本小，只當方向。
 - **量不到的地方**：C 與 kernel 的程式追蹤（[S23 結論](studies/research-2026-11/W-s23-result.md)）、分段審查附索引（[Z9](studies/research-2026-11/Z9-split-index.md)）。
@@ -53,6 +53,8 @@ python3 -B -m unittest discover -s tests
 6. **把結果寫回框架。** 放在 `studies/<專案名>-<年月>/`：先寫規格與要量的東西，再跑，最後寫結果與限制。
 
 ## 還沒做的事
+
+完整的清單與建議順序在 [docs/roadmap.md](docs/roadmap.md)。接手時特別要知道的：
 
 1. **研究文件**：英文的長篇規格量過了（[S24](studies/research-2026-11/W-s24-result.md)）；中文 PDF、雙欄論文與真的掃描件還沒有。
 2. **已經配置過的專案**：交接那句話改過，`AGENTS.md` 裡的舊句子要更新專案或手動換。

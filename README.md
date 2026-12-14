@@ -4,6 +4,8 @@
 
 核心只需 Python 3.11+ 標準庫，支援 Windows 原生與 Linux／WSL。[驗證紀錄](studies/records/verification.md)分開列出實際執行、fixture 測試與尚未驗證的部分。
 
+現在有哪些功能、有什麼證據、還缺什麼、接下來往哪走，見[總覽](docs/roadmap.md)。
+
 第一次使用可看 [micro-os 逐步教學](docs/micro-os-guide.md)：從準備框架、既有與全新專案配置，到更新、回復和其他使用案例。
 
 本輪安全稽核的發現、修正及剩餘限制見[安全稽核紀錄](studies/records/security-review.md)。
@@ -121,7 +123,7 @@ python scripts/agf.py integration template claude-guard-settings
 
 用框架開發的專案預設不留 AI 痕跡：AI 工具檔不進版本庫、commit 不加 AI 署名（commit-msg hook 會擋）；`agf traces check` 檢查殘留，做法與理由見[交付指引](docs/delivery.md)的「不留 AI 痕跡的專案」。
 
-完整命令、權限範圍、共用工具與 hooks 見 [CLI 操作](docs/cli.md)。[設計說明](docs/design.md)與[研究紀錄](studies/records/research.md)交代採納和刪減理由。改善框架或挑選外部工具之前，先查[外部資源資料庫](docs/ecosystem/README.md)：約兩百多個專案、skill、MCP 與工具的授權、資料流向、限制與查核日期，另有同類工具的比較與試跑結果；在框架根目錄執行 `python -m agf.ecosystem find 關鍵字` 可以依關鍵字查。共用創作指引可協助小說、音樂與投影片式影片；真正使用時再選可用工具，分清企劃、草稿與可播放成品。
+完整命令、權限範圍、共用工具與 hooks 見 [CLI 操作](docs/cli.md)。[設計說明](docs/design.md)與[研究紀錄](studies/records/research.md)交代採納和刪減理由。改善框架或挑選外部工具之前，先查[外部資源資料庫](docs/ecosystem/README.md)：三百多筆專案、skill、MCP 與工具的授權、資料流向、限制與查核日期，另有同類工具的比較與試跑結果；在框架根目錄執行 `python -m agf.ecosystem find 關鍵字` 可以依關鍵字查。共用創作指引可協助小說、音樂與投影片式影片；真正使用時再選可用工具，分清企劃、草稿與可播放成品。
 
 本輪候選工具的盤點、合併及延後理由見[能力取捨](studies/records/capability-decisions.md)。[按需選型參考](templates/tool-selection/README.md)供跨來源／高成本任務使用，不必每次載入整張清單。資料庫工作可選配 `--skill review-sql`；不用設定外部服務或環境變數也能審查已提供的 SQL／計畫。採用 PawSQL、Bytebase 等服務時，才依所用介面核對設定與授權，憑證留在宿主登入、環境變數或 Secret Manager，不打包進框架。
 
