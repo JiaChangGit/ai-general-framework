@@ -46,14 +46,14 @@ class BackupTests(unittest.TestCase):
         state.start()
         self.addCleanup(state.stop)
 
-    def grant(self, action, legacy=False, **fields):
+    def grant(self, action, legacy=False, name=None, **fields):
         """A grant file like agf-grant writes; a push grant records the remotes as they are now, unless legacy."""
         if action == "push" and not legacy and "remotes" not in fields:
             listed = subprocess.run(["git", "-C", str(self.project), "config", "--get-regexp", r"^remote\..*\.url$"], capture_output=True, text=True).stdout
             fields["remotes"] = {key[len("remote."):-len(".url")]: [value] for key, _, value in (line.partition(" ") for line in listed.splitlines())}
         now = time.time()
-        path = self.grants / f"{action}.json"
-        path.write_text(json.dumps({"id": action, "project": str(self.project), "action": action, "created_at": now - 5,
+        path = self.grants / f"{name or action}.json"
+        path.write_text(json.dumps({"id": name or action, "project": str(self.project), "action": action, "created_at": now - 5,
                                     "expires_at": now + 600, **fields}), encoding="utf-8")
         os.chmod(path, 0o644)
 
@@ -372,6 +372,31 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(refused["status"], "REFUSED")
         self.assertIn("reinstall agf-grant", refused["meaning"])
         self.assertNotEqual(git(bare, "rev-parse", "main").strip(), git(self.project, "rev-parse", "HEAD").strip())
+
+    def test_a_new_grant_with_addresses_counts_while_an_old_one_without_them_is_still_active(self):
+        # 2026-12-15: the user reinstalled agf-grant and opened a new push grant while the old one (no addresses) had hours
+        # left; the old file sorted first, so every push was refused.
+        bare = self.remote()
+        self.grant("push", legacy=True, name="20261215-121751-old")
+        self.grant("push", name="20261215-191423-new")
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        with self.scan():
+            pushed = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+        self.assertEqual(pushed["status"], "DONE", pushed.get("meaning"))
+        self.assertEqual(git(bare, "rev-parse", "main").strip(), git(self.project, "rev-parse", "HEAD").strip())
+        used = (grants.STATE / "grant-use.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(json.loads(used[-1])["grant"], "20261215-191423-new")
+
+    def test_of_two_grants_with_addresses_the_one_for_this_address_counts(self):
+        bare = self.remote()
+        self.grant("push", name="a-other", remotes={"origin": ["https://example.invalid/other.git"]})
+        self.grant("push", name="b-this")
+        self.assertEqual(backup.safe_remote(self.project, ["git", "push", "origin", "main"])["status"], "PREVIEW")
+        (self.grants / "b-this.json").unlink()
+        refused = backup.safe_remote(self.project, ["git", "push", "origin", "main"])
+        self.assertEqual(refused["status"], "REFUSED")
+        self.assertIn("example.invalid", refused["meaning"])
+        self.assertTrue(bare.exists())
 
     def test_an_address_changed_during_the_scan_stops_the_push(self):
         # Codex review, 2026-12-15: the scan and the backup take time, and the address was checked only before them.

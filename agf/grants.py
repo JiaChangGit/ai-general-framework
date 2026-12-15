@@ -50,16 +50,27 @@ def _trusted_parents(directory: Path, owner_uid: int) -> bool:
 
 def active(project, action: str, *, session: str | None = None, now: float | None = None,
            directory: Path = GRANT_DIR, owner_uid: int = 0) -> dict | None:
-    """The grant that lets `action` happen in `project` (or a folder inside it) right now, or None."""
+    """The newest grant that lets `action` happen in `project` (or a folder inside it) right now, or None."""
+    found = matching(project, action, session=session, now=now, directory=directory, owner_uid=owner_uid)
+    return found[0] if found else None
+
+
+def matching(project, action: str, *, session: str | None = None, now: float | None = None,
+             directory: Path = GRANT_DIR, owner_uid: int = 0) -> list[dict]:
+    """Every grant that lets `action` happen in `project` right now, newest first (agf-grant names files by time).
+
+    A caller that needs more than the kind (safe-remote needs the recorded push address) picks from all of them:
+    an older grant still running must not hide a newer one (2026-12-15)."""
     if action not in ACTIONS or os.name != "posix" or locked(session) or (not session and any_locked()):
-        return None
+        return []
     directory = Path(directory)
     try:
         if not directory.is_dir() or not _trusted(directory, owner_uid) or not _trusted_parents(directory, owner_uid):
-            return None
-        files = sorted(directory.glob("*.json"))
+            return []
+        files = sorted(directory.glob("*.json"), reverse=True)
     except OSError:
-        return None
+        return []
+    found = []
     target = Path(project).resolve()
     now = time.time() if now is None else now
     for path in files:
@@ -75,8 +86,8 @@ def active(project, action: str, *, session: str | None = None, now: float | Non
         except Exception:  # anything odd in a grant file means: not this grant (OverflowError, RecursionError, ...)
             continue
         if target == root or root in target.parents:
-            return {**grant, "file": str(path)}
-    return None
+            found.append({**grant, "file": str(path)})
+    return found
 
 
 def spend_cap(project, *, session: str | None = None) -> float | None:

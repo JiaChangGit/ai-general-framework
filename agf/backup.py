@@ -40,6 +40,10 @@ def _grant(path: Path, action: str) -> dict | None:
     return grants.active(path, action, session=os.environ.get("AGF_SESSION"), directory=GRANT_DIR, owner_uid=OWNER_UID)
 
 
+def _grants(path: Path, action: str) -> list[dict]:
+    return grants.matching(path, action, session=os.environ.get("AGF_SESSION"), directory=GRANT_DIR, owner_uid=OWNER_UID)
+
+
 def _digest(path: Path) -> str:
     sha = hashlib.sha256()
     with path.open("rb") as stream:
@@ -340,8 +344,8 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
     remotes = _git(root, "remote", check=False).stdout.decode().split()
     if remote not in remotes:
         return {"status": "REFUSED", "_exit_code": 5, "meaning": f"{remote} is not a configured remote of {root}"}
-    grant = _grant(root, "push")
-    if not grant:
+    found = _grants(root, "push")
+    if not found:
         return {"status": "NO_GRANT", "needs": ["push"], "_exit_code": 5,
                 "meaning": "The user opens it with `sudo agf-grant add <project> push <time>`."}
     reads, writes = _urls(root, remote, False), _urls(root, remote, True)
@@ -350,14 +354,18 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
                 "meaning": f"{remote} pushes to {', '.join(map(_shown, writes)) or 'nowhere'} but reads from {', '.join(map(_shown, reads)) or 'nowhere'}; "
                            "the backup would not be of what is changed. The user removes the extra address (pushurl, pushInsteadOf) first."}
     url = writes[0]
-    recorded = grant.get("remotes")
-    if recorded is None:  # agf-grant before 2026-12-15 did not record the addresses; such a grant would allow any (Codex review)
+    # agf-grant before 2026-12-15 did not record the addresses; such a grant would allow any (Codex review), so it never counts.
+    # Of the others, the newest one recorded for this remote and address counts; an older grant does not hide it.
+    with_addresses = [item for item in found if isinstance(item.get("remotes"), dict)]
+    if not with_addresses:
         return {"status": "REFUSED", "_exit_code": 5,
                 "meaning": "This push grant does not say where pushes may go (it was opened with agf-grant from before 2026-12-15). "
                            "Nothing was pushed: the user has to reinstall agf-grant from the framework, then open a new push grant."}
-    if recorded.get(remote) != [_shown(url)]:
+    grant = next((item for item in with_addresses if item["remotes"].get(remote) == [_shown(url)]), None)
+    if grant is None:
+        opened = sorted({address for item in with_addresses for address in item["remotes"].get(remote) or ["nothing"]})
         return {"status": "REFUSED", "_exit_code": 5,
-                "meaning": f"The push grant was opened for {remote} -> {', '.join(recorded.get(remote) or ['nothing'])}, but {remote} now pushes to "
+                "meaning": f"The push grant was opened for {remote} -> {', '.join(opened)}, but {remote} now pushes to "
                            f"{_shown(url)}. Nothing was pushed; the user checks the address and opens a new grant if it is right."}
     commits = _pushed(root, command) if command[0] == "git" else None
     outgoing = _git(root, "log", "--format=%B", *(commits or ["--branches", "--tags"]), "--not", f"--remotes={remote}",
