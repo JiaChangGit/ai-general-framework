@@ -9,7 +9,7 @@
     "basic"
   ],
   "maturity": "Draft",
-  "evidence": [],
+  "evidence": ["evals/host/results-2026-12-04.md"],
   "components": [
     {
       "name": "delegate-work skill",
@@ -25,7 +25,7 @@
       ],
       "permissions": [],
       "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
-      "validation": "evals/scenarios.json 的正反情境（觸發還沒實測）",
+      "validation": "evals/scenarios.json 的正反情境；2026-12-04 兩輪量過觸發（evals/host/results-2026-12-04.md），對成果的幫助沒有量",
       "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
     }
   ]

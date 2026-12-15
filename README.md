@@ -65,7 +65,7 @@ python scripts/agf.py project rollback --target ../my-project
 | `align-with-me` | 只由你叫用（Claude Code 打 `/align-with-me`）：動手前一輪一輪把會改變成果的決定講定，每題附建議。模型不能自己叫用它：S14 量測裡模型看到它的檔案、試著叫用一次，Claude Code 照設定擋下 |
 
 
-2026-11-29 加了五個預設關閉的模組（都是 Draft：結構檢查過，還沒在 host 上量過觸發），要用時用 `project install` 或 `update` 的 `--module` 安裝：
+2026-11-29 加了五個預設關閉的模組（都是 Draft：觸發量過，Sonnet 5.5 兩輪裡該用的 18 次用了 16 次、不該用的 14 次沒有誤用，[結果](evals/host/results-2026-12-04.md)；對成果有沒有幫助還沒量），要用時用 `project install` 或 `update` 的 `--module` 安裝：
 
 | 模組 | Skill | 使用目的 |
 |---|---|---|
@@ -75,7 +75,7 @@ python scripts/agf.py project rollback --target ../my-project
 | `writing-plus` | `humanize-text` | 照本人樣本把機器味的文字改自然，不補原稿沒有的事實 |
 | `skill-authoring` | `write-skill` | 給框架維護者：先證明沒有 skill 時怎麼失敗，再寫最小的 skill |
 
-2026-11-29 也加了 `model-routing`（Draft）：新配置的專案預設打開，用 `agf ask` 把快查、摘要、連結與格式核對、第二意見初審交給量過的免費模型；`--data-mode` 設定能送什麼（personal：公開與專案資料；commercial：只送公開資料；off：關閉），私人資料一律不送。說明在 [docs/cli.md](docs/cli.md) 的「交給免費模型」。
+2026-11-29 也加了 `model-routing`（Draft）：新配置的專案預設打開，用 `agf ask` 把快查、摘要、連結與格式核對、第二意見初審交給量過的免費模型；`--data-mode` 設定能送什麼（personal：公開與專案資料；commercial：只送公開資料；off：關閉）。看得出形狀的私人資料不送：金鑰、密碼、e-mail、電話、卡號、身分證字號；姓名、地址與客戶名單靠規則認不出來。開發商用產品時用 commercial。說明在 [docs/cli.md](docs/cli.md) 的「交給免費模型」。
 
 一般開發、需求對齊、寫作、多模型合作與工具選擇使用精簡的[工作指引](docs/workflow.md)、[寫作短版](docs/writing-short.md)與完整的[表達與創作指引](docs/writing.md)、[工具指引](docs/tools.md)及[交付指引](docs/delivery.md)；從常駐規則移出的改程式、工具、續接、文字四段在很短的 [practices](docs/practices.md)。不為 APP、股市程式、kernel、Boost、STM32、小說、作曲或影片各建一套重複技能；領域條件等具體任務出現再查。
 
@@ -94,7 +94,7 @@ python scripts/agf.py project rollback --target ../my-project
 | 提醒漏項與誤解 | 指出影響結果的矛盾和缺失條件，有材料先核對，需要取捨才提問 |
 | 不過度思考 | 相關驗證足夠即交付；沒有新增觀察價值時說明缺什麼，不無限重試 |
 | 不膨脹、易更新 | 專用 skills、按需 references、共用工具；[維護指引](docs/maintenance.md)要求改在最窄位置 |
-| 資安、隱私、CI/CD、hooks 邊界 | [依操作效果判斷授權](docs/delivery.md)，只使用所需資料。文字擋不住的操作交給 hook：`templates/claude-guard-hook.py` 擋下命令列上看得到的 `git push`、建立 PR、`pkill -f` 與寫入受保護路徑，涵蓋的寫法見它的測試；在 Claude Code 2.1.325 實測過一次 push 與一次寫入。它看不到程式執行後做的事，不是 sandbox |
+| 資安、隱私、CI/CD、hooks 邊界 | [依操作效果判斷授權](docs/delivery.md)，只使用所需資料。文字擋不住的操作交給 hook：`templates/claude-guard-hook.py` 擋下命令列上看得到的 `git push`、`gh`／`glab` 除了讀取以外的命令、會改 GitHub 的 MCP 工具、`pkill -f`、寫入受保護路徑，以及用 shell 改設定檔，涵蓋的寫法見它的測試。它防的是 AI 手滑；被操控的 AI 寫個腳本就繞過去了，真正的防線是別讓 AI 拿到推送的憑證。`project install` 不會裝它，要自己接。它看不到程式執行後做的事，不是 sandbox |
 | 自動判斷 MCP 與工具品質 | [工具指引](docs/tools.md)依任務探索已連接能力，先查來源、安全與使用者回饋；省 token 工具另比較完整任務的實際用量與品質 |
 
 MCP 選用由宿主代理讀取規則後，透過其工具探索能力執行。RTK 等工具的來源查證、實測範圍與採用取捨保存在[研究紀錄](studies/records/research.md)，不是永久的推薦名單。

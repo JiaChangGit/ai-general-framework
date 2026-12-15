@@ -396,6 +396,44 @@ class AskTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertIsNone(ask.scan_text(line))
 
+    def test_logins_that_have_no_key_name_are_private(self):
+        # 2026-12-15: an outside review asked; all of these passed. Built at run time, so this file holds nothing that looks real.
+        part = "".join(chr(ord("a") + n % 26) for n in range(24)) + "09"
+        for line in ("eyJ" + part + ".eyJ" + part + "." + part, "Authorization: Bearer " + part, "postgres://app:S3cr3t" + "Pw@dbhost:5432/prod",
+                     "redis://:S3cr3t" + "Pw@cache/0", "https://hooks.slack" + ".com/services/T0001/B0001/" + part,
+                     "https://discord" + ".com/api/webhooks/123456789012/" + part, "use this: api_key = " + part):
+            with self.subTest(line=line[:30]):
+                self.assertIn("key or password", ask.scan_text(line) or "")
+        for line in ("Authorization: Bearer <token>", "Authorization: Bearer YOUR_ACCESS_TOKEN_GOES_HERE", "postgres://user:password@localhost/db",
+                     "postgres://${USER}:${PASSWORD}@db/x", "http://localhost:8080/a@b", "git@github.com:o/r.git", "ssh://git@host:22/x", "eyJhbGciOi",
+                     "https://hooks.slack.com/services/...", "id = models.AutoField(primary_key=True)",
+                     "the API key: required for every call", "cache-key: ${{ hashFiles('**/lock') }}", "sort_key = lambda item: item.name", "`persist-credentials: false`、交接格式比參考清單少了哪些欄位"):
+            with self.subTest(line=line):
+                self.assertNotIn("key or password", ask.scan_text(line) or "")
+
+    def test_personal_numbers_are_private_and_other_numbers_are_not(self):
+        for line in ("card 4111 1111 1111 " + "1111", "5500-0000-0000-" + "0004", "3400000000" + "00009", "ID A1234" + "56789", "F131104" + "093",
+                     "手機 0912-345" + "-678", "0912345" + "678", "+886 912 345" + " 678", "call +14155550" + "123"):
+            with self.subTest(line=line):
+                self.assertIn("personal data", ask.scan_text(line) or "")
+        for line in ("4111 1111 1111 " + "1112", "A1234" + "56780", "1734220800123456789", "0.0912345678", "id 20912345678", "sha 4f1234567890123456", "1 + 2345678901",
+                     "range 1000000000000000", "0x0912345678", "X123456789012", "2026-12-15 02:25:40", "0912-34-56"):
+            with self.subTest(line=line):
+                self.assertIsNone(ask.scan_text(line))
+
+    def test_a_folder_nobody_set_up_says_that_the_default_mode_applies(self):
+        root = self.base / "plain"
+        root.mkdir()
+        (root / "app.py").write_text("print(1)\n", encoding="utf-8")
+        report = ask.run_ask("review", [root / "app.py"], "x", root, models_path=self.models(["openrouter/a:free"]))
+        self.assertEqual(report["data_mode_from"], "default")
+        self.assertIn("--data-mode commercial", report["summary"])
+        installed = self.project("personal")
+        (installed / "app.py").write_text("print(1)\n", encoding="utf-8")
+        report = ask.run_ask("review", [installed / "app.py"], "x", installed, models_path=self.models(["openrouter/a:free"]))
+        self.assertEqual(report["data_mode_from"], "manifest")
+        self.assertNotIn("--data-mode", report["summary"])
+
     def test_agf_codex_must_name_a_codex_executable(self):
         # Semgrep (2026-12-04): an environment variable chose the program to run.
         for value in ("/bin/sh", "codex", str(self.base / "missing" / "codex")):

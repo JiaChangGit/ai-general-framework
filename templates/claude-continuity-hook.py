@@ -44,15 +44,22 @@ Configuration (all optional):
    "switch_warn_usd": 0.5, "block_switch": false, "stop_reminder": true,
    "save_prompts": false}
 Paths are relative to the project directory ($CLAUDE_PROJECT_DIR, else cwd).
+
+Saved text is checked for keys first (2026-12-15): a line that the framework's agf ask would call a key or password,
+and every private key block, is replaced by a note. The check comes from the framework this file sits in; a copy
+outside it saves only the facts git gives, not free text. Checkpoint files are readable by their owner only.
 """
 from __future__ import annotations
 
 import json
 import os
 from datetime import datetime, timezone
+import functools
 from pathlib import Path
+import re
 import subprocess
 import sys
+import tempfile
 import time
 
 DEFAULTS = {"handoff_files": ["HANDOFF.md", ".ai/HANDOFF.md", "docs/HANDOFF.md"], "checkpoint_dir": ".agf/checkpoints",
@@ -64,6 +71,62 @@ LIMIT = 6000  # characters kept from any single field, well under the 10,000-cha
 # SessionEnd gets 1.5 s unless the settings give it a timeout.
 GIT_BUDGET = {"pre-model-switch": 3.0, "session-end": 1.0}
 deadline = time.monotonic() + 6.0
+MASKED_LINE = "（這一行看起來有金鑰，沒有保存）"
+MASKED_KEY = "（私鑰，沒有保存）"
+NO_CHECK = "（找不到框架的金鑰檢查，這段文字沒有保存）"
+PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.S)
+
+
+@functools.lru_cache(maxsize=1)
+def _secret_check():
+    """agf.ask.looks_secret of the framework this file sits in, or None."""
+    root = Path(__file__).resolve().parents[1]
+    if not (root / "agf" / "ask.py").is_file():
+        return None
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    try:
+        from agf.ask import looks_secret
+    except Exception:  # a broken import must not save unchecked text
+        return None
+    return looks_secret
+
+
+def masked(text: str) -> str:
+    """The text with private key blocks and lines that look like a key replaced by a note; without the check, only a note."""
+    if not text:
+        return text or ""
+    check = _secret_check()
+    if check is None:
+        return NO_CHECK
+    text = PRIVATE_KEY.sub(MASKED_KEY, text)
+    return "\n".join(MASKED_LINE if check(line) else line for line in text.split("\n"))
+
+
+def private_folder(folder: Path) -> bool:
+    """Make the folder, owner only. False when it, or the folder holding it, is a link: then nothing is written (Codex review)."""
+    if folder.is_symlink() or folder.parent.is_symlink():
+        print(f"agf continuity: {folder} is a link; nothing was saved there", file=sys.stderr)
+        return False
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(folder, 0o700)
+    except OSError:
+        pass
+    return True
+
+
+def private_write(path: Path, text: str) -> None:
+    """Write text readable by the owner only. A new file replaces the old name, so a link planted there is replaced,
+    not followed (Codex review, 2026-12-15)."""
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".agf-tmp-")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def load_config(path: str | None) -> dict:
@@ -139,10 +202,11 @@ def save_prompt(root: Path, config: dict, event: dict) -> None:
     if not config["save_prompts"] or not isinstance(prompt, str) or not prompt.strip():
         return
     path = prompts_file(root, config, event)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if not private_folder(path.parent):
+        return
     lines = [line for line in path.read_text(encoding="utf-8").split("\n") if line] if path.is_file() else []
-    lines.append(json.dumps({"time": datetime.now().astimezone().strftime("%H:%M"), "prompt": clip(prompt, PROMPT_LIMIT)}, ensure_ascii=False))
-    path.write_text("\n".join(lines[-PROMPTS_KEPT:]) + "\n", encoding="utf-8")
+    lines.append(json.dumps({"time": datetime.now().astimezone().strftime("%H:%M"), "prompt": clip(masked(prompt), PROMPT_LIMIT)}, ensure_ascii=False))
+    private_write(path, "\n".join(lines[-PROMPTS_KEPT:]) + "\n")
 
 
 def recent_prompts(root: Path, config: dict, event: dict) -> str:
@@ -205,7 +269,8 @@ def last_assistant_text(transcript: str | None) -> str:
 
 def write_checkpoint(root: Path, config: dict, event_name: str, sections: dict[str, str]) -> Path:
     folder = root / config["checkpoint_dir"]
-    folder.mkdir(parents=True, exist_ok=True)
+    if not private_folder(folder):
+        return folder / "latest.md"
     now = datetime.now(timezone.utc).astimezone()
     lines = [f"# 檢查點：{event_name}", "", f"- 時間：{now.strftime('%Y-%m-%d %H:%M:%S %z')}",
              "- 這份是 hook 自動收集的事實，不是計畫；計畫與決定看交接檔。"]
@@ -221,11 +286,11 @@ def write_checkpoint(root: Path, config: dict, event_name: str, sections: dict[s
         lines += ["## 未 commit 的變更", "", "```", *shown[:40], *([f"…另有 {len(shown) - 40} 行"] if len(shown) > 40 else []), "```", ""]
     for title, body in sections.items():
         if body:
-            lines += [f"## {title}", "", clip(body), ""]
+            lines += [f"## {title}", "", clip(masked(body)), ""]
     text = "\n".join(lines)
     stamp = now.strftime("%Y%m%dT%H%M%S")
-    (folder / f"{stamp}-{event_name}.md").write_text(text, encoding="utf-8")
-    (folder / "latest.md").write_text(text, encoding="utf-8")
+    private_write(folder / f"{stamp}-{event_name}.md", text)
+    private_write(folder / "latest.md", text)
     copies = sorted(p for p in folder.glob("*-*.md") if p.name != "latest.md")
     for old in copies[:-config["keep"]]:
         old.unlink(missing_ok=True)
@@ -238,11 +303,12 @@ def session_start(event: dict, config: dict, root: Path) -> dict | None:
         # Remember when this session began, so `stop` reminds only about work done in it
         # (also when the hand-off is written later in the session).
         marker = session_marker(root, config, event)
-        marker.parent.mkdir(parents=True, exist_ok=True)
+        if not private_folder(marker.parent):
+            return None
         if marker.exists():
             marker.touch()  # still in use: keep it out of the pruning below
         else:
-            marker.write_text(f"{datetime.now().timestamp()}\n", encoding="utf-8")
+            private_write(marker, f"{datetime.now().timestamp()}\n")
         week = datetime.now().timestamp() - 7 * 86400
         sid = event["session_id"]
         mine = {marker.name, f"{marker.name}.reminded", f".last-message-{sid}", f".prompts-{sid}.jsonl"}
@@ -346,8 +412,8 @@ def main() -> int:
             # Keep the last message for a later checkpoint: sessions run without a saved transcript.
             if event.get("last_assistant_message"):
                 saved = saved_message(root, config, event)
-                saved.parent.mkdir(parents=True, exist_ok=True)
-                saved.write_text(clip(event["last_assistant_message"]), encoding="utf-8")
+                if private_folder(saved.parent):
+                    private_write(saved, clip(masked(event["last_assistant_message"])))
             if not config["stop_reminder"] or event.get("stop_hook_active"):
                 return 0
             started = session_marker(root, config, event)
@@ -359,7 +425,7 @@ def main() -> int:
             stale = [(p, commits_after(root, max(began, handoff_time(root, p)))) for p in handoffs(root, config)]
             stale = [(p, n) for p, n in stale if n]
             if stale and not reminded.exists():
-                reminded.write_text("reminded\n", encoding="utf-8")
+                private_write(reminded, "reminded\n")
                 path, count = stale[0]
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": (
                     f"[agf continuity] 這個 session 做了 {count} 個 commit，{path.relative_to(root).as_posix()} 還沒跟上。"

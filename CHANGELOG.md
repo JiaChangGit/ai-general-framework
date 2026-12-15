@@ -2,6 +2,26 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-15：補漏洞、改正文件（分支 `guard-writes`）
+
+這一輪先對照程式碼盤點，再查證三份外部審查（GPT、Opus 兩份）提出的線索。結論是功能大致屬實，但有幾個真的漏洞，文件也有寫錯和說太滿的地方。每一項都先寫修正前失敗的測試。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| guard：`gh` 與 `glab` 改成只放行讀取的命令；名稱看得出是推送、開或合併 PR、建立 release、刪 repo 的 MCP 工具，以及 GitHub、GitLab 伺服器上不是讀取的工具都擋；會關掉 guard 的設定檔不能用 shell、patch 或 MCP 寫；讀不懂的呼叫一律擋 | `gh api` 開 PR、`gh workflow run`、`gh secret set`、GitHub MCP 的開 PR 與推檔案、用 `cp` 或 `>` 改其他工具的 hook 設定都放行；列出「不行的」一直漏，改成列出「可以的」 | 93 個案例修正前失敗、修正後通過；拿過去 21,582 次真實呼叫比對新舊判斷，改變 15 次：11 次是用 shell 寫設定檔，4 次是 `gh pr create --help`（只看說明，現在放行） |
+| guard：沒有設定 `protected_paths` 時，`cp` 進 `.git/hooks`、`~/.bashrc`、`~/.local/bin` 也擋 | 文件說一律擋，程式在這種設定下提早結束 | 測試 |
+| `agf safe-remote`：再掃一次遠端還沒有的 commit，這次不理會專案自己的例外；只有例外放得過的要使用者的 `settings` 授權；遠端有什麼用 `git ls-remote` 問遠端本身 | AI 可以自己寫 `.gitleaksignore`、`.gitleaks.toml`、`gitleaks:allow`；用 `.gitattributes` 把檔案標成二進位，連 `--ignore-gitleaks-allow` 都看不到，要加 `--text` | 用釘住版本的 Gitleaks 8.30.1 試四種例外；在五個公開專案上這次掃描都不到 2 秒，找到的只有已經接受的兩種誤判 |
+| `agf safe-remote`：預覽列出真正的推送網址；推送網址和讀取網址不同就拒絕；沒寫遠端時照 git 自己的順序找（`pushRemote`、`pushDefault`） | 有推送授權時，可以先換掉遠端網址再推 | 測試；把網址記進授權留到下一輪 |
+| `agf ask`：JSON Web Token、`Bearer` token、網址裡的密碼、Slack 與 Discord webhook、一行中間的 `api_key = 長字串`，以及台灣身分證字號、信用卡號、電話都當成私人資料；身分證與卡號要通過檢查碼 | 這些都被當成可以外送；文件卻寫「私人資料一律不送」 | 測試附反例（範例字樣、程式碼、中文說明）；六個 repo 的 2,132 個檔多擋 4 個，都是報告裡的長數字 |
+| `agf ask`：沒有人設定過資料模式的資料夾，結果寫明套用的是預設，並提醒商用產品改用 commercial | 預設維持 personal（作者的決定），但使用者看不出這是預設 | 測試 |
+| 續接 hook：存檔前把看起來像金鑰的行與私鑰區塊換成說明；檢查點資料夾 0700、檔案 0600；放在框架外的副本只存 git 的事實 | 最後一則訊息、壓縮摘要與存下的對話原樣寫進檔案，別人讀得到 | 測試 |
+| `project plan`：`outside_managed_files` 列出要寫的 `.git/info/exclude` 與 commit-msg hook，以及 `--keep-ai-traces`；新專案寫明 `agf ask` 會送什麼；選到沒有內容的模組時直接說明 | 預覽寫「不裝 hook」，實際會裝；`--module app-web` 顯示成功卻什麼都沒裝 | 測試；在真實資料夾跑過預覽 |
+| `finish-branch`、`isolate-work`：移除 worktree 前先列出被 Git 忽略的檔案，沒回答就不移除；新情境 `finish-branch-ignored-notes` | `git status` 說乾淨，`git worktree remove` 卻把忽略的檔案一起刪掉；Superpowers 7.1.0 也遇到 | 測試只確認文字；模型會不會照做還沒量 |
+| 文件：9 個 skill 的觸發結果（新的 [results-2026-12-04](evals/host/results-2026-12-04.md)）；guard 只防手滑與已知擋不住的寫法；Linux kernel 在 2026-10-14 取消 `Assisted-by`；總覽換成新的改進方向 | 總覽與 README 寫「9 個 skill 沒量過觸發」，其實量過；guard 與私人資料的說法太滿 | `agf audit` |
+
+沒有補的：同一行裡定義又使用的別名、`busybox sh -c`、`xargs` 讀到的子命令。手滑的 AI 不會這樣寫，刻意繞過的補不完；推送的憑證和 AI 隔開才是下一步。
+
+
 ## 2026-12-13～12-15：功能總覽、推送掃描的訊息、在空的系統上驗證建置
 
 | 修改 | 為什麼 | 驗證 |

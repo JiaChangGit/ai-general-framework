@@ -655,9 +655,31 @@ def _plan(root: Path, source: Path, hosts: list[str], old: dict | None, selected
         "operations": sorted(operations, key=lambda item: item["path"]),
         "drift": drift, "conflicts": conflicts, "notices": notices,
         "ready": not drift and not conflicts and not violations,
-        "scope": "Managed rules, skills and guides; shared references the source tools, copy includes a Python tools snapshot. No external dependencies, hooks, credentials or native settings are installed.",
+        "outside_managed_files": _outside(root, ai_traces, (old or {}).get("ai_traces")),
+        "scope": "Managed rules, skills and guides; shared references the source tools, copy includes a Python tools snapshot. "
+                 "Outside them only what outside_managed_files lists is written. No host settings, guard or continuity hooks, "
+                 "dependencies or credentials are installed.",
     }
     return report, desired
+
+
+def _outside(root: Path, mode: str, before: str | None) -> list[str]:
+    """What install or update writes outside the managed files (2026-12-15: the preview used to say no hooks are installed)."""
+    found = []
+    if mode == "exclude":
+        block, hook = traces.exclude(root), traces.hook(root)
+        if block["status"] in ("WOULD_ADD", "WOULD_UPDATE"):
+            found.append(f"{block['exclude_file']}: a marked block that keeps AI tool files (CLAUDE.md, AGENTS.md, .claude/, .agents/, .agf/, .ai/ ...) "
+                         "out of Git; it belongs to this clone and is never committed")
+        if hook["status"] in ("WOULD_ADD", "WOULD_UPDATE"):
+            found.append(f"{hook['hook']}: a commit-msg hook that refuses commit messages with AI co-author lines")
+        if found:
+            found.append("--keep-ai-traces leaves these out; on an update it also removes them")
+    elif before == "exclude":
+        block, hook = traces.remove(root), traces.hook(root, remove=True)
+        found += [f"{item}: removed, because --keep-ai-traces was chosen" for item, status in
+                  ((block.get("exclude_file"), block["status"]), (hook.get("hook"), hook["status"])) if status == "WOULD_REMOVE"]
+    return found
 
 
 def _replace_bytes(path: Path, data: bytes) -> tuple[int, int] | None:
@@ -882,7 +904,7 @@ def project(args: argparse.Namespace) -> dict:
         raise AgfError(f"Installed skills {', '.join(orphans)} are in the source but have no module; add "
                        f"{', '.join(f'modules/{skill}/module.json' for skill in orphans)} to the framework source. No files were changed.")
     requested = getattr(args, "skill", None)
-    named, third_named = [], []
+    named, third_named, empty = [], [], []
     for name in getattr(args, "module", None) or []:
         if name in registry:
             if registry[name]["scope"] == "framework":
@@ -890,6 +912,9 @@ def project(args: argparse.Namespace) -> dict:
             if registry[name]["option"]:
                 raise AgfError(f"Module {name} is turned on with {registry[name]['option']}, not --module.")
             named += registry[name]["skills"]
+            if not registry[name]["skills"]:
+                paths = [path for item in registry[name]["components"] for path in item["paths"]]
+                empty.append(f"Module {name} has nothing to install yet" + (f"; read {', '.join(paths)} in the framework instead." if paths else "."))
         else:
             third_named.append(name)
     base = requested if requested is not None else (set(installed_skills) & available if old else [])
@@ -913,7 +938,12 @@ def project(args: argparse.Namespace) -> dict:
     # New projects send mechanical work to free models in personal mode; older installs stay off until asked (2026-11-29).
     data_mode = getattr(args, "data_mode", None) or ((old.get("data_mode", "off") if old else "personal"))
     report, desired = _plan(root, source, hosts, old, selected, tools_mode, ai_traces, registry, third, data_mode=data_mode)
-    report["notices"] = removed + report["notices"]
+    report["notices"] = removed + empty + report["notices"]
+    routing = catalog.by_option(registry, "--data-mode")
+    if old is None and data_mode == "personal" and routing in report["modules"]:
+        report["notices"].append("agf ask runs in personal mode here: files not yet published may go to the free models listed in adapters/models.json, "
+                                 "and some of their providers may use them to improve their products. For a commercial product, pass "
+                                 "--data-mode commercial (published files only) or --data-mode off.")
     third_record = {name: {"commit": item["commit"], "version": item["version"], "accepted_warn": item["accepted_warn"]}
                     for name, item in sorted(third.items()) if name in report["modules"]}
     report["gate"] = {"third_party": [{"module": name, **record} for name, record in third_record.items()], "blocked": blocked,

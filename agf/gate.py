@@ -18,6 +18,7 @@ import posixpath
 import re
 import shutil
 import subprocess
+import tempfile
 import uuid
 
 from . import skillspec
@@ -196,13 +197,16 @@ def _mount(path: Path, target: str) -> list[str]:
     return ["--mount", f"type=bind,source={text},target={target},readonly"]
 
 
-def _argv(tool: str, history: bool, commits: list[str] | None = None) -> list[str]:
+def _argv(tool: str, history: bool, commits: list[str] | None = None, strict: bool = False, published: list[str] | None = None) -> list[str]:
     if tool == "gitleaks":
-        if any(not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", item) for item in commits or []):
+        if any(not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", item) for item in [*(commits or []), *(published or [])]):
             raise AgfError("gitleaks takes full commit ids only")
         # Without --log-opts Gitleaks reads every ref (--full-history --all).
         only = [f"--log-opts=--full-history {' '.join(commits)}"] if history and commits else []
-        return ["git" if history else "dir", "/src", *only, "--redact", "--no-banner", "--exit-code", "0", "--report-format", "json", "--report-path", "-"]
+        if strict and history:  # --text: a .gitattributes line that calls a file binary would hide it from git log -p
+            less = f" --not {' '.join(published)}" if published else ""
+            only = [f"--log-opts=--text --no-textconv --no-ext-diff --full-history {' '.join(commits) if commits else '--all'}{less}"]
+        return ["git" if history else "dir", "/src", *only, *(["--ignore-gitleaks-allow"] if strict else []), "--redact", "--no-banner", "--exit-code", "0", "--report-format", "json", "--report-path", "-"]
     if tool == "trivy":
         return ["fs", "--cache-dir", "/tmp/trivy", "--scanners", "secret,misconfig", "--format", "json", "--quiet", "/src"]
     if tool == "semgrep":
@@ -213,7 +217,11 @@ def _argv(tool: str, history: bool, commits: list[str] | None = None) -> list[st
 
 
 def run_scanner(tool: str, target: Path, history: bool = False, pull: bool = False, source: Path = SOURCE,
-                commits: list[str] | None = None) -> dict:
+                commits: list[str] | None = None, strict: bool = False, published: list[str] | None = None) -> dict:
+    """strict (Gitleaks only) takes none of the exceptions the scanned tree carries: its .gitleaks.toml, .gitleaksignore,
+    gitleaks:allow comments and binary attributes; published leaves out what those commits contain."""
+    if strict and tool != "gitleaks":
+        raise AgfError("only gitleaks has a strict scan")
     entry = definitions(source)["scanners"][tool]
     result = {"tool": tool, "version": entry["version"], "digest": entry["digest"], "findings": [], "unparsed": []}
     ok, reason = available(entry, pull)
@@ -223,9 +231,16 @@ def run_scanner(tool: str, target: Path, history: bool = False, pull: bool = Fal
     command = [_docker(), "run", "--rm", *_user(), "-e", "HOME=/tmp", "-e", "SEMGREP_SEND_METRICS=off", *_mount(target, "/src")]
     if not entry["network"]:
         command += ["--network", "none"]
-    command += [_reference(entry), *_argv(tool, history, commits)]
     try:
-        process = subprocess.run(command, capture_output=True, timeout=1800)
+        with tempfile.TemporaryDirectory(prefix="agf-gate-") as temp:
+            if strict:
+                command += ["-e", "GITLEAKS_CONFIG_TOML=[extend]\nuseDefault = true\n"]  # wins over the tree's .gitleaks.toml
+                if os.path.lexists(target / ".gitleaksignore"):  # Gitleaks always reads it; there is no option against it
+                    empty = Path(temp) / "empty"
+                    empty.touch()
+                    command += _mount(empty, "/src/.gitleaksignore")
+            command += [_reference(entry), *_argv(tool, history, commits, strict, published)]
+            process = subprocess.run(command, capture_output=True, timeout=1800)
     except (OSError, subprocess.TimeoutExpired) as exc:
         result.update(status="error", reason=str(exc))
         return result
@@ -367,8 +382,9 @@ def trial(root: Path, candidates: list[str], source: Path = SOURCE, pull: bool =
 
 
 def scan(root: str | Path, tools: list[str] | None = None, third_party: bool = False, history: bool = False, pull: bool = False,
-         commits: list[str] | None = None) -> dict:
-    """`commits` limits Gitleaks' history scan to what these commits contain, back to the first commit; without it, every ref."""
+         commits: list[str] | None = None, strict: bool = False, published: list[str] | None = None) -> dict:
+    """`commits` limits Gitleaks' history scan to what these commits contain, back to the first commit; without it, every ref.
+    `strict` and `published`: see run_scanner."""
     root = Path(root).resolve()
     if not root.is_dir():
         raise AgfError(f"Scan target is not a directory: {root}")
@@ -377,8 +393,8 @@ def scan(root: str | Path, tools: list[str] | None = None, third_party: bool = F
     unknown = [name for name in chosen if name not in known]
     if unknown:
         raise AgfError(f"Unknown scanners {unknown}; known: {', '.join(known)}")
-    results = [run_scanner(name, root, history and name == "gitleaks", pull, **({"commits": commits} if commits and name == "gitleaks" else {}))
-               for name in chosen]
+    extra = {key: value for key, value in (("commits", commits), ("strict", strict), ("published", published)) if value}
+    results = [run_scanner(name, root, history and name == "gitleaks", pull, **(extra if name == "gitleaks" or strict else {})) for name in chosen]
     findings = [item for result in results for item in result["findings"]]
     missing_level = "BLOCK" if third_party else "WARNING"
     for result in results:

@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -238,6 +239,61 @@ class ContinuityHookTests(unittest.TestCase):
                                     text=True, env=env, timeout=20)
             self.assertEqual(result.returncode, 0, content)
             self.assertIn("agf continuity", result.stderr, content)
+
+    def test_keys_in_saved_text_are_masked_and_the_files_are_private(self):
+        # 2026-12-15 outside review: the last message, the summary and prompts went to disk as they were, readable by others.
+        key = "aws_secret_access_key = " + "".join(chr(ord("a") + n % 26) for n in range(40))
+        pem = "-----BEGIN OPENSSH " + "PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\nAAAABG5vbmUAAAAEbm9uZQ\n-----END OPENSSH " + "PRIVATE KEY-----"
+        config = self.root.parent / "prompts.json"
+        config.write_text(json.dumps({"save_prompts": True}))
+        self.hook("user-prompt", {"session_id": "k", "prompt": "use this: " + key}, config)
+        self.hook("stop", {"session_id": "k", "last_assistant_message": "set it\n" + key + "\nthen go on"}, config)
+        self.hook("post-compact", {"session_id": "k", "compact_summary": "We kept the key\n" + pem + "\nand moved on."}, config)
+        self.hook("session-end", {"session_id": "k", "reason": "other"}, config)
+        folder = self.root / ".agf/checkpoints"
+        for path in [*folder.glob("*.md"), *folder.glob(".*")]:
+            if path.is_file():
+                text = path.read_text(encoding="utf-8")
+                with self.subTest(path=path.name):
+                    self.assertNotIn(key[-20:], text)
+                    self.assertNotIn("b3BlbnNzaC1rZXktdjEAAAAA", text)
+                    if os.name == "posix":
+                        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        latest = (folder / "latest.md").read_text(encoding="utf-8")
+        self.assertIn("then go on", latest, "the rest of the text is kept")
+        self.assertIn("moved on", (folder.glob("*-post-compact.md").__next__()).read_text(encoding="utf-8"))
+        if os.name == "posix":
+            self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+
+    @unittest.skipUnless(os.name == "posix", "symbolic links")
+    def test_a_planted_link_does_not_redirect_the_write(self):
+        # Codex review, 2026-12-15: latest.md as a link to another file made the hook overwrite that file.
+        folder = self.root / ".agf/checkpoints"
+        folder.mkdir(parents=True)
+        victim = self.root.parent / "victim.txt"
+        victim.write_text("keep me\n", encoding="utf-8")
+        (folder / "latest.md").symlink_to(victim)
+        self.hook("session-end", {"reason": "other"})
+        self.assertEqual(victim.read_text(encoding="utf-8"), "keep me\n")
+        self.assertFalse((folder / "latest.md").is_symlink())
+        elsewhere = self.root.parent / "elsewhere"
+        elsewhere.mkdir()
+        shutil.rmtree(folder)
+        folder.symlink_to(elsewhere, target_is_directory=True)
+        self.hook("session-end", {"reason": "other"})
+        self.assertEqual(list(elsewhere.iterdir()), [], "a linked folder is not written into")
+
+    def test_a_copy_outside_the_framework_keeps_only_the_facts(self):
+        # Without the framework the hook cannot check for keys, so it does not save free text.
+        copy = self.root.parent / "elsewhere" / "claude-continuity-hook.py"
+        copy.parent.mkdir()
+        copy.write_text(HOOK.read_text(encoding="utf-8"), encoding="utf-8")
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=str(self.root))
+        subprocess.run([sys.executable, str(copy), "stop-failure"], input=json.dumps({"error": "rate_limit", "last_assistant_message": "secret plan"}),
+                       text=True, encoding="utf-8", env=env, timeout=20, check=True)
+        latest = (self.root / ".agf/checkpoints/latest.md").read_text(encoding="utf-8")
+        self.assertNotIn("secret plan", latest)
+        self.assertIn("first", latest, "the git facts are still there")
 
     def test_outside_a_git_repository_checkpoints_still_work(self):
         plain = self.root.parent / "plain"

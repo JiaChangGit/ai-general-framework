@@ -192,7 +192,16 @@ class CommandTests(unittest.TestCase):
         for bad in ("main", "--all", one + " --max-count=0", one[:12]):
             with self.subTest(bad=bad), self.assertRaises(gate.AgfError):
                 gate._argv("gitleaks", True, [bad])
+            with self.subTest(published=bad), self.assertRaises(gate.AgfError):
+                gate._argv("gitleaks", True, [one], strict=True, published=[bad])
 
+    def test_a_strict_scan_takes_no_exceptions_and_leaves_out_what_is_published(self):
+        one, two = "a" * 40, "b" * 40
+        argv = gate._argv("gitleaks", True, [one], strict=True, published=[two])
+        self.assertIn("--ignore-gitleaks-allow", argv)
+        self.assertIn(f"--log-opts=--text --no-textconv --no-ext-diff --full-history {one} --not {two}", argv)
+        self.assertIn("--log-opts=--text --no-textconv --no-ext-diff --full-history --all", gate._argv("gitleaks", True, strict=True))
+        self.assertNotIn("--ignore-gitleaks-allow", gate._argv("gitleaks", True, [one]))
 
     def test_a_gitleaks_finding_names_its_commit_and_never_the_value(self):
         report = [{"RuleID": "generic-api-key", "File": "/src/a.json", "StartLine": 7, "Commit": "c" * 40, "Match": "the value", "Secret": "the value"}]
@@ -238,6 +247,29 @@ class GitleaksTests(unittest.TestCase):
             verdicts = {name: gate.scan(temp, tools=["gitleaks"], history=True, commits=commits)["verdict"]
                         for name, commits in (("clean", [clean]), ("leaked", [leaked]), ("removed later", [removed]), ("both", [clean, removed]), ("every ref", None))}
         self.assertEqual(verdicts, {"clean": "PASS", "leaked": "BLOCK", "removed later": "BLOCK", "both": "BLOCK", "every ref": "BLOCK"})
+
+    def test_a_strict_scan_finds_what_each_kind_of_exception_hides(self):
+        # 2026-12-15: a model could let its own scan pass. The attribute hid the file from the usual scan and from --ignore-gitleaks-allow.
+        secret = f"aws_access_key_id = {'AKIA' + 'QYLPMN5HHHFPZAM2'}"
+        for kind, files in {"ignore file": {"a.txt": secret}, "configuration": {"a.txt": secret, ".gitleaks.toml": '[extend]\nuseDefault = true\n[[allowlists]]\npaths = ["a.txt"]\n'},
+                            "comment": {"a.txt": secret + "  # gitleaks:allow"}, "attribute": {"a.txt": secret, ".gitattributes": "a.txt binary\n"}}.items():
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temp:
+                def git(*args):
+                    return subprocess.run(["git", "-C", temp, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", *args],
+                                          check=True, capture_output=True, text=True).stdout.strip()
+                git("init", "-q", "-b", "main")
+                git("commit", "-q", "--allow-empty", "-m", "first")
+                first = git("rev-parse", "HEAD")
+                for name, text in files.items():
+                    (Path(temp) / name).write_text(text + "\n", encoding="utf-8")
+                git("add", "-A")
+                git("commit", "-q", "-m", "x")
+                head = git("rev-parse", "HEAD")
+                if kind == "ignore file":
+                    (Path(temp) / ".gitleaksignore").write_text(f"{head}:a.txt:aws-access-token:1\n", encoding="utf-8")
+                verdicts = [gate.scan(temp, tools=["gitleaks"], history=True, commits=[head], **options)["verdict"]
+                            for options in ({}, {"strict": True}, {"strict": True, "published": [first]}, {"strict": True, "published": [head]})]
+                self.assertEqual(verdicts, ["PASS", "BLOCK", "BLOCK", "PASS"])
 
 
 if __name__ == "__main__":

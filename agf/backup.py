@@ -4,8 +4,9 @@
 copies, then deletes. `agf safe-git --repo R --apply -- ARGS` (git grant) stores every ref in a git bundle, the
 uncommitted changes as a patch and the untracked files, then runs `git ARGS`. `agf safe-remote --repo R --apply --
 git push ...|gh pr create ...|gh pr merge ...|gh release create ...` (push grant) refuses options that skip hooks or
-CI, scans the history with gitleaks before a push, copies the remote's branches and tags into a bundle, then runs
-the command. The guard backs up a settings file with save_copy() before each edit. Without --apply the commands
+CI, scans the history with gitleaks before a push (a second time without any exception the project carries; what only an
+exception lets pass needs the user's settings grant), copies the remote's branches and tags into a bundle, then runs the
+command. The guard backs up a settings file with save_copy() before each edit. Without --apply the commands
 only preview. `agf backup list|restore|prune` manages the copies: kept 30 days, and prune asks first when they pass
 5 GB. A restore never overwrites a path that exists again.
 """
@@ -269,8 +270,60 @@ def _remote_name(root: Path, command: list[str]) -> str:
     positional = [item for item in command[2:] if not item.startswith("-")] if command[0] == "git" else []
     if positional:
         return positional[0]
+    if command[0] == "git":  # where git itself would send it: these two win over the upstream branch
+        branch = _git(root, "branch", "--show-current", check=False).stdout.decode().strip()
+        for key in (*([f"branch.{branch}.pushRemote"] if branch else []), "remote.pushDefault"):
+            if (value := _git(root, "config", "--get", key, check=False).stdout.decode().strip()):
+                return value
     upstream = _git(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}", check=False).stdout.decode().strip()
     return upstream.split("/", 1)[0] if "/" in upstream else "origin"
+
+
+def _shown(url: str) -> str:
+    return re.sub(r"(://)[^/@\s]+@", r"\1***@", url)  # a login inside the address is never printed or saved
+
+
+def _urls(root: Path, remote: str, push: bool) -> list[str]:
+    """The addresses git really uses, after pushurl and insteadOf."""
+    return _git(root, "remote", "get-url", "--all", *(["--push"] if push else []), remote, check=False).stdout.decode().splitlines()
+
+
+def _published(root: Path, listed: bytes) -> list[str]:
+    """Commits the remote itself says it has (git ls-remote) and that are here too. The local refs/remotes can be rewritten
+    by a model, so they do not count."""
+    ids = [line.split()[0] for line in listed.decode("utf-8", "replace").splitlines()
+           if re.match(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\trefs/(?:heads|tags)/", line)]
+    if not ids:
+        return []
+    return _git(root, "rev-list", "--no-walk", "--ignore-missing", *dict.fromkeys(ids), check=False).stdout.decode().split()
+
+
+def _scan_problem(scanned: dict) -> dict:
+    """Where each finding is, never its value: only these fields are copied."""
+    return {"findings": [{key: item.get(key) for key in ("rule", "path", "line", "commit")} for item in scanned.get("findings", [])],
+            "not_run": [result.get("reason") or result.get("status") for result in scanned["tools"] if result.get("status") != "ran"]}
+
+
+def _scan_push(root: Path, commits: list[str] | None, listed: bytes) -> tuple[dict | None, list[dict]]:
+    """(why the push stops, or None; findings that only an exception of the project hides and the user's grant accepts)."""
+    from . import gate
+    for strict in (False, True):
+        extra = {"strict": True, "published": _published(root, listed)} if strict else {}
+        scanned = gate.scan(root, ["gitleaks"], history=True, commits=commits, **extra)
+        if all(result.get("status") == "ran" for result in scanned["tools"]) and scanned["verdict"] in ("PASS", "INFO"):
+            continue
+        problem = _scan_problem(scanned)
+        if not strict or problem["not_run"]:
+            return {"status": "SCAN_FAILED", "_exit_code": 5, "verdict": scanned["verdict"], "summary": scanned["summary"], **problem,
+                    "meaning": "gitleaks must run and find nothing before a push; nothing was pushed. Look at each finding; "
+                               "the steps for a false positive are in the framework's docs/delivery.md."}, []
+        if not _grant(root, "settings"):
+            return {"status": "EXCEPTION_NEEDS_USER", "_exit_code": 5, "needs": ["settings"], "findings": problem["findings"],
+                    "meaning": "These pass only because of an exception in the project (.gitleaksignore, .gitleaks.toml, a gitleaks:allow comment, or a "
+                               "binary attribute), and the remote does not have them yet. A model can write such an exception, so nothing was pushed. "
+                               "Show the user each finding; if they accept them, they open `sudo agf-grant add <project> settings 30m`."}, []
+        return None, problem["findings"]
+    return None, []
 
 
 def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
@@ -291,31 +344,30 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
     if not grant:
         return {"status": "NO_GRANT", "needs": ["push"], "_exit_code": 5,
                 "meaning": "The user opens it with `sudo agf-grant add <project> push <time>`."}
+    reads, writes = _urls(root, remote, False), _urls(root, remote, True)
+    if len(writes) != 1 or writes != reads[:1]:
+        return {"status": "REFUSED", "_exit_code": 5,
+                "meaning": f"{remote} pushes to {', '.join(map(_shown, writes)) or 'nowhere'} but reads from {', '.join(map(_shown, reads)) or 'nowhere'}; "
+                           "the backup would not be of what is changed. The user removes the extra address (pushurl, pushInsteadOf) first."}
+    url = writes[0]
     commits = _pushed(root, command) if command[0] == "git" else None
     outgoing = _git(root, "log", "--format=%B", *(commits or ["--branches", "--tags"]), "--not", f"--remotes={remote}",
                     check=False).stdout.decode("utf-8", "replace")
     if command[0] == "git" and SKIP_CI.search(outgoing):
         return {"status": "REFUSED", "_exit_code": 5, "meaning": "a commit to be pushed tells CI to skip the checks; reword it first"}
     if not apply:
-        return {"status": "PREVIEW", "project": str(root), "remote": remote, "command": command,
-                "meaning": "Nothing was scanned, saved or run; add --apply."}
-    if command[0] == "git":
-        from . import gate
-        scanned = gate.scan(root, ["gitleaks"], history=True, commits=commits)
-        ran = all(result.get("status") == "ran" for result in scanned["tools"])
-        if not ran or scanned["verdict"] not in ("PASS", "INFO"):
-            # Where each finding is, never its value: only these fields are copied.
-            return {"status": "SCAN_FAILED", "_exit_code": 5, "verdict": scanned["verdict"], "summary": scanned["summary"],
-                    "findings": [{key: item.get(key) for key in ("rule", "path", "line", "commit")} for item in scanned.get("findings", [])],
-                    "not_run": [result.get("reason") or result.get("status") for result in scanned["tools"] if result.get("status") != "ran"],
-                    "meaning": "gitleaks must run and find nothing before a push; nothing was pushed. Look at each finding; "
-                               "the steps for a false positive are in the framework's docs/delivery.md."}
-    destination = _destination(root)
-    destination.mkdir(parents=True)
-    url = _git(root, "remote", "get-url", remote).stdout.decode().strip()
+        return {"status": "PREVIEW", "project": str(root), "remote": remote, "url": _shown(url), "command": command,
+                "meaning": "Nothing was scanned, saved or run; check that the address is the right one, then add --apply."}
     listed = _git(root, "ls-remote", remote, check=False)
     if listed.returncode != 0:
-        raise AgfError(f"Could not read {remote} before changing it ({listed.stderr.decode(errors='replace').strip()[:300]}); nothing was run.")
+        raise AgfError(f"Could not read {remote} before changing it ({_shown(listed.stderr.decode(errors='replace').strip())[:300]}); nothing was run.")
+    accepted: list[dict] = []
+    if command[0] == "git":
+        stopped, accepted = _scan_push(root, commits, listed.stdout)
+        if stopped:
+            return stopped
+    destination = _destination(root)
+    destination.mkdir(parents=True)
     (destination / "remote-refs.txt").write_bytes(listed.stdout)
     if listed.stdout.strip():
         mirror = destination / "remote.git"
@@ -323,13 +375,17 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
         _git(mirror, "bundle", "create", str(destination / "remote.bundle"), "--all")
         shutil.rmtree(mirror)
     _save_git_state(root, destination, ["push"])
-    manifest = {"schema": 1, "command": "safe-remote", "project": str(root), "remote": remote, "url": url, "run": command,
-                "grants": {"push": grant["id"]}, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+    manifest = {"schema": 1, "command": "safe-remote", "project": str(root), "remote": remote, "url": _shown(url), "run": command,
+                "grants": {"push": grant["id"]}, "exceptions_accepted": accepted, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
     (destination / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     environment = {key: value for key, value in os.environ.items() if not key.startswith(("GIT_", "GH_REPO", "GH_HOST"))}
     process = subprocess.run(command, cwd=root, capture_output=True, env=environment)
     grants.record_use(grant, tool="agf safe-remote", command=" ".join(command), session=os.environ.get("AGF_SESSION"))
-    return {"status": "DONE" if process.returncode == 0 else "FAILED", "project": str(root), "remote": remote, "backup": str(destination),
+    if accepted:
+        grants.record_use(_grant(root, "settings") or {"action": "settings", "project": str(root)}, tool="agf safe-remote",
+                          command=f"accepted {len(accepted)} scan exception(s)", session=os.environ.get("AGF_SESSION"))
+    return {"status": "DONE" if process.returncode == 0 else "FAILED", "project": str(root), "remote": remote, "url": _shown(url),
+            **({"exceptions_accepted": accepted} if accepted else {}), "backup": str(destination),
             "exit_code": process.returncode, "stdout": process.stdout.decode("utf-8", "replace")[-2000:],
             "stderr": process.stderr.decode("utf-8", "replace")[-2000:],
             "restore": f"the remote's branches and tags before the change are in {destination / 'remote.bundle'}; "

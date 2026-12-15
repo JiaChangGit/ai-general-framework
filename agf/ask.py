@@ -4,8 +4,10 @@ The order of models per task is in adapters/models.json. Each project has a data
 mode in its manifest (`data_mode`): personal (the default) lets public and
 project data go to any listed model; commercial lets only public data leave,
 except to Anthropic, which already sees the project through the host. Private
-data never leaves: key and environment files, the user's own settings and
-transcripts, and any text that looks like a secret or an e-mail address.
+data never leaves as far as rules can tell: key and environment files, the
+user's own settings and transcripts, and any text that looks like a secret, an
+e-mail address, a phone, card or Taiwan identity number. Names, street addresses
+and customer lists have no such shape and are not recognised.
 
 Backends: the local LiteLLM gateway (OpenRouter only with :free models), Claude
 Haiku through the Claude Code CLI as the last resort under a daily cap, and the
@@ -59,7 +61,16 @@ SECRETS = [re.compile(pattern) for pattern in (
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----", # the quote before the colon is JSON's: {"password": "..."} (2026-12-13)
     r"(?i)(api[_-]?key|access[_-]?key|secret([_-]?key)?|token|passw(or)?d)['\"]?\s*[:=]\s*['\"][^'\"\s]{12,}['\"]",
     # A passphrase with spaces (Codex review, 2026-12-13); a text about passwords, such as a form label, is not one.
-    r"(?i)(secret|passw(or)?d|passphrase)['\"]?\s*[:=]\s*(?P<q>['\"])(?=[^'\"\n]*\s)(?![^'\"\n]*(passw|passphrase|secret|token|\bkey\b|密碼))[^'\"\n]{12,}(?P=q)")]
+    r"(?i)(secret|passw(or)?d|passphrase)['\"]?\s*[:=]\s*(?P<q>['\"])(?=[^'\"\n]*\s)(?![^'\"\n]*(passw|passphrase|secret|token|\bkey\b|密碼))[^'\"\n]{12,}(?P=q)",
+    # Logins without a key name next to them (outside review, 2026-12-15): a JSON Web Token, a bearer token with a digit in it,
+    # a password inside an address (not the usual placeholders), and chat webhooks, whose address is the login.
+    r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}",
+    r"(?i)\bBearer\s+(?=[A-Za-z0-9._~+/-]*\d)[A-Za-z0-9._~+/-]{20,}",
+    r"(?i)\b[a-z][a-z0-9+.-]*://[^\s/:@'\"<>{}$]*:(?!(?:password|passwd|pass|pwd|secret|token|x+|\*+)@)[^\s/@'\"<>{}$]{3,}@[A-Za-z0-9\[]",
+    r"hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{10,}", r"discord(?:app)?\.com/api/webhooks/\d{10,}/[A-Za-z0-9_-]{20,}",
+    # The same after other words on a line ("use this: api_key = ..."): only a variable-like name and a long value, so prose passes.
+    r"(?i)(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-]*[_.-])[A-Za-z0-9_.-]*(?:key|token|secret|passw(?:or)?d|pwd|credential)[A-Za-z0-9_.-]*\s*[:=]\s*['\"]?"
+    r"[A-Za-z0-9+/=_~-]{16,}")]
 # SECRET_LINE also catches a number of model tokens, such as CLOUDFLARE_MAX_TOKENS = 4096, which kept agf/ask.py itself
 # from review. The user's rule (2026-12-06): pass a line only when all three hold - the name says a number of tokens,
 # it names nothing credential-like, and the value is 1 to 7 digits. Every other line it matches stays private.
@@ -68,7 +79,12 @@ COUNT_BEFORE = {"max", "min", "num", "total", "input", "output", "prompt", "comp
 COUNT_AFTER = {"limit", "count", "budget", "per", "max", "min", "total"}
 CREDENTIAL_WORDS = ("key", "secret", "passw", "pwd", "credential", "auth", "api", "bearer", "session", "access", "refresh",
                     "private", "cookie")
-EMAIL =re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+PHONE = re.compile(r"(?<![\w.+-])(?:(?:\+?886[ -]?|0)9\d{2}[ -]?\d{3}[ -]?\d{3}|\+[1-9]\d{9,14})(?![\w-])")
+TAIWAN_ID = re.compile(r"(?<![A-Za-z0-9])([A-Z])([1289]\d{8})(?![A-Za-z0-9])")
+LETTER_CODES = dict(zip("ABCDEFGHJKLMNPQRSTUVXYWZIO", range(10, 36)))
+CARD = re.compile(r"(?<![\w.-])(?:\d{13,19}|\d{4}([ -])\d{4}\1\d{4}\1\d{4}|3\d{3}([ -])\d{6}\2\d{5})(?![\w-])")
+CARD_PREFIX = re.compile(r"4(?:\d{12}|\d{15})$|(?:5[1-5]|2[2-7]|35|65)\d{14}$|6011\d{12}$|62\d{14,17}$|3[47]\d{13}$|3[68]\d{12}$")
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 RETRYABLE = ("rate", "limit", "quota", "overload", "unavailable", "timed out", "timeout", "429", "503", "502", "500", "529")
 
 
@@ -194,13 +210,37 @@ def looks_secret(text: str) -> bool:
     return any(not _token_count(match.group(0)) for match in SECRET_LINE.finditer(text))
 
 
+def _card(number: str) -> bool:
+    digits = [int(item) for item in number if item.isdigit()]
+    if not CARD_PREFIX.match("".join(map(str, digits))):
+        return False
+    return sum(item if index % 2 == 0 else sum(divmod(item * 2, 10)) for index, item in enumerate(reversed(digits))) % 10 == 0
+
+
+def _taiwan_id(letter: str, digits: str) -> bool:
+    code = LETTER_CODES[letter]
+    return (code // 10 + code % 10 * 9 + sum(int(item) * weight for item, weight in zip(digits, (8, 7, 6, 5, 4, 3, 2, 1, 1)))) % 10 == 0
+
+
+def personal(text: str) -> str | None:
+    """Personal data with a shape a rule can check (check digits included), or None. Names, street addresses and customer
+    lists have none, so None does not mean the text is free of personal data."""
+    if EMAIL.search(text):
+        return "it contains an e-mail address (personal data)"
+    if PHONE.search(text):
+        return "it contains a phone number (personal data)"
+    if any(_taiwan_id(*item.groups()) for item in TAIWAN_ID.finditer(text)):
+        return "it contains a Taiwan identity number (personal data)"
+    if any(_card(item.group(0)) for item in CARD.finditer(text)):
+        return "it contains a payment card number (personal data)"
+    return None
+
+
 def scan_text(text: str) -> str | None:
     """Why the text is private, or None."""
     if looks_secret(text):
         return "it contains something that looks like a key or password"
-    if EMAIL.search(text):
-        return "it contains an e-mail address (personal data)"
-    return None
+    return personal(text)
 
 
 def _system_folders() -> list[Path]:
@@ -250,8 +290,8 @@ def classify(path: str | Path, root: str | Path, read: bool = True, text: str | 
     if looks_secret(text):
         return "private", "it contains something that looks like a key or password"
     public = _published(absolute, project_root(absolute) or root)
-    if not public and EMAIL.search(text):
-        return "private", "it contains an e-mail address (personal data)"
+    if not public and (why := personal(text)):
+        return "private", why
     return ("public", "pushed unchanged to a public origin") if public else ("project", "not published as it is")
 
 
@@ -797,7 +837,8 @@ def run_ask(task: str, files: list, prompt: str, root: str | Path, models_path: 
         blocked.append({"file": "<prompt>", "reason": why})
     levels.append("project" if prompt else "public")
     level = "private" if blocked else ("project" if "project" in levels else "public")
-    report = {"command": "ask", "task": task, "root": str(home or root), "data_mode": mode, "level": level, "files": len(files),
+    report = {"command": "ask", "task": task, "root": str(home or root), "data_mode": mode, "data_mode_from": "manifest" if home else "default",
+              "level": level, "files": len(files),
               "attempts": [], "model": None, "text": None, "ok": False, "spent_usd": 0.0}
     events = home or root
     if blocked:
@@ -835,6 +876,9 @@ def run_ask(task: str, files: list, prompt: str, root: str | Path, models_path: 
         report["deadline_reached"] = True
         report["summary"] += f" The total deadline of {deadline:g} s was reached; the models or pieces after it were not tried."
     warnings = _warnings(report, models, bool(model))
+    if not home and level == "project":
+        warnings.append("Nobody chose a data mode for this folder, so the default (personal) applied: unpublished files may go to the listed "
+                        "models. For a commercial product, run project install with --data-mode commercial.")
     if warnings:
         report["warnings"] = warnings
         report["summary"] = " ".join([report["summary"], *warnings])

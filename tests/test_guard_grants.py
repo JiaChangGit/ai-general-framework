@@ -73,7 +73,7 @@ class HostTests(Base):
                                   capture_output=True, text=True, timeout=20)
         self.assertEqual(json.loads(not_json.stdout)["decision"], "deny")
         claude = subprocess.run([sys.executable, str(HOOK), str(self.config)], input="not json", capture_output=True, text=True, timeout=20)
-        self.assertEqual(claude.returncode, 0)  # unchanged for Claude Code, which always sends JSON
+        self.assertEqual(claude.returncode, 2)  # the same for every host since 2026-12-15
 
     def test_antigravity_hooks_json_cannot_lose_the_guard(self):
         hooks = self.project / ".agents" / "hooks.json"

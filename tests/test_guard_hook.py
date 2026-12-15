@@ -297,7 +297,7 @@ class GuardHookTests(unittest.TestCase):
         p = self.protected.as_posix()
         for tool, tool_input in [("mcp__s__get_output", {"path": f"{p}/a"}),           # "put" inside "output" is not a write
                                  ("mcp__s__dispatch_event", {"path": f"{p}/a"}),       # nor "patch" inside "dispatch"
-                                 ("mcp__github__create_or_update_file", {"path": "README.md", "content": "x"}),  # remote repo path
+                                 ("mcp__wiki__create_or_update_file", {"path": "README.md", "content": "x"}),    # a path on another machine
                                  ("mcp__fastctx__run", {"command": "touch notes.md", "machine": "gpu"})]:        # remote relative path
             with self.subTest(tool=tool, tool_input=tool_input):
                 event_cwd = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input, "cwd": p}
@@ -374,10 +374,10 @@ class GuardHookTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("configuration", result.stderr)
 
-    def test_input_that_is_not_an_event_is_not_judged(self):
+    def test_input_that_is_not_an_event_is_refused(self):
         result = subprocess.run([sys.executable, str(HOOK), str(self.config)], input="not json",
                                 capture_output=True, text=True, timeout=10)
-        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 2)  # it passed until 2026-12-15, although the hook's own text said otherwise
 
 
 

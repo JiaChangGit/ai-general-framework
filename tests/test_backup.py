@@ -286,7 +286,73 @@ class BackupTests(unittest.TestCase):
         with mock.patch("agf.gate.scan", side_effect=lambda *args, **kwargs: seen.append(kwargs) or answer):
             backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
             backup.safe_remote(self.project, ["git", "push", "--tags", "origin"], apply=True)
-        self.assertEqual(seen, [{"history": True, "commits": [second]}, {"history": True, "commits": None}])
+        self.assertEqual(seen[0], {"history": True, "commits": [second]})
+        self.assertEqual(seen[2], {"history": True, "commits": None})
+
+    def test_what_only_an_exception_lets_pass_needs_the_users_settings_grant(self):
+        # 2026-12-15: the model can write every exception itself, so a second scan takes none, for commits the remote does not have yet.
+        bare = self.remote()
+        self.grant("push")
+        first = git(self.project, "rev-parse", "HEAD").strip()
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        second = git(self.project, "rev-parse", "HEAD").strip()
+        found = {"tool": "gitleaks", "rule": "generic-api-key", "path": "a.json", "line": 7, "commit": second, "message": "x", "Secret": "the value"}
+        seen = []
+
+        def scan(*args, **kwargs):
+            seen.append(kwargs)
+            return {"verdict": "BLOCK" if kwargs.get("strict") else "PASS", "summary": "", "findings": [found] if kwargs.get("strict") else [],
+                    "tools": [{"tool": "gitleaks", "status": "ran"}]}
+        # the local picture of the remote can be forged; the remote itself is asked
+        git(self.project, "update-ref", "refs/remotes/origin/main", second)
+        with mock.patch("agf.gate.scan", scan):
+            refused = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+            self.assertEqual((refused["status"], refused["needs"]), ("EXCEPTION_NEEDS_USER", ["settings"]))
+            self.assertEqual(refused["findings"], [{"rule": "generic-api-key", "path": "a.json", "line": 7, "commit": second}])
+            self.assertNotIn("the value", json.dumps(refused))
+            self.assertEqual(git(bare, "rev-parse", "main").strip(), first, "nothing was pushed")
+            self.assertEqual(seen[1], {"history": True, "commits": [second], "strict": True, "published": [first]})
+            self.grant("settings")
+            pushed = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+        self.assertEqual((pushed["status"], pushed["exceptions_accepted"]), ("DONE", refused["findings"]))
+        uses = [json.loads(line)["action"] for line in (grants.STATE / "grant-use.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(sorted(uses), ["push", "settings"])
+
+    def test_a_strict_scan_that_does_not_run_stops_the_push(self):
+        self.remote()
+        self.grant("push")
+        self.grant("settings")
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        with mock.patch("agf.gate.scan", lambda *args, **kwargs: {"verdict": "WARNING" if kwargs.get("strict") else "PASS", "summary": "", "findings": [],
+                                                                  "tools": [{"tool": "gitleaks", "status": "error" if kwargs.get("strict") else "ran", "reason": "x"}]}):
+            self.assertEqual(backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)["status"], "SCAN_FAILED")
+
+    def test_a_push_shows_where_it_goes_and_refuses_a_second_address(self):
+        # 2026-12-15: with a push grant open, the model could point the remote elsewhere and push through safe-remote.
+        bare = self.remote()
+        self.grant("push")
+        preview = backup.safe_remote(self.project, ["git", "push", "origin", "main"])
+        self.assertEqual(preview["url"], str(bare))
+        git(self.project, "config", "remote.origin.pushurl", str(self.project.parent / "elsewhere.git"))
+        refused = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+        self.assertEqual(refused["status"], "REFUSED")
+        self.assertIn("elsewhere.git", refused["meaning"])
+        git(self.project, "config", "--unset", "remote.origin.pushurl")
+        git(self.project, "remote", "set-url", "origin", "https://someone:token@example.invalid/x.git")
+        shown = json.dumps(backup.safe_remote(self.project, ["git", "push", "origin", "main"]))
+        self.assertIn("example.invalid/x.git", shown)
+        self.assertNotIn("token", shown)
+
+    def test_a_push_without_a_remote_name_is_judged_by_where_git_would_send_it(self):
+        self.remote()
+        self.grant("push")
+        git(self.project, "remote", "add", "other", str(self.project.parent / "other.git"))
+        git(self.project, "branch", "-q", "--set-upstream-to=origin/main")
+        self.assertEqual(backup.safe_remote(self.project, ["git", "push"])["remote"], "origin")
+        git(self.project, "config", "remote.pushDefault", "other")
+        self.assertEqual(backup.safe_remote(self.project, ["git", "push"])["remote"], "other")
+        git(self.project, "config", "branch.main.pushRemote", "origin")
+        self.assertEqual(backup.safe_remote(self.project, ["git", "push"])["remote"], "origin")
 
     def test_safe_remote_does_not_push_when_the_scan_fails_or_does_not_run(self):
         bare = self.remote()

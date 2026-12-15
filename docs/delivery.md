@@ -45,20 +45,20 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
 /usr/bin/sudo /usr/local/sbin/agf-grant revoke all; /usr/bin/sudo -k
 ```
 
-寫完整路徑，是為了避免 AI 在 PATH 前面或 shell 的啟動檔裡放一個假的 `sudo` 或 `agf-grant` 來騙密碼；guard 也會擋 AI 寫這些位置（`.bashrc`、`.profile`、`~/.local/bin`、git 的全域設定等）。最後的 `sudo -k` 清掉 sudo 記住的密碼，同一個終端機裡的其他工具就沒辦法借用。路徑要寫真正的位置（不能經過符號連結）。
+寫完整路徑，是為了避免 AI 在 PATH 前面或 shell 的啟動檔裡放一個假的 `sudo` 或 `agf-grant` 來騙密碼；guard 也會擋 AI 寫這些位置（`.bashrc`、`.profile`、`~/.local/bin`、git 的全域設定等；2026-12-15 起沒有設定 `protected_paths` 時也擋）。最後的 `sudo -k` 清掉 sudo 記住的密碼，同一個終端機裡的其他工具就沒辦法借用。路徑要寫真正的位置（不能經過符號連結）。
 
 | 種類 | 路徑 | 涵蓋什麼 | AI 怎麼做 | 做之前的備份 |
 |---|---|---|---|---|
 | `git` | git 專案的最上層 | 本機的所有 git 操作：改 main（commit、merge、rebase、reset、切到 main）、刪分支、丟棄改動。框架自己的 repo 只放行在 main 上的 `git merge --ff-only <分支>` | 一般命令直接做；會丟東西的用 `agf safe-git --repo R --apply -- <git 參數>` | 所有 ref 的 git bundle、未 commit 的 patch、未追蹤的檔案 |
-| `push` | git 專案的最上層 | 所有會改 GitHub 的事：push（含 main、tag、強制 push、刪遠端分支）、開 PR、合併 PR、建立 release | 一律 `agf safe-remote --repo R --apply -- git push ...`（或 `gh pr create`、`gh pr merge`、`gh release create`）；直接的 `git push`、`gh pr create` 一律被擋 | push 前 gitleaks 掃描要推的分支或 tag 從第一個 commit 起的整段歷史（命令沒有寫明推什麼，例如 `--all`、`--tags`，就掃本機所有分支與 tag），要跑得起來而且沒有發現；要推的 commit 訊息也不能叫 CI 跳過檢查；再把遠端所有分支與 tag 打包，本機也打包一份 |
+| `push` | git 專案的最上層 | 所有會改 GitHub 的事：push（含 main、tag、強制 push、刪遠端分支）、開 PR、合併 PR、建立 release | 一律 `agf safe-remote --repo R --apply -- git push ...`（或 `gh pr create`、`gh pr merge`、`gh release create`）；直接的 `git push`、`gh pr create` 一律被擋 | push 前 gitleaks 掃描要推的分支或 tag 從第一個 commit 起的整段歷史（命令沒有寫明推什麼，例如 `--all`、`--tags`，就掃本機所有分支與 tag），要跑得起來而且沒有發現；再掃一次遠端還沒有的 commit，這次不理會專案自己的例外（`.gitleaksignore`、`.gitleaks.toml`、`gitleaks:allow`、把檔案標成二進位的 `.gitattributes`），只有例外才放得過的要使用者的 `settings` 授權；遠端有什麼用 `git ls-remote` 問遠端本身；預覽列出真正的推送網址，推送與讀取網址不同就拒絕；要推的 commit 訊息也不能叫 CI 跳過檢查；再把遠端所有分支與 tag 打包，本機也打包一份 |
 | `delete` | git 專案的最上層 | 刪專案裡的檔案、從備份還原 | `agf safe-delete PATH... --apply`；直接 `rm` 一律被擋 | 複製原檔並核對雜湊 |
-| `settings` | 一個資料夾 | 底下的設定檔：guard 的設定（`.claude/settings*.json`、`agf-guard.json`）、各專案的 `.git/config`、工具的全域設定（`~/.claude`、`~/.codex`、`~/.gemini`、`~/.config/opencode`） | 用 Edit 或 Write 改；guard 保護的檔案要這個授權，其他的使用者在場時聊天室同意就夠 | guard 在每次修改前複製原檔，不論有沒有授權 |
+| `settings` | 一個資料夾 | 底下的設定檔：guard 的設定（`.claude/settings*.json`、`agf-guard.json`）、各專案的 `.git/config`、工具的全域設定（`~/.claude`、`~/.codex`、`~/.gemini`、`~/.config/opencode`） | 用 Edit 或 Write 改；guard 保護的檔案要這個授權，其他的使用者在場時聊天室同意就夠。會關掉 guard 的設定檔不能用 shell、patch 或 MCP 寫，有授權也一樣 | guard 在每次修改前複製原檔，不論有沒有授權 |
 | `install` | 安裝到的資料夾 | 裝在使用者帳號底下的軟體，先走完[資安流程](security-process.md)並記進 [third-party.json](third-party.json)；不碰 `~/.local/bin` 與 shell 啟動檔 | 照資安流程；guard 不在技術上擋，授權讓 AI 在使用者不在時知道可以做 | 記下版本，被取代的舊版也備份 |
 | `spend` | 專案 | 單輪超過 10 美元的花費，上限是授權裡寫的金額（最多 500） | `agf ask` 的每日上限提高到這個金額；`evals/host/impact.py` 的 `--total-budget` 超過 10 美元時要有涵蓋它的授權 | — |
 
 - **使用者在場時**：`install`、`settings`（guard 保護的檔案除外）與 `spend` 在聊天室同意就夠。`git`、`push`、`delete` 與 guard 保護的設定檔，guard 分不出聊天室裡是不是使用者本人，只認 sudo 授權。
 - **永遠不能授權**（guard 一律拒絕）：sudo；`--no-verify`、`git commit -n`、`core.hooksPath`、寫進 `.git/hooks/`、`HUSKY=0`、pre-commit 的 `SKIP=`；commit 訊息裡的 `[skip ci]` 這類標記、`push -o ci.skip`、`gh workflow disable`、`gh pr merge --admin`；`gh repo delete`、把 repo 改成或建成 public；`npm publish`、`twine upload` 這類發佈到公開套件庫；燒錄或抹除硬體（讀出來備份可以）；`settings` 授權也不能拿來放寬 guard：拿掉 guard hook、從 `agf-guard.json` 刪掉受保護的路徑或把 `block_*` 改成 false。券商下單 guard 認不出所有寫法，只靠規則。CI 設定檔照常可以改，但動到時要在回報列出改了哪些檢查，刪掉或放寬檢查先問使用者。
-- **掃描擋下推送時**（`SCAN_FAILED`）：`findings` 列出規則、檔案、行號與 commit，不列內容；掃描沒跑起來時看 `not_run`。真的密鑰先請使用者作廢換新，再談怎麼清掉歷史。懷疑是誤判時，先證明那個值是什麼（例如重算檔案的 SHA-256 比對），把證據交給使用者，先問使用者要不要放行。同意後在專案最上層的 `.gitleaksignore` 一筆寫一行 `commit:檔案:規則:行號`（commit 用完整的 id），不放行整個檔案或規則；要不要 commit 這個檔也由使用者決定；只留本機時，把 `/.gitleaksignore` 這個檔名加進 `.git/info/exclude`，Git 就不會列出它。推送前在副本上放一個假金鑰，確認掃描仍然會擋。AI 不能自己加例外。
+- **掃描擋下推送時**（`SCAN_FAILED`）：`findings` 列出規則、檔案、行號與 commit，不列內容；掃描沒跑起來時看 `not_run`。真的密鑰先請使用者作廢換新，再談怎麼清掉歷史。懷疑是誤判時，先證明那個值是什麼（例如重算檔案的 SHA-256 比對），把證據交給使用者，先問使用者要不要放行。同意後由使用者開這個專案的 `settings` 授權：遠端還沒有的 commit 只靠例外放行時，`safe-remote` 回 `EXCEPTION_NEEDS_USER`，有授權才推，並記下放行了哪幾筆。例外寫在專案最上層的 `.gitleaksignore`，一筆寫一行 `commit:檔案:規則:行號`（commit 用完整的 id），不放行整個檔案或規則；要不要 commit 這個檔也由使用者決定；只留本機時，把 `/.gitleaksignore` 這個檔名加進 `.git/info/exclude`，Git 就不會列出它。推送前在副本上放一個假金鑰，確認掃描仍然會擋。AI 可以寫例外檔，但沒有使用者的授權，那筆例外推不出去。
 - **範圍與信任**：最長 48 小時，時間到自動失效。授權檔放在 `/etc/agf/grants/`，只有 root 能寫；guard 只相信 root 擁有、別人寫不到的授權檔，所以 AI 偽造不了。
 - **紀錄**：每次用到授權，都記進 `~/.local/state/agf/grant-use.jsonl`（哪個工具、什麼命令、什麼時候、哪個對話）。
 - **管理備份**：都在 `~/.local/share/agf/backups/<名稱>/<時間>/`，附 manifest。`agf backup list`、`agf backup restore <備份> --apply`（刪檔的備份要那個專案的 delete 授權；已經存在的路徑不覆蓋，不寫進 `.git`；git、遠端與設定檔的備份會列出還原的命令）、`agf backup prune --apply`（刪掉超過 30 天的；總量超過 5 GB 會提醒先問）。
@@ -104,6 +104,7 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
   - 授權只認路徑：把別的 repo 搬進已授權的專案資料夾，也會被涵蓋。
   - sudo 計次與使用紀錄放在使用者自己的目錄；Claude Code 的 guard 保護得到，其他工具下 AI 可能改得到。
   - 「改 main 要授權」預設只套用在框架自己的 repo；其他專案要列進 guard 設定的 `main_protected_paths`。
+  - guard 防的是 AI 手滑，不防被操控的 AI：腳本、`make`、`curl` 與同一行的別名都繞得過（2026-12-15 三份外部審查的結論）。推送的憑證（`gh` 的登入、SSH 金鑰）在 AI 執行的程式拿得到的地方，就擋不住刻意的推送；縮小權限與沙箱是下一步。
   - `settings` 的修改只認 Claude Code 的 Edit 與 Write：其他工具的寫檔工具送來的內容 guard 看不到，無法檢查是否放寬 guard，所以一律拒絕改 guard 保護的設定檔；Codex 的 `apply_patch` 改設定檔時不會先備份。
   - Claude Code 自己的設定檔（`.claude/settings*.json`）：guard 有 settings 授權時會先備份、再放行，但 Claude Code 寫入前還是會問坐在電腦前的人。使用者不在、沒有人能回答時（無頭執行、don't ask 或 accept edits 模式），寫入一律被拒（2026-12-06 實機測試，CLI 2.1.325）。所以使用者不在時，settings 授權改不了這類檔案；要改就請使用者在場時同意。
   - `install` 與 `spend` 的放寬只對框架自己的工具（`agf ask`、量測工具）有技術上的效果，其他情況靠模型照規則看授權。
@@ -124,7 +125,7 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
 
 ## 不留 AI 痕跡的專案
 
-用框架開發的專案預設不留 AI 痕跡（使用者 2026-11-22 的決定，`project install` 會在專案規則加一段說明，在 Git 專案寫 `.git/info/exclude` 並裝 commit-msg hook）：AI 工具檔留在硬碟、不進版本庫；commit 訊息不加 AI 共同作者、`Assisted-by` 或「Generated with」一類的字樣；公開文件不提 AI 工具名稱；README 保留專案既有的那一段 AI 使用說明。這是為了讓成品讀起來是一般的工程成果，不是規避揭露：學校、期刊、公司或開源專案要求揭露 AI 使用時，照它們的規定。
+用框架開發的專案預設不留 AI 痕跡（使用者 2026-11-22 的決定，`project install` 會在專案規則加一段說明，在 Git 專案寫 `.git/info/exclude` 並裝 commit-msg hook）：AI 工具檔留在硬碟、不進版本庫；commit 訊息不加 AI 共同作者、`Assisted-by` 或「Generated with」一類的字樣（安裝預覽會列出要寫的 hook 與排除清單，`--keep-ai-traces` 不寫）；公開文件不提 AI 工具名稱；README 保留專案既有的那一段 AI 使用說明。這是為了讓成品讀起來是一般的工程成果，不是規避揭露：學校、期刊、公司或開源專案要求揭露 AI 使用時，照它們的規定，例如 Linux kernel 要在 cover letter 寫清楚用了什麼工具（2026-10-14 起，取代原本的 `Assisted-by`）。
 
 `agf traces check --target <專案>` 列出被追蹤的 AI 工具檔、commit 訊息裡的 AI 署名與檔案裡的「Generated with」字樣。已經 commit 的歷史只回報、不改寫（使用者已決定保留時，加 `--after <commit>` 只看之後的）；還沒推送的歷史要不要改寫，由使用者決定。已追蹤的工具檔用它給的 `git rm --cached` 命令移出版本庫，檔案仍留在硬碟。`agf traces hook --apply` 裝的 commit-msg hook 會在 commit 時擋下 AI 署名，並說明怎麼改。
 

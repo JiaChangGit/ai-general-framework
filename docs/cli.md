@@ -109,11 +109,11 @@ python scripts/agf.py traces exclude --target ../my-project --apply
 python scripts/agf.py traces remove --target ../my-project --apply
 ```
 
-新配置預設不留 AI 痕跡（使用者 2026-11-22 的決定）：`project install --apply` 在專案規則加一行「commit 不加 AI 署名、公開文件不提工具名、AI 工具檔不進版本庫」，並在該 clone 的 `.git/info/exclude` 寫一段有標記的排除清單（CLAUDE.md、AGENTS.md、GEMINI.md、`.claude/`、`.agents/`、`.agf/`、`.ai/` 等）。這個檔案只在本機生效、不會被 commit，也不會影響已經被追蹤的檔案。`--keep-ai-traces` 關掉這個預設；沒有這個欄位的舊配置維持原樣，更新時加 `--exclude-ai-traces` 才開啟。回復（rollback）會依還原後的配置拿掉或保留那段清單。目標目錄不是 Git work tree 的根目錄（例如在另一個 repo 底下）時，不會去改外層 repo 的檔案。
+新配置預設不留 AI 痕跡（使用者 2026-11-22 的決定）：`project install --apply` 在專案規則加一行「commit 不加 AI 署名、公開文件不提工具名、AI 工具檔不進版本庫」，並在該 clone 的 `.git/info/exclude` 寫一段有標記的排除清單（CLAUDE.md、AGENTS.md、GEMINI.md、`.claude/`、`.agents/`、`.agf/`、`.ai/` 等）。這個檔案只在本機生效、不會被 commit，也不會影響已經被追蹤的檔案。`project plan` 的 `outside_managed_files` 列出這段清單與 commit-msg hook 這兩樣管理檔案以外的寫入，以及關掉的方法。`--keep-ai-traces` 關掉這個預設；沒有這個欄位的舊配置維持原樣，更新時加 `--exclude-ai-traces` 才開啟。回復（rollback）會依還原後的配置拿掉或保留那段清單。目標目錄不是 Git work tree 的根目錄（例如在另一個 repo 底下）時，不會去改外層 repo 的檔案。
 
 `traces check` 只讀：列出被追蹤的 AI 工具檔（附移出版本庫、但保留檔案的 `git rm --cached` 命令）、commit 訊息裡的 AI 共同作者、`Assisted-by`／`Generated-by` 尾行或「Generated with」字樣、檔案裡的同類字樣，以及排除清單與 commit-msg hook 在不在。找到痕跡，或排除清單不在，退出碼都是 1。歷史 commit 只回報、不改寫。已決定不改寫的舊歷史用 `traces check --after <commit>` 略過：只檢查那個 commit 之後的訊息（它必須是 HEAD 的祖先），輸出寫明略過了幾個；被追蹤的檔與檔案裡的字樣照樣全部檢查。共同作者行只認整個名字就是 AI 工具（可帶型號）或帳號屬於 AI 工具的，含有同一個字的人名（例如 Jane Claude）不算。
 
-`traces hook --apply` 寫一支 commit-msg hook（git 在建立 commit 前執行的程式）：訊息裡有 AI 共同作者、`Assisted-by`／`Generated-by` 尾行（Linux kernel 標註 AI 協助的寫法）或「Generated with」字樣就拒絕；人名照樣放行，錯誤訊息說明怎麼改；專案原本就有 commit-msg hook 時不覆蓋；`core.hooksPath` 指到共用或會被追蹤的目錄、或 hook 是 symlink 時不寫，回報 `CUSTOM_HOOKS_PATH` 或 `FOREIGN_HOOK`；機器上沒有能執行的 Python 3 時不擋 commit，也就不會檢查。不留痕跡的配置會一起裝。`--keep-ai-traces` 的配置與之後的更新都不動排除清單與 hook，只有從不留痕跡切回 keep 時，才移除這個模式加的那兩樣。排除清單在 Git worktree 之間共用。
+`traces hook --apply` 寫一支 commit-msg hook（git 在建立 commit 前執行的程式）：訊息裡有 AI 共同作者、`Assisted-by`／`Generated-by` 尾行或「Generated with」字樣就拒絕（Linux kernel 2026-01 要求的 `Assisted-by` 已在 2026-10-14 取消，改成在 cover letter 寫清楚用了什麼工具；對方要求揭露時照對方的規定，不適用這支 hook）；人名照樣放行，錯誤訊息說明怎麼改；專案原本就有 commit-msg hook 時不覆蓋；`core.hooksPath` 指到共用或會被追蹤的目錄、或 hook 是 symlink 時不寫，回報 `CUSTOM_HOOKS_PATH` 或 `FOREIGN_HOOK`；機器上沒有能執行的 Python 3 時不擋 commit，也就不會檢查。不留痕跡的配置會一起裝。`--keep-ai-traces` 的配置與之後的更新都不動排除清單與 hook，只有從不留痕跡切回 keep 時，才移除這個模式加的那兩樣。排除清單在 Git worktree 之間共用。
 
 ## 來源、檔案與圖解
 
@@ -267,14 +267,15 @@ python scripts/agf.py project update --target ../my-project --data-mode commerci
   - 家目錄下所有以 `.` 開頭的檔與資料夾（`.ssh`、`.claude`、`.config`、`.bash_history`、`.gitconfig`、`.codex` 等），以及 `/proc`、`/etc` 這類系統路徑。
   - 內容裡看起來像金鑰或密碼的字串，包括 `API_KEY=...`、`password: ...` 這種沒加引號的設定行；`password = getpass()` 這種執行時才讀的不算。
   - 二進位或不是 UTF-8 的檔（例如 UTF-16），因為沒辦法檢查。
-  - 還沒公開的檔裡的 e-mail 地址。
+  - 沒有寫在設定名稱後面的登入資料：JSON Web Token、`Bearer` token、網址裡的密碼（`user:password` 這類範例字樣除外）、Slack 與 Discord 的 webhook，以及一行中間的 `api_key = 長字串`。
+  - 還沒公開的檔裡的個人資料：e-mail、電話（台灣手機與 `+` 開頭的國際號碼）、台灣身分證字號與信用卡號。身分證字號與卡號要通過檢查碼，一般的長數字不算。姓名、地址、客戶名單沒有固定的形狀，**認不出來**，所以「沒擋下」不代表沒有個資。
   - 不在這次呼叫的專案裡、又沒公開的檔。
 - **公開**：已追蹤、沒改過、和 origin 的遠端分支上是同一份，而且 origin 是公開的 repo。追蹤的是本機分支或另一個 remote（例如私人的 fork）都不算。repo 是否公開用 `gh api` 查，快取一天。
 - **專案**：其他檔，以及 `--prompt` 的文字。
 
-**專案的資料模式**記在 manifest 的 `data_mode`，由 `project install/update --data-mode` 設定。`ask` 從 `--root` 往上找最近的 `.agf/manifest.json`；送出的檔分屬不同專案時，取最嚴的模式。manifest 沒寫模式、讀不懂或寫了別的值時，當成 `off`；完全不在 agf 專案裡時，當成 `personal`。
+**專案的資料模式**記在 manifest 的 `data_mode`，由 `project install/update --data-mode` 設定。`ask` 從 `--root` 往上找最近的 `.agf/manifest.json`；送出的檔分屬不同專案時，取最嚴的模式。manifest 沒寫模式、讀不懂或寫了別的值時，當成 `off`；完全不在 agf 專案裡時，當成 `personal`，結果會寫 `"data_mode_from": "default"`，並提醒商用產品要改用 commercial。
 
-- `personal`：公開與專案資料可以送 models.json 裡的任何模型。新專案沒指定時用這個。
+- `personal`：公開與專案資料可以送 models.json 裡的任何模型。新專案沒指定時用這個，`project plan` 會寫明，並提醒商用產品加 `--data-mode commercial`。替使用者安裝時，先問這個專案是不是商用產品：程式分辨不出來。
 - `commercial`：外部模型只收公開資料，專案資料只給 Claude（Haiku 備援）。
 - `off`：什麼都不送，也不裝 model-routing 模組。2026-11-29 以前配置的專案，沒指定就是這個。
 
@@ -311,7 +312,7 @@ Git hook 的 `--apply` 與 `check --profile quick` 共用設定驗證：檢查�
 它們做的事：session 開始時，若專案有交接檔（預設找 `HANDOFF.md`、`.ai/HANDOFF.md`、`docs/HANDOFF.md`）或上次留下的檢查點，提醒 AI 先讀；恢復一個快取已過期的舊對話時，告訴使用者重新讀入的估計費用。壓縮前要求摘要保留任務、決定、commit 與下一步；壓縮後、API 出錯（例如額度用完）、session 結束、換模型前，把 git 狀態、錯誤、AI 最後一則訊息與壓縮摘要寫進 `.agf/checkpoints/latest.md`（另留最近 10 份）。換模型時若快取還熱、重新寫入估計超過 0.5 美元，顯示費用提醒，預設不擋。AI 準備結束時，若這個 session 在交接檔最後一次修改或 commit 之後又做了 commit，提醒更新一次。
 設定加 `"save_prompts": true`，並在 `UserPromptSubmit` 事件裝 `claude-continuity-hook.py user-prompt <設定檔>`，hook 會留下這個 session 使用者說過的話（每則最多 2,000 字、最多 20 則），檢查點附上最新的 5 則；這一段太長時，先捨掉較舊的。存下的檔案在 `.agf/checkpoints/`，7 天沒用到才刪除。這是為了「重要的決定只在對話裡說過」的情況：session 被截斷之後，新的 session 從檢查點看得到它。預設關閉，因為打進對話的東西可能有密碼或金鑰；開啟前確認 `.agf/` 不會被 commit 或分享。沒有交接檔也沒有檢查點時，它們什麼都不輸出，不增加 token。檢查點只有程式收集得到的事實，計畫與決定仍要寫在交接檔裡。`.agf/` 若不在專案的 `.gitignore`，記得加上。2026-11-18 用 Claude Code 2.1.325 的無頭 session 實測：SessionStart、Stop、SessionEnd 都會觸發；PreCompact、PostCompact、StopFailure（包括額度用完時會不會觸發）、PreModelSwitch 只有單元測試，Stop 的提醒模型有沒有照做也沒有實測。同一天的量測裡，4 個接手的新 session 都先讀了檢查點，但工作狀態本來就在檔案裡，沒有省到錢（[量測紀錄](../studies/research-2026-11/G-measurement-2026-11-18.md)）。
 
-原生權限擋不住的寫法（`git -C . push`、`sh -c`、從上層目錄啟動的 session），改用 guard hook：`integration template claude-guard-hook` 取得 PreToolUse hook 的程式，`integration template claude-guard-settings` 取得加進設定檔的寫法，再用一個 JSON 列出受保護的路徑。裝在 `~/.claude/settings.json` 時每個 session 都生效。它只看命令列，看不到程式執行後做的事或執行時才組出的命令。路徑裡的 shell 變數，同一行前面設過的（`R=dir; rm $R/x`、`export R=dir`）、`$PWD` 與環境變數會先代入；刪除類命令的路徑還留著看不懂的東西（沒設過的變數、`$(...)`、反引號、`${X:-y}`、`$1`、迴圈變數）時，只要設了 `delete_protected_paths` 就擋下，請把路徑寫出來或由使用者執行。heredoc（用 `<<EOF` 把多行文字接在命令後面）的內容，只有交給 shell 執行時（例如 `bash <<'EOF'`）才當命令檢查，其他時候只檢查會展開的 `$(...)` 與反引號；涵蓋與不涵蓋的寫法見程式開頭的說明與 `tests/test_guard_hook.py`。
+原生權限擋不住的寫法（`git -C . push`、`sh -c`、從上層目錄啟動的 session），改用 guard hook：`integration template claude-guard-hook` 取得 PreToolUse hook 的程式，`integration template claude-guard-settings` 取得加進設定檔的寫法，再用一個 JSON 列出受保護的路徑。裝在 `~/.claude/settings.json` 時每個 session 都生效。它只看命令列，看不到程式執行後做的事或執行時才組出的命令；它防 AI 手滑，不防被操控的 AI。已知擋不住、也不打算再補的寫法：同一行裡定義又使用的 shell 或 Git 別名、`busybox sh -c`、由 `xargs` 從輸入讀到的子命令、腳本、`make`、`curl`。`gh` 與 `glab` 只放行讀取的命令（`view`、`list`、`status`、`diff`、`checks`、`checkout`、`download`、只用 GET 的 `api` 等），其他（開 PR、觸發 workflow、設定 secret、留言、印出登入 token）都擋，由使用者自己做。MCP 工具的名稱看得出是推送、開或合併 PR、建立 release、刪 repo，或是 GitHub、GitLab 伺服器上不是讀取的工具，也擋。會關掉 guard 的設定檔（各工具的 hook 與設定、`.claude/settings*.json`、`agf-guard.json`、`.agents/hooks.json`、`.git/config`）不能用 shell 或 patch 寫，只能用 Edit、Write，內容才檢查得到、也會先備份。讀不懂的呼叫一律擋。路徑裡的 shell 變數，同一行前面設過的（`R=dir; rm $R/x`、`export R=dir`）、`$PWD` 與環境變數會先代入；刪除類命令的路徑還留著看不懂的東西（沒設過的變數、`$(...)`、反引號、`${X:-y}`、`$1`、迴圈變數）時，只要設了 `delete_protected_paths` 就擋下，請把路徑寫出來或由使用者執行。heredoc（用 `<<EOF` 把多行文字接在命令後面）的內容，只有交給 shell 執行時（例如 `bash <<'EOF'`）才當命令檢查，其他時候只檢查會展開的 `$(...)` 與反引號；涵蓋與不涵蓋的寫法見程式開頭的說明與 `tests/test_guard_hook.py`。
 
 設定檔還有三個鍵（2026-11-29 加的）：
 

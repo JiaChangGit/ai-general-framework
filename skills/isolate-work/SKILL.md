@@ -21,7 +21,7 @@ Worktree 是同一個 git repo 開出的另一個工作目錄，各自 check out
 
 ## 收尾
 
-做完用 finish-branch：驗證、摘要、讓使用者決定要不要合併。使用者決定之後才 `git worktree remove <路徑>`；有沒 commit 的改動就先問，不用 `--force`。
+做完用 finish-branch：驗證、摘要、讓使用者決定要不要合併。使用者決定之後，先用 `git -C <路徑> status --short --ignored` 列出會一起消失的檔案（Git 忽略的檔案不會出現在一般的 `git status`），有這類檔案或沒 commit 的改動就先問，再 `git worktree remove <路徑>`；不用 `--force`。
 
 ## 不需要的時候
 

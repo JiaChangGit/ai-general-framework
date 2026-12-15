@@ -30,7 +30,11 @@ description: Wrap up a finished development branch - verify it, summarize what c
 
 ## Worktree 的清理
 
-分支是在 worktree（同一個 repo 開出的另一個工作目錄）裡做的：等使用者決定之後，才用 `git worktree remove <路徑>` 移除。有沒 commit 的改動時不要用 `--force`，先問。
+分支是在 worktree（同一個 repo 開出的另一個工作目錄）裡做的：等使用者決定之後才移除。
+
+1. 先列出移除時會一起消失的檔案：`git -C <路徑> status --short --ignored`。`git status` 說乾淨，不代表沒有東西：被 Git 忽略的筆記、量測結果、`.env` 都不會列出來，`git worktree remove` 也不會提醒就刪掉。
+2. 有這類檔案或沒 commit 的改動時，列給使用者，問要保留、先備份到別處，還是可以刪。沒有回答就不要移除。
+3. 確認後才 `git worktree remove <路徑>`；不用 `--force`。
 
 ## 不做的事
 

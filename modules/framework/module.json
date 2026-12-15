@@ -23,7 +23,7 @@
         "network"
       ],
       "failure": "掃描器不能跑時工作失敗（--third-party）",
-      "validation": "本機用同一個命令跑過；GitHub 上還沒跑",
+      "validation": "本機用同一個命令跑過；GitHub 上的五個工作在每次公開推送後都通過（最近一次 2026-12-15）",
       "removal": "刪掉 workflow 檔"
     },
     {

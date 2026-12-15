@@ -48,6 +48,35 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [])
         self.assertFalse(result["applied"])
 
+    def preview(self, **fields):
+        values = dict(operation="plan", target=str(self.root), source=str(self.source), host=None, skill=["trace"], tools="copy", apply=False,
+                      data_mode=None, ai_traces=None, module=None, accept_warn=None)
+        values.update(fields)
+        return manage.project(argparse.Namespace(**values))
+
+    @unittest.skipUnless(shutil.which("git"), "Git")
+    def test_the_preview_names_what_it_writes_outside_the_managed_files(self):
+        # 2026-12-15 outside review: the scope said no hooks are installed, and install wrote a commit-msg hook.
+        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
+        result = self.preview()
+        written = " ".join(result["outside_managed_files"]).replace("\\", "/")  # Windows shows its own separators
+        for part in (".git/info/exclude", "commit-msg", "--keep-ai-traces"):
+            self.assertIn(part, written)
+        self.assertNotIn("No external dependencies, hooks", result["scope"])
+        self.assertFalse((self.root / ".git/hooks/commit-msg").exists(), "a preview writes nothing")
+        self.assertEqual(self.preview(ai_traces="keep")["outside_managed_files"], [])
+
+    def test_a_new_install_says_what_agf_ask_may_send(self):
+        write_module(self.source, "model-routing", summary="fixture routing", option="--data-mode", requires=["basic"], permissions=["network"])
+        notices = " ".join(self.preview()["notices"])
+        self.assertIn("--data-mode commercial", notices)
+        self.assertNotIn("--data-mode commercial", " ".join(self.preview(data_mode="commercial")["notices"]))
+
+    def test_a_module_with_nothing_to_install_says_so(self):
+        write_module(self.source, "app-web", summary="fixture place", components=[])
+        result = self.preview(module=["app-web"])
+        self.assertIn("app-web has nothing to install", " ".join(result["notices"]))
+
     def test_update_without_an_install_names_the_target(self):
         with self.assertRaises(AgfError) as caught:
             self.run_project("update", True)

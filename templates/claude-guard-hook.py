@@ -12,8 +12,14 @@ reason to the model and does not run the tool):
     options, a path to git, `sh -c` / `bash -lc` / `eval`, `( )`, `{ }`, `if/then`,
     `cd x &&`, `pushd`/`popd`, `env`, `sudo -u`, `timeout -s`, `nice -n`, `xargs`, and rtk
     (`rtk git`, `rtk proxy`, `rtk err`, `rtk run`);
-  - creating or merging a pull/merge request with gh or glab (global options such
-    as `-R repo` included), and gh release create;
+  - every gh and glab command that is not known to read only: pull requests, releases,
+    workflow runs, secrets, comments, and `gh api` with any method but GET (2026-12-15:
+    a list of forbidden commands always missed some, so the list is now what may pass);
+  - MCP tools whose name says they push, open or merge a pull request, make a release or
+    delete a repository, and every tool of a GitHub or GitLab server that does not read;
+  - shell writes into the files that can switch this guard off (the settings and hook files
+    of Claude Code, Codex, Antigravity and OpenCode, .git/config): Edit and Write stay
+    possible, because there the new text is checked and the old one backed up;
   - `pkill -f` / `pkill --full` and `killall`, which also match the shell running them;
   - writes into protected paths: Edit/Write/MultiEdit/NotebookEdit on a protected
     file, and Bash commands whose target is protected: redirection (> >> >| &>),
@@ -67,9 +73,11 @@ name, $(...), backticks, ${X:-y}, $1, a loop variable) is refused while
 delete_protected_paths is set; for writes an unknown path is read literally.
 
 What it cannot see: anything a program does once it runs (`python3 -c "open(...)"`,
-a script or Makefile that pushes, a Git alias for push), a variable set by a
-script or in an earlier Bash call, and commands built at run time. It is a guard
-against mistakes, not a sandbox.
+a script or Makefile that pushes, curl), a variable set by a script or in an earlier
+Bash call, and commands built at run time. Known and left as they are: a shell alias or
+a Git alias defined and used in one call, `busybox sh -c`, and a subcommand that xargs
+reads from its input. It is a guard against mistakes, not a sandbox: a model that is
+being manipulated gets past it, so keep credentials that can push away from the model.
 
 Configuration: JSON at the path given as the first argument, else $AGF_GUARD_CONFIG,
 else defaults (block push, pull requests and pattern kills; no protected paths):
@@ -77,6 +85,8 @@ else defaults (block push, pull requests and pattern kills; no protected paths):
    "block_pull_requests": true, "block_pkill": true,
    "worktree_roots": ["~/src/agf-wt"], "protected_branches": ["main", "master"],
    "delete_protected_paths": ["~/src/my-project"]}
+"block_pull_requests" covers everything gh, glab and MCP tools change on the remote;
+"block_push" covers git push, also through an MCP tool.
 A configuration that cannot be read, a call the hook cannot parse, or commands
 nested deeper than it follows are refused, so a typo or an unexpected input
 does not silently remove the protection.
@@ -160,6 +170,52 @@ def settings_file(target: Path) -> bool:
 
 
 AGENT_FOLDERS = {".agents", ".agent", "_agents", "_agent"}  # the workspace folders Antigravity reads (antigravity.google/docs)
+# Files in the home folder that switch the guard on or off for a host; a folder stands for everything in it.
+GUARD_HOME = (".codex/hooks.json", ".codex/config.toml", ".gemini/config/hooks.json", ".gemini/settings.json",
+              ".gemini/antigravity-cli/settings.json", ".config/opencode/opencode.json", ".config/opencode/opencode.jsonc",
+              ".config/opencode/config.json", ".config/opencode/plugin", ".config/opencode/plugins")
+
+
+def resolved(path: str, cwd: Path) -> Path:
+    drive = re.match(r"(?:/cygdrive)?/([A-Za-z])(?:/|$)", path) if os.name == "nt" else None
+    if drive:
+        path = f"{drive.group(1)}:/{path[drive.end():]}"  # Git Bash writes C:\\x as /c/x, Cygwin as /cygdrive/c/x (S15)
+    return (cwd / Path(path).expanduser()).resolve()
+
+
+def guard_switch(path: str, cwd: Path, removal: bool = False) -> Path | None:
+    """The file that can switch the guard off which a write to `path` would change, or None. With removal, also a folder
+    that holds such a file. Edit and Write are judged by check_settings_edit instead (2026-12-15)."""
+    if not path or path.startswith("-"):
+        return None
+    try:
+        home = [(Path.home() / name).resolve() for name in GUARD_HOME]
+    except RuntimeError:
+        home = []
+    joined = cwd / Path(path).expanduser()
+    for target in {resolved(path, cwd), joined.parent.resolve() / joined.name}:
+        if any(target == item or item in target.parents for item in home):
+            return target
+        folder, name = target.parent.name, target.name
+        if (folder == ".claude" and (CLAUDE_SETTINGS.fullmatch(name) or name == "agf-guard.json")) or (folder == ".git" and name == "config") \
+                or (folder in AGENT_FOLDERS and name == "hooks.json"):
+            return target
+        if removal:
+            held = [item for item in home if target in item.parents]
+            if name == ".claude":
+                held += [target / item for item in ("settings.json", "settings.local.json", "agf-guard.json")]
+            elif name in AGENT_FOLDERS:
+                held.append(target / "hooks.json")
+            found = next((item for item in held if item.exists()), None)
+            if found:
+                return found
+    return None
+
+
+def refuse_switch(path: str, cwd: Path, how: str, removal: bool = False) -> None:
+    if (target := guard_switch(path, cwd, removal)):
+        raise Refuse(f"{how} {target}, a settings file that can switch the guard off; use Edit or Write with the whole text, which is "
+                     "checked and backed up first, or leave it to the user")
 
 
 def _antigravity_guard(hooks: dict) -> bool:
@@ -317,6 +373,22 @@ WRITES_LAST_ARGUMENT = {"cp", "rsync", "install", "ln", "scp"}
 PULL_REQUESTS = {"gh": [("pr", "create"), ("pr", "merge"), ("release", "create")],
                  "glab": [("mr", "create"), ("mr", "merge"), ("release", "create")]}
 GH_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname"}
+# What gh and glab may do without the user: read. Anything not listed is refused, aliases and extensions included.
+REMOTE_READ_COMMANDS = {"help", "version", "status", "search", "browse", "completion", "check-update"}
+REMOTE_READ_VERBS = {"view", "list", "status", "diff", "checks", "checkout", "download", "watch", "clone", "get", "search", "check",
+                     "verify", "verify-asset", "trace", "lint", "contributors"}
+REMOTE_READ_NESTED = {"deploy-key", "autolink", "gitignore", "license"}  # gh repo deploy-key list
+# Built-in command groups. Anything else is an alias or an extension, which can do anything under any verb (Codex review).
+REMOTE_GROUPS = {
+    "gh": {"agent-task", "alias", "api", "attestation", "auth", "browse", "cache", "codespace", "completion", "config", "extension", "gist",
+           "gpg-key", "help", "issue", "label", "org", "pr", "preview", "project", "release", "repo", "ruleset", "run", "search", "secret",
+           "ssh-key", "status", "variable", "version", "workflow"},
+    "glab": {"alias", "api", "attestation", "auth", "changelog", "check-update", "ci", "cluster", "completion", "config", "deploy-key", "duo",
+             "gpg-key", "help", "incident", "issue", "iteration", "job", "label", "milestone", "mr", "release", "repo", "runner", "schedule",
+             "securefile", "snippet", "ssh-key", "stack", "token", "user", "variable", "version"},
+}
+API_FIELDS = {"-f", "-F", "--field", "--raw-field", "--input"}
+API_WITH_VALUE = API_FIELDS | {"-X", "--method", "-H", "--header", "-p", "--preview", "-q", "--jq", "-t", "--template", "--cache", "--hostname"}
 # What no grant opens (the user's list of 2026-12-06, studies/research-2026-11/Z8-grant-kinds.md): it cannot be undone
 # if done wrong, or it bypasses hooks, CI or security checks.
 NEVER = "; no grant opens this (it cannot be undone or it bypasses a check), so only the user does it"
@@ -343,6 +415,42 @@ def flashes(name: str, argv: list[str]) -> bool:
                              or (tool == "avrdude" and any(re.search(r"^(flash|eeprom|[a-z]*fuse|lock):w", w) for w in option_values(argv, {"-U"})))):
         return True
     return tool == "openocd" and any(re.search(r"\b(program|flash\s+(write|erase)|mass_erase)\b", w) for w in words)
+
+
+def api_reads(args: list[str]) -> bool:
+    """Whether `gh api ARGS` or `glab api ARGS` only reads: a GET, or a GraphQL query whose whole text is on the command line."""
+    _, values, positional, _ = parse_options(args, API_WITH_VALUE)
+    method = [value.lstrip("=").upper() for key in ("-X", "--method") for value in values.get(key, [])]
+    fields = [value for key in API_FIELDS for value in values.get(key, [])]
+    if positional[:1] == ["graphql"]:
+        return not any(key in values for key in ("--input",)) and not any(re.search(r"mutation|^[^=]*=@|[$`]\(", value, re.I) for value in fields)
+    return all(item in ("GET", "HEAD") for item in method) if method else not fields
+
+
+def remote_command(argv: list[str]) -> tuple[list[str], bool]:
+    """(the words of a gh or glab command, whether it only reads)."""
+    words, index = [], 1
+    while index < len(argv):
+        if argv[index] in GH_OPTIONS_WITH_VALUE:
+            index += 2
+            continue
+        if not argv[index].startswith("-"):
+            words.append(argv[index])
+        index += 1
+    group, verb = (words + ["", ""])[:2]
+    if not words or (argv[-1] in ("--help", "-h") and not argv[-2].startswith("-")):  # `--body --help` is a body, not help
+        return words, True
+    if group not in REMOTE_GROUPS.get(os.path.basename(argv[0]), set()):
+        return words, False
+    if group == "api":
+        return words, api_reads(argv[argv.index("api") + 1:])
+    if group == "auth" or (group == "config" and any("token" in word for word in words)):  # never print the login itself
+        return words, verb == "status" and "--show-token" not in argv and "t" not in short_flags(argv)
+    if os.path.basename(argv[0]) == "glab" and group == "variable":
+        return words, verb == "list"
+    reads = group in REMOTE_READ_COMMANDS or verb in REMOTE_READ_VERBS or verb.endswith("-list") \
+        or (group == "repo" and verb in REMOTE_READ_NESTED and words[2:3] in (["list"], ["view"]))
+    return words, reads
 
 
 def never_granted(name: str, argv: list[str], variables: dict | None) -> None:
@@ -388,6 +496,14 @@ MCP_NOUNS = r"(?:files?|dir|directory|directories|folder|text|content|object|not
 MCP_VERBS = "(?:" + "|".join(sorted(MCP_WRITES)) + ")"
 MCP_COMPOUND = re.compile(f"{MCP_VERBS}{MCP_NOUNS}|{MCP_NOUNS}{MCP_VERBS}")
 MCP_MAX_DEPTH = 64
+# MCP tools that change the remote, by name (2026-12-15: their arguments alone look like nothing in particular).
+CODE_HOSTS = {"github", "gitlab", "bitbucket", "gitea", "forgejo", "codeberg"}
+MCP_READS = {"get", "list", "search", "read", "download", "view", "fetch", "find", "show", "describe", "compare", "diff", "check", "checks",
+             "status", "whoami", "scan", "scanning"}
+MCP_CHANGES = {"create", "update", "delete", "set", "add", "remove", "push", "write", "edit", "close", "run"}
+MCP_PUSH = re.compile(r"(?:^|_)git_push(?:_|$)|^push_(?:files?|commits?|branch|changes|tags?)(?:_|$)")
+MCP_REMOTE = re.compile(r"(?:^|_)(?:create|open|submit|merge|approve|close|update)_(?:an?_|new_|the_)?(?:pull_request|merge_request|pr|mr)(?:_|$)"
+                        r"|(?:^|_)(?:create|publish|delete)_(?:an?_|new_)?release(?:$|_(?!notes))|(?:^|_)delete_(?:an?_|the_)?(?:repo|repository)(?:_|$)")
 
 BASH_MAX_DEPTH = 8  # wrappers inside wrappers; deeper is refused rather than passed unchecked
 
@@ -669,10 +785,7 @@ def protected(path: str, cwd: Path, config: dict) -> Path | None:
     """The protected root that contains `path` (resolved against cwd), if any."""
     if not path or path.startswith("-"):
         return None
-    drive = re.match(r"(?:/cygdrive)?/([A-Za-z])(?:/|$)", path) if os.name == "nt" else None
-    if drive:
-        path = f"{drive.group(1)}:/{path[drive.end():]}"  # Git Bash writes C:\\x as /c/x, Cygwin as /cygdrive/c/x (S15)
-    target = (cwd / Path(path).expanduser()).resolve()
+    target = resolved(path, cwd)
     for root in config["protected_paths"] + config.get("home_protected", []):
         if target == root or root in target.parents:
             return root
@@ -994,6 +1107,8 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
             target = expand(rest[0], variables, cwd) if rest else None
             if rest and (root := protected(rest[0] if target is None else target, cwd, config)):
                 raise Refuse(f"redirects output into the protected path {root}")
+            if rest:
+                refuse_switch(rest[0] if target is None else target, cwd, "redirects output into")
         # Redirections are not arguments: drop a bare operator with its target, and
         # an operator written together with its target (>file, 2>&1, <in).
         tokens, skip = [], False
@@ -1207,19 +1322,14 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
                 raise Refuse(f"runs git {sub}, which deletes or throws away work, in the target project {root}; the user runs that, "
                              f"or with a git grant from the user use `agf safe-git --repo {root} --apply -- {sub} ...`, which backs up first")
     if name in PULL_REQUESTS and config["block_pull_requests"]:
-        tokens, index = [], 1
-        while index < len(argv):
-            token = argv[index]
-            if token in GH_OPTIONS_WITH_VALUE:
-                index += 2
-                continue
-            if not token.startswith("-"):
-                tokens.append(token)
-            index += 1
-        if tuple(tokens[:2]) in PULL_REQUESTS[name]:
+        tokens, reads = remote_command(argv)
+        if tuple(tokens[:2]) in PULL_REQUESTS[name] and not reads:
             how = (f"with the user's push grant use `agf safe-remote --repo <project> --apply -- gh {' '.join(tokens[:2])} ...`, "
                    "which backs up the remote first" if name == "gh" else "glab is not supported by agf safe-remote")
             raise Refuse(f"runs {name} {' '.join(tokens[:2])} directly; {how}; otherwise pull requests and releases are left to the user")
+        if not reads:
+            raise Refuse(f"runs {name} {' '.join(tokens[:2])}, which is not known to only read; changes on the remote (and commands that "
+                         "print the login) are left to the user")
     if config["block_pkill"]:
         if name == "killall" or (name == "pkill" and ("f" in short_flags(argv) or "--full" in argv)):
             raise Refuse(f"runs {name} with a pattern, which can also match the shell running it; stop processes by PID")
@@ -1235,13 +1345,15 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
             if (root := inside(named, cwd, config["delete_protected_paths"], entry=True)):
                 raise Refuse(f"runs {name}, which deletes, in the target project {root}; deletion there is left to the user, "
                              "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
-    if not config["protected_paths"]:
-        return
     candidates: list[str] = []
     if name in WRITES_ALL_ARGUMENTS:
         candidates += arguments
     if name in WRITES_LAST_ARGUMENT:
         candidates += option_values(argv, {"-t", "--target-directory"}) + arguments[-1:]
+    if name in WRITES_LAST_ARGUMENT or name == "mv":  # into a folder: the file keeps its name there
+        for folder in option_values(argv, {"-t", "--target-directory"}) or arguments[-1:]:
+            for item in arguments:
+                refuse_switch(f"{where(folder) or folder}/{os.path.basename(item.rstrip('/'))}", cwd, f"runs {name} on")
     if name == "sed" and ("i" in short_flags(argv) or any(a.startswith("--in-place") for a in argv)):
         candidates += arguments[1:]
     if name == "perl" and "i" in short_flags(argv):
@@ -1264,10 +1376,34 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
         named = where(candidate)
         if (root := protected(candidate if named is None else named, cwd, config)):
             raise Refuse(f"runs {name} on the protected path {root}")
+        if name not in ("mkdir", "touch"):  # neither changes a file that is there
+            refuse_switch(candidate if named is None else named, cwd, f"runs {name} on", name in DELETES or name in ("mv", "find"))
+
+
+def _word_list(name: str) -> list[str]:
+    return [word.lower() for word in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", name)]
 
 
 def _words(name: str) -> set[str]:
-    return {word.lower() for word in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", name)}
+    return set(_word_list(name))
+
+
+def check_mcp_remote(tool: str, config: dict) -> None:
+    """An MCP tool that pushes or changes GitHub, judged by its name: every tool of a code host that does not read, and
+    the usual names for push, pull requests, releases and deleting a repository on any other server."""
+    parts = tool.split("__")
+    server, words = _words("__".join(parts[1:-1])), _word_list(parts[-1])
+    name = "_".join(words)
+    if config["block_push"] and (MCP_PUSH.search(name) or (name == "push" and "git" in server)):
+        raise Refuse(f"pushes with the MCP tool {tool}; with the user's push grant use `agf safe-remote --repo <project> --apply -- git push ...`, "
+                     "which scans for secrets and backs up the remote first")
+    if not config["block_pull_requests"]:
+        return
+    own = [word for word in words if word not in CODE_HOSTS]
+    host = bool(server & CODE_HOSTS) or len(own) < len(words)
+    reads = bool(own) and (own[0] in MCP_READS or (own[-1] in MCP_READS and own[0] not in MCP_CHANGES))
+    if MCP_REMOTE.search(name) or (host and not reads):
+        raise Refuse(f"changes the remote with the MCP tool {tool}, or is not known to only read it; that is left to the user")
 
 
 def _mcp_fields(value, depth: int = 0):
@@ -1315,6 +1451,8 @@ def check_mcp(tool: str, data: dict, cwd: Path, config: dict) -> None:
                 path = path[len("file://"):] if path.startswith("file://") else path
                 if (root := protected(path, base, config)):
                     raise Refuse(f"uses the MCP tool {tool} on the protected path {root}")
+                if base != unknown or Path(path).expanduser().is_absolute():
+                    refuse_switch(path, base, f"uses the MCP tool {tool} on", bool(words & {"delete", "remove", "rm", "move", "mv"}))
 
 
 PATCH_FILE = re.compile(r"^\*\*\* (Add|Update|Delete) File: (.+?)\s*$|^\*\*\* Move to: (.+?)\s*$", re.M)
@@ -1390,6 +1528,7 @@ def check_patch(text: str, cwd: Path, config: dict) -> None:
         operation, path = ("Delete" if match.group(1) == "Delete" else "Write"), (match.group(2) or match.group(3)).strip()
         if (root := protected(path, cwd, config)):
             raise Refuse(f"patches the protected path {root}")
+        refuse_switch(path, cwd, "patches", operation == "Delete")
         if operation == "Delete" and (root := inside(path, cwd, config["delete_protected_paths"], entry=True)):
             raise Refuse(f"deletes {path} in the target project {root} through a patch; deletion there is left to the user, "
                          "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
@@ -1418,6 +1557,7 @@ def decide(event: dict, config: dict, host: str = "claude") -> str | None:
         elif tool == "apply_patch":
             check_patch("\n".join(f"*** {'Delete' if op == 'Delete' else 'Update'} File: {path}" for op, path in patch), cwd, config)
         elif isinstance(tool, str) and tool.startswith("mcp__"):
+            check_mcp_remote(tool, config)
             check_mcp(tool, data, cwd, config)
             check_tool_delete(tool, data, cwd, config)
     except Refuse as refusal:
@@ -1461,13 +1601,12 @@ def main() -> int:
         return answer(host, f"agf guard: cannot read the configuration ({error}); refusing every tool call until it is fixed")
     try:
         event = json.load(sys.stdin)
-    except ValueError:
-        # nothing to judge: Claude Code always sends JSON; for Antigravity an unreadable call is refused
-        return answer(host, "agf guard could not read this call (not JSON); refusing it" if host == "antigravity" else None)
+    except ValueError:  # every host sends JSON; anything else means the check did not happen
+        return answer(host, "agf guard could not read this call (not JSON); refusing it")
     except Exception as error:  # e.g. RecursionError: exit code 1 would let the call through
         return answer(host, f"agf guard could not read this call ({type(error).__name__}); refusing it")
     if not isinstance(event, dict):
-        return answer(host, "agf guard could not read this call (not an object); refusing it" if host == "antigravity" else None)
+        return answer(host, "agf guard could not read this call (not an object); refusing it")
     try:
         reason = decide(event, config, host)
     except Exception as error:  # a parsing bug must not let the call through unchecked

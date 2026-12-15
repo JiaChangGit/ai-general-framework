@@ -59,7 +59,8 @@ python3 -B -m unittest discover -s tests
 1. **研究文件**：英文的長篇規格量過了（[S24](studies/research-2026-11/W-s24-result.md)）；中文 PDF、雙欄論文與真的掃描件還沒有。
 2. **已經配置過的專案**：交接那句話改過，`AGENTS.md` 裡的舊句子要更新專案或手動換。
 3. **Windows 工具呼叫 WSL 的命令邊界**：用 `wsl.exe -e` 直接執行、不經過 bash，轉換路徑；`agf doctor` 分開回報「PATH 上找不到」與「沒有檢查」。
-4. 其他領域各用一個真實任務驗收。
+4. 其他領域各用一個真實任務驗收，一次一個，從論文與規格開始。
+5. **推送的憑證和 AI 隔開**：guard 只防手滑（2026-12-15 起文件寫明）；下一步是縮小權杖權限、作業系統層的沙箱，以及授權記下推送網址，見 [docs/roadmap.md](docs/roadmap.md) 的改進方向。
 
 沒有在真實 session 觸發過的：續接 hook 的 PreCompact、PostCompact、StopFailure、PreModelSwitch。`skill-triggers.yml` 沒有在 GitHub 上跑過（會花錢、要 API key）。
 

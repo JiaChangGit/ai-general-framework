@@ -230,11 +230,21 @@ class TriggerCaseTests(unittest.TestCase):
         scenarios = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]
         cases = [item for item in scenarios
                  if item["expected_skill_if_available"] in self.NEW or set(item.get("negative_for", [])) & set(self.NEW)]
-        self.assertEqual(len(cases), 18)
+        self.assertEqual(len(cases), 19)
         self.assertEqual([item["id"] for item in cases if "materials" not in item], [])
         for item in cases:
             for name in item["materials"]:
                 self.assertFalse(name.startswith(("/", "\\")) or ".." in Path(name).parts, (item["id"], name))
+
+    def test_removing_a_worktree_first_lists_what_git_ignores(self):
+        # 2026-12-13: removing worktrees took git-ignored files with them, and nothing listed them first; Superpowers 7.1.0
+        # (2026-12-11) saw the same in 24 of 24 runs. Whether models follow the step is measured with the scenario below.
+        for skill in ("finish-branch", "isolate-work"):
+            text = (SOURCE / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            with self.subTest(skill=skill):
+                self.assertIn("status --short --ignored", text)
+        scenarios = {item["id"]: item for item in json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]}
+        self.assertIn("finish-branch-ignored-notes", scenarios)
 
     def test_new_skills_are_off_by_default_and_draft(self):
         registry = modules.load(SOURCE)

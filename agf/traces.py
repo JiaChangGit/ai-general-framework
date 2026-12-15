@@ -29,8 +29,8 @@ AUTHOR_NAMES = (r"claude(?: code| ai|[- ](?:opus|sonnet|haiku|fable|\d)[^<\n]*)?
                 r"aider|devin ai|windsurf")
 AUTHOR_ACCOUNTS = (r"noreply@anthropic\.com|(?:noreply|codex)@openai\.com|cursoragent|devin-ai|gemini-code-assist|"
                    r"copilot(?:-swe-agent)?\[bot\]|\+copilot@users\.noreply|copilot@github\.com|@aider\.chat|claude\[bot\]")
-# Trailers that name who helped: Co-authored-by, and Assisted-by / Generated-by, which the Linux kernel writes as
-# "Assisted-by: AGENT:MODEL [TOOLS]". "generated with/by <tool>" counts only where the tool's name ends the phrase,
+# Trailers that name who helped: Co-authored-by, and Assisted-by / Generated-by (the Linux kernel asked for
+# "Assisted-by:" from 2026-01 until 2026-10-14; it now wants tool use described in the cover letter). "generated with/by <tool>" counts only where the tool's name ends the phrase,
 # or a version follows it (claude-3): not "generated with cursor offset".
 TRAILERS = r"(?:co-authored|assisted|generated)-by:"
 COMMIT_MARKERS = re.compile(
