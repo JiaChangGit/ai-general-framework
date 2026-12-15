@@ -47,7 +47,7 @@ python scripts/agf.py project plan --target ../my-project --host opencode --skil
 python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill debug-root-cause --apply
 ```
 
-**私人專案與商用產品**：上面的命令用預設的 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（只送已公開的檔），或 `--data-mode off`（什麼都不送）：
+**私人專案與商用產品**：上面的命令用預設的 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（只送已公開的檔，專案規則也會要求用到任何第三方之前先列出它的授權與義務），或 `--data-mode off`（什麼都不送）：
 
 ```console
 python scripts/agf.py project install --target ../my-product --host opencode --skill trace-code --data-mode commercial --apply

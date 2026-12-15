@@ -14,7 +14,7 @@
 
 ## 建議
 
-- 靜態頁面：先用框架的 `source fetch` 或 trafilatura（擷取正文）；有 API、RSS、sitemap 時優先用。
+- 靜態頁面：先用宿主自己的網頁工具或 trafilatura（擷取正文）；有 API、RSS、sitemap 時優先用。框架的 `source fetch` 2026-12-15 移除了。
 - 需要執行 JavaScript、輸出 Markdown：Crawl4AI，並**自己打開** `check_robots_txt`。
 - 需要登入、填表或多步驟互動：寫 Playwright 腳本；Browser Use 讓 LLM 自己操作，成本與不確定性都較高。
 - Firecrawl 只當參考；要用的話一定關掉雲端備援，並注意 AGPL。
@@ -22,4 +22,4 @@
 
 不論用哪一個：固定 User-Agent、每個網域限速、遵守 `Retry-After`，記錄抓取時間與網址。robots.txt 是網站對爬蟲的要求，不是授權，授權見[授權判讀](../license.md)。去重與來源可信度沒有找到值得收錄的專用工具，先用網址正規化加內容雜湊。
 
-框架現在已經有的：`source fetch` 只抓靜態頁、輸出有上限；tools 指引要求先用 API 與靜態頁、限定數量與節流、不繞過存取限制。動態頁與大量擷取等真的有任務時再接上述工具。
+框架現在已經有的：tools 指引要求先用 API 與靜態頁、限定數量與節流、不繞過存取限制。動態頁與大量擷取等真的有任務時再接上述工具。

@@ -5,6 +5,7 @@ import json
 import os
 import re
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import sys
@@ -76,6 +77,9 @@ class AskTests(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {"AGF_ASK_LEDGER": str(self.ledger), "AGF_ASK_VISIBILITY": "unknown"})
         patcher.start()
         self.addCleanup(patcher.stop)
+        scanner = mock.patch.object(ask, "gitleaks_check", return_value=([], "not run (tests)"))  # no Docker in unit tests
+        scanner.start()
+        self.addCleanup(scanner.stop)
         self.gateway = FakeGateway({})
         self.addCleanup(self.gateway.close)
 
@@ -101,6 +105,64 @@ class AskTests(unittest.TestCase):
         (root / ".agf/manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         git(root, "init", "-q")
         return root
+
+    # Gitleaks besides the built-in rules (2026-12-15, item 4 of studies/records/inventory-2026-12-15.md)
+    def test_gitleaks_stops_what_the_built_in_rules_miss(self):
+        root = self.project()
+        (root / "notes.md").write_text("The old key was in the deploy notes.\n", encoding="utf-8")
+        seen = {}
+
+        def scanner(tool, folder, strict=False):
+            texts = sorted(path.read_text(encoding="utf-8") for path in folder.iterdir())
+            seen.update(tool=tool, strict=strict, texts=texts, mode=oct(folder.stat().st_mode & 0o777))
+            first = sorted(folder.iterdir())[0].name
+            return {"status": "ran", "findings": [{"tool": "gitleaks", "level": "BLOCK", "rule": "stripe-access-token", "path": first, "line": 1}]}
+        with mock.patch.object(ask, "gitleaks_check", lambda texts: ask._gitleaks(texts, scanner)):
+            report = ask.run_ask("review", [root / "notes.md"], "Review this.", root, models_path=self.models(["openrouter/a:free"]))
+        self.assertEqual(report["_exit_code"], 5)
+        self.assertIn("stripe-access-token", report["blocked"][0]["reason"])
+        self.assertEqual(report["blocked"][0]["file"], str(root / "notes.md"))
+        self.assertEqual((seen["tool"], seen["strict"]), ("gitleaks", True))
+        self.assertEqual(seen["texts"], ["Review this.", "notes.md\nThe old key was in the deploy notes.\n"], "the prompt and the name are scanned too")
+        if os.name == "posix":
+            self.assertEqual(seen["mode"], "0o700")
+        self.assertEqual(self.gateway.calls, [], "nothing was sent")
+
+    def test_file_names_are_scanned_too(self):
+        # Codex review 2026-12-15: names go out with the contents (headers, the split index), but only contents were scanned.
+        root = self.project()
+        token = "ghp_" + "b" * 36
+        (root / f"notes-{token}.md").write_text("harmless\n", encoding="utf-8")
+        report = ask.run_ask("review", [root / f"notes-{token}.md"], "Review this.", root, models_path=self.models(["openrouter/a:free"]))
+        self.assertEqual(report["_exit_code"], 5, "the built-in rules see the name")
+        seen = []
+
+        def scanner(tool, folder, strict=False):
+            seen.extend(path.read_text(encoding="utf-8") for path in folder.iterdir())
+            return {"status": "ran", "findings": []}
+        (root / "plain.md").write_text("harmless\n", encoding="utf-8")
+        with mock.patch.object(ask, "gitleaks_check", lambda texts: ask._gitleaks(texts, scanner)):
+            ask.run_ask("review", [root / "plain.md"], "Review this.", root, models_path=self.models(["openrouter/a:free"]))
+        self.assertTrue(any(text.startswith("plain.md\n") for text in seen), seen)
+
+    def test_without_gitleaks_the_built_in_rules_decide_and_the_report_says_so(self):
+        root = self.project()
+        unavailable = lambda tool, folder, strict=False: {"status": "unavailable", "reason": "docker not found"}
+        with mock.patch.object(ask, "gitleaks_check", lambda texts: ask._gitleaks(texts, unavailable)):
+            report = ask.run_ask("review", [], "Review this.", root, models_path=self.models(["openrouter/a:free"]))
+        self.assertTrue(report["ok"], report.get("summary"))
+        self.assertIn("docker not found", report["secret_scan"])
+        self.assertIn("built-in rules", report["secret_scan"])
+
+    @unittest.skipUnless(shutil.which("docker"), "needs Docker and the pinned Gitleaks image")
+    def test_the_real_gitleaks_catches_a_token_the_built_in_rules_miss(self):
+        token = "sk_" + "live_" + "4eC39HqLyjWDarjtT1zdp7dcQbZ9"  # a fake Stripe key, split so this file does not hold one
+        self.assertIsNone(ask.scan_text(f"The value was {token} in the old setup."))
+        found, status = ask._gitleaks([("note.md", f"The value was {token} in the old setup.\n")])
+        if "did not run" in status:
+            self.skipTest(status)
+        self.assertEqual(status, "built-in rules and Gitleaks")
+        self.assertEqual([item["file"] for item in found], ["note.md"])
 
     # Data levels
     def test_private_files_are_never_sent(self):

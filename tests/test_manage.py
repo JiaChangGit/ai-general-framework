@@ -79,6 +79,17 @@ class ProjectTests(unittest.TestCase):
         result = self.preview(module=["app-web"])
         self.assertIn("app-web has nothing to install", " ".join(result["notices"]))
 
+    def test_a_commercial_project_is_reminded_of_every_licence(self):
+        # The user, 2026-12-15: MPL-2.0 and CC0 join the default list, but in a commercial product every licence
+        # (the permissive ones too) is pointed out before third-party material is used.
+        self.run_project("install", True, data_mode="commercial")
+        rules = (self.root / ".agf/managed/project-rules.md").read_text(encoding="utf-8")
+        line = next(item for item in rules.splitlines() if "商用產品" in item and "授權" in item)
+        for name in ("MIT", "Apache-2.0", "MPL-2.0", "GPL", "AGPL", "CC0"):
+            self.assertIn(name, line)
+        self.run_project("update", True, data_mode="personal")
+        self.assertNotIn("商用產品", (self.root / ".agf/managed/project-rules.md").read_text(encoding="utf-8"))
+
     def test_the_users_own_rules_are_added_at_the_end(self):
         # 2026-12-15: the owner's habits left the public rules for the owner's own profile; install brings them back for that user.
         profile = Path(self.tmp.name) / "user-profile.json"
@@ -932,7 +943,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(lines["docs/writing.md"], lines["docs/writing-short.md"])
 
     def test_deployed_text_points_at_the_cli_note_for_the_path(self):
-        for name in ("docs/tools.md", "docs/writing.md", "docs/cli.md", "templates/diagrams/README.md", "examples/research/web-fetch.md"):
+        for name in ("docs/tools.md", "docs/writing.md", "docs/cli.md", "templates/diagrams/README.md"):
             text = (manage.SOURCE / name).read_text(encoding="utf-8")
             self.assertNotRegex(text, r"規則所列|規則中的有效路徑|入口(依|以)專案規則|專案規則(的 CLI|指定的 CLI|替換)|project-rules\.md` 的 CLI", name)
             self.assertIn("agf-cli.md", text, name)

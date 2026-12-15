@@ -282,7 +282,7 @@ def refresh(root, only=None, runner=_gh, today=None):
 # The first gate of docs/security-process.md, with the thresholds the user chose on 2026-12-15.
 BARS = (("PASS", 5000, 90), ("RELAXED", 1000, 180))
 VENDORS = {"anthropics", "github", "google", "ossf"}  # official projects may have fewer stars (same day)
-LICENCES = re.compile(r"(MIT|MIT-0|Apache-2\.0|BSD-[0-9]-Clause|0BSD|ISC|(?:A|L)?GPL-[0-9.]+(?:-only|-or-later)?)$")
+LICENCES = re.compile(r"(MIT|MIT-0|Apache-2\.0|BSD-[0-9]-Clause|0BSD|ISC|(?:A|L)?GPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|CC0-1\.0)$")  # MPL, CC0: 2026-12-15
 WEAK = {"Dangerous-Workflow", "Binary-Artifacts", "Token-Permissions", "Vulnerabilities", "Maintained", "Code-Review"}
 SLUG = re.compile(r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$")
 
@@ -339,7 +339,7 @@ def candidate(slug, runner=_gh, scorecard=_scorecard, today=None):
     if repo.get("fork"):
         reasons.append(f"this is a fork of {repo.get('parent') or 'another project'}; check the original instead")
     if licence != "NOASSERTION" and not (licence and LICENCES.match(licence)):
-        reasons.append(f"licence {licence or 'none'} is not one of MIT, Apache-2.0, BSD, ISC or the GPL family")
+        reasons.append(f"licence {licence or 'none'} is not one of MIT, Apache-2.0, BSD, ISC, MPL-2.0, CC0 or the GPL family")
     if age is None:
         reasons.append("no commit date on the default branch")
     elif age < 0:  # the committer writes the date (Codex review 2026-12-15)

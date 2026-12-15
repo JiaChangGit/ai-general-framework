@@ -500,6 +500,11 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
                      f"這個專案的資料模式是「{'個人' if data_mode == 'personal' else '商用'}」：{level}；"
                      "私人資料（金鑰、`.env`、個人資料、對話紀錄、記憶檔）一律不送。\n")
     add(CLI_NOTE, cli_note.encode("utf-8"), "generated:agf-cli")
+    if data_mode == "commercial":  # the user, 2026-12-15: in a commercial product every licence is pointed out
+        instructions += ("這是商用產品：加入或使用任何第三方的程式碼、套件、skill、素材、模型或資料集之前，先列出它的授權與商用要注意的義務，"
+                         "請使用者確認再用。寬鬆授權也要提醒：MIT、BSD、ISC 要保留版權聲明，Apache-2.0 另要保留 NOTICE 並附專利條款；"
+                         "MPL-2.0 改過的那些檔要公開原始碼；GPL 會要求整個發佈的產品公開原始碼，LGPL 只在連結方式不對時，"
+                         "AGPL 連提供網路服務都算；CC0 不授予專利權；沒有授權或寫著非商用的不能用。\n")
     instructions += f"執行 `agf` 前先讀 `{CLI_NOTE}`。\n"
     instructions += "其他指引在 `.agf/managed/guides/`（workflow、writing-short、writing、tools、delivery），需要時才讀。\n"
     if ai_traces == "exclude":

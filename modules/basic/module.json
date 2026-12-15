@@ -287,21 +287,19 @@
       "kind": "cli",
       "paths": [
         "agf/citations.py",
-        "agf/sources.py",
-        "agf/webfetch.py"
+        "agf/sources.py"
       ],
-      "purpose": "取用網頁與 PDF、比較兩份來源、拿引用的引文、頁碼與圖號對照 PDF",
+      "purpose": "讀本機的文件與 PDF、比較兩份來源、拿引用的引文、頁碼與圖號對照 PDF（網頁用宿主自己的工具，2026-12-15 起）",
       "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀檔或網址；--execute 才連網",
+      "io": "只讀本機檔案",
       "dependencies": [
         "agf core CLI"
       ],
       "permissions": [
-        "network",
         "project_files"
       ],
       "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
-      "validation": "tests/test_sources.py；tests/test_webfetch.py；tests/test_citations.py",
+      "validation": "tests/test_sources.py；tests/test_citations.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {

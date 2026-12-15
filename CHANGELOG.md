@@ -2,6 +2,17 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-15：照對照表動的第一批（分支 `slim-1`）
+
+使用者核准 [對照表](studies/records/inventory-2026-12-15.md) 建議先做的三項，並把 MPL-2.0 與 CC0 加進授權名單。每一項都先比過再動，其中兩項的結果和原本的建議不同。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 刪掉 `agf source fetch`（第 18 項） | 每個宿主都有自己的網頁工具，框架的版本沒有使用紀錄 | 文件、範例、比較頁與模組宣告一起改；`agf audit` 與相關測試 |
+| skill 格式檢查留著，不換成官方的 skills-ref（第 14 項） | skills-ref 的 README 寫明只供示範；斷網跑 16 個 skill，它擋下 Claude Code 自己的 `disable-model-invocation` 欄位，其餘判斷一致；自己的檢查涵蓋它全部的規則 | 兩邊在 16 個 skill 上的結果對照 |
+| `agf ask` 送出前另外用 Gitleaks 掃一次，兩個都過才送（第 4 項）；模型順序不交給 LiteLLM | 十二種服務的假金鑰，自己的規則抓到 8 種、Gitleaks 抓到 11 種，合起來全部抓到；模型順序要依每次的資料等級決定，LiteLLM 的設定表達不了 | 測試（包括真的 Gitleaks 抓到自己規則漏掉的 Stripe 金鑰）；沒有 Docker 時照舊只靠自己的規則，結果寫明 |
+| 第一道門檻的授權名單加 MPL-2.0 與 CC0；用 `--data-mode commercial` 安裝的專案，規則多一句：用到任何第三方之前先列出授權與商用義務，寬鬆授權也要提醒 | 使用者 2026-12-15 的決定 | 測試 |
+
 ## 2026-12-15：開源專案的審查流程、macOS（分支 `vetting`）
 
 使用者 2026-12-15 決定框架不要重複造輪子：要加能力先找成熟的開源專案，並且要有完整的流程驗證它們的資安與效果。
@@ -14,6 +25,7 @@
 | NVIDIA SkillSpector 照新流程審過（第 2 級），記進 `third-party.json`；流程文件寫明怎麼從審過的 commit 建置、斷網執行 | 掃 skill、MCP server 與 plugin 裡藏的指令 | 故意寫的惡意 skill 判成 CRITICAL、建議不要安裝；框架的 16 個 skill 只有 1 個 LOW；沒有單獨標出 base64 解碼後執行 |
 | 測試改用暫存資料夾的真實路徑；只支援 Linux 的量測工具，測試在其他系統跳過 | macOS 第一次在 GitHub 的 CI 上跑就有 96 個測試沒過：暫存資料夾經過 `/var` 的符號連結，授權刻意只認真實路徑 | 在 Linux 上把暫存資料夾放到符號連結後面，修正前重現 69 個失敗，修正後全過；真的 macOS 要看推上去之後的 CI |
 | `agf ask` 在 macOS 上不再把使用者自己的暫存資料夾（`/private/var/folders/…/T`）當成系統路徑；只認這個位置、而且擁有者是自己、別人進不去 | 第二次推送後 macOS 還有 19 個測試失敗，都因為暫存資料夾在 `/var` 底下；Linux 的 `/tmp` 從來不算系統路徑 | 測試；Codex 兩次審查：只看 `TMPDIR` 會讓 `/var/lib` 底下自己建的資料夾也被放過，所以限定 macOS 的固定位置 |
+| 英文 README 去 AI 味：照流程審 blader/humanizer 與 conorbronsdon/avoid-ai-writing，兩個都不採用；只手改偵測程式標出的 *actionable* 與一個多餘的 *really* | 使用者要求用審過的開源工具處理 | 三個隔離試跑（不用 skill、兩個 skill 各一）事實都沒變、偵測分數都是 1；手改後是 0。紀錄在 `studies/records/vetting-2026-12-15.md` |
 
 還沒做：SkillSpector 沒有接進 `agf gate scan`（NVIDIA 沒有發佈能用 digest 固定的映像）；沒有 `module.json` 的專案還不能用 `module vet` 審；移除單一 skill 與整個框架的命令。
 

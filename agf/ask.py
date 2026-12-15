@@ -273,6 +273,41 @@ def _own_temporary_folder() -> Path | None:
     return folder
 
 
+def _gitleaks(texts: list[tuple[str, str]], scanner=None) -> tuple[list[dict], str]:
+    """The pinned Gitleaks over everything about to be sent, besides the rules above (2026-12-15).
+
+    On fake tokens of twelve services the rules above caught 8 and Gitleaks 11 (it found GitLab, npm, SendGrid and
+    Stripe keys; the rules found OpenAI's newest format), so both must pass. The rules stay: the continuity hook needs
+    them without Docker, and so do machines without it; then the rules alone decide and the report says so. The texts
+    go to a private temporary folder that is removed afterwards; Gitleaks runs without network and takes no exceptions."""
+    if not texts:
+        return [], "nothing to scan"
+    if scanner is None:
+        from .gate import run_scanner as scanner
+    with tempfile.TemporaryDirectory(prefix="agf-ask-") as folder:
+        base = Path(folder)
+        if os.name == "posix":
+            os.chmod(base, 0o700)
+        names = {}
+        for number, (name, text) in enumerate(texts):
+            target = base / f"{number:03d}.txt"
+            target.write_text(text, encoding="utf-8", newline="")  # exactly what is sent; Windows would add \r
+            names[target.name] = name
+        try:
+            result = scanner("gitleaks", base, strict=True)
+        except (AgfError, OSError) as exc:
+            result = {"status": "error", "reason": str(exc)}
+    if result.get("status") != "ran":
+        return [], f"Gitleaks did not run ({result.get('reason') or result.get('status')}); only the built-in rules checked"
+    found = [{"file": names.get(Path(str(item.get("path") or "")).name, "<unknown>"),
+              "reason": f"Gitleaks rule {item.get('rule')} matched on line {item.get('line')}"} for item in result.get("findings") or []]
+    return found, "built-in rules and Gitleaks"
+
+
+def gitleaks_check(texts: list[tuple[str, str]]) -> tuple[list[dict], str]:
+    return _gitleaks(texts)
+
+
 def read_text(path: Path) -> str | None:
     """The file as text, or None when it is binary or UTF-16 and cannot be checked."""
     data = path.read_bytes()
@@ -845,6 +880,9 @@ def run_ask(task: str, files: list, prompt: str, root: str | Path, models_path: 
         except OSError as exc:
             raise AgfError(f"Cannot read {item}: {exc}") from exc
         level, reason = classify(path, root, text=content)
+        named_secret = scan_text(path.name)  # names go out too: headers and the split index (Codex review 2026-12-15)
+        if named_secret and level != "private":
+            level, reason = "private", f"its name: {named_secret}"
         inside = path == scope or scope in path.parents
         other_project = project_root(path) not in (None, scope)
         if level == "project" and (not inside or other_project):
@@ -859,10 +897,15 @@ def run_ask(task: str, files: list, prompt: str, root: str | Path, models_path: 
     why = scan_text(prompt or "")
     if why:
         blocked.append({"file": "<prompt>", "reason": why})
+    secret_scan = "not needed: something is already private"
+    if not blocked:
+        texts = [(str(item), f"{name}\n{text}") for item, (name, text) in zip(files, sources)] + ([(str(index), index_text)] if index_text else [])
+        found, secret_scan = gitleaks_check(texts + ([("<prompt>", prompt)] if prompt else []))
+        blocked += found
     levels.append("project" if prompt else "public")
     level = "private" if blocked else ("project" if "project" in levels else "public")
     report = {"command": "ask", "task": task, "root": str(home or root), "data_mode": mode, "data_mode_from": "manifest" if home else "default",
-              "level": level, "files": len(files),
+              "level": level, "files": len(files), "secret_scan": secret_scan,
               "attempts": [], "model": None, "text": None, "ok": False, "spent_usd": 0.0}
     events = home or root
     if blocked:

@@ -165,7 +165,8 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(self.check(self.runner({"full_name": "ossf/tool", "stars": 300}, "2026-06-01T00:00:00Z"), slug="ossf/tool")["verdict"], "FAIL")
 
     def test_archived_forks_and_licences_outside_the_list_fail(self):
-        for repo in ({"archived": True}, {"fork": True, "parent": "someone/tool"}, {"license": "CC-BY-NC-4.0"}, {"license": None}):
+        for repo in ({"archived": True}, {"fork": True, "parent": "someone/tool"}, {"license": "CC-BY-NC-4.0"}, {"license": None},
+                     {"license": "MPL-1.1"}, {"license": "CC-BY-4.0"}):
             with self.subTest(repo=repo):
                 result = self.check(self.runner(repo))
                 self.assertEqual(result["verdict"], "FAIL", result)
@@ -174,7 +175,7 @@ class CandidateTests(unittest.TestCase):
     def test_a_licence_github_cannot_name_needs_a_reader(self):
         result = self.check(self.runner({"license": "NOASSERTION"}))
         self.assertEqual(result["verdict"], "NEEDS_REVIEW")
-        for spdx in ("Apache-2.0", "BSD-3-Clause", "ISC", "GPL-3.0", "LGPL-2.1", "AGPL-3.0"):
+        for spdx in ("Apache-2.0", "BSD-3-Clause", "ISC", "GPL-3.0", "LGPL-2.1", "AGPL-3.0", "MPL-2.0", "CC0-1.0"):  # last two: 2026-12-15
             with self.subTest(spdx=spdx):
                 self.assertEqual(self.check(self.runner({"license": spdx}))["verdict"], "PASS")
 

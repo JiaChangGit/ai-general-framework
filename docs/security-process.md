@@ -15,6 +15,8 @@
 | 4. 核准與安裝 | 見「核准」 | 照使用者 2026-12-15 的規則 |
 | 5. 記錄與追蹤 | [third-party.json](third-party.json)、資料庫；升版重跑 | 每一筆有版本、日期與結果 |
 
+第一次照這份流程做的完整例子（掃描工具一個、去 AI 味的 skill 兩個）在 [studies/records/vetting-2026-12-15.md](../studies/records/vetting-2026-12-15.md)。它也說明了第 0 步為什麼要先量：英文 README 原本就幾乎沒有 AI 寫作的痕跡，兩個 skill 都沒有比不用好。
+
 ## 0. 先問要不要
 
 每多一個相依，就多一份攻擊面，連它自己的相依也算進來（OpenSSF 第 1 項）。先確認：
@@ -38,7 +40,7 @@ python -m agf.ecosystem candidate blader/humanizer conorbronsdon/avoid-ai-writin
 | `NEEDS_REVIEW` | GitHub 認不出授權（`NOASSERTION`），要有人讀 LICENSE、COPYING 與 NOTICE 原文 |
 | `FAIL` | 已封存、是 fork（去看原本的專案）、授權不在名單裡，或兩個門檻都沒過 |
 
-授權名單：MIT、Apache-2.0、BSD、ISC 與 GPL 類。非商用、沒寫授權的都不收。
+授權名單：MIT、Apache-2.0、BSD、ISC、MPL-2.0、CC0 與 GPL 類（MPL-2.0 與 CC0 是使用者 2026-12-15 加的）。非商用、沒寫授權的都不收。
 
 星數可以灌水，所以這只是初篩。Scorecard 的結果列在 `warnings`，不直接決定過不過；分數超過 90 天或根本沒有分數時也會寫明，這時人工看：有沒有 `SECURITY.md`、CI 有沒有跑測試、main 有沒有保護規則。另外人工確認兩件事（OpenSSF 第 2、25 項）：這是官方的那一份，不是名字很像的仿冒專案；作者、組織與官網對得起來。
 
@@ -106,7 +108,9 @@ skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3
 
 ## 授權規則
 
-- 寬鬆授權（MIT、Apache-2.0、BSD、ISC）與 GPL 類（GPL、LGPL、AGPL）都可以用。
+- 寬鬆授權（MIT、Apache-2.0、BSD、ISC）、MPL-2.0、CC0 與 GPL 類（GPL、LGPL、AGPL）都可以用。
+- MPL-2.0 是檔案層級的 copyleft：只當獨立程式執行沒有義務；把它的檔複製進框架，那些檔維持 MPL，改過要公開，先問使用者。CC0 等於公有領域，但明白寫了不授予專利權。
+- **商用產品**：開發商用產品時（專案用 `--data-mode commercial` 安裝），用到任何第三方之前都要列出它的授權與義務，寬鬆授權也一樣，請使用者確認（使用者 2026-12-15 的決定）。安裝會把這句寫進那個專案的規則。
 - 框架本身是 MIT。GPL 類的程式只當獨立程式執行。要把 GPL 類的程式碼或文字複製進框架，會讓框架的授權跟著改變，先問使用者。
 - 沒有授權或授權不明：只參考設計概念，不複製任何程式碼、文字或素材。
 - 圖片、字型、音樂等素材，以及資料集、模型權重，常和程式碼的授權不同，要另外看。

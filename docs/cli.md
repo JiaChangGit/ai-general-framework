@@ -130,11 +130,11 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 
 `context search` 使用既有 ripgrep，預設匹配文字合計上限為 16,000 字元，可用 `--max-chars` 調整；路徑與 JSON 包裝不計入。`text_truncated` 表示單筆文字不完整，`capture_truncated` 表示底層輸出被截斷；遇到超長行而無法解析任何完整匹配時回傳錯誤，不回報查無結果。`context extract` 只讀已儲存的一般檔案，拒絕裝置、pipe 和目錄，並對同一個已開啟的檔案計算 SHA-256。摘錄上限不限制讀取長行時的記憶體或整檔雜湊的 I/O，這不是資源隔離。
 
-PDF 抽字需選用 pypdf，`inspect` 只查 metadata，`excerpt --pages 2,4-6` 才抽指定實體頁。靜態頁用 `source fetch URL --output FILE` 預覽，加 `--execute` 才連網保存；[範例](../examples/research/web-fetch.md)列出 robots、上限及 TLS 行為。
+PDF 抽字需選用 pypdf，`inspect` 只查 metadata，`excerpt --pages 2,4-6` 才抽指定實體頁。網頁用宿主自己的網頁工具：2026-12-15 起框架不再提供 `source fetch`，每個宿主都有自己的，框架的版本也沒有人用（[對照表](../studies/records/inventory-2026-12-15.md)第 18 項）。
 
 `source cite` 拿引用對照 PDF：引文有沒有逐字出現在那一頁、印刷頁碼對不對、圖或表的標題在不在那一頁，不對時說出實際在哪一頁。`--page` 是檔案的第幾頁（第一頁是 1），和印在頁面上的頁碼常常不同。`--list` 一次檢查一份 JSON 清單，每項有 `page`（或 `pdf_page`）、`quote`，可加 `printed`（或 `printed_page`）、`figure`、`document`；只列出有問題的，`document` 指到別的檔的項目跳過、另外計數。狀態是 `MATCH`（退出碼 0）、`MISMATCH`（1）或 `UNAVAILABLE`（3，沒有 `pdftotext` 也沒有 pypdf；不會自動安裝）。空白、斷行、行尾拆字的連字號與引號形狀的差異不算錯；接到下一頁的句子算對；`...` 表示中間略過，前後要照原文的順序、在同一頁。圖表標題認得 `Figure 3:`、`Fig. 3`、`Table A-1`、`圖 3`、`表 2` 這幾類寫法；長表格中間一兩頁沒重複標題，仍算在同一張表裡，但最後一次出現標題之後的接續頁會回報成不在那一頁。870 頁的規格，一次約 5 秒。它不判斷引文支不支持說法；找不到印刷頁碼時不回報；沒有文字層的頁（掃描件）會說要用眼睛核對。
 
-`source fetch` 的回傳紀錄包含要求的網址及重新導向資訊；網址查詢參數可能含權杖或私人識別資訊，分享輸出前先檢查。它也能連線本機及內網網址，不是網路隔離工具；目的地必須在當次授權內。`run` 的結果與可選紀錄包含完整命令參數，避免把密碼或權杖直接放進參數；工具不會自動辨識或遮罩秘密。
+`run` 的結果與可選紀錄包含完整命令參數，避免把密碼或權杖直接放進參數；工具不會自動辨識或遮罩秘密。
 
 為降低大型或重複資料耗盡資源的風險，文字來源限 50 MB、50,000 行，HTML 另限 50,000 個文字單位；PDF 單次選取不超過 50,000 頁、抽取文字總計不超過 2,000 萬字元。超限明確報錯，不把未讀內容當成完整結果；可縮小檔案或 PDF 選頁，已知行號可用 `context extract`。不同來源的 `source diff` 另限兩側單位合計 10,000 且數量乘積不超過 400 萬，相同的正規化內容可直接比較；超過時先縮小本地比對範圍。輸出 `--limit` 不等於運算時間或記憶體上限。PDF 解析器仍可能在抽取單頁前消耗大量資源，這些限制不是隔離機制。
 
@@ -264,7 +264,7 @@ python scripts/agf.py project update --target ../my-project --data-mode commerci
 
 **送出前的資料分級**：
 
-- **私人**：一律不送，整個呼叫退出碼 5。包括：
+- **私人**：一律不送，整個呼叫退出碼 5。要送的內容（檔與 `--prompt`）先用下面的規則看，再用釘住版本的 Gitleaks 在斷網的容器裡掃一次（2026-12-15 起），兩個都過才送：十二種服務的假金鑰，下面的規則抓到 8 種，Gitleaks 抓到 11 種，兩者合起來全部抓到。沒有 Docker 或映像檔時只靠下面的規則，結果的 `secret_scan` 會寫明。包括：
   - 金鑰、憑證與環境檔（`.env*`、`*.env`、`.envrc`、`*.key`、`*.pem`、`id_rsa*`、檔名有 credential、secret 或 password 的）。
   - 家目錄下所有以 `.` 開頭的檔與資料夾（`.ssh`、`.claude`、`.config`、`.bash_history`、`.gitconfig`、`.codex` 等），以及 `/proc`、`/etc` 這類系統路徑。
   - 內容裡看起來像金鑰或密碼的字串，包括 `API_KEY=...`、`password: ...` 這種沒加引號的設定行；`password = getpass()` 這種執行時才讀的不算。
@@ -278,7 +278,7 @@ python scripts/agf.py project update --target ../my-project --data-mode commerci
 **專案的資料模式**記在 manifest 的 `data_mode`，由 `project install/update --data-mode` 設定。`ask` 從 `--root` 往上找最近的 `.agf/manifest.json`；送出的檔分屬不同專案時，取最嚴的模式。manifest 沒寫模式、讀不懂或寫了別的值時，當成 `off`；完全不在 agf 專案裡時，當成 `personal`，結果會寫 `"data_mode_from": "default"`，並提醒商用產品要改用 commercial。
 
 - `personal`：公開與專案資料可以送 models.json 裡的任何模型。新專案沒指定時用這個，`project plan` 會寫明，並提醒商用產品加 `--data-mode commercial`。替使用者安裝時，先問這個專案是不是商用產品：程式分辨不出來。
-- `commercial`：外部模型只收公開資料，專案資料只給 Claude（Haiku 備援）。
+- `commercial`：外部模型只收公開資料，專案資料只給 Claude（Haiku 備援）。專案規則另外多一句：用到任何第三方的程式碼、套件、素材、模型或資料集之前，先列出它的授權與商用義務，請使用者確認（2026-12-15 起）。
 - `off`：什麼都不送，也不裝 model-routing 模組。2026-11-29 以前配置的專案，沒指定就是這個。
 
 personal 與 commercial 都會打開 model-routing 模組，常駐規則多一句「機械性的工作先用 `agf ask`」。這個模組宣告了 `network`、`run_commands`、`read_secrets` 權限：政策檔擋這些權限時，要用 `--data-mode off` 配置。
