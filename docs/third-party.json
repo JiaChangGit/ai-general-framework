@@ -414,6 +414,23 @@
       "checked": "2026-12-15",
       "status": "in use",
       "covers": []
+    },
+    {
+      "name": "NVIDIA SkillSpector",
+      "url": "https://github.com/NVIDIA/SkillSpector",
+      "version": "commit c007ff84b7f66ef6984cd4e01b0cf1df81ad3e55 (after v2.13.9)",
+      "pin": "first gate PASS (29,758 stars, commit the same day, Apache-2.0, Scorecard 5.3 with Token-Permissions 0 and Code-Review 2); agf gate scan --third-party WARNING only (7 Gitleaks hits in tests and docs, 7 Zizmor in its CI, 3 shipped files Semgrep could not parse, 1 Trivy INFO); image built from its own Dockerfile (base image pinned by digest, non-root user) and run with --network none, read-only root, all capabilities dropped. Known-answer trial: a planted malicious skill scored CRITICAL / DO_NOT_INSTALL with 11 issues; the framework's 16 skills gave 1 LOW. It did not flag a base64-decoded eval on its own. No telemetry service in the source; outbound addresses only for the optional model analysis, OSV.dev and package registries (2026-12-15)",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "LICENSE and pyproject.toml at the pinned commit; GitHub metadata"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "docs/security-process.md, level 2 step 3: static scan (--no-llm) of skills, MCP servers and plugins for hidden instructions. Not wired into agf gate scan: NVIDIA publishes no image to pin by digest, and its Dockerfile installs dependencies without the lock file.",
+      "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied. Development status Alpha. The PyPI package named skillspector is not NVIDIA's (its README says releases are not on PyPI yet): never install it with pip.",
+      "checked": "2026-12-15",
+      "status": "vetted",
+      "covers": []
     }
   ]
 }

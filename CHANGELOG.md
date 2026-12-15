@@ -2,6 +2,24 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-15：開源專案的審查流程、macOS（分支 `vetting`）
+
+使用者 2026-12-15 決定框架不要重複造輪子：要加能力先找成熟的開源專案，並且要有完整的流程驗證它們的資安與效果。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `docs/security-process.md` 改寫：骨架是 OpenSSF 的 Concise Guide for Evaluating Open Source Software（36 項，逐項對照這裡怎麼做），另外補上 AI 工具才有的部分：skill 裡藏的指令、使用統計、效果量測；寫進使用者定的門檻與核准方式 | 原本的三個等級只管資安，沒有入選門檻，也不看有沒有用 | `agf audit` |
+| `python -m agf.ecosystem candidate OWNER/NAME`：用唯讀的 API 抓星數、預設分支最後一次 commit、授權、封存、fork 與 OpenSSF Scorecard，套用門檻（5,000 星、90 天；同類找不到才放寬到 1,000 星、180 天；官方廠商的專案不看星數） | 門檻要由程式抓到的事實判斷，不靠模型的印象 | 測試；Codex 審查找到 commit 日期寫成未來也算「最近有更新」，已修 |
+| Trivy 也掃相依套件的已知漏洞 | 要加漏洞掃描時，先用已經在用的工具，不另外裝一個 | 釘住版本的 Trivy 在放了舊版 requests、urllib3 的樣本裡找到 18 個 |
+| NVIDIA SkillSpector 照新流程審過（第 2 級），記進 `third-party.json`；流程文件寫明怎麼從審過的 commit 建置、斷網執行 | 掃 skill、MCP server 與 plugin 裡藏的指令 | 故意寫的惡意 skill 判成 CRITICAL、建議不要安裝；框架的 16 個 skill 只有 1 個 LOW；沒有單獨標出 base64 解碼後執行 |
+| 測試改用暫存資料夾的真實路徑；只支援 Linux 的量測工具，測試在其他系統跳過 | macOS 第一次在 GitHub 的 CI 上跑就有 96 個測試沒過：暫存資料夾經過 `/var` 的符號連結，授權刻意只認真實路徑 | 在 Linux 上把暫存資料夾放到符號連結後面，修正前重現 69 個失敗，修正後全過；真的 macOS 要看推上去之後的 CI |
+
+還沒做：SkillSpector 沒有接進 `agf gate scan`（NVIDIA 沒有發佈能用 digest 固定的映像）；沒有 `module.json` 的專案還不能用 `module vet` 審；移除單一 skill 與整個框架的命令。
+
+## 2026-12-15：Claude Code 沙箱範本的試驗
+
+在一個真實專案只在本機生效的設定裡開沙箱範本與 guard，從專案目錄開無頭 session 逐項試：讀不到 GitHub 的登入、git 拿不到登入資料、只連得到 GitHub 的 443 埠、寫不了專案外與 `/tmp`；專案的測試、建置與 smoke 測試正常；被排除的命令不能拿來夾帶別的命令。逐項結果在 `docs/delivery.md` 的「把推送的憑證和模型隔開」。還沒驗證：單獨執行的 `safe-remote` 在沙箱外實際推送。
+
 ## 2026-12-15：讓別人裝得起來（分支 `round3`）
 
 目標是別人照 README 就裝得起來、用得到，而且裝到的是中性的規則，不是作者自己的習慣。

@@ -17,7 +17,7 @@ class ClaudeRuleTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        base = Path(temp.name)
+        base = Path(temp.name).resolve()  # the real path: macOS temporary folders sit behind the /var symlink, and grants name real paths
         self.home, self.start = base / "home", base / "work"
         (self.home / ".claude").mkdir(parents=True)
         (self.start / ".claude").mkdir(parents=True)
@@ -55,7 +55,7 @@ class GrantTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.base = Path(temp.name)
+        self.base = Path(temp.name).resolve()  # the real path: macOS temporary folders sit behind the /var symlink, and grants name real paths
         self.dir = self.base / "grants"
         self.dir.mkdir(mode=0o755)
         os.chmod(self.dir, 0o755)

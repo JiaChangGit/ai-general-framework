@@ -324,8 +324,8 @@ class ExecutionTests(unittest.TestCase):
 
     def test_relative_evidence_path_uses_invoking_directory(self):
         with tempfile.TemporaryDirectory() as temp:
-            caller = Path(temp) / "caller"
-            child = Path(temp) / "child"
+            caller = Path(temp).resolve() / "caller"  # macOS: the temporary folder is reached through a symlink
+            child = Path(temp).resolve() / "child"
             caller.mkdir()
             child.mkdir()
             with chdir(caller):

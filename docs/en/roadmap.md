@@ -87,7 +87,7 @@ Outside research points the same way: the more rule files and skills are added, 
 - Citation checks on Chinese PDFs, two-column papers and scans.
 - Real tasks in web, DevOps and creative work.
 - Four continuity-hook events: before compaction, after compaction, quota exhausted, before a model switch.
-- macOS: added to CI, but it first runs once the change is pushed to GitHub.
+- macOS: the first CI run on GitHub (2026-12-15) failed 96 tests. Grant and backup tests used temporary paths behind a symlink (macOS's `/var` points to `/private/var`), and the Linux-only measurement tools ran their tests on macOS; both are fixed locally and pass on Linux with the temporary folder behind a symlink. Real macOS results come with the next push.
 
 ## Directions
 
@@ -96,7 +96,7 @@ These are ordered directions, not promised dates; each step says what counts as 
 | Order | What | Done when |
 |---|---|---|
 | 1 | Fix the holes in the guard, the push scan and outbound data, and correct the documents | Every hole has a test that fails before the fix and passes after (done 2026-12-15) |
-| 2 | Keep push credentials away from the AI: narrower token scopes, an operating-system sandbox, grants that record the push address | Scripts run by the AI cannot push; pushes through `safe-remote` work (sandbox templates and address-recording grants done 2026-12-15; tried with sandbox-runtime, the Claude Code sandbox template not yet tried) |
+| 2 | Keep push credentials away from the AI: narrower token scopes, an operating-system sandbox, grants that record the push address | Scripts run by the AI cannot push; pushes through `safe-remote` work (sandbox templates and address-recording grants done 2026-12-15; sandbox-runtime and the Claude Code sandbox template both tried on a real project; a real push by `safe-remote` from outside the sandbox not yet tried) |
 | 3 | Let others install it: Claude Code plugins, English docs, macOS in CI; the author's own preferences move out of the public rules | An empty container can install it and use a skill by following only the README (plugins, macOS CI, moving the preferences, the English README and three main documents, and the empty-container install done 2026-12-15; macOS not run yet) |
 | 4 | Vet, install and remove skills others have written | All three steps work for a few existing skill projects |
 | 5 | Cut the fixed cost: remove one piece of the rules at a time | Cost goes down and the "ask before acting" and "takeover" scores do not get worse |

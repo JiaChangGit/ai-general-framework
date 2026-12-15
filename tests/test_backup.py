@@ -27,7 +27,7 @@ class BackupTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        base = Path(temp.name)
+        base = Path(temp.name).resolve()  # the real path: macOS temporary folders sit behind the /var symlink, and grants name real paths
         self.project = base / "home" / "raft"
         (self.project / "build").mkdir(parents=True)
         (self.project / "build" / "out.bin").write_bytes(b"\x00\x01binary")

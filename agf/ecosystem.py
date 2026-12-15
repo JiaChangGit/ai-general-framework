@@ -279,6 +279,96 @@ def refresh(root, only=None, runner=_gh, today=None):
             "_exit_code": 0 if not failed else 1}
 
 
+# The first gate of docs/security-process.md, with the thresholds the user chose on 2026-12-15.
+BARS = (("PASS", 5000, 90), ("RELAXED", 1000, 180))
+VENDORS = {"anthropics", "github", "google", "ossf"}  # official projects may have fewer stars (same day)
+LICENCES = re.compile(r"(MIT|MIT-0|Apache-2\.0|BSD-[0-9]-Clause|0BSD|ISC|(?:A|L)?GPL-[0-9.]+(?:-only|-or-later)?)$")
+WEAK = {"Dangerous-Workflow", "Binary-Artifacts", "Token-Permissions", "Vulnerabilities", "Maintained", "Code-Review"}
+SLUG = re.compile(r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$")
+
+
+def _scorecard(owner, name):
+    """OpenSSF Scorecard from its public, read-only API (no login; only the project name is sent); None when it has none.
+
+    deps.dev, which OpenSSF's guide names, often has no Scorecard field (2026-12-15: none for Trivy), so the API itself."""
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+    try:
+        with urlopen(Request(f"https://api.securityscorecards.dev/projects/github.com/{owner}/{name}",
+                             headers={"User-Agent": "agf-ecosystem"}), timeout=30) as answer:
+            card = json.loads(answer.read(2_000_000))
+    except HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise AgfError(f"the Scorecard API answered {exc.code}")
+    return {"score": card.get("score"), "date": str(card.get("date", ""))[:10],
+            "checks": [{"name": check.get("name"), "score": check.get("score")} for check in card.get("checks") or []]}
+
+
+def candidate(slug, runner=_gh, scorecard=_scorecard, today=None):
+    """Facts and a verdict for one GitHub project, before anything is downloaded or run.
+
+    PASS: at least 5,000 stars and a commit on the default branch within 90 days, or an official vendor project
+    with such a commit. RELAXED: 1,000 stars and 180 days, allowed only when no project in that category passes.
+    FAIL: archived, a fork, a licence outside the list, or below both bars. NEEDS_REVIEW: GitHub cannot name the
+    licence, so a person reads it. Scorecard results are warnings, not a verdict (OpenSSF's guide asks to review them)."""
+    match = SLUG.match(str(slug))
+    if not match or ".." in slug:
+        raise AgfError(f"Give a GitHub project as OWNER/NAME, not {slug!r}.")
+    owner, name = match.groups()
+    today = date.fromisoformat(today or date.today().isoformat())
+    repo = runner(["api", f"repos/{owner}/{name}", "--jq",
+                   "{full_name,stars:.stargazers_count,archived,fork,parent:.parent.full_name,license:.license.spdx_id,"
+                   "created_at,default_branch}"])
+    branch = repo.get("default_branch") or "HEAD"
+    commit = runner(["api", f"repos/{owner}/{name}/commits/{branch}", "--jq", "{date:.commit.committer.date}"])
+    try:
+        release = runner(["api", f"repos/{owner}/{name}/releases/latest", "--jq", "{tag:.tag_name,published_at}"])
+    except AgfError:
+        release = None
+    card = scorecard(owner, name)
+    last = str(commit.get("date") or "")[:10]
+    age = (today - date.fromisoformat(last)).days if last else None
+    facts = {"full_name": repo.get("full_name"), "stars": repo.get("stars"), "last_commit": last or None, "days_since_commit": age,
+             "archived": repo.get("archived"), "fork": repo.get("fork"), "license": repo.get("license"),
+             "created": str(repo.get("created_at") or "")[:10], "latest_release": release, "scorecard": card, "fetched": today.isoformat()}
+    reasons, warnings = [], []
+    licence = repo.get("license")
+    if repo.get("archived"):
+        reasons.append("the project is archived")
+    if repo.get("fork"):
+        reasons.append(f"this is a fork of {repo.get('parent') or 'another project'}; check the original instead")
+    if licence != "NOASSERTION" and not (licence and LICENCES.match(licence)):
+        reasons.append(f"licence {licence or 'none'} is not one of MIT, Apache-2.0, BSD, ISC or the GPL family")
+    if age is None:
+        reasons.append("no commit date on the default branch")
+    elif age < 0:  # the committer writes the date (Codex review 2026-12-15)
+        reasons.append(f"the last commit is dated {last}, in the future; the date cannot be trusted")
+    stars = repo.get("stars") or 0
+    if reasons:
+        verdict = "FAIL"
+    elif owner.lower() in VENDORS and stars < BARS[0][1] and age <= BARS[0][2]:
+        verdict = "PASS"
+        reasons.append(f"official vendor project ({owner}); fewer stars are accepted")
+    else:
+        verdict = next((label for label, need, days in BARS if stars >= need and age <= days), "FAIL")
+        if verdict == "RELAXED":
+            reasons.append("passes only the relaxed bar (1,000 stars, 180 days): use it only when no project in this category passes")
+        elif verdict == "FAIL":
+            reasons.append(f"{stars} stars and {age} days since the last commit are below both bars")
+    if verdict != "FAIL" and licence == "NOASSERTION":
+        verdict = "NEEDS_REVIEW"
+        reasons.append("GitHub cannot name the licence; read LICENSE, COPYING and NOTICE before going on")
+    if card is None:
+        warnings.append("no Scorecard result; check branch protection, CI and security policy by hand")
+    else:
+        if card.get("date") and (today - date.fromisoformat(card["date"])).days > BARS[0][2]:
+            warnings.append(f"the Scorecard result is from {card['date']}; the project may have changed since")
+        warnings += [f"Scorecard {check['name']} is {check['score']} of 10" for check in card["checks"]
+                     if check.get("name") in WEAK and isinstance(check.get("score"), (int, float)) and 0 <= check["score"] <= 3]
+    return {"status": "DONE", "slug": f"{owner}/{name}", "verdict": verdict, "reasons": reasons, "warnings": warnings, "facts": facts}
+
+
 def find(root, terms, limit=10):
     data = load(root)
     words = [t.lower() for t in terms]
@@ -305,6 +395,8 @@ def main(argv=None):
     children.add_parser("render", help="Rewrite generated tables from entries.json")
     refresh_parser = children.add_parser("refresh", help="Fetch GitHub facts with the logged-in gh CLI (read-only API calls)")
     refresh_parser.add_argument("--id", action="append", help="Only these entry ids")
+    candidate_parser = children.add_parser("candidate", help="Facts and the first-gate verdict for GitHub projects (read-only API calls)")
+    candidate_parser.add_argument("slugs", nargs="+", metavar="OWNER/NAME")
     find_parser = children.add_parser("find", help="Bounded keyword search")
     find_parser.add_argument("terms", nargs="+")
     find_parser.add_argument("--limit", type=int, default=10)
@@ -319,6 +411,10 @@ def main(argv=None):
             result = render(args.root)
         elif args.command == "refresh":
             result = refresh(args.root, set(args.id) if args.id else None)
+        elif args.command == "candidate":
+            results = [candidate(slug) for slug in args.slugs]
+            result = {"status": "DONE", "results": results,
+                      "_exit_code": 0 if all(item["verdict"] in ("PASS", "RELAXED") for item in results) else 1}
         else:
             result = find(args.root, args.terms, max(1, min(args.limit, 50)))
     except AgfError as exc:

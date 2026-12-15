@@ -43,6 +43,16 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(unparsed, [])
         self.assertEqual(findings[0]["level"], "WARNING")
 
+    def test_trivy_also_checks_dependencies_for_known_vulnerabilities(self):
+        # docs/security-process.md, 2026-12-15: OpenSSF items 10 and 18 use Trivy's own vulnerability scanner,
+        # so no second tool (OSV-Scanner) does the same job.
+        argv = gate._argv("trivy", False)
+        scanners = argv[argv.index("--scanners") + 1].split(",")
+        self.assertEqual(sorted(scanners), ["misconfig", "secret", "vuln"])
+        findings, _ = gate.parse("trivy", json.dumps({"Results": [{"Target": "requirements.txt", "Vulnerabilities": [
+            {"VulnerabilityID": "CVE-1", "Severity": "CRITICAL", "PkgName": "a"}, {"VulnerabilityID": "CVE-2", "Severity": "LOW", "PkgName": "b"}]}]}))
+        self.assertEqual([(item["rule"], item["level"]) for item in findings], [("CVE-1", "WARNING"), ("CVE-2", "INFO")])
+
     def test_secret_findings_fail_and_misconfiguration_depends_on_severity(self):
         trivy = {"Results": [{"Target": "a.env", "Secrets": [{"RuleID": "aws", "StartLine": 1, "Title": "AWS"}]},
                              {"Target": "Dockerfile", "Misconfigurations": [{"ID": "DS-0002", "Severity": "HIGH", "Title": "root"},

@@ -22,7 +22,7 @@
       "digest": "sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb",
       "license": "Apache-2.0",
       "network": true,
-      "covers": "secrets and misconfiguration; downloads its check bundle, never sends the files"
+      "covers": "secrets, misconfiguration and known vulnerabilities in dependencies (since 2026-12-15); downloads its check bundle and vulnerability database, never sends the files"
     },
     "semgrep": {
       "image": "semgrep/semgrep",

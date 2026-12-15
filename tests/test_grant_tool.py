@@ -23,7 +23,7 @@ class GrantToolTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.home = Path(temp.name) / "home"
+        self.home = Path(temp.name).resolve() / "home"  # the real path: macOS temporary folders sit behind the /var symlink, and grants name real paths
         self.project = self.home / "src" / "raft"
         self.project.mkdir(parents=True)
         (self.project / ".git").mkdir()

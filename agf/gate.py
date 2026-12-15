@@ -208,7 +208,7 @@ def _argv(tool: str, history: bool, commits: list[str] | None = None, strict: bo
             only = [f"--log-opts=--text --no-textconv --no-ext-diff --full-history {' '.join(commits) if commits else '--all'}{less}"]
         return ["git" if history else "dir", "/src", *only, *(["--ignore-gitleaks-allow"] if strict else []), "--redact", "--no-banner", "--exit-code", "0", "--report-format", "json", "--report-path", "-"]
     if tool == "trivy":
-        return ["fs", "--cache-dir", "/tmp/trivy", "--scanners", "secret,misconfig", "--format", "json", "--quiet", "/src"]
+        return ["fs", "--cache-dir", "/tmp/trivy", "--scanners", "secret,misconfig,vuln", "--format", "json", "--quiet", "/src"]
     if tool == "semgrep":
         return ["semgrep", "scan", "--config", "p/python", "--config", "p/secrets", "--metrics=off", "--json", "--quiet", "/src"]
     if tool == "zizmor":

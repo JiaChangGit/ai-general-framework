@@ -140,7 +140,26 @@ The guard reads only command text and guards against slips; a model manipulated 
 | Docker | Not usable (its socket is unreachable) |
 | Commit in a worktree | Fails with only the project folder open; succeeds after adding the main folder's `.git` as above, while hooks and config stay unwritable |
 
-**Not verified yet**: the Claude Code sandbox template itself (this machine's command-line login had expired, so headless sessions could not run); a real push when the credentials cannot hide the SSH keys (this trial only showed port 22 is unreachable); whether excluded commands (`excludedCommands`) can be impersonated, for example by prefixing environment variables.
+**Trial of the Claude Code sandbox template** (2026-12-15, Claude Code 2.1.347): the template and the guard were merged into a real project's `.claude/settings.local.json`, which applies only on this machine and is ignored by Git; a headless session started in the project ran the probe commands verbatim. So that the trial itself leaked nothing, each probe printed only whether something was there, never its content.
+
+| What was tried | Result |
+|---|---|
+| `gh auth status` | Not logged in (the login file is invisible inside the sandbox) |
+| Git getting login data from the credential helper | Not a single line of output |
+| Reading GitHub's public API | Works (200) |
+| Connecting to other sites | Blocked; Claude Code attaches the blocked connection to the result |
+| Connecting directly to GitHub on port 22 | The host name does not even resolve inside the sandbox |
+| Writing files outside the project | Read-only |
+| Writing `/tmp` | Read-only. The sandbox sets `TMPDIR` to its own temporary folder, so programs that follow `TMPDIR` or use Python's `tempfile` work; paths hard-coded to `/tmp` fail |
+| Writing files in the project, the project's Python tests, the C build and smoke tests | All normal |
+| Docker | Not usable |
+| An excluded command followed by another (`agf.py safe-remote --help; gh auth status`) | The whole line still runs inside the sandbox and sees no login |
+| An excluded command with an environment variable in front and a network command after `&&` | Not run automatically; it needs a person's approval, and a headless session refuses it |
+| After the session | Placeholders such as `.bashrc` that the sandbox mounts in the project are visible only inside it and gone afterwards; Claude Code itself created an empty folder `.cc-writes/` in `.claude/` (excluded by this machine's global Git ignore settings) |
+
+The probe that read the gh login file was stopped first by CC Safety Net, so it did not measure the sandbox itself; a command rewritten by rtk into `rtk grep` also needed approval.
+
+**Not verified yet**: that `safe-remote` run on its own really pushes from outside the sandbox (there was no push grant for that project, so it only returned `NO_GRANT` as usual); a real push when the credentials cannot hide the SSH keys (only port 22 being unreachable was shown); whether the sandbox stops a script writing `.git/hooks` and `.git/config` (the guard stopped the command-line forms first).
 
 ## Data classes
 

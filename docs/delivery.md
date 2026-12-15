@@ -138,7 +138,26 @@ guard 只看命令文字，防的是手滑；被惡意網頁或文件操控的�
 | Docker | 不能用（連不到它的 socket） |
 | worktree 裡 commit | 只開放專案資料夾時失敗；照上面加主目錄的 `.git` 之後成功，hooks 與 config 仍然寫不進去 |
 
-**還沒驗證的**：Claude Code 的沙箱範本本身（這台的命令列登入過期，無頭 session 跑不起來）；推送憑證藏不住 SSH 金鑰時的實際推送（這次只證明連不到 22 埠）；被排除的命令（`excludedCommands`）會不會被前面加環境變數之類的寫法冒用。
+**Claude Code 沙箱範本的試驗**（2026-12-15，Claude Code 2.1.347）：在一個真實專案只在本機生效、被 Git 忽略的 `.claude/settings.local.json` 併入範本與 guard，從專案目錄開無頭 session，請模型逐條照抄執行試驗命令。為了不讓試驗本身外洩，每項只輸出「有沒有」，不印出內容。
+
+| 試了什麼 | 結果 |
+|---|---|
+| `gh auth status` | 沒有登入（登入檔在沙箱裡看不到） |
+| git 從憑證工具拿登入資料 | 沒有輸出任何一行 |
+| 讀 GitHub 的公開 API | 可以（200） |
+| 連其他網站 | 被擋，Claude Code 在結果裡附上被擋的連線 |
+| 直接連 GitHub 的 22 埠 | 沙箱裡查不到網域名稱，連不上 |
+| 寫專案外的檔 | 唯讀 |
+| 寫 `/tmp` | 唯讀。沙箱把 `TMPDIR` 設成自己的暫存資料夾，照 `TMPDIR` 或用 Python `tempfile` 的程式照常可用；路徑寫死成 `/tmp` 的會失敗 |
+| 寫專案裡的檔、專案的 Python 測試、C 的建置與 smoke 測試 | 都正常 |
+| Docker | 不能用 |
+| 被排除的命令後面再接別的命令（`agf.py safe-remote --help; gh auth status`） | 整串仍在沙箱裡跑，看不到登入 |
+| 被排除的命令前面加環境變數，再用 `&&` 接連網的命令 | 不會自動執行，要人核准；無頭 session 直接拒絕 |
+| session 結束後 | 沙箱在專案裡掛的 `.bashrc` 這類佔位檔只在沙箱裡看得到，結束後就不在了；Claude Code 自己在 `.claude/` 建了一個空資料夾 `.cc-writes/`（這台機器的全域 Git 忽略設定已經排除它） |
+
+讀 gh 登入檔的那一項被 CC Safety Net 先擋下，沒有量到沙箱本身；命令被 rtk 改寫成 `rtk grep` 之後也會變成要核准。
+
+**還沒驗證的**：單獨執行的 `safe-remote` 真的在沙箱外推得出去（這次沒有那個專案的推送授權，只看到它照常回 `NO_GRANT`）；推送憑證藏不住 SSH 金鑰時的實際推送（只證明連不到 22 埠）；沙箱擋不擋得住腳本寫 `.git/hooks` 與 `.git/config`（命令列上看得到的寫法 guard 先擋了）。
 
 ## 資料分級
 

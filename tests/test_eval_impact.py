@@ -338,7 +338,7 @@ class AgfShellTests(unittest.TestCase):
                          {"shell_calls": 3, "ask_calls": 2, "shell_refused": 1})
 
 
-@unittest.skipUnless(os.name == "posix", "the measurement harness runs on Linux or WSL: Docker, and fake CLIs that are POSIX scripts")
+@unittest.skipUnless(sys.platform.startswith("linux"), "the measurement harness runs on Linux or WSL only (evals/host/README.md): Docker, and fake CLIs that are POSIX scripts; 2026-12-15 it failed on macOS")
 class ImpactTests(unittest.TestCase):
     def setUp(self):
         isolate_user_settings(self)

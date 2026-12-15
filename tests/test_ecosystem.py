@@ -109,3 +109,95 @@ class CatalogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CandidateTests(unittest.TestCase):
+    """The first gate of docs/security-process.md (2026-12-15): thresholds the user chose, from facts fetched by programs."""
+
+    TODAY = "2026-12-15"
+
+    def runner(self, repo=None, commit="2026-12-10T00:00:00Z", release=None):
+        repo = {"full_name": "acme/tool", "stars": 6000, "archived": False, "fork": False, "parent": None,
+                "license": "MIT", "created_at": "2022-01-01T00:00:00Z", "default_branch": "main", **(repo or {})}
+
+        def run(arguments):
+            path = arguments[1]
+            if path.endswith("/releases/latest"):
+                if release is None:
+                    raise ecosystem.AgfError("gh: Not Found (HTTP 404)")
+                return {"tag": "v1.2.0", "published_at": release}
+            if "/commits/" in path:
+                return {"date": commit}
+            return repo
+        return run
+
+    def scorecard(self, score=7.5, checks=None):
+        return lambda owner, name: {"score": score, "date": "2026-12-08",
+                                    "checks": checks if checks is not None else [{"name": "Maintained", "score": 10}]}
+
+    def check(self, runner, scorecard=None, slug="acme/tool"):
+        return ecosystem.candidate(slug, runner=runner, scorecard=scorecard or self.scorecard(), today=self.TODAY)
+
+    def test_many_stars_and_a_recent_commit_pass(self):
+        result = self.check(self.runner(release="2026-11-01T00:00:00Z"))
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertEqual(result["facts"]["stars"], 6000)
+        self.assertEqual(result["facts"]["last_commit"], "2026-12-10")
+        self.assertEqual(result["facts"]["scorecard"]["score"], 7.5)
+
+    def test_fewer_stars_or_an_older_commit_only_pass_the_relaxed_bar(self):
+        for repo, commit in (({"stars": 1500}, "2026-12-10T00:00:00Z"), ({}, "2026-08-01T00:00:00Z")):
+            with self.subTest(repo=repo, commit=commit):
+                result = self.check(self.runner(repo, commit))
+                self.assertEqual(result["verdict"], "RELAXED")
+                self.assertTrue(any("only when" in note for note in result["reasons"]))
+
+    def test_below_both_bars_fails(self):
+        for repo, commit in (({"stars": 900}, "2026-12-10T00:00:00Z"), ({}, "2026-05-01T00:00:00Z")):
+            with self.subTest(repo=repo, commit=commit):
+                self.assertEqual(self.check(self.runner(repo, commit))["verdict"], "FAIL")
+
+    def test_an_official_vendor_project_may_have_fewer_stars(self):
+        result = self.check(self.runner({"full_name": "ossf/tool", "stars": 300}), slug="ossf/tool")
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertIn("vendor", " ".join(result["reasons"]))
+        self.assertEqual(self.check(self.runner({"full_name": "ossf/tool"}), slug="ossf/tool")["reasons"], [])
+        self.assertEqual(self.check(self.runner({"full_name": "ossf/tool", "stars": 300}, "2026-06-01T00:00:00Z"), slug="ossf/tool")["verdict"], "FAIL")
+
+    def test_archived_forks_and_licences_outside_the_list_fail(self):
+        for repo in ({"archived": True}, {"fork": True, "parent": "someone/tool"}, {"license": "CC-BY-NC-4.0"}, {"license": None}):
+            with self.subTest(repo=repo):
+                result = self.check(self.runner(repo))
+                self.assertEqual(result["verdict"], "FAIL", result)
+        self.assertIn("someone/tool", " ".join(self.check(self.runner({"fork": True, "parent": "someone/tool"}))["reasons"]))
+
+    def test_a_licence_github_cannot_name_needs_a_reader(self):
+        result = self.check(self.runner({"license": "NOASSERTION"}))
+        self.assertEqual(result["verdict"], "NEEDS_REVIEW")
+        for spdx in ("Apache-2.0", "BSD-3-Clause", "ISC", "GPL-3.0", "LGPL-2.1", "AGPL-3.0"):
+            with self.subTest(spdx=spdx):
+                self.assertEqual(self.check(self.runner({"license": spdx}))["verdict"], "PASS")
+
+    def test_weak_scorecard_checks_are_warnings_and_a_missing_scorecard_is_said(self):
+        weak = self.scorecard(3.1, [{"name": "Dangerous-Workflow", "score": 0}, {"name": "Code-Review", "score": 9}])
+        result = self.check(self.runner(), weak)
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertTrue(any("Dangerous-Workflow" in item for item in result["warnings"]))
+        result = self.check(self.runner(), lambda owner, name: None)
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertTrue(any("no Scorecard" in item for item in result["warnings"]))
+        old = lambda owner, name: {"score": 6.4, "date": "2026-03-16", "checks": []}
+        self.assertTrue(any("2026-03-16" in item for item in self.check(self.runner(), old)["warnings"]))
+
+    def test_a_commit_dated_in_the_future_fails(self):
+        # Codex review 2026-12-15: commit dates are written by the committer, and a negative age passed "within 90 days".
+        result = self.check(self.runner(commit="2099-01-01T00:00:00Z"))
+        self.assertEqual(result["verdict"], "FAIL")
+        self.assertIn("future", " ".join(result["reasons"]))
+
+    def test_a_bad_name_is_refused_before_anything_is_fetched(self):
+        def runner(arguments):
+            raise AssertionError("fetched")
+        for slug in ("acme", "acme/tool/extra", "../x/y", "acme/tool;rm"):
+            with self.subTest(slug=slug), self.assertRaises(ecosystem.AgfError):
+                ecosystem.candidate(slug, runner=runner, scorecard=self.scorecard(), today=self.TODAY)
