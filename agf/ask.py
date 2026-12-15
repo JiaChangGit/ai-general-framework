@@ -251,6 +251,28 @@ def _system_folders() -> list[Path]:
     return folders
 
 
+# macOS keeps each user's temporary folder at /var/folders/<2>/<random>/T, really under /private/var (2026-12-15).
+MAC_TEMP = re.compile(r"/private/var/folders/[^/]+/[^/]+/T")
+MACOS = sys.platform == "darwin"
+
+
+def _own_temporary_folder() -> Path | None:
+    """macOS's per-user temporary folder, when tempfile names it, the user owns it and nobody else can enter it.
+
+    Linux's /tmp is not a system path; this keeps macOS the same. TMPDIR can be set by anyone who starts agf,
+    so only that exact macOS location counts, never another folder under /var, /etc or /root (Codex review)."""
+    if not MACOS:  # elsewhere nothing needs it (Codex review)
+        return None
+    try:
+        folder = Path(tempfile.gettempdir()).resolve()
+        info = folder.stat()
+    except OSError:
+        return None
+    if not MAC_TEMP.fullmatch(str(folder)) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        return None
+    return folder
+
+
 def read_text(path: Path) -> str | None:
     """The file as text, or None when it is binary or UTF-16 and cannot be checked."""
     data = path.read_bytes()
@@ -274,7 +296,9 @@ def classify(path: str | Path, root: str | Path, read: bool = True, text: str | 
         top = absolute.relative_to(home).parts[0]
         if top.startswith("."):
             return "private", f"it is in the user's own settings ({top})"
-    if any(absolute == folder or folder in absolute.parents for folder in _system_folders()):
+    own = _own_temporary_folder()
+    mine = own is not None and (absolute == own or own in absolute.parents)
+    if not mine and any(absolute == folder or folder in absolute.parents for folder in _system_folders()):
         return "private", "it is a system file"
     if PRIVATE_NAME.search(absolute.as_posix()):
         return "private", "its name marks it as a key, credential or environment file"

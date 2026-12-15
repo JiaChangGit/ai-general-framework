@@ -13,6 +13,7 @@
 | Trivy 也掃相依套件的已知漏洞 | 要加漏洞掃描時，先用已經在用的工具，不另外裝一個 | 釘住版本的 Trivy 在放了舊版 requests、urllib3 的樣本裡找到 18 個 |
 | NVIDIA SkillSpector 照新流程審過（第 2 級），記進 `third-party.json`；流程文件寫明怎麼從審過的 commit 建置、斷網執行 | 掃 skill、MCP server 與 plugin 裡藏的指令 | 故意寫的惡意 skill 判成 CRITICAL、建議不要安裝；框架的 16 個 skill 只有 1 個 LOW；沒有單獨標出 base64 解碼後執行 |
 | 測試改用暫存資料夾的真實路徑；只支援 Linux 的量測工具，測試在其他系統跳過 | macOS 第一次在 GitHub 的 CI 上跑就有 96 個測試沒過：暫存資料夾經過 `/var` 的符號連結，授權刻意只認真實路徑 | 在 Linux 上把暫存資料夾放到符號連結後面，修正前重現 69 個失敗，修正後全過；真的 macOS 要看推上去之後的 CI |
+| `agf ask` 在 macOS 上不再把使用者自己的暫存資料夾（`/private/var/folders/…/T`）當成系統路徑；只認這個位置、而且擁有者是自己、別人進不去 | 第二次推送後 macOS 還有 19 個測試失敗，都因為暫存資料夾在 `/var` 底下；Linux 的 `/tmp` 從來不算系統路徑 | 測試；Codex 兩次審查：只看 `TMPDIR` 會讓 `/var/lib` 底下自己建的資料夾也被放過，所以限定 macOS 的固定位置 |
 
 還沒做：SkillSpector 沒有接進 `agf gate scan`（NVIDIA 沒有發佈能用 digest 固定的映像）；沒有 `module.json` 的專案還不能用 `module vet` 審；移除單一 skill 與整個框架的命令。
 

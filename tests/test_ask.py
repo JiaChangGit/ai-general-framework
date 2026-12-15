@@ -340,6 +340,37 @@ class AskTests(unittest.TestCase):
         (root / "code.py").write_text("password = getpass()\ntoken = request.headers['x']\n", encoding="utf-8")
         self.assertEqual(ask.classify(root / "code.py", root)[0], "project", "reading a secret at run time is not a secret")
 
+    @unittest.skipUnless(os.name == "posix", "file owners and modes")
+    def test_the_users_own_temporary_folder_is_not_a_system_path(self):
+        # 2026-12-15: on macOS the temporary folder is /var/folders/.../T (really /private/var/...), so every file there,
+        # the tests' projects included, counted as a system file; Linux's /tmp never did.
+        system = self.base / "var"
+        own = system / "folders" / "T"
+        own.mkdir(parents=True)
+        os.chmod(own, 0o700)
+        (own / "change.diff").write_text("a change\n", encoding="utf-8")
+        (system / "log.txt").write_text("a system log\n", encoding="utf-8")
+        layout = mock.patch.object(ask, "MAC_TEMP", ask.re.compile(ask.re.escape(str(own.resolve()))))
+        with mock.patch.object(ask, "SYSTEM", (*ask.SYSTEM, str(system))), mock.patch("tempfile.gettempdir", return_value=str(own)), layout, \
+                mock.patch.object(ask, "MACOS", True):
+            self.assertEqual(ask.classify(own / "change.diff", own)[0], "project")
+            self.assertEqual(ask.classify(system / "log.txt", system)[0], "private")
+            os.chmod(own, 0o755)  # readable by others: not the user's private temporary folder
+            self.assertEqual(ask.classify(own / "change.diff", own)[0], "private")
+            os.chmod(own, 0o700)
+        # Codex review: TMPDIR pointed at another user-owned 0700 folder under a system path stays private,
+        # and on other systems than macOS nothing is exempt.
+        with mock.patch.object(ask, "SYSTEM", (*ask.SYSTEM, str(system))), mock.patch("tempfile.gettempdir", return_value=str(own)), \
+                mock.patch.object(ask, "MACOS", True):
+            self.assertEqual(ask.classify(own / "change.diff", own)[0], "private")
+        with mock.patch.object(ask, "SYSTEM", (*ask.SYSTEM, str(system))), mock.patch("tempfile.gettempdir", return_value=str(own)), layout, \
+                mock.patch.object(ask, "MACOS", False):
+            self.assertEqual(ask.classify(own / "change.diff", own)[0], "private")
+        for text, ok in (("/private/var/folders/ab/xyz123/T", True), ("/private/var/folders/ab/xyz123/C", False),
+                         ("/private/var/lib/T", False), ("/private/var/folders/ab/T", False)):
+            with self.subTest(text=text):
+                self.assertEqual(bool(ask.MAC_TEMP.fullmatch(text)), ok)
+
     def test_review_dotfiles_in_home_system_paths_and_files_outside_the_project_stay_home(self):
         for path in [Path.home() / ".bash_history", Path.home() / ".gitconfig", Path.home() / ".claude.json", Path.home() / ".codex/auth.json",
                      Path("/proc/self/environ"), Path("/etc/hostname")]:
