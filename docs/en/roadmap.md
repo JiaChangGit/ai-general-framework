@@ -87,7 +87,7 @@ Outside research points the same way: the more rule files and skills are added, 
 - Citation checks on Chinese PDFs, two-column papers and scans.
 - Real tasks in web, DevOps and creative work.
 - Four continuity-hook events: before compaction, after compaction, quota exhausted, before a model switch.
-- macOS: the first CI run on GitHub (2026-12-15) failed 96 tests. Grant and backup tests used temporary paths behind a symlink (macOS's `/var` points to `/private/var`), and the Linux-only measurement tools ran their tests on macOS; both are fixed locally and pass on Linux with the temporary folder behind a symlink. Real macOS results come with the next push.
+- macOS: the first CI run on GitHub (2026-12-15) failed 96 tests; after four rounds of fixes the same day one remained: macOS's file system refuses file names that are not UTF-8, so that test now skips there and says why. See the latest CI run for the result; nobody has used the framework on a real Mac yet.
 
 ## Directions
 

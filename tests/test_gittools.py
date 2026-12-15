@@ -1,4 +1,5 @@
 from pathlib import Path
+import errno
 import os
 import shlex
 import shutil
@@ -50,8 +51,13 @@ class GitTests(unittest.TestCase):
             subprocess.run(["git", "init", "-q", temp], check=True, capture_output=True)
             first = os.fsencode(temp) + b"/\xff"
             second = os.fsencode(temp) + b"/\xfe"
-            with open(first, "wb") as stream:
-                stream.write(b"x")
+            try:
+                with open(first, "wb") as stream:
+                    stream.write(b"x")
+            except OSError as exc:  # macOS (APFS) refuses names that are not UTF-8, so Git never sees one there (2026-12-15 CI)
+                if exc.errno == errno.EILSEQ:
+                    self.skipTest("this file system refuses file names that are not UTF-8")
+                raise
             with self.assertRaisesRegex(AgfError, "reliably decode"):
                 snapshot(temp)
             with self.assertRaisesRegex(AgfError, "reliably decode"):
