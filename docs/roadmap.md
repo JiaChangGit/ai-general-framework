@@ -14,6 +14,8 @@
 | 檢查裝好的檔案有沒有被改、入口有沒有接上 | `agf project status` |
 | 19 個模組、16 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
 | 支援 Claude Code、Codex CLI、Antigravity（`agy`）與 OpenCode | `--host`（`agy` 用 `gemini`） |
+| 只用 Claude Code 的人用外掛裝 skill；guard 是另一個外掛 | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
+| 你自己的工作習慣放在個人設定，安裝時附在專案規則最後 | 使用者設定的 `rules` |
 
 安裝只寫規則、skill 與指引。預設的「不留 AI 痕跡」另外在 Git 專案寫 `.git/info/exclude` 的一段與 commit-msg hook，預覽的 `outside_managed_files` 會列出來，`--keep-ai-traces` 不寫。guard 與續接 hook **不會**由安裝寫入，要照 [交付指引](delivery.md) 自己接。
 
@@ -68,13 +70,13 @@
 
 **還沒有的功能**
 - 移除單一個 skill 或整個框架的命令。現在只能回復整筆配置。
-- 能單獨發布的安裝套件或 Claude Code 外掛；現在要保留一份 checkout。
+- 能單獨發布的安裝套件。Claude Code 外掛只帶 skill 與 guard；規則、指引與 `agf` 工具仍要保留一份 checkout。
 - 審查沒有 `module.json` 的第三方 skill：多數現成的 skill 專案都沒有這個檔，`module vet` 因此用不上。
 - 簡報、配音與影片的產生引擎；只有指引，實際產生要靠已經有的工具。
 - 在空的系統上驗證「別人也能建置」的工具；現在只有規則。
 
 **擋不到的**
-- 程式執行之後做的事，例如腳本裡面再去推送或刪檔。guard 不是沙箱；推送的憑證在 AI 執行的程式拿得到的地方，就擋不住刻意的推送。
+- 程式執行之後做的事，例如腳本裡面再去推送或刪檔。guard 不是沙箱；推送的憑證在 AI 執行的程式拿得到的地方，就擋不住刻意的推送。照 [交付指引](delivery.md) 的「把推送的憑證和模型隔開」開沙箱之後才擋得住。
 - 同一行裡定義又使用的別名、`busybox sh -c`、`xargs` 讀到的子命令：這類刻意的寫法不再補。
 - Windows 桌面上的 Codex 與 Antigravity：沒有接。
 
@@ -83,7 +85,7 @@
 - 中文 PDF、雙欄論文與掃描件的引用核對。
 - 網頁、DevOps 與創作的真實任務。
 - 續接 hook 的四個事件：壓縮前、壓縮後、額度用完、換模型前。
-- macOS 沒有試過；CI 只跑 Windows 與 Linux。
+- macOS：CI 已加上，推上 GitHub 之後才會第一次跑。
 
 ## 改進方向
 
@@ -92,8 +94,8 @@
 | 順序 | 做什麼 | 怎樣算做到 |
 |---|---|---|
 | 1 | 補 guard、推送掃描與資料外送的漏洞，改正文件 | 每個漏洞有修正前失敗、修正後通過的測試（2026-12-15 完成） |
-| 2 | 把推送的憑證和 AI 隔開：縮小權杖權限、作業系統層的沙箱、授權記下推送網址 | AI 執行的腳本推不上去；走 `safe-remote` 推得上去 |
-| 3 | 讓別人裝得起來：Claude Code 外掛、英文說明、macOS 的 CI；作者自己的偏好移出公開規則 | 在空容器只照 README 就能裝好並用到一個 skill |
+| 2 | 把推送的憑證和 AI 隔開：縮小權杖權限、作業系統層的沙箱、授權記下推送網址 | AI 執行的腳本推不上去；走 `safe-remote` 推得上去（沙箱範本與授權記網址 2026-12-15 完成；用 sandbox-runtime 試過，Claude Code 的沙箱範本還沒試） |
+| 3 | 讓別人裝得起來：Claude Code 外掛、英文說明、macOS 的 CI；作者自己的偏好移出公開規則 | 在空容器只照 README 就能裝好並用到一個 skill（外掛、macOS 的 CI、偏好移出、英文的 README 與三份主要文件、空容器安裝 2026-12-15 完成；macOS 還沒跑過） |
 | 4 | 能審查、安裝、移除別人寫好的 skill | 挑幾個現成的 skill 專案，三個步驟都走得完 |
 | 5 | 縮減固定成本：一次拿掉一件規則重量 | 花費下降，「先問再動」與「接手」的分數沒有變差 |
 | 6 | 一次一個領域，用真實任務驗收，先從論文與規格開始 | 先寫判定標準；和不裝比，沒有比較好就不收 |

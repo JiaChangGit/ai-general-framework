@@ -350,6 +350,15 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
                 "meaning": f"{remote} pushes to {', '.join(map(_shown, writes)) or 'nowhere'} but reads from {', '.join(map(_shown, reads)) or 'nowhere'}; "
                            "the backup would not be of what is changed. The user removes the extra address (pushurl, pushInsteadOf) first."}
     url = writes[0]
+    recorded = grant.get("remotes")
+    if recorded is None:  # agf-grant before 2026-12-15 did not record the addresses; such a grant would allow any (Codex review)
+        return {"status": "REFUSED", "_exit_code": 5,
+                "meaning": "This push grant does not say where pushes may go (it was opened with agf-grant from before 2026-12-15). "
+                           "Nothing was pushed: the user has to reinstall agf-grant from the framework, then open a new push grant."}
+    if recorded.get(remote) != [_shown(url)]:
+        return {"status": "REFUSED", "_exit_code": 5,
+                "meaning": f"The push grant was opened for {remote} -> {', '.join(recorded.get(remote) or ['nothing'])}, but {remote} now pushes to "
+                           f"{_shown(url)}. Nothing was pushed; the user checks the address and opens a new grant if it is right."}
     commits = _pushed(root, command) if command[0] == "git" else None
     outgoing = _git(root, "log", "--format=%B", *(commits or ["--branches", "--tags"]), "--not", f"--remotes={remote}",
                     check=False).stdout.decode("utf-8", "replace")
@@ -379,6 +388,10 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
                 "grants": {"push": grant["id"]}, "exceptions_accepted": accepted, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
     (destination / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     environment = {key: value for key, value in os.environ.items() if not key.startswith(("GIT_", "GH_REPO", "GH_HOST"))}
+    # The scan and the backup take time: the address is checked again right before the push (Codex review, 2026-12-15).
+    if _urls(root, remote, True) != [url] or _urls(root, remote, False)[:1] != [url]:
+        return {"status": "REFUSED", "_exit_code": 5, "backup": str(destination),
+                "meaning": f"The address of {remote} changed while the push was being prepared; nothing was pushed. The user checks it."}
     process = subprocess.run(command, cwd=root, capture_output=True, env=environment)
     grants.record_use(grant, tool="agf safe-remote", command=" ".join(command), session=os.environ.get("AGF_SESSION"))
     if accepted:

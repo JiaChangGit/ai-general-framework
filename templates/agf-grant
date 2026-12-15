@@ -22,7 +22,8 @@ cached sudo ticket, so no tool that shares the terminal can reuse it:
 Kinds (studies/research-2026-11/Z8-grant-kinds.md): git (all local git in a project), push (everything that changes
 GitHub, through `agf safe-remote`), delete (files, through `agf safe-delete`), settings (settings files under a
 folder), install (user-level installs under a folder), spend (a USD cap, the last argument). One grant covers one
-path and one kind, at most 48 hours. Grants are JSON files owned by root that nobody else can write; the
+path and one kind, at most 48 hours. A push grant also records where the project's remotes push to at that moment
+(2026-12-15), and prints it: agf safe-remote refuses a push to any other address under that grant. Grants are JSON files owned by root that nobody else can write; the
 framework's guard (agf/grants.py) only trusts such files. Standard library only.
 """
 
@@ -33,6 +34,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import subprocess
 import sys
 import time
 
@@ -42,6 +44,41 @@ REPOSITORY_ACTIONS = ("git", "push", "delete")  # the path must be the top folde
 MAX_SECONDS = 48 * 3600
 MAX_SPEND_USD = 500.0
 USAGE = "usage: agf-grant add PATH git|push|delete|settings|install DURATION | add PATH spend DURATION USD | list | revoke ID|all"
+
+
+def _shown(url: str) -> str:
+    return re.sub(r"(://)[^/@\s]+@", r"\1***@", url)  # the same masking as agf safe-remote: a login is never stored
+
+
+def remotes(root: Path) -> dict:
+    """{remote: [addresses git pushes to]} as configured now: pushurl when there is one, else url. This runs as root on a
+    repository the user owns, so only that repository's own config file is read, without its include directives (an
+    include could make root read another file); no hook runs, and the caller's GIT_* variables are removed."""
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    try:
+        common = subprocess.run(["git", "-c", f"safe.directory={root}", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                capture_output=True, text=True, timeout=30, env=environment).stdout.strip()
+        if not common:
+            return {}
+        listed = subprocess.run(["git", "config", "--no-includes", "--file", str(Path(common) / "config"), "--get-regexp", r"^remote\..*\.(url|pushurl)$"],
+                                capture_output=True, text=True, timeout=30, env=environment).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    found: dict = {}
+    for line in listed.splitlines():
+        key, _, value = line.partition(" ")
+        name, kind = key[len("remote."):].rsplit(".", 1)
+        found.setdefault(name, {}).setdefault(kind, []).append(_shown(value.strip()))
+    return {name: kinds.get("pushurl") or kinds.get("url", []) for name, kinds in found.items()}
+
+
+def describe(grant: dict) -> str:
+    limit = f" up to {grant['amount_usd']:g} USD" if "amount_usd" in grant else ""
+    line = f"granted {grant['action']}{limit} on {grant['project']} until {grant['expires']} (id {grant['id']})"
+    if grant.get("action") == "push":
+        line += "\n  pushes may go to: " + ("; ".join(f"{name} -> {', '.join(urls)}" for name, urls in grant.get("remotes", {}).items())
+                                         or "no remote is configured, so no push will be allowed")
+    return line
 
 
 def parse_duration(text: str) -> int:
@@ -91,6 +128,8 @@ def add(project, action: str, duration: str, *, directory: Path = GRANT_DIR, use
              "expires": time.strftime("%Y-%m-%d %H:%M:%S %z", time.localtime(now + seconds))}
     if limit is not None:
         grant["amount_usd"] = limit
+    if action == "push":
+        grant["remotes"] = remotes(root)
     descriptor = os.open(directory / f"{grant['id']}.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
     with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
         os.fchmod(stream.fileno(), 0o644)
@@ -137,8 +176,7 @@ def main(argv: list[str]) -> int:
             import pwd
             user = os.environ.get("SUDO_USER") or "root"
             grant = add(argv[1], argv[2], argv[3], user=user, home=Path(pwd.getpwnam(user).pw_dir), amount=argv[4] if len(argv) == 5 else None)
-            limit = f" up to {grant['amount_usd']:g} USD" if "amount_usd" in grant else ""
-            print(f"granted {grant['action']}{limit} on {grant['project']} until {grant['expires']} (id {grant['id']})")
+            print(describe(grant))
             return 0
         if argv[0] == "revoke" and len(argv) == 2:
             print(f"revoked {revoke(argv[1])} grant(s)")

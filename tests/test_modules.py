@@ -55,6 +55,15 @@ class RegistryTests(unittest.TestCase):
         for directory in ("agf", "scripts", "templates", "adapters", "modules", "profiles"):
             self.assertIn(directory, basic["runtime"])
 
+    def test_the_public_rules_and_owner_profile_hold_no_personal_habits(self):
+        # 2026-12-15: the owner's language and named special cases moved to the owner's own profile (~/.config/ai-general-framework).
+        rules = (SOURCE / modules.load(SOURCE)["basic"]["rules"]).read_text(encoding="utf-8")
+        owner = json.loads((SOURCE / "profiles/owner.json").read_text(encoding="utf-8"))
+        for word in ("台灣", "STM32", "券商"):
+            self.assertNotIn(word, rules)
+            self.assertNotIn(word, json.dumps(owner, ensure_ascii=False))
+        self.assertNotIn("language", owner)
+
     def test_a_single_skill_module_takes_its_summary_from_the_skill(self):
         registry = modules.load(self.source)
         self.assertEqual(registry["trace"]["summary"], "Trace a repository")

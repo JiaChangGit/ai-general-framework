@@ -434,6 +434,27 @@
       "removal": "從 settings.json 的 hooks 拿掉這一段"
     },
     {
+      "name": "sandbox settings",
+      "kind": "config",
+      "paths": [
+        "templates/claude-sandbox-settings.example.json",
+        "templates/srt-settings.example.json"
+      ],
+      "purpose": "把推送的憑證和模型隔開：命令在作業系統的沙箱裡讀不到 GitHub 的登入、連不出去，只有 agf safe-remote 在沙箱外推送",
+      "trigger": "使用者把 Claude Code 的範本併進設定檔；其他工具用 srt 包住啟動",
+      "io": "只讀；範本由使用者自己併進設定",
+      "dependencies": [
+        "bubblewrap",
+        "socat",
+        "Claude Code 2.1.341 以上（預設藏住常見的登入資料）",
+        "sandbox-runtime（給其他工具）"
+      ],
+      "permissions": [],
+      "failure": "沙箱起不來時 failIfUnavailable 讓 Claude Code 不啟動；被排除的命令在沙箱外跑，靠授權與掃描把關",
+      "validation": "tests/test_integrations.py；docs/delivery.md 的 2026-12-15 沙箱試驗",
+      "removal": "從設定檔拿掉 sandbox 這一段"
+    },
+    {
       "name": "continuity hook",
       "kind": "hook",
       "paths": [

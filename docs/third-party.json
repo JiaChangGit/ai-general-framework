@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-06",
+  "updated": "2026-12-15",
   "meaning": "Third-party projects this framework actually uses, with license and security tier (docs/security-process.md). Candidates that were only studied are in docs/ecosystem/entries.json. use: reference, container, tool (runs on the host), ci, vendored. covers: the places agf audit derives from the repository (scanner:<name> and runtime:<image> from adapters/scanners.json, action:<owner/repo> from the GitHub workflows); each must be covered by an item in use.",
   "items": [
     {
@@ -380,6 +380,40 @@
       "status": "installed by the user",
       "covers": [],
       "notes": "Terms section 5: Interactions are used to improve Google's products and models and may be reviewed by people unless Enable Telemetry is turned off in /config (an account setting, no settings.json key). No setting turns off updates (`agy update` exists). Workspace .agents/hooks.json and MCP files load from any trusted folder, so trust only your own project folders."
+    },
+    {
+      "name": "Anthropic Sandbox Runtime (srt)",
+      "url": "https://github.com/anthropics/sandbox-runtime",
+      "version": "0.0.83",
+      "pin": "npm tarball 0.0.83 checked against the registry's sha512 integrity, installed with --ignore-scripts into ~/.local/opt/agf-tools/sandbox-runtime; npm audit signatures: the package's attestation verified; agf gate scan --third-party PASS (Gitleaks, Trivy, Semgrep); the only network code is its own proxies; no telemetry or update check found (2026-12-15)",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "LICENSE in the package; GitHub metadata"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "templates/srt-settings.example.json: wraps a command or another tool in a sandbox without logins and network; the engine under Claude Code's sandbox. Research preview.",
+      "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied. Dependencies: zod, commander, @pondwader/socks5-server (MIT), node-forge (BSD-3-Clause OR GPL-2.0), none with install scripts.",
+      "checked": "2026-12-15",
+      "status": "in use",
+      "covers": []
+    },
+    {
+      "name": "ripgrep",
+      "url": "https://github.com/BurntSushi/ripgrep",
+      "version": "15.1.0-1ubuntu1",
+      "pin": "Ubuntu package fetched with apt-get download (no root); its SHA256 matches the signed archive index; no maintainer scripts; unpacked into ~/.local/opt/agf-tools/ripgrep (2026-12-15)",
+      "license": {
+        "spdx": "Unlicense OR MIT",
+        "basis": "debian/copyright in the package"
+      },
+      "use": "tool",
+      "tier": 3,
+      "where": "needed by srt on Linux; put on PATH only for srt runs",
+      "obligations": "None for running it.",
+      "checked": "2026-12-15",
+      "status": "in use",
+      "covers": []
     }
   ]
 }

@@ -1,0 +1,105 @@
+# What it does now, what is missing, where it is heading
+
+> Translated from the Traditional Chinese [original](../roadmap.md) on 2026-12-15. When the two differ, the Chinese version is current.
+
+Updated 2026-12-15. This page is an overview for first-time readers; for how to operate it see the [CLI guide](cli.md), and for what each round changed see the [CHANGELOG](../../CHANGELOG.md).
+
+The framework is made of three things: rules and skills for the AI to read, hooks that can actually stop operations, and a set of small tools (`agf`) that use only the Python standard library. It is not a model and does not direct models by itself; the work is still done by tools such as Claude Code and Codex CLI, which the documents call "hosts".
+
+## What it can do now
+
+### Installing into a project
+
+| Feature | Entry point |
+|---|---|
+| Preview, install, update, roll back; files you edited are never overwritten | `agf project plan / install / update / rollback` |
+| Check whether installed files were changed and entry files are connected | `agf project status` |
+| 19 modules and 16 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
+| Claude Code, Codex CLI, Antigravity (`agy`) and OpenCode | `--host` (`gemini` for `agy`) |
+| People who use only Claude Code can install the skills as a plugin; the guard is a second plugin | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
+| Your own working habits live in your personal profile and are appended to the project rules at install time | `rules` in the user profile |
+
+An install writes only rules, skills and guides. The default "no AI traces" mode also writes a block into `.git/info/exclude` and a commit-msg hook in Git projects; the preview lists them under `outside_managed_files`, and `--keep-ai-traces` writes neither. The guard and continuity hooks are **not** written by an install; connect them yourself following the [delivery guide](delivery.md).
+
+The `app-web`, `creative` and `devops` modules hold only reference lists and nothing installable yet; the preview says so when you choose them.
+
+### Helping the AI get things right
+
+- **Ask before acting**: questions that change the result are asked together at the start, each with a recommendation. To go through every decision one by one before work starts, invoke `align-with-me`.
+- **Engineering**: trace code (`trace-code`), find root causes (`debug-root-cause`), review (`review-change`), receive review comments, write tests first, write plans, finish branches, and keep work apart with worktrees.
+- **Research and learning**: read papers and specs (`read-research`), teach (`guide-learning`); teaching material is walked through by a reader who has not seen it.
+- **Databases, UI and prose**: `review-sql`, `design-ui`, `humanize-text`.
+
+### Stopping dangerous operations
+
+- **Guard hook**: before a command runs, it stops direct pushes, `gh` and `glab` commands other than reads, MCP tools that change GitHub, sudo, skipped checks, deleting files in target projects, and shell edits of settings files. It guards against slips by the AI; **a manipulated AI can get around it with a script**. Known limits are listed in the [delivery guide](delivery.md).
+- **Temporary grants**: the user types a password in their own terminal to open a grant limited by path and kind, for at most 48 hours. The AI cannot forge one.
+- **Back up first**: `agf safe-git`, `safe-remote`, `safe-delete`; `agf backup` lists and restores.
+- **Secret scan before a push**: the whole history being pushed is scanned, and any finding stops the push with file, line and commit. A second scan of the commits the remote does not have ignores the project's own exceptions; anything that passes only through an exception needs the user's grant. The preview shows the real push address.
+- **Third-party content**: `agf module vet` pins the version, scans, runs a sandboxed trial and then needs a human review; `agf gate scan` runs Gitleaks, Trivy, Semgrep and Zizmor.
+- **No AI traces**: new setups keep AI tool files out of version control by default and refuse AI attribution in commits. `agf traces` finds leftovers. When the other project requires disclosure of AI use, follow its rules.
+
+### Carrying on across models and conversations
+
+- Hand-off rules, `agf task checkpoint`, and a hook that keeps a record when quota runs out or the conversation is compacted (content that looks like a key is masked before saving).
+- `agf ask`: hands first-pass reviews, summaries and quick lookups to other models, deciding by data class what may be sent. Private data with a recognisable shape is never sent (keys, passwords, e-mail addresses, phone numbers, card numbers, Taiwanese ID numbers); names, addresses and customer lists cannot be recognised. Use `--data-mode commercial` for commercial products.
+- `agf lessons`: records mistakes so others can understand them; they enter the rules only after approval.
+
+### Reading material and keeping evidence
+
+- `agf context`, `source`, `binary`: bounded search and excerpts of text, PDF and binary files; `source cite` checks quotes, page numbers and figure numbers.
+- `agf diagram`: produces and checks Mermaid and draw.io; `agf run`, `check`: run commands and checks, keeping exit codes and output.
+- `agf health`, `audit`, `doctor`: check projects, the framework itself and the environment.
+- The [ecosystem database](../ecosystem/README.md) (Chinese): licences, data flows and limits for 365 tools and projects.
+
+## Evidence
+
+| What was measured | Result | Caveats |
+|---|---|---|
+| With vs. without, 24 short tasks in four groups, Opus 5.5 | 15.8 percentage points higher on average (interval +1.0 to +30.7) | Almost all from "ask before acting" and "taking over across conversations"; drop either group and it no longer holds. The other two groups (following evidence, engineering judgment) show no difference |
+| After the hand-off rules changed, the 6 takeover tasks again | Gap of +96.7 points (the takeover group above was +23.3) | One run per side |
+| Cost of the same tasks | About 1.57 times per task with the framework; about 7% less after shortening the rules | The saving is certain; "the score did not get worse" failed the pre-set criterion and passed only after more runs, so treat it as indicative. Long tasks were not measured |
+| Same tasks, Haiku 5.5 | No benefit seen; cost also about 1.54 times | A cheaper model cannot stand in for Opus on this task set |
+| Whether the 9 off-by-default skills get used | Two Sonnet 5.5 runs: used 16 of 18 times when they should be, 0 of 14 when they should not | Triggering only, not results; [results](../../evals/host/results-2026-12-04.md) |
+| `agy` taking over | 6/6 with, 1/6 without | One run per task |
+| Codex taking over | First round 5/6 missed the bar; 11/12 after fixing one rule | The two rounds are not pooled |
+
+Details and the original verdicts are in [studies/](../../studies/README.md) (Chinese). Features not in the table have tests showing the code runs as designed, but no measurement of whether they help results.
+
+Outside research points the same way: the more rule files and skills are added, the higher the cost, and the benefit is often not measurable (for example the [AGENTS.md evaluation](https://arxiv.org/html/2602.11988), [SWE-Skills-Bench](https://arxiv.org/html/2603.15401), [SkillsBench](https://arxiv.org/html/2602.12670v1)). So the framework does not chase feature counts.
+
+## Not done yet, or done but not verified
+
+**Missing features**
+- A command to remove a single skill or the whole framework. Today only the whole last setup can be rolled back.
+- A package that can be published on its own. The Claude Code plugins carry only the skills and the guard; the rules, guides and `agf` tools still need a checkout.
+- Vetting third-party skills that have no `module.json`: most existing skill projects lack this file, so `module vet` cannot be used on them.
+- Engines that produce slides, voice-over and video; there are only guides, and production relies on existing tools.
+- A tool that verifies on an empty system that others can build a project; today there are only rules.
+
+**What it cannot stop**
+- What a program does after it starts, such as a script that pushes or deletes files. The guard is not a sandbox; while push credentials sit where programs run by the AI can reach them, a deliberate push cannot be stopped. Only the sandbox described under "Keeping push credentials away from the model" in the [delivery guide](delivery.md) stops it.
+- Aliases defined and used on the same line, `busybox sh -c`, subcommands read by `xargs`: such deliberate forms will not be chased further.
+- Codex and Antigravity on the Windows desktop: not connected.
+
+**Code exists but has not been verified in real use**
+- Whether the off-by-default skills help results.
+- Citation checks on Chinese PDFs, two-column papers and scans.
+- Real tasks in web, DevOps and creative work.
+- Four continuity-hook events: before compaction, after compaction, quota exhausted, before a model switch.
+- macOS: added to CI, but it first runs once the change is pushed to GitHub.
+
+## Directions
+
+These are ordered directions, not promised dates; each step says what counts as done, and no improvement is claimed without it.
+
+| Order | What | Done when |
+|---|---|---|
+| 1 | Fix the holes in the guard, the push scan and outbound data, and correct the documents | Every hole has a test that fails before the fix and passes after (done 2026-12-15) |
+| 2 | Keep push credentials away from the AI: narrower token scopes, an operating-system sandbox, grants that record the push address | Scripts run by the AI cannot push; pushes through `safe-remote` work (sandbox templates and address-recording grants done 2026-12-15; tried with sandbox-runtime, the Claude Code sandbox template not yet tried) |
+| 3 | Let others install it: Claude Code plugins, English docs, macOS in CI; the author's own preferences move out of the public rules | An empty container can install it and use a skill by following only the README (plugins, macOS CI, moving the preferences, the English README and three main documents, and the empty-container install done 2026-12-15; macOS not run yet) |
+| 4 | Vet, install and remove skills others have written | All three steps work for a few existing skill projects |
+| 5 | Cut the fixed cost: remove one piece of the rules at a time | Cost goes down and the "ask before acting" and "takeover" scores do not get worse |
+| 6 | One domain at a time, accepted on real tasks, starting with papers and specs | Criteria written first; if it is not better than going without, it is not kept |
+
+Not planned: a model orchestrator of our own, a duplicate skill set per domain, skills generated automatically by the AI, and claims of savings based on unmeasured numbers. Reasons are in the [design notes](../design.md) and [capability decisions](../../studies/records/capability-decisions.md) (Chinese).

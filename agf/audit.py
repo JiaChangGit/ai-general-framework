@@ -140,7 +140,7 @@ def audit(root):
                 json.loads(path.read_text(encoding="utf-8-sig"))
             except (ValueError, UnicodeError) as exc:
                 errors.append(f"{path}: {exc}")
-    markdown = [directory / "README.md", directory / "AGENTS.md"]
+    markdown = [directory / "README.md", directory / "README.en.md", directory / "AGENTS.md"]
     for folder in ("skills", "docs", "examples", "evals", "templates"):
         markdown.extend((directory / folder).rglob("*.md"))
     for path in markdown:

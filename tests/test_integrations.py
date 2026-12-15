@@ -13,11 +13,12 @@ from unittest.mock import patch
 
 from agf import integrations, manage
 from agf.common import AgfError
-from tests.support import GUIDES, write_modules
+from tests.support import GUIDES, isolate_user_settings, write_modules
 
 
 class IntegrationTests(unittest.TestCase):
     def setUp(self):
+        isolate_user_settings(self)
         self.tmp = tempfile.TemporaryDirectory(prefix=".agf-integration-test-", dir=integrations.SOURCE)
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -426,3 +427,20 @@ console.log(JSON.stringify({status: "contract_pass", successful_real_checks: rep
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SandboxTemplateTests(unittest.TestCase):
+    """2026-12-15: the logins stay out of reach inside the sandbox, and only port 443 of GitHub is open, so SSH cannot push."""
+
+    def test_both_templates_hide_the_logins_and_close_ssh(self):
+        root = Path(__file__).resolve().parents[1] / "templates"
+        claude = json.loads((root / "claude-sandbox-settings.example.json").read_text(encoding="utf-8"))["sandbox"]
+        srt = json.loads((root / "srt-settings.example.json").read_text(encoding="utf-8"))
+        self.assertTrue(claude["enabled"] and claude["failIfUnavailable"])
+        self.assertFalse(claude["allowUnsandboxedCommands"])
+        for config in (claude, srt):
+            self.assertIn("~/.config/gh", config["filesystem"]["denyRead"])
+            self.assertTrue(all(domain.endswith(":443") for domain in config["network"]["allowedDomains"]))
+        self.assertTrue(all("agf.py safe-remote" in item for item in claude["excludedCommands"]))
+        # A hook planted from inside would run later outside the sandbox; srt does not protect these unless told (tried 2026-12-15).
+        self.assertEqual(srt["filesystem"]["denyWrite"], [".git/hooks", ".git/config"])

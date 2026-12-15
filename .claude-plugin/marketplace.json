@@ -1,0 +1,27 @@
+{
+  "name": "ai-general-framework",
+  "owner": {
+    "name": "JiaChangGit",
+    "url": "https://github.com/JiaChangGit/ai-general-framework"
+  },
+  "plugins": [
+    {
+      "name": "agf-skills",
+      "source": "./",
+      "description": "Narrow skills for tracing code, finding root causes, reviewing changes, reading papers and specs, teaching, and finishing branches. Rules and tools come with agf project install.",
+      "license": "MIT",
+      "author": {
+        "name": "JiaChangGit"
+      }
+    },
+    {
+      "name": "agf-guard",
+      "source": "./plugins/agf-guard",
+      "description": "A PreToolUse hook that stops slips: direct git push, gh and glab commands that change GitHub, MCP tools that push, sudo, skipped checks, and shell writes into settings files. Not a sandbox.",
+      "license": "MIT",
+      "author": {
+        "name": "JiaChangGit"
+      }
+    }
+  ]
+}

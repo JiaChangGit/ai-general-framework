@@ -17,7 +17,7 @@ import preflight  # noqa: E402
 import run_claude  # noqa: E402
 import trigger  # noqa: E402
 import usage  # noqa: E402
-from tests.support import GUIDES, write_modules  # noqa: E402
+from tests.support import isolate_user_settings, GUIDES, write_modules  # noqa: E402
 
 FAKE_CLI = '''#!{python}
 """Stands in for the Claude Code CLI: prints a stream-json session decided by FAKE_MODE."""
@@ -186,6 +186,7 @@ class PreflightTests(unittest.TestCase):
 
 class TriggerTests(unittest.TestCase):
     def setUp(self):
+        isolate_user_settings(self)
         self.temp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.temp, True)
         framework = self.temp / "framework"

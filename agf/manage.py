@@ -16,9 +16,10 @@ import shutil
 import stat
 import sys
 import time
+import unicodedata
 import uuid
 
-from . import grants, modules as catalog, thirdparty, traces
+from . import grants, modules as catalog, profiles, thirdparty, traces
 from .common import AgfError, PolicyError, digest, json_text, read_json, within
 from .modules import BASIC, HOSTS
 
@@ -392,6 +393,23 @@ def doctor(args: argparse.Namespace) -> dict:
     }
 
 
+def _user_rules() -> tuple[list[str], Path | None]:
+    """The user's own working rules from their private profile (2026-12-15: the owner's habits left the public rules)."""
+    path = profiles.user_path()
+    if not path.is_file():
+        return [], None
+    rules = profiles.load(path).get("rules", [])
+    # One plain line each: no control characters and nothing splitlines() treats as a break (\r, \u2028 ...),
+    # so a rule cannot add a heading or otherwise reshape the rules file (Codex review 2026-12-15).
+    def one_line(item) -> bool:
+        return (isinstance(item, str) and bool(item.strip()) and len(item) <= 400 and len(item.splitlines()) == 1
+                and not any(unicodedata.category(char) in ("Cc", "Zl", "Zp") for char in item))
+    if not isinstance(rules, list) or len(rules) > 30 or not all(one_line(item) for item in rules):
+        raise AgfError(f"{path}: rules must be a list of at most 30 one-line texts of at most 400 characters, "
+                       "without control characters; no files were changed.")
+    return [item.strip() for item in rules], path
+
+
 def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selected: list[str], tools_mode: str, ai_traces: str,
              registry: dict, third: dict | None = None, data_mode: str = "off") -> tuple[dict, list[str]]:
     third = third or {}
@@ -459,6 +477,10 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
     has_skills = bool(selected) or bool(third) or any(name in owners and (skills / name / "SKILL.md").is_file() for name in kept)
     lines = rules.read_text(encoding="utf-8").rstrip().split("\n")
     instructions = "\n".join(line for line in lines if has_skills or not line.startswith(SKILL_RULE)) + "\n\n"
+    own, own_path = _user_rules()
+    if own:
+        instructions += "使用者自己的設定（來自使用者的個人設定檔，不在框架裡）：\n" + "".join(f"- {item}\n" for item in own) + "\n"
+        notices.append(f"Added {len(own)} rules from the user's own profile {own_path}.")
     where = "" if tools_mode == "shared" else "在專案根目錄"
     cli_note = (f"# 執行 agf\n\n工具模式：`{tools_mode}`（{mode_note}）。執行 `agf`：{where}用 Python 跑 `\"{script}\"`（`python3 -B`；沒有 python3 時用 `python` 或 `py -3`）；"
                 "skill 與指引裡的 `scripts/agf.py` 換成這個路徑，其餘參數不變。\n\n"

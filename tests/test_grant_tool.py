@@ -67,6 +67,26 @@ class GrantToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.add(action="push", amount="30")  # only spend takes an amount
 
+    @needs_owners
+    def test_a_push_grant_records_where_pushes_may_go(self):
+        # 2026-12-15: with a push grant open, the remote could be pointed elsewhere first. The grant now says where.
+        import subprocess
+        (self.project / ".git").rmdir()
+        git = lambda *args: subprocess.run(["git", "-C", str(self.project), *args], check=True, capture_output=True)
+        git("init", "-q")
+        git("remote", "add", "origin", "https://someone:secret@example.invalid/o/r.git")
+        git("remote", "add", "mirror", "https://example.invalid/o/mirror.git")
+        git("config", "remote.mirror.pushurl", "https://example.invalid/o/mirror-push.git")
+        # An include runs root's read on another file: it is not followed.
+        included = self.home / "included.cfg"
+        included.write_text('[remote "planted"]\n\turl = https://example.invalid/planted.git\n', encoding="utf-8")
+        git("config", "include.path", str(included))
+        grant = self.add()
+        self.assertEqual(grant["remotes"], {"origin": ["https://***@example.invalid/o/r.git"], "mirror": ["https://example.invalid/o/mirror-push.git"]})
+        self.assertNotIn("secret", json.dumps(grant))
+        self.assertNotIn("remotes", self.add(action="git"))
+        self.assertIn("example.invalid/o/r.git", tool.describe(grant))
+
     def test_durations(self):
         self.assertEqual([tool.parse_duration(text) for text in ("30m", "2h", "48h", "90m")], [1800, 7200, 172800, 5400])
         for text in ("0m", "49h", "2881m", "1d", "30", "-5m", "h"):

@@ -44,3 +44,18 @@ def write_modules(source, skills, guides=GUIDES):
                  requires=["basic"], permissions=["git_metadata"], maturity="Tested")
     for skill in skills:
         write_module(source, skill, summary=f"fixture {skill}", skills=[skill], requires=["basic"])
+
+
+def isolate_user_settings(case):
+    """Point the user settings folder at an empty temporary folder for one test (2026-12-15).
+
+    Installs append the rules from the user's own profile; without this, a developer's real profile
+    changes install results, and a malformed one fails every install test."""
+    import os
+    import tempfile
+    from unittest import mock
+    folder = tempfile.TemporaryDirectory()
+    case.addCleanup(folder.cleanup)
+    patcher = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder.name, "APPDATA": folder.name})
+    patcher.start()
+    case.addCleanup(patcher.stop)

@@ -139,6 +139,24 @@
       "failure": "原始串流只留本機，不進 repo",
       "validation": "各報告的驗收段",
       "removal": "不移除"
+    },
+    {
+      "name": "plugin marketplace",
+      "kind": "config",
+      "paths": [
+        ".claude-plugin/marketplace.json",
+        "plugins/agf-guard"
+      ],
+      "purpose": "讓只用 Claude Code 的人用 /plugin install 裝 skill，guard 另外選裝",
+      "trigger": "使用者在 Claude Code 輸入 /plugin install",
+      "io": "Claude Code 把外掛的資料夾複製到自己的快取",
+      "dependencies": [
+        "Claude Code 2.1.275 以上"
+      ],
+      "permissions": [],
+      "failure": "guard 的副本和 templates/ 不一致時 tests/test_plugin.py 失敗",
+      "validation": "claude plugin validate；用臨時的設定資料夾實際安裝；tests/test_plugin.py",
+      "removal": "/plugin uninstall；刪掉 .claude-plugin/ 與 plugins/"
     }
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": true,
+    "filesystem": {
+      "denyRead": ["~/.config/gh", "~/.git-credentials", "~/.codex", "~/.gemini", "~/.config/agf"]
+    },
+    "network": {
+      "allowedDomains": ["github.com:443", "api.github.com:443", "codeload.github.com:443"],
+      "strictAllowlist": true
+    },
+    "excludedCommands": ["python3 -B /ABSOLUTE/PATH/TO/ai-general-framework/scripts/agf.py safe-remote *"]
+  },
+  "permissions": {
+    "allow": ["Bash(python3 -B /ABSOLUTE/PATH/TO/ai-general-framework/scripts/agf.py safe-remote:*)"]
+  }
+}

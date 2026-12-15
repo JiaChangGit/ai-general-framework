@@ -104,10 +104,41 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
   - 授權只認路徑：把別的 repo 搬進已授權的專案資料夾，也會被涵蓋。
   - sudo 計次與使用紀錄放在使用者自己的目錄；Claude Code 的 guard 保護得到，其他工具下 AI 可能改得到。
   - 「改 main 要授權」預設只套用在框架自己的 repo；其他專案要列進 guard 設定的 `main_protected_paths`。
-  - guard 防的是 AI 手滑，不防被操控的 AI：腳本、`make`、`curl` 與同一行的別名都繞得過（2026-12-15 三份外部審查的結論）。推送的憑證（`gh` 的登入、SSH 金鑰）在 AI 執行的程式拿得到的地方，就擋不住刻意的推送；縮小權限與沙箱是下一步。
+  - guard 防的是 AI 手滑，不防被操控的 AI：腳本、`make`、`curl` 與同一行的別名都繞得過（2026-12-15 三份外部審查的結論）。推送的憑證（`gh` 的登入、SSH 金鑰）在 AI 執行的程式拿得到的地方，就擋不住刻意的推送；做法見下面的「把推送的憑證和模型隔開」。
   - `settings` 的修改只認 Claude Code 的 Edit 與 Write：其他工具的寫檔工具送來的內容 guard 看不到，無法檢查是否放寬 guard，所以一律拒絕改 guard 保護的設定檔；Codex 的 `apply_patch` 改設定檔時不會先備份。
   - Claude Code 自己的設定檔（`.claude/settings*.json`）：guard 有 settings 授權時會先備份、再放行，但 Claude Code 寫入前還是會問坐在電腦前的人。使用者不在、沒有人能回答時（無頭執行、don't ask 或 accept edits 模式），寫入一律被拒（2026-12-06 實機測試，CLI 2.1.325）。所以使用者不在時，settings 授權改不了這類檔案；要改就請使用者在場時同意。
   - `install` 與 `spend` 的放寬只對框架自己的工具（`agf ask`、量測工具）有技術上的效果，其他情況靠模型照規則看授權。
+
+## 把推送的憑證和模型隔開（2026-12-15 起）
+
+guard 只看命令文字，防的是手滑；被惡意網頁或文件操控的模型，寫個腳本就繞過去了。真正擋得住刻意推送的，是模型執行的程式拿不到推送用的登入：
+
+1. **作業系統的沙箱**：模型執行的命令（含它啟動的程式）讀不到 GitHub 的登入、連不出去，只能寫專案資料夾。推送只走 `agf safe-remote`，它在沙箱外執行，靠推送授權與兩次密鑰掃描把關。
+2. **縮小登入的權限**：`gh` 的登入只留需要的權限。
+3. **GitHub 端的保護**：在 repo 的設定擋住對 main 的強制推送與刪除。
+4. **授權記下推送網址**：使用者開推送授權時，`agf-grant` 把當下的推送網址寫進授權檔並印出來；之後推到別的網址一律拒絕。用 2026-12-15 以前的 `agf-grant` 開的推送授權沒有記網址，`safe-remote` 一律拒絕：重裝 `agf-grant` 後開新的授權。推送前一刻會再核對一次網址，掃描與備份期間被改就不推。`agf-grant` 以 root 讀網址時只讀那個 repo 自己的 config 檔，不跟隨 include。
+
+**各工具怎麼設**
+
+- **Claude Code**：把 `integration template claude-sandbox-settings` 併進設定檔（`~/.claude/settings.json` 對所有 session 有效；專案的 `.claude/settings.json` 只對從那裡啟動的 session 有效），把 `/ABSOLUTE/PATH/TO` 換成框架的位置。需要 Claude Code 2.1.341 以上（這一版起預設就藏住常見的登入資料）、bubblewrap 與 socat；原生 Windows 不支援，要用 WSL2。`failIfUnavailable` 讓沙箱起不來時 Claude Code 直接不啟動，不會默默在沙箱外跑。依官方文件，這個沙箱預設不准寫 `.git/hooks` 與 `.git/config`。
+- **Codex CLI**：它自己的沙箱預設不能連網，所以推不出去（2026-12-13 實測）；不用另外設。
+- **OpenCode 等沒有沙箱的工具**：用 sandbox-runtime 包住啟動，例如 `srt -s ~/.srt-settings.json opencode`，設定從 `integration template srt-settings` 取得。Linux 上它需要 ripgrep。在 worktree 裡工作時，`allowWrite` 要加主目錄的 `.git`（worktree 的 Git 資料在那裡），同時 `denyWrite` 加它的 `hooks` 與 `config`：srt 只要資料夾可寫，就不會另外保護這兩處，從沙箱裡放一個 hook，之後就會在沙箱外執行。
+
+**2026-12-15 的試驗**（sandbox-runtime 0.0.83，在一個真實專案的可丟副本裡；設定 B 是範本用的：只開 GitHub 的 443 埠）
+
+| 試了什麼 | 結果 |
+|---|---|
+| 讀 `gh` 的登入檔 | 讀不到（沙箱裡看起來不存在） |
+| `gh auth status` | 沒有登入 |
+| git 從憑證工具拿密碼 | 拿到 0 組 |
+| 直接連 GitHub 的 22 與 443 埠 | 都連不上，所以 SSH 推送走不通 |
+| 經過沙箱的代理讀 GitHub 的公開 API | 設定 B 可以（200）；其他網站被擋 |
+| 寫專案外的檔、寫 `~/.bashrc` | 唯讀，寫不進去 |
+| 專案裡寫檔、git commit、C++ 建置、兩套測試 | 都正常；暫存檔要允許寫 `/tmp`，不然有兩個測試會失敗 |
+| Docker | 不能用（連不到它的 socket） |
+| worktree 裡 commit | 只開放專案資料夾時失敗；照上面加主目錄的 `.git` 之後成功，hooks 與 config 仍然寫不進去 |
+
+**還沒驗證的**：Claude Code 的沙箱範本本身（這台的命令列登入過期，無頭 session 跑不起來）；推送憑證藏不住 SSH 金鑰時的實際推送（這次只證明連不到 22 埠）；被排除的命令（`excludedCommands`）會不會被前面加環境變數之類的寫法冒用。
 
 ## 資料分級
 

@@ -9,6 +9,7 @@ import unittest
 from agf import manage, traces
 from agf.common import AgfError
 from tests.support import GUIDES, write_modules
+from tests.support import isolate_user_settings
 
 GIT = shutil.which("git")
 
@@ -250,6 +251,7 @@ class TracesTests(unittest.TestCase):
 @unittest.skipUnless(GIT, "git is not installed")
 class InstallDefaultTests(unittest.TestCase):
     def setUp(self):
+        isolate_user_settings(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         base = Path(self.temp.name)

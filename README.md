@@ -1,5 +1,7 @@
 # ai-general-framework
 
+繁體中文 · [English](README.en.md)
+
 用少量、邊界明確的 skills 配合既有 AI 與專案工具，協助開發、學習和創作。模型與角色可以自由切換；一般工作沿用宿主能力，只有需要額外判斷或可靠機械操作時才載入指引或使用 helper。
 
 核心只需 Python 3.11+ 標準庫，支援 Windows 原生與 Linux／WSL。[驗證紀錄](studies/records/verification.md)分開列出實際執行、fixture 測試與尚未驗證的部分。
@@ -22,6 +24,18 @@ python scripts/agf.py context extract examples/learning/queue_walkthrough.py --s
 
 佇列範例能用來追程式與辨認批次失敗後留下的狀態。[學習範例](examples/learning/README.md)提供帶讀與實驗，[規格範例](examples/research/README.md)示範條件、順序與來源判讀。
 
+## 用 Claude Code 外掛安裝
+
+只用 Claude Code、只想要 skill 時，在 Claude Code 裡輸入（2.1.275 以上一步完成）：
+
+```console
+/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework
+```
+
+比較舊的版本分兩步：先 `/plugin marketplace add JiaChangGit/ai-general-framework`，再 `/plugin install agf-skills@ai-general-framework`。
+
+guard 是另一個外掛，自己決定要不要裝：`/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`。它不需要框架的其他檔案；要保護路徑時，把 `AGF_GUARD_CONFIG` 設成一個 guard 設定檔。外掛不含常駐規則、指引與 `agf` 工具；要那些，照下一節用 `project install`。外掛會複製整個 repo（約 10 MB）。
+
 ## 各專案只帶需要的內容
 
 預設共用這份框架的工具；專案僅配置規則、按需指引及你選取的 skills。沒有 `--skill` 就不額外安裝技能入口。選取後由宿主依請求自動考慮使用。
@@ -32,6 +46,14 @@ python scripts/agf.py context extract examples/learning/queue_walkthrough.py --s
 python scripts/agf.py project plan --target ../my-project --host opencode --skill trace-code --skill debug-root-cause
 python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill debug-root-cause --apply
 ```
+
+**私人專案與商用產品**：上面的命令用預設的 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（只送已公開的檔），或 `--data-mode off`（什麼都不送）：
+
+```console
+python scripts/agf.py project install --target ../my-product --host opencode --skill trace-code --data-mode commercial --apply
+```
+
+預覽的 `outside_managed_files` 會列出管理檔案以外要寫的東西：預設的「不留 AI 痕跡」在 Git 專案寫 `.git/info/exclude` 的一段與 commit-msg hook，`--keep-ai-traces` 不寫。你自己的工作習慣（語言、要特別授權的操作）寫在個人設定檔 `~/.config/ai-general-framework/profile.json` 的 `rules`，安裝時附在專案規則最後，不放進公開的框架。
 
 每個 skill 是一個模組，`python scripts/agf.py module list` 列出全部模組、宣告的權限與常駐文字的大小。別人寫的模組要先 `module vet` 審過（固定 commit、掃描、隔離試跑、人工看過），每次使用都重新比對雜湊，見 [CLI 操作](docs/cli.md)的「資安關卡與第三方模組」。`--host`、`--skill` 可重複指定。目標目錄須已存在；工具保留既有規則、未受管理檔案及本地修改。既有的 `CLAUDE.md`、`GEMINI.md` 不會被改寫，所以也不會自動接上規則；要每個 session 都載入，自己加一行 `@.agf/managed/project-rules.md`。目前環境可用的工具入口寫在專案的 `.agf/managed/agf-cli.md`，常駐規則只留一句指路；不必複製或手改整套程式。
 

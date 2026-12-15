@@ -39,6 +39,8 @@ TEMPLATES = {
     "git-hook-runner": "git-hook.py",
     "claude-guard-hook": "claude-guard-hook.py",
     "claude-guard-settings": "claude-guard-settings.example.json",
+    "claude-sandbox-settings": "claude-sandbox-settings.example.json",
+    "srt-settings": "srt-settings.example.json",
     "codex-guard-hooks": "codex-guard-hooks.example.json",
     "antigravity-guard-hooks": "antigravity-guard-hooks.example.json",
     "opencode-guard-plugin": "opencode-guard-plugin.js",

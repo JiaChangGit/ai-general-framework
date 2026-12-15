@@ -1,0 +1,12 @@
+{
+  "network": {
+    "allowedDomains": ["github.com:443", "api.github.com:443", "codeload.github.com:443"],
+    "deniedDomains": []
+  },
+  "filesystem": {
+    "denyRead": ["~/.config/gh", "~/.git-credentials", "~/.codex", "~/.gemini", "~/.config/agf"],
+    "allowRead": [],
+    "allowWrite": [".", "/tmp"],
+    "denyWrite": [".git/hooks", ".git/config"]
+  }
+}

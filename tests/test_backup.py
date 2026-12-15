@@ -46,11 +46,15 @@ class BackupTests(unittest.TestCase):
         state.start()
         self.addCleanup(state.stop)
 
-    def grant(self, action):
+    def grant(self, action, legacy=False, **fields):
+        """A grant file like agf-grant writes; a push grant records the remotes as they are now, unless legacy."""
+        if action == "push" and not legacy and "remotes" not in fields:
+            listed = subprocess.run(["git", "-C", str(self.project), "config", "--get-regexp", r"^remote\..*\.url$"], capture_output=True, text=True).stdout
+            fields["remotes"] = {key[len("remote."):-len(".url")]: [value] for key, _, value in (line.partition(" ") for line in listed.splitlines())}
         now = time.time()
         path = self.grants / f"{action}.json"
         path.write_text(json.dumps({"id": action, "project": str(self.project), "action": action, "created_at": now - 5,
-                                    "expires_at": now + 600}), encoding="utf-8")
+                                    "expires_at": now + 600, **fields}), encoding="utf-8")
         os.chmod(path, 0o644)
 
     def test_without_a_delete_grant_nothing_is_touched(self):
@@ -343,10 +347,52 @@ class BackupTests(unittest.TestCase):
         self.assertIn("example.invalid/x.git", shown)
         self.assertNotIn("token", shown)
 
+    def test_a_push_goes_only_where_the_grant_says(self):
+        bare = self.remote()
+        other = self.project.parent / "other.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(other)], check=True)
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        self.grant("push", remotes={"origin": [str(bare)]})
+        with self.scan():
+            self.assertEqual(backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)["status"], "DONE")
+            git(self.project, "remote", "set-url", "origin", str(other))
+            git(self.project, "commit", "-q", "--allow-empty", "-m", "third")
+            refused = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+        self.assertEqual(refused["status"], "REFUSED")
+        self.assertIn(str(bare), refused["meaning"])
+        self.assertNotEqual(subprocess.run(["git", "-C", str(other), "rev-parse", "--verify", "-q", "refs/heads/main"]).returncode, 0, "nothing reached the other address")
+
+    def test_a_grant_that_does_not_say_where_pushes_go_is_not_enough(self):
+        # Codex review, 2026-12-15: such a grant (agf-grant before this day) would let a push go to any address.
+        bare = self.remote()
+        self.grant("push", legacy=True)
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+        with self.scan():
+            refused = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+        self.assertEqual(refused["status"], "REFUSED")
+        self.assertIn("reinstall agf-grant", refused["meaning"])
+        self.assertNotEqual(git(bare, "rev-parse", "main").strip(), git(self.project, "rev-parse", "HEAD").strip())
+
+    def test_an_address_changed_during_the_scan_stops_the_push(self):
+        # Codex review, 2026-12-15: the scan and the backup take time, and the address was checked only before them.
+        bare = self.remote()
+        other = self.project.parent / "other.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(other)], check=True)
+        self.grant("push")
+        git(self.project, "commit", "-q", "--allow-empty", "-m", "second")
+
+        def scan(*args, **kwargs):
+            git(self.project, "remote", "set-url", "origin", str(other))
+            return {"verdict": "PASS", "summary": "", "findings": [], "tools": [{"tool": "gitleaks", "status": "ran"}]}
+        with mock.patch("agf.gate.scan", scan):
+            refused = backup.safe_remote(self.project, ["git", "push", "origin", "main"], apply=True)
+        self.assertEqual(refused["status"], "REFUSED")
+        self.assertNotEqual(subprocess.run(["git", "-C", str(other), "rev-parse", "--verify", "-q", "refs/heads/main"]).returncode, 0)
+
     def test_a_push_without_a_remote_name_is_judged_by_where_git_would_send_it(self):
         self.remote()
-        self.grant("push")
         git(self.project, "remote", "add", "other", str(self.project.parent / "other.git"))
+        self.grant("push")
         git(self.project, "branch", "-q", "--set-upstream-to=origin/main")
         self.assertEqual(backup.safe_remote(self.project, ["git", "push"])["remote"], "origin")
         git(self.project, "config", "remote.pushDefault", "other")

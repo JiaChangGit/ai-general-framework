@@ -45,8 +45,8 @@ def _parsers():
 
 
 def _documents(root: Path) -> list[Path]:
-    files = [root / "README.md", root / "AGENTS.md"]
-    files += sorted((root / "docs").glob("*.md"))
+    files = [root / "README.md", root / "README.en.md", root / "AGENTS.md"]
+    files += sorted((root / "docs").glob("*.md")) + sorted((root / "docs/en").glob("*.md"))
     for folder in ("skills", "templates"):
         files += sorted((root / folder).rglob("*.md"))
     return [path for path in files if path.is_file()]

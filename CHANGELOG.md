@@ -2,6 +2,41 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-15：讓別人裝得起來（分支 `round3`）
+
+目標是別人照 README 就裝得起來、用得到，而且裝到的是中性的規則，不是作者自己的習慣。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 公開規則改成中性：用使用者使用的語言回答；「要當次特別授權」的例子改成 SVN 提交、燒錄或抹除裝置、送出交易。`profiles/owner.json` 清空。使用者設定新增 `rules`（最多 30 句、每句一行），安裝與更新時附在專案規則最後 | 作者的台灣繁中與 STM32、券商這類習慣寫死在公開規則，別人裝了也照套 | 測試；作者自己的兩個專案預覽更新後，規則仍逐字包含原本的兩句 |
+| 一句規則不能有控制字元或任何換行（`\r`、Unicode 的行與段落分隔字元） | Codex 審查：原本只擋 `\n`，一句規則可以在規則檔裡多加一個標題 | 測試修正前失敗、修正後通過 |
+| Claude Code 外掛：`agf-skills` 帶 16 個 skill，`agf-guard` 是另一個外掛、自己選；guard 外掛帶一份 `templates/claude-guard-hook.py` 的副本，兩份不一致時測試失敗 | 只用 Claude Code 的人不必 clone、不必跑 `project install` 就能用 skill | `claude plugin validate`；在臨時的設定資料夾用 2.1.325 與 2.1.345 實際安裝（一步與兩步都試過）；裝好的 guard 擋 `gh pr create`、放行 `git status` |
+| README 寫明私人與商用兩種安裝（`--data-mode commercial`）、安裝會在管理檔案以外寫什麼；工作指引說明給隊友的交接寫在被追蹤的 `docs/HANDOFF.md` | 別人裝之前要知道會送出什麼、會寫什麼 | `agf audit` |
+| CI 加上 macOS | 別人可能在 macOS 上裝，從沒試過 | 推上 GitHub 之後才會第一次跑 |
+| 英文版：`README.en.md`、`docs/en/` 的 CLI 操作、交付指引與總覽；`audit` 也檢查它們的連結與 `agf` 命令 | 不讀中文的人裝得起來、操作得了 | 故意寫錯一個子命令，`audit` 失敗；改回來後通過 |
+| 會安裝的測試都改用空的暫存設定資料夾 | 個人設定有 `rules` 之後，開發者自己的設定會改變安裝結果，寫壞的設定會讓 105 個測試失敗 | 用正常與故意寫壞的個人設定各跑一次完整測試，都通過 |
+
+空容器：在只有 Python 3.12、斷網、非 root、框架唯讀的容器裡照 README 走 `doctor`、`project plan`、`install`、`status`，結果 CLEAN，skill 檔案在。
+
+審查：Codex（gpt-6-luna）唯讀審查 2 點，1 點成立已修（規則裡的換行字元）；另一點說 `--marketplace` 一步裝不起來，在 2.1.325 與 2.1.345 都重現不出來，另外補上舊版的兩步裝法。
+
+還沒驗證：macOS 的 CI；英文版由同一個模型翻譯，沒有請別人讀過；`npx skills add` 沒有試。
+
+## 2026-12-15：把推送的憑證和模型隔開（分支 `push-target`）
+
+guard 只防手滑；這一輪處理被操控的模型：讓它執行的程式拿不到推送用的登入，推送只走有授權、有掃描的 `agf safe-remote`。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `agf-grant` 開推送授權時，把各 remote 當下的推送網址寫進授權檔並印出來；`safe-remote` 推到別的網址就拒絕，推送前一刻再核對一次；沒有記網址的舊授權一律拒絕 | 有推送授權時，可以先把 remote 換成別的網址再推 | 測試：記下的網址不含登入資料；換網址後、或在掃描期間換網址，都拒絕且另一個網址沒收到東西；root 讀設定時不跟隨 include |
+| 新範本 `claude-sandbox-settings`（Claude Code）與 `srt-settings`（其他工具）：讀不到 GitHub 的登入、只開 GitHub 的 443 埠、`safe-remote` 在沙箱外執行；srt 的範本另外擋 `.git/hooks` 與 `.git/config` | guard 看不到程式執行後做的事 | 用 sandbox-runtime 0.0.83 在真實專案的可丟副本裡試：登入讀不到、git 拿不到密碼、連不到 GitHub 的 22 與 443 埠、寫不了專案外與 `~/.bashrc`；commit、C++ 建置與兩套測試正常。開放資料夾時 srt 不會自己保護 hooks 與 config，所以範本明確擋住 |
+| `docs/delivery.md` 新增「把推送的憑證和模型隔開」：各工具怎麼設、試驗結果、還沒驗證的事 | 原本只寫了 guard 的限制，沒有做法 | `agf audit` |
+| `docs/third-party.json` 記下 sandbox-runtime 與 ripgrep | 第 3 級：裝在主機上 | 套件完整性、簽章與來源證明、固定版本掃描都通過；沒有安裝腳本、使用統計或自動更新 |
+
+審查：Codex（gpt-6-luna）唯讀審查 4 點，3 點成立已修（舊授權不限網址、掃描期間換網址、root 跟隨 include）；`git@github.com` 的帳號名稱不遮，GitHub 的 SSH 帳號一律是 `git`。
+
+還沒驗證：Claude Code 的沙箱範本本身（這台的命令列登入過期）、SSH 金鑰讀得到時的實際推送（只證明連不到 22 埠）、被排除的命令會不會被冒用。
+
 ## 2026-12-15：補漏洞、改正文件（分支 `guard-writes`）
 
 這一輪先對照程式碼盤點，再查證三份外部審查（GPT、Opus 兩份）提出的線索。結論是功能大致屬實，但有幾個真的漏洞，文件也有寫錯和說太滿的地方。每一項都先寫修正前失敗的測試。

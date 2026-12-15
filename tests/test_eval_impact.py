@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "evals" / "host"))
 import impact  # noqa: E402
 import sandbox  # noqa: E402
+from tests.support import isolate_user_settings  # noqa: E402
 
 FAKE_CLI = '''#!{python}
 """Stands in for the Claude Code CLI. FAKE_MODE=fix renames the parameter in greeting.py."""
@@ -340,6 +341,7 @@ class AgfShellTests(unittest.TestCase):
 @unittest.skipUnless(os.name == "posix", "the measurement harness runs on Linux or WSL: Docker, and fake CLIs that are POSIX scripts")
 class ImpactTests(unittest.TestCase):
     def setUp(self):
+        isolate_user_settings(self)
         self.temp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.temp, ignore_errors=True)
         self.cli = self.temp / "fake-claude"

@@ -25,3 +25,7 @@
 保留有用的原始失敗與修正後結果，少量可續接的紀錄即可。評估案例見 [evals](../evals/README.md)；來源採納與未照搬處見 [research.md](../studies/records/research.md)。
 
 更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
+
+改 `templates/claude-guard-hook.py` 時，同一個 commit 也把它複製到 `plugins/agf-guard/scripts/`：外掛只能用自己資料夾裡的檔，`tests/test_plugin.py` 會擋下兩份不一致。
+
+`README.en.md` 與 `docs/en/` 是 README、CLI 操作、交付指引與總覽的英文版，開頭寫了翻譯日期，以中文版為準。改這四份中文文件時，同一個 commit 也改英文版；來不及翻的，在英文版開頭寫明哪幾節還沒跟上。

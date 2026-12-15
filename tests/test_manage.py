@@ -14,10 +14,12 @@ from agf.common import AgfError
 from tests.support import GUIDES, write_module, write_modules
 from tests.third_party_support import Registry, git, make_checkout, scanners_ran, trial_clean
 from agf import gate, thirdparty
+from tests.support import isolate_user_settings
 
 
 class ProjectTests(unittest.TestCase):
     def setUp(self):
+        isolate_user_settings(self)
         self.tmp = tempfile.TemporaryDirectory(prefix=".agf-manage-test-", dir=manage.SOURCE)
         self.addCleanup(self.tmp.cleanup)
         base = Path(self.tmp.name)
@@ -76,6 +78,29 @@ class ProjectTests(unittest.TestCase):
         write_module(self.source, "app-web", summary="fixture place", components=[])
         result = self.preview(module=["app-web"])
         self.assertIn("app-web has nothing to install", " ".join(result["notices"]))
+
+    def test_the_users_own_rules_are_added_at_the_end(self):
+        # 2026-12-15: the owner's habits left the public rules for the owner's own profile; install brings them back for that user.
+        profile = Path(self.tmp.name) / "user-profile.json"
+        profile.write_text(json.dumps({"version": 1, "rules": ["用台灣繁體中文回答", "給使用者的命令要能直接貼上"]}, ensure_ascii=False), encoding="utf-8")
+        with patch("agf.profiles.user_path", return_value=profile):
+            result = self.run_project("install", True)
+        rules = (self.root / ".agf/managed/project-rules.md").read_text(encoding="utf-8")
+        self.assertIn("- 用台灣繁體中文回答\n- 給使用者的命令要能直接貼上\n", rules)
+        self.assertIn(str(profile), " ".join(result["notices"]))
+        # Codex review 2026-12-15: \r and Unicode line separators also start a new Markdown line, so a rule could add a heading.
+        lines = [json.dumps({"version": 1, "rules": [f"ok{brk}# new heading"]}) for brk in ("\r", "\u2028", "\u2029", "\x0b", "\x0c", "\x85")]
+        for bad in ['{"version": 1, "rules": "one string"}', '{"version": 1, "rules": [""]}', '{"version": 1, "rules": [3]}',
+                    '{"version": 1, "rules": ["tab\\tor bell\\u0007"]}', *lines]:
+            with self.subTest(bad=bad):
+                profile.write_text(bad, encoding="utf-8")
+                with patch("agf.profiles.user_path", return_value=profile), self.assertRaises(AgfError):
+                    self.run_project("update", False)
+
+    def test_without_a_profile_no_personal_rules_are_added(self):
+        with patch("agf.profiles.user_path", return_value=Path(self.tmp.name) / "missing.json"):
+            self.run_project("install", True)
+        self.assertNotIn("使用者自己的設定", (self.root / ".agf/managed/project-rules.md").read_text(encoding="utf-8"))
 
     def test_update_without_an_install_names_the_target(self):
         with self.assertRaises(AgfError) as caught:
@@ -1254,6 +1279,7 @@ class ProjectTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which("git"), "Git is needed to pin a third-party checkout")
 class ThirdPartyProjectTests(unittest.TestCase):
     def setUp(self):
+        isolate_user_settings(self)
         self.tmp = tempfile.TemporaryDirectory(prefix=".agf-manage-test-", dir=manage.SOURCE)
         self.addCleanup(self.tmp.cleanup)
         base = Path(self.tmp.name)

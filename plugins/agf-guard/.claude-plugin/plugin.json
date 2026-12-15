@@ -1,0 +1,8 @@
+{
+  "name": "agf-guard",
+  "description": "PreToolUse guard from ai-general-framework: stops slips such as direct git push, GitHub changes through gh, glab or MCP tools, sudo and shell writes into settings files. Set AGF_GUARD_CONFIG to a JSON file to protect paths.",
+  "license": "MIT",
+  "author": {
+    "name": "JiaChangGit"
+  }
+}

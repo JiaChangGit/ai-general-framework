@@ -25,7 +25,9 @@ python scripts/agf.py profile show --no-user
 
 新配置預設不額外選 skills、共用工具。`--tools copy` 才帶工具副本。舊 manifest 沒有模式欄位時視為 copy；更新沿用選擇，明確指定才改。更新會列出來源已移除的受管理 skill，套用前保留 drift、未受管理檔與回復檢查；沒有永久別名或中央專案登錄服務。
 
-偏好來源依序為框架預設、框架擁有者公開的偏好（`profiles/owner.json`）、使用者設定、專案 `.agf/profile.json`，較近的物件逐層合併，清單取代。`owner.json` 放在公開的 repo，只能有 `language`、`coding`、`writing`、`tools`、`workflow` 這幾個鍵（寫程式、寫作與語氣、工具與模型、工作流程四類）；讀取與 `audit` 時檢查裡面不能有 email、家目錄路徑或像 token 的字串。`--no-owner` 跳過這一層。Windows 使用者路徑為 `%APPDATA%/ai-general-framework/profile.json`；Linux 為 `${XDG_CONFIG_HOME:-~/.config}/ai-general-framework/profile.json`。可明示 `--user`／`--project`；`profile init --output PATH` 先預覽，`--apply` 才建立且不覆寫。個人偏好不授予工具權限。
+偏好來源依序為框架預設、框架擁有者公開的偏好（`profiles/owner.json`）、使用者設定、專案 `.agf/profile.json`，較近的物件逐層合併，清單取代。`owner.json` 放在公開的 repo，只能有 `language`、`coding`、`writing`、`tools`、`workflow` 這幾個鍵（寫程式、寫作與語氣、工具與模型、工作流程四類）；讀取與 `audit` 時檢查裡面不能有 email、家目錄路徑或像 token 的字串。2026-12-15 起 `owner.json` 是空的：作者自己的習慣移到作者電腦上的使用者設定，別人裝的時候不會套到。`--no-owner` 跳過這一層。Windows 使用者路徑為 `%APPDATA%/ai-general-framework/profile.json`；Linux 為 `${XDG_CONFIG_HOME:-~/.config}/ai-general-framework/profile.json`。可明示 `--user`／`--project`；`profile init --output PATH` 先預覽，`--apply` 才建立且不覆寫。個人偏好不授予工具權限。
+
+使用者設定可以多一個 `rules`：最多 30 句、每句一行、最多 400 字、沒有控制字元的工作習慣，例如回答用的語言、哪些操作要當次另外授權。`project install`、`update` 把它們附在專案規則最後一段「使用者自己的設定」，結果的 `notices` 寫明加了幾句、從哪個檔來；格式不對就報錯、什麼都不寫。這些句子只在你的機器上，不進公開的框架；但會寫進專案的 `project-rules.md`，專案若追蹤 `.agf/`，它們也會跟著進版本庫。
 
 Manifest 是記錄受管理檔案、來源和模式的清單。`status` 分別顯示檔案是否被本地修改，以及工具入口是否仍可讀；檔案乾淨不代表已刪除的共享來源還能使用。工具入口可讀也不等於原生工具已登入或通過功能驗證。
 

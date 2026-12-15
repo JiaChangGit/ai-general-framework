@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 from agf import cli, manage
+from tests.support import isolate_user_settings
 
 
 COMMON = ("schema_version", "command", "status", "exit_code", "summary", "findings", "changes", "paths", "next_steps")
@@ -22,6 +23,9 @@ def run(*argv):
 
 
 class ResultTests(unittest.TestCase):
+    def setUp(self):
+        isolate_user_settings(self)
+
     def test_every_result_has_the_common_fields_and_keeps_its_own(self):
         code, value = run("doctor", "--host", "opencode")
         self.assertEqual(code, 0)
@@ -69,6 +73,9 @@ class CallerContractTests(unittest.TestCase):
     """Deployed callers that 0.3.0 must not break: the Git hook runner and the
     OpenCode plugin read check's status, checks and exit code, and the hook reads
     the shared source from the manifest."""
+    def setUp(self):
+        isolate_user_settings(self)
+
 
     def config(self, root, argv):
         path = Path(root) / "quality.json"
