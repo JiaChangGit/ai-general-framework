@@ -2,6 +2,20 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-16：三個重疊 skill 的試水溫量測（分支 `round-skills`）
+
+[對照表](studies/records/inventory-2026-12-15.md)第 17 項的第一步：框架的 test-first、debug-root-cause、write-plan，和 superpowers、mattpocock 的對應 skill 與不裝 skill 比。結果在 [studies/records/skills-pilot-2026-12-15.md](studies/records/skills-pilot-2026-12-15.md)。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `evals/host/impact.py` 新增 `outside` 組：`--outside-skill` 指定的資料夾複製進 `.claude/skills`，其他什麼都不裝 | 同一題要比框架的 skill、別人的 skill 與不裝 | 測試 |
+| `evals/skills-pilot/`：12 題，取自 boltons、humanize、tabulate 的真實修正；`build.py` 在斷網的容器裡驗證每一題 | 題目要能公開、能重現，又不是框架作者自己的專案 | 12 題都驗證過；校準時太簡單的 5 題換掉 |
+| 量測結果 | write-plan 三組都是 6/8，框架的多花 23%；test-first 與 debug-root-cause 在自然的請求裡兩邊都沒被叫用 | Sonnet 5.5 共 48 次，用 Pro 額度 |
+
+## 2026-12-15：CI 不跑 macOS（分支 `round-skills`）
+
+macOS 第一次在 CI 上跑有 96 個測試沒過，同一天修到只剩一個並修好，但之後 GitHub 兩次分不到 macOS 的機器。使用者決定短期不支援 macOS，CI 只跑 Linux 與 Windows，總覽寫明怎麼加回來。
+
 ## 2026-12-15：照對照表動的第一批（分支 `slim-1`）
 
 使用者核准 [對照表](studies/records/inventory-2026-12-15.md) 建議先做的三項，並把 MPL-2.0 與 CC0 加進授權名單。每一項都先比過再動，其中兩項的結果和原本的建議不同。

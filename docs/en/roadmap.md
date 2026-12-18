@@ -87,7 +87,7 @@ Outside research points the same way: the more rule files and skills are added, 
 - Citation checks on Chinese PDFs, two-column papers and scans.
 - Real tasks in web, DevOps and creative work.
 - Four continuity-hook events: before compaction, after compaction, quota exhausted, before a model switch.
-- macOS: the first CI run on GitHub (2026-12-15) failed 96 tests; after four rounds of fixes the same day one remained: macOS's file system refuses file names that are not UTF-8, so that test now skips there and says why. See the latest CI run for the result; nobody has used the framework on a real Mac yet.
+- macOS: **not supported yet**. Tried on GitHub's CI on 2026-12-15: the first run failed 96 tests, and after four rounds of fixes the same day one remained and was fixed too, but the next two runs got no macOS machine from GitHub. The user decided to leave it for now, so CI runs Linux and Windows only; to support it, add macOS back to the `os` line in `.github/workflows/ci.yml`.
 
 ## Directions
 

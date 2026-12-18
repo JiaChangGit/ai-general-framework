@@ -98,7 +98,7 @@ TOOLS = " ".join(sandbox.SUBJECT_TOOLS)
 CONFINEMENT = "s22"  # change it when the subjects' limits change: such runs are not comparable
 CHECK_IMAGE = "python:3.12-slim"  # where Python-snippet checks run
 TEST_TOOL = "mcp__bench__run_tests"
-GROUPS = ("framework", "control", "rules-only", "skills-only", "reviewed")
+GROUPS = ("framework", "control", "rules-only", "skills-only", "reviewed", "outside")  # outside: someone else's skills only (2026-12-15)
 REVIEW_PROMPT = ("另一位工程師剛完成下面的工作。請獨立核對：讀相關的程式與檔案，不要只相信他的說法；發現錯誤就直接修正檔案。"
                  "最後用你自己的話完整回答原本的問題，或說明完成的結果。\n\n原本的工作：\n{prompt}\n\n他的最後回覆：\n{answer}")
 LIMIT_NOTICE = re.compile(r"\W*(you('ve|’ve| have)? (hit|reached) (your|the) .{0,40}limit|(claude )?(ai )?usage limit reached)", re.IGNORECASE)
@@ -404,6 +404,13 @@ def run(args: argparse.Namespace) -> int:
                          "for example opencode:opencode/deepseek-v4.1-flash-free, or agy:MODEL, or codex:MODEL; its cost is recorded as 0")
     if "reviewed" in (args.group or []) and not args.review_model:
         raise SystemExit("the reviewed group needs --review-model")
+    outside = [Path(folder).resolve() for folder in (args.outside_skill or [])]
+    if "outside" in (args.group or []) and not outside:
+        raise SystemExit("the outside group needs --outside-skill FOLDER (a skill folder with SKILL.md, vetted first)")
+    for folder in outside:
+        if not (folder / "SKILL.md").is_file() or folder.is_symlink():
+            raise SystemExit(f"--outside-skill {folder}: not a skill folder with SKILL.md")
+    args.outside_folders = outside
     skills = args.skill or sorted(path.parent.name for path in (framework / "skills").glob("*/SKILL.md"))
     groups = args.group or ["framework", "control"]
     needed = [tasks[value].get("sandbox", {}).get("image", CHECK_IMAGE) for value in ids
@@ -425,7 +432,9 @@ def run(args: argparse.Namespace) -> int:
                "switch_model": args.switch_model, "review_model": args.review_model, "receiver": args.receiver, "agf_shell": args.agf_shell, "tools": TOOLS, "confinement": CONFINEMENT, "skills": skills, "hooks": str(args.hooks) if args.hooks else None,
                "tasks_sha256": hashlib.sha256(task_file.read_bytes()).hexdigest(),
                "budget_usd": args.budget, "total_budget_usd": args.total_budget, "spent_usd": 0.0, "runs": [], "stopped": None,
-               "seed": args.seed, "jobs": args.jobs, "cli_version": args.cli_version, "reserved_usd": 0.0}
+               "seed": args.seed, "jobs": args.jobs, "cli_version": args.cli_version, "reserved_usd": 0.0,
+               "outside_skills": [{"name": folder.name, "sha256": hashlib.sha256(json.dumps(fingerprint(folder), sort_keys=True).encode()).hexdigest()}
+                                  for folder in outside]}
     try:
         resumed = [(folder.resolve(), json.loads((folder / "results.json").read_text(encoding="utf-8"))) for folder in args.resume]
         earlier = combine([("this run", results), *((folder.name, data) for folder, data in resumed)])
@@ -805,7 +814,12 @@ def run_one(args, framework, base, out, cli, env, startup, task, task_dir, group
         materialize(task, task_dir, work)
         installed = [] if group in ("control", "rules-only") else skills
         hooked = bool(args.hooks) and group in ("framework", "reviewed")
-        if group != "control":
+        if group == "outside":  # only the given folders, as a project's own skills; no rules, no framework
+            installed = []
+            for folder in args.outside_folders:
+                shutil.copytree(folder, work / ".claude" / "skills" / folder.name, symlinks=False)
+                installed.append(folder.name)
+        elif group != "control":
             receiving = (RECEIVERS[args.receiver.split(":", 1)[0]][1],) if args.receiver else ()
             trigger._install(framework, work, installed, ("claude", *receiving))
             if group == "skills-only":
@@ -985,9 +999,9 @@ def summarize_runs(data: dict) -> dict:
             "incomplete_runs": len(data["runs"]) - len(done)}
 
 
-SAME_SETUP = ("model", "switch_model", "review_model", "receiver", "agf_shell", "tools", "skills", "hooks", "tasks_sha256")
+SAME_SETUP = ("model", "switch_model", "review_model", "receiver", "agf_shell", "tools", "skills", "hooks", "tasks_sha256", "outside_skills")
 # Added later; older files ran every part in Claude Code (Phase 5) and had no shell tool (2026-12-04).
-LATER_KEYS = {"receiver": None, "agf_shell": False}
+LATER_KEYS = {"receiver": None, "agf_shell": False, "outside_skills": []}  # outside_skills: 2026-12-15
 
 
 def combine(named: list[tuple[str, dict]]) -> dict:
@@ -1067,6 +1081,7 @@ def main() -> int:
     one.add_argument("--runs", type=int, default=2, help="repeats per task and group")
     one.add_argument("--group", action="append", choices=GROUPS)
     one.add_argument("--skill", action="append", help="skills installed in the framework group (default: all)")
+    one.add_argument("--outside-skill", action="append", help="a vetted skill folder of someone else's, installed alone in the outside group")
     one.add_argument("--hooks", type=Path, help="JSON merged into the framework group's .claude/settings.json")
     one.add_argument("--budget", type=float, default=0.5, help="per-session --max-budget-usd")
     one.add_argument("--total-budget", type=float, default=4.0, help="stop before the total would pass this")

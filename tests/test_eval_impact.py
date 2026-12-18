@@ -505,6 +505,31 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual(summary["tasks"]["edit"]["skills-only"]["median_first_context_tokens"], 16)
         self.assertEqual(summary["tasks"]["edit"]["skills-only"]["tools_listed"], [1], "the fake CLI lists one tool")
 
+    def test_the_outside_group_gets_only_the_given_skill_folders(self):
+        # Inventory item 17 (2026-12-15): the framework's skill alone (skills-only), someone else's alone (outside), none (control).
+        outside = self.temp / "theirs" / "test-driven-development"
+        (outside / "references").mkdir(parents=True)
+        (outside / "SKILL.md").write_text("---\nname: test-driven-development\ndescription: Write the failing test first.\n---\nRed, green, refactor.\n", encoding="utf-8")
+        (outside / "references" / "notes.md").write_text("more\n", encoding="utf-8")
+        result, data = self.run_impact("--ids", "edit", "--runs", "1", "--group", "outside", "--group", "skills-only",
+                                       "--outside-skill", str(outside))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        seen = (self.temp / "out" / "outputs" / "edit-outside-0.md").read_text(encoding="utf-8").split("saw:")[1].split()
+        self.assertIn(".claude/skills", seen)
+        for name in ("CLAUDE.md", "AGENTS.md", ".agf"):
+            self.assertNotIn(name, seen)
+        self.assertEqual([item["name"] for item in data["outside_skills"]], ["test-driven-development"])
+        self.assertEqual(len(data["outside_skills"][0]["sha256"]), 64)
+        rows = {row["group"]: row for row in data["runs"]}
+        self.assertNotEqual(rows["outside"]["setup_sha256"], rows["skills-only"]["setup_sha256"])
+
+    def test_the_outside_group_needs_skill_folders(self):
+        result = subprocess.run([sys.executable, str(ROOT / "evals/host/impact.py"), "run", "--framework", str(ROOT), "--base", str(self.temp / "b"),
+                                 "--out", str(self.temp / "o"), "--cli", str(self.cli), "--model", "fake-model", "--tasks", str(self.tasks),
+                                 "--group", "outside"], capture_output=True, text=True, timeout=120, env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--outside-skill", result.stderr)
+
     def test_the_reviewer_gets_every_part_of_a_task_and_a_single_part_unchanged(self):
         tasks = json.loads(self.tasks.read_text())
         tasks["tasks"][0]["parts"] = [{"prompt": "the only request"}]
