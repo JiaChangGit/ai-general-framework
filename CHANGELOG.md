@@ -2,6 +2,10 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-18：review-change 改寫描述
+
+只裝外掛、沒有框架規則時，review-change 在 6 次該用的請求裡只被叫用 2 次。描述改寫成「什麼時候用、要做什麼」之後是 6/6，4 個不該用的情境沒有新增誤用。新描述寫明：讀改動和它的呼叫者與測試，只報這次改動造成或碰到的缺陷，每項附檔案行號、觸發的輸入和後果，依嚴重度排序，沒發現就直說；自己收到的審查意見交給 receive-review，SQL 與資料庫的改動交給 review-sql（Codex 審查後補上，有規則時三者各自分到自己的情境，8/8）。成果在兩種描述下差不多（這組題目本來就接近滿分），叫用時那兩個情境多花約兩成。使用者決定採用，讓用外掛的人和用 `project install` 的人行為一致。trace-code 與 guide-learning 也試過改寫，結果沒有變，維持原本的描述。量測在 [studies/records/measurements-2026-12-18.md](studies/records/measurements-2026-12-18.md)。
+
 ## 2026-12-18：觸發量測改用 claude plugin eval；npx skills；guard 的 chmod 誤判
 
 量測與決定在 [studies/records/measurements-2026-12-18.md](studies/records/measurements-2026-12-18.md)。

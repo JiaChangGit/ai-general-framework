@@ -1,6 +1,6 @@
 ---
 name: review-change
-description: Review a specified code diff or patch for actionable defects, regressions, and missing validation. Use for engineering change review, not reported-failure diagnosis, general code explanation, prose editing, or creative critique.
+description: Use when asked to review a specified diff or patch - read the change together with its callers and tests, report only defects the change introduces or touches, each with file and line, the input that triggers it and the consequence, most severe first, put unconfirmed points as questions, and say so plainly when nothing was found. Not for diagnosing a reported failure, explaining code, acting on review comments you received (receive-review), reviewing SQL, query plans or database changes (review-sql), editing prose or creative critique.
 ---
 
 # 依證據審查變更

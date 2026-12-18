@@ -67,7 +67,10 @@ mattpocock 的 handoff 要使用者叫用，把整段對話濃縮成一份文件
 - 全部合計成果 22/27 → 23/27，差一次，在雜訊範圍內；成果本來就接近滿分，這組題目看不出內容上的差別。
 - review-change 的改寫讓叫用從 6 次 2 次變成 6 次都有，那兩個情境的花費多約兩成（載入 skill）。
 - trace-code 的改寫沒有讓它被叫用，guide-learning 本來就會被叫用。
-- 改寫後的描述見 [附錄](#附錄改寫後的描述)。**要不要採用由使用者決定。**
+- 改寫後的描述見 [附錄](#附錄改寫後的描述)。
+- **使用者的決定（2026-12-18 晚上）：採用 review-change 的改寫**，讓用外掛安裝的人和用 `project install`（有規則）的人一樣會叫用它。trace-code 與 guide-learning 維持原本的描述（改寫沒有改變任何結果）。
+- 採用後在**有框架規則**的條件下再跑一次（6 個情境各兩次，`trigger_cases.py`）：review-change 該用的 4/4 都叫用；receive-review 的情境仍叫用 receive-review，別人的 diff 沒有誤叫 receive-review。`failure-with-sql-review` 兩次都叫用了 skill，保留紀錄重跑後確認是 review-sql，這個情境本來就允許搭配它，不是 review-change 誤搶（評分把「不該用 skill」的情境裡任何 skill 都算一次，和舊的 `trigger.py` 一樣）。
+- Codex 審查指出新描述沒有把「自己收到的審查意見」分給 receive-review、也沒有把 SQL 與資料庫的改動分給 review-sql（skill 內文有這兩條分流），於是在結尾補上兩句。補上後再量：只裝外掛時 review-change 在 6 次裡被叫用 5 次（舊描述 2 次、量測版 6 次），成果 9/9；有框架規則時，receive-review 的情境 2/2 叫用 receive-review、`sql-plan-without-incident` 2/2 叫用 review-sql、review-change 的 4 次都叫用 review-change。附錄是最後採用的版本。
 
 ## 五、其餘 6 個 skill（第 17 項）
 
@@ -95,5 +98,5 @@ mattpocock 的 handoff 要使用者叫用，把整段對話濃縮成一份文件
 ## 附錄：改寫後的描述
 
 - **trace-code**：Use when asked how a concrete operation or input travels through the code - pick the entry point and the input, follow the actual calls, checks, state changes and resource ownership one step at a time, name the file and symbol for each step, and keep what the code shows apart from what was run or assumed. Not for diagnosing a reported failure, reviewing a patch, ordinary edits or document extraction. When someone wants to learn how to trace, with a worked example and practice, guide-learning is the entry point and this skill only supplies the trace.
-- **review-change**：Use when asked to review a specified diff or patch - read the change together with its callers and tests, report only defects the change introduces or touches, each with file and line, the input that triggers it and the consequence, most severe first, put unconfirmed points as questions, and say so plainly when nothing was found. Not for diagnosing a reported failure, explaining code, editing prose or creative critique.
+- **review-change**：Use when asked to review a specified diff or patch - read the change together with its callers and tests, report only defects the change introduces or touches, each with file and line, the input that triggers it and the consequence, most severe first, put unconfirmed points as questions, and say so plainly when nothing was found. Not for diagnosing a reported failure, explaining code, acting on review comments you received (receive-review), reviewing SQL, query plans or database changes (review-sql), editing prose or creative critique.（最後採用的版本；量測版沒有 receive-review 與 review-sql 那兩句。）
 - **guide-learning**：Use when someone wants to learn a repository, a programming or engineering concept, a tool, or a method such as tracing code or reading a plan - find out what they need to be able to do and what they already know, demonstrate one small complete real example, then give a similar exercise with a way to check it, and correct misunderstandings with a concrete counterexample. Not for a specified paper or spec (read-research), tracing alone, ordinary implementation, or fiction, music or video.
