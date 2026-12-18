@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import types
 import time
 import unittest
 from unittest import mock
@@ -649,7 +650,12 @@ class AskTests(unittest.TestCase):
         root = self.project()
         (root / "change.patch").write_text("".join(diff_section(f"m{number}.py", [f"f{number}"], 150) for number in range(3)), encoding="utf-8")
         limits = {"groq/small": {"tokens": 4000, "per": "minute"}}
-        with mock.patch.object(ask.time, "sleep") as sleep:
+        # A clock that only moves when the code waits: a slow machine (GitHub's Windows runner, 2026-12-18) spent over
+        # 5 s between pieces, so the wait came out under 55 s and the bounds below failed for a reason unrelated to pacing.
+        clock = [1000.0]
+        sleep = mock.Mock(side_effect=lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+        fake_time = types.SimpleNamespace(monotonic=lambda: clock[0], time=time.time, sleep=sleep)
+        with mock.patch.object(ask, "time", fake_time):
             report = ask.run_ask("review", [str(root / "change.patch")], "", root, models_path=self.models(["groq/small"], limits),
                                  fallback=False, split=True)
         self.assertEqual(report["split"]["pieces"], 3)
