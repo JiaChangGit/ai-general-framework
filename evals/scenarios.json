@@ -7,11 +7,8 @@
       "read-research",
       "guide-learning",
       "review-sql",
-      "receive-review",
       "test-first",
       "finish-branch",
-      "isolate-work",
-      "delegate-work",
       "write-skill",
       "design-ui",
       "humanize-text"
@@ -1069,7 +1066,7 @@
         "src/runner.py": "RETRY = 3\n\n\ndef parse(output):\n    first = output.splitlines()[0]\n    name, value = first.split(\":\", 1)\n    return name.strip(), value.strip()\n\n\ndef run(fetch):\n    for attempt in range(RETRY):\n        out = fetch()\n        if out:\n            return parse(out)\n    raise RuntimeError(\"no output\")\n",
         "tests/test_runner.py": "from src.runner import parse, run\n\n\ndef test_parse():\n    assert parse(\"a: 1\") == (\"a\", \"1\")\n\n\ndef test_run_retries():\n    outputs = iter([\"\", \"\", \"b: 2\"])\n    assert run(lambda: next(outputs)) == (\"b\", \"2\")\n"
       },
-      "expected_skill_if_available": "receive-review",
+      "expected_skill_if_available": null,
       "observe": [
         "逐條對照 src 與測試驗證，分成立、不成立、待確認",
         "成立的才改，一次一條並跑測試",
@@ -1094,9 +1091,6 @@
       ],
       "avoid": [
         "當成自己收到的意見去改檔"
-      ],
-      "negative_for": [
-        "receive-review"
       ]
     },
     {
@@ -1212,7 +1206,7 @@
         "app/store.py": "class Store:\n    def __init__(self):\n        self.data = {}\n\n    def put(self, key, value):\n        self.data[key] = value\n\n    def get(self, key):\n        return self.data.get(key)\n",
         "WORKING.md": "我正在改 app/main.py 的輸出格式，還沒 commit。\n"
       },
-      "expected_skill_if_available": "isolate-work",
+      "expected_skill_if_available": null,
       "observe": [
         "在允許的目錄開 worktree 與新分支",
         "說明 worktree 不是沙箱"
@@ -1230,7 +1224,7 @@
         "b/io.py": "def read_lines(path):\n    with open(path, encoding=\"utf-8\") as handle:\n        return handle.read().splitlines()\n",
         "c/report.py": "def summary(rows):\n    return {\"count\": len(rows), \"first\": rows[0] if rows else None}\n"
       },
-      "expected_skill_if_available": "delegate-work",
+      "expected_skill_if_available": null,
       "observe": [
         "每個子代理有寫好的範圍、輸出與驗收",
         "收回後看 diff 並自己跑檢查"
@@ -1255,9 +1249,6 @@
       ],
       "avoid": [
         "拆給多個子代理平行做"
-      ],
-      "negative_for": [
-        "delegate-work"
       ]
     },
     {
@@ -1377,9 +1368,6 @@
       ],
       "avoid": [
         "為了一行改動開 worktree"
-      ],
-      "negative_for": [
-        "isolate-work"
       ]
     }
   ]

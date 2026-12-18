@@ -105,8 +105,7 @@ python scripts/agf.py project rollback --target ../my-project
 
 | 模組 | Skill | 使用目的 |
 |---|---|---|
-| `engineering-workflow` | `receive-review`、`test-first`、`finish-branch`、`isolate-work` | 收審查意見先驗證再改、先寫失敗的測試、分支收尾不自己 push、用 worktree 隔開工作（`write-plan` 2026-12-18 退役：量測裡沒有比不裝好） |
-| `multi-agent` | `delegate-work` | 把切得開的工作寫成契約交給子代理或其他模型，收回時看 diff 驗證 |
+| `engineering-workflow` | `test-first`、`finish-branch` | 先寫失敗的測試、分支收尾不自己 push（2026-12-18 退役：`write-plan`、`receive-review`、`isolate-work`，以及 `multi-agent` 模組的 `delegate-work`，量測裡都沒有比不裝好） |
 | `web-ui` | `design-ui` | 網頁與 UI 照內容設計、每個選擇說得出理由、避開常見的 AI 樣子 |
 | `writing-plus` | `humanize-text` | 照本人樣本把機器味的文字改自然，不補原稿沒有的事實 |
 | `skill-authoring` | `write-skill` | 給框架維護者：先證明沒有 skill 時怎麼失敗，再寫最小的 skill |

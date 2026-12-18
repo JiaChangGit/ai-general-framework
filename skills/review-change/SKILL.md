@@ -1,6 +1,6 @@
 ---
 name: review-change
-description: Use when asked to review a specified diff or patch - read the change together with its callers and tests, report only defects the change introduces or touches, each with file and line, the input that triggers it and the consequence, most severe first, put unconfirmed points as questions, and say so plainly when nothing was found. Not for diagnosing a reported failure, explaining code, acting on review comments you received (receive-review), reviewing SQL, query plans or database changes (review-sql), editing prose or creative critique.
+description: Use when asked to review a specified diff or patch - read the change together with its callers and tests, report only defects the change introduces or touches, each with file and line, the input that triggers it and the consequence, most severe first, put unconfirmed points as questions, and say so plainly when nothing was found. Not for diagnosing a reported failure, explaining code, acting on review comments you received, reviewing SQL, query plans or database changes (review-sql), editing prose or creative critique.
 ---
 
 # 依證據審查變更
@@ -19,7 +19,7 @@ description: Use when asked to review a specified diff or patch - read the chang
 
 避免只因個人風格、可能的未來需求或孤立的理論風險要求修改。安全、效能與資源生命週期只有在相關路徑及後果足以支持時才列為發現。
 
-要請別人（人、子代理或另一個模型）審查時：改動大、跨模組、碰到資安或資料遷移，或自己已經改了很久看不出問題時才請；小改動不必。交出去的說明寫清楚：要看的 diff 與基準、這次改動的目的、已經驗證過什麼、最擔心哪裡、回報格式（每項發現附檔案行號、觸發條件與後果）。收到的意見用 receive-review 的方式逐條驗證。
+要請別人（人、子代理或另一個模型）審查時：改動大、跨模組、碰到資安或資料遷移，或自己已經改了很久看不出問題時才請；小改動不必。交出去的說明寫清楚：要看的 diff 與基準、這次改動的目的、已經驗證過什麼、最擔心哪裡、回報格式（每項發現附檔案行號、觸發條件與後果）。收到的意見先逐條對照程式與測試驗證，成立的才改。
 
 專案裝了 model-routing 時，每次改完先做一次便宜的初審：把 diff 存成檔，執行 `agf ask --task review --deadline 900 --file 那個檔 --prompt "列出真正的缺陷，每項附行號與後果"`（`--deadline` 讓整個初審最多等 15 分鐘）。它會依資料模式決定能不能送、送給量過的免費模型；被擋下或沒有模型回答時照常自己審。結果的 `warnings` 說是由備援的 Claude 回答時，它和寫程式的可能是同一家，不能當成另一家的審查，報告要寫明。改動大的時候加上 `--split`：它會先整份送，順序裡有模型收下就不分段，都沒有回答才切成幾段。為了可能要分段，先依功能把 diff 分成幾個檔，每個檔一個 `--file`；再寫一個索引檔用 `--index` 帶上，列出整個改動裡的每個函式（名稱、檔案、一句用途）。結果寫著分段時，每段只看得到自己那一段，所以「別處缺了某個檢查」這類意見要對照完整的改動再判斷，審查報告也要寫明初審是分段做的。初審的意見也要逐條驗證，不能取代階段驗收時的正式審查。
 

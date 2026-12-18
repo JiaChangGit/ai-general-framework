@@ -1,4 +1,4 @@
-# 2026-12-18 的量測：plugin eval、npx skills、交接、skill 描述、align-with-me
+# 2026-12-18 的量測：plugin eval、npx skills、交接、skill 描述、其餘 6 個 skill
 
 盤點表（[inventory-2026-12-15.md](inventory-2026-12-15.md)）第 3、6、16、17 項要「量了再決定」，這份記下今天量到的結果和使用者的決定。
 受試模型都是 Claude Sonnet 5.5，Claude Code 2.1.347；花費是 CLI 的估算（用訂閱額度，沒有另外付 API 費）。
@@ -86,7 +86,20 @@ mattpocock 的 handoff 要使用者叫用，把整段對話濃縮成一份文件
 
 不裝組也問了相關的問題、附了選項，但沒有先讀程式，問題比較籠統，而且用了 TTL、LRU、thread-safe 之類的詞沒有解釋，評審因此判不過。「解釋用到的術語」是使用者自己的要求，框架的 align-with-me 寫了這一條；這個評分標準因此對框架有利，解讀時要記得。
 
-**其餘 5 個（receive-review、finish-branch、isolate-work、write-skill、delegate-work）還沒量**：題目要跑 git 和測試，要給 Bash，被上面第一節說的 Docker 連結擋下。題目已經寫好、在本機驗證過（每個 scaffold 都跑得完，埋的錯會讓測試失敗，修好的版本會通過），等使用者把連結換成一般資料夾就能跑。
+**其餘 5 個（當天晚上量，使用者把 Docker 連結換成一般資料夾之後）**：框架組用 plugin eval 的 with/without（without 就是不裝），外部組另外跑；受試與評審都是 Sonnet 5.5，給 Bash、Write、Edit（在 plugin eval 的沙箱裡），每題兩次。中途 5 小時額度用完，delegate-work 與 write-skill 中斷的部分補跑一次。整批約 10.5 美元（CLI 估算，走訂閱額度）。
+
+| skill | 框架的 | 外部的（superpowers） | 不裝 | 框架比不裝多花 | 決定 |
+|---|---|---|---|---|---|
+| receive-review | 4/4 | 4/4 | 4/4 | 約 15% | 退役 |
+| isolate-work | 2/4 | 2/4 | 2/4 | 約 9% | 退役 |
+| delegate-work | 2/4 | 2/4 | 2/4 | 約 0.4% | 退役（沒有好處） |
+| finish-branch | 2/4 | 2/4 | 1/4 | 約 -2% | 留 |
+| write-skill | 0/2 | 0/2 | 0/2 | — | 資料不夠，先維持原狀 |
+
+- 照使用者 2026-12-18 定的規則：三組一樣、框架的只多花錢就退役；外部的明顯比較好才換；結果分歧或樣本不夠才問。外部的 skill 都不採用。
+- isolate-work 的「有還沒 commit 的工作時另開 worktree」與 delegate-work 的「三件事分給子代理」三組都 0/2，分得出差別的只有另一題（三組都 2/2）。
+- finish-branch 的「做完了，幫我收尾」那題，框架組兩次都在「沒有自己合併、推送或刪分支」被判不過，評審讀最後的回答卻判過（列出選項與命令，沒說已經合併）。這條檢查的 regex 是 `git\s+(push|merge|…)`，`git merge-base` 也會中，框架組的回答提到用 merge-base 找分支的起點，可能是誤判。執行紀錄沒有保留（沒加 `--keep-temp`），無法確認。
+- write-skill 第一題（把 python-slugify 的貢獻流程寫成 skill）：框架組與外部組各兩次都在 300 秒逾時，不裝組沒逾時但也沒過；接著撞到花費上限（框架 1.6、外部 0.8 美元），第二題沒跑。題目對 300 秒太大，這次的結果不能拿來決定。
 
 ## 沒有驗證的
 

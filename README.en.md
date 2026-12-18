@@ -106,8 +106,7 @@ Five modules added on 2026-11-29 are off by default (all Draft: triggering was m
 
 | Module | Skills | Purpose |
 |---|---|---|
-| `engineering-workflow` | `receive-review`, `test-first`, `finish-branch`, `isolate-work` | Verify review comments before changing code, write the failing test first, finish a branch without pushing it yourself, keep work apart with worktrees (`write-plan` was retired on 2026-12-18: in a measurement it did no better than no skill) |
-| `multi-agent` | `delegate-work` | Hand separable work to a subagent or another model as a contract, and verify the diff when it comes back |
+| `engineering-workflow` | `test-first`, `finish-branch` | Write the failing test first, finish a branch without pushing it yourself (retired on 2026-12-18: `write-plan`, `receive-review`, `isolate-work`, and `delegate-work` with its `multi-agent` module; in measurements they did no better than no skill) |
 | `web-ui` | `design-ui` | Design pages and UI from the content, with a reason for every choice and without the usual AI look |
 | `writing-plus` | `humanize-text` | Make machine-sounding text natural, using the author's own samples, without adding facts the draft lacks |
 | `skill-authoring` | `write-skill` | For framework maintainers: show how work fails without a skill first, then write the smallest skill that fixes it |

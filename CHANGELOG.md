@@ -2,6 +2,20 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-18：receive-review、isolate-work、delegate-work 退役；guard 與 module vet 的對照
+
+量測與決定在 [studies/records/measurements-2026-12-18.md](studies/records/measurements-2026-12-18.md) 第五節。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 刪掉 receive-review、isolate-work、delegate-work；`multi-agent` 模組只有 delegate-work，一起刪；`engineering-workflow` 剩 test-first 與 finish-branch | 每個 2 題、各跑兩次，框架的、superpowers 的與不裝成績一樣（receive-review 都 4/4，另外兩個都 2/4），框架的多花 0.4～15%。照使用者定的規則退役，外部的也不採用 | 全部測試、`agf audit` |
+| 觸發情境裡預期它們的 3 個改成不預期任何 skill，近似題的 `negative_for` 拿掉它們；review-change 與總覽不再提到它們；README 與總覽改成 17 個模組、11 個 skill | 和內容一致 | 同上 |
+| 盤點第 1 項（guard 對 CC Safety Net）：兩個都留，不刪重疊的規則 | 本機 21,842 次 Bash 呼叫裡，重疊那幾類被擋的 41 次都是 Safety Net 擋的；刪掉 guard 的規則不會少擋一次，反而讓沒裝 Safety Net 的人失去和授權綁在一起的刪除保護 | 從本機紀錄統計，[盤點表](studies/records/inventory-2026-12-15.md) |
+| 盤點第 5 項（module vet 對 SkillSpector）：留自己的清單，SkillSpector 第 4 輪接成選用 | 用故意寫的惡意 skill 比：自己的清單列出會執行的檔案與連網的行，不判斷惡意；SkillSpector 判斷內容，但沒有能用 digest 固定的映像 | 同上 |
+| [教訓摘要](studies/records/lessons-2026-12-18.md) | 這一階段的 9 筆教訓，由 `agf lessons publish` 產生 | — |
+
+finish-branch 框架與外部 2/4、不裝 1/4，留著；其中一條檢查可能把 `git merge-base` 誤當成合併，沒保留執行紀錄，無法確認。write-skill 的題目在 300 秒逾時，又撞到花費上限，資料不夠，先維持原狀。
+
 ## 2026-12-18：review-change 改寫描述
 
 只裝外掛、沒有框架規則時，review-change 在 6 次該用的請求裡只被叫用 2 次。描述改寫成「什麼時候用、要做什麼」之後是 6/6，4 個不該用的情境沒有新增誤用。新描述寫明：讀改動和它的呼叫者與測試，只報這次改動造成或碰到的缺陷，每項附檔案行號、觸發的輸入和後果，依嚴重度排序，沒發現就直說；自己收到的審查意見交給 receive-review，SQL 與資料庫的改動交給 review-sql（Codex 審查後補上，有規則時三者各自分到自己的情境，8/8）。成果在兩種描述下差不多（這組題目本來就接近滿分），叫用時那兩個情境多花約兩成。使用者決定採用，讓用外掛的人和用 `project install` 的人行為一致。trace-code 與 guide-learning 也試過改寫，結果沒有變，維持原本的描述。量測在 [studies/records/measurements-2026-12-18.md](studies/records/measurements-2026-12-18.md)。

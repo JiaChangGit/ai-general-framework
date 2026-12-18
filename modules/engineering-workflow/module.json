@@ -1,12 +1,10 @@
 {
   "schema": 1,
   "name": "engineering-workflow",
-  "summary": "工程流程：收審查意見、先寫失敗的測試、分支收尾、用 worktree 隔開工作。預設關閉。",
+  "summary": "工程流程：先寫失敗的測試、分支收尾。預設關閉。",
   "skills": [
-    "receive-review",
     "test-first",
-    "finish-branch",
-    "isolate-work"
+    "finish-branch"
   ],
   "requires": [
     "basic"
@@ -16,23 +14,6 @@
     "evals/host/results-2026-12-04.md"
   ],
   "components": [
-    {
-      "name": "receive-review skill",
-      "kind": "skill",
-      "paths": [
-        "skills/receive-review"
-      ],
-      "purpose": "收到審查意見時逐條驗證再改，不表演同意",
-      "trigger": "處理別人給的 review 意見時",
-      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
-      "dependencies": [
-        "basic"
-      ],
-      "permissions": [],
-      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
-      "validation": "evals/scenarios.json 的正反情境；2026-12-04 兩輪量過觸發（evals/host/results-2026-12-04.md），對成果的幫助沒有量",
-      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
-    },
     {
       "name": "test-first skill",
       "kind": "skill",
@@ -58,23 +39,6 @@
       ],
       "purpose": "分支做完時驗證、摘要並給使用者合併／保留／放棄的選項，不自己 push 或 merge",
       "trigger": "一個分支或 worktree 的工作做完時",
-      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
-      "dependencies": [
-        "basic"
-      ],
-      "permissions": [],
-      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
-      "validation": "evals/scenarios.json 的正反情境；2026-12-04 兩輪量過觸發（evals/host/results-2026-12-04.md），對成果的幫助沒有量",
-      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
-    },
-    {
-      "name": "isolate-work skill",
-      "kind": "skill",
-      "paths": [
-        "skills/isolate-work"
-      ],
-      "purpose": "用 worktree 與自己的分支隔開平行或有風險的工作，並在使用者決定後清理",
-      "trigger": "兩條工作不能互相干擾、或要離開使用者的工作目錄試時",
       "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
       "dependencies": [
         "basic"
