@@ -893,7 +893,7 @@ class ProjectTests(unittest.TestCase):
 
     def test_a_to_do_list_is_checked_before_it_becomes_a_plan(self):
         # 2026-12-12: an item finished 24 days earlier was offered to the user again.
-        for name in ("docs/practices.md", "skills/write-plan/SKILL.md"):
+        for name in ("docs/practices.md",):  # write-plan carried it too until its retirement on 2026-12-18
             text = (manage.SOURCE / name).read_text(encoding="utf-8")
             self.assertRegex(text, "每一項先(用|查)程式、測試或 git 紀錄", name)
 

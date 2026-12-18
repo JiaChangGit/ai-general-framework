@@ -42,11 +42,11 @@ The guard is a separate plugin you choose on purpose: `/plugin install agf-guard
 
 By default the framework's tools are shared; a project receives only the rules, on-demand guides and the skills you pick. Without `--skill`, no skill entry points are installed. Once picked, the host considers them automatically when a request fits.
 
-Start with one or two that match the task in front of you: `trace-code` to follow one input through the code; `debug-root-cause` when there is already a failure; `guide-learning` to learn an unfamiliar project or tool, with `trace-code` added when you need to follow a concrete path. Ordinary feature work can start without any skill. The example below suits a project where you need to trace code and find problems; replace the target folder and choices with your own.
+Start with one or two that match the task in front of you: `trace-code` to follow one input through the code; `review-change` to review a change; `guide-learning` to learn an unfamiliar project or tool, with `trace-code` added when you need to follow a concrete path. Ordinary feature work can start without any skill. The example below suits a project where you need to trace code and review changes; replace the target folder and choices with your own.
 
 ```console
-python scripts/agf.py project plan --target ../my-project --host opencode --skill trace-code --skill debug-root-cause
-python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill debug-root-cause --apply
+python scripts/agf.py project plan --target ../my-project --host opencode --skill trace-code --skill review-change
+python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill review-change --apply
 ```
 
 **Private projects and commercial products**: the commands above use the default `personal` mode, in which `agf ask` may send unpublished project content to the free models in `adapters/models.json`; the terms of some of those providers allow them to use it to improve their products. For a commercial product, or when you handle other people's data, add `--data-mode commercial` (only published files are sent, and the project rules ask for every third-party licence and its obligations before it is used) or `--data-mode off` (nothing is sent):
@@ -81,7 +81,6 @@ Keep personal preferences in the user profile. The project's `.agf/` also holds 
 | Skill | Purpose |
 |---|---|
 | `trace-code` | Understand the path, state, data and resource lifetimes for a given input |
-| `debug-root-cause` | Form hypotheses for a real failure, reproduce it, and verify the cause and the fix |
 | `review-change` | Review a given code change for problems worth fixing |
 | `read-research` | Read papers or specs and compare literature; a short answer or a full guided reading, as asked |
 | `guide-learning` | Learn a project, tool or concept, with demos and exercises at the right depth |
@@ -92,7 +91,7 @@ Five modules added on 2026-11-29 are off by default (all Draft: triggering was m
 
 | Module | Skills | Purpose |
 |---|---|---|
-| `engineering-workflow` | `receive-review`, `test-first`, `write-plan`, `finish-branch`, `isolate-work` | Verify review comments before changing code, write the failing test first, write plans someone else can pick up, finish a branch without pushing it yourself, keep work apart with worktrees |
+| `engineering-workflow` | `receive-review`, `test-first`, `finish-branch`, `isolate-work` | Verify review comments before changing code, write the failing test first, finish a branch without pushing it yourself, keep work apart with worktrees (`write-plan` was retired on 2026-12-18: in a measurement it did no better than no skill) |
 | `multi-agent` | `delegate-work` | Hand separable work to a subagent or another model as a contract, and verify the diff when it comes back |
 | `web-ui` | `design-ui` | Design pages and UI from the content, with a reason for every choice and without the usual AI look |
 | `writing-plus` | `humanize-text` | Make machine-sounding text natural, using the author's own samples, without adding facts the draft lacks |
@@ -112,7 +111,7 @@ By default the AI aligns with you using the material at hand, asks only about un
 | Personalisation, natural prose, teaching | `profile show --root DIR` merges preferences; the [writing guide](docs/writing.md) keeps cause and effect and the real reasons for changes; the tracing and teaching skills pick diagrams and demos for the reader |
 | Lower token use | [Fetch data per question](docs/tools.md), with limits on hits and text, and reuse scripts. To learn how much the framework actually adds or saves, `evals/host/impact.py` runs paired sessions with and without it (tokens split into input, cache and output, plus hidden checks for success); see [evals/host/README.md](evals/host/README.md) |
 | Fewer bugs | Smallest change, checks in proportion to risk, and `review-change`; verify with the original failure and related regressions |
-| Efficient root-cause work | `debug-root-cause` narrows the field with observations that tell hypotheses apart, and keeps mitigation separate from confirming the cause |
+| Efficient root-cause work | The bug-fix flow in the [workflow guide](docs/workflow.md): reproduce, find the cause, write a test that reproduces it, then fix. The dedicated `debug-root-cause` skill was retired on 2026-12-18: in a measurement it did no better than no skill, even when loaded |
 | "Grill me", aligning ideas | Normally [alignment](docs/workflow.md) asks only about unknowns that change a decision; invoke `align-with-me` for a thorough pass |
 | Catching omissions and misunderstandings | Point out contradictions and missing conditions that affect the result; check the material first and ask only when a trade-off is needed |
 | No overthinking | Deliver once the relevant checks are enough; when more attempts add nothing, say what is missing instead of retrying forever |

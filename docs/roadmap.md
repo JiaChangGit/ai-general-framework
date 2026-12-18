@@ -12,7 +12,7 @@
 |---|---|
 | 預覽、安裝、更新、回復；你改過的檔案不會被蓋掉 | `agf project plan／install／update／rollback` |
 | 檢查裝好的檔案有沒有被改、入口有沒有接上 | `agf project status` |
-| 19 個模組、16 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
+| 18 個模組、14 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
 | 支援 Claude Code、Codex CLI、Antigravity（`agy`）與 OpenCode | `--host`（`agy` 用 `gemini`） |
 | 只用 Claude Code 的人用外掛裝 skill；guard 是另一個外掛 | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | 你自己的工作習慣放在個人設定，安裝時附在專案規則最後 | 使用者設定的 `rules` |
@@ -24,7 +24,7 @@
 ### 幫 AI 把事情做對
 
 - **先問再動**：會改變結果的問題在開始時一次問完，附上建議。想在動手前把所有決定一題一題談完時，叫用 `align-with-me`。
-- **工程**：追程式（`trace-code`）、找根因（`debug-root-cause`）、審查（`review-change`）、收審查意見、先寫測試、寫計畫、分支收尾、用 worktree 隔開工作。
+- **工程**：追程式（`trace-code`）、審查（`review-change`）、收審查意見、先寫測試、分支收尾、用 worktree 隔開工作。
 - **研究與學習**：讀論文與規格（`read-research`）、教學（`guide-learning`），教學會請沒看過的讀者照著走一次。
 - **資料庫、UI 與文字**：`review-sql`、`design-ui`、`humanize-text`。
 

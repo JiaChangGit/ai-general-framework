@@ -1,11 +1,10 @@
 {
   "schema": 1,
   "name": "engineering-workflow",
-  "summary": "工程流程：收審查意見、先寫失敗的測試、寫交接得出去的計畫、分支收尾、用 worktree 隔開工作。預設關閉。",
+  "summary": "工程流程：收審查意見、先寫失敗的測試、分支收尾、用 worktree 隔開工作。預設關閉。",
   "skills": [
     "receive-review",
     "test-first",
-    "write-plan",
     "finish-branch",
     "isolate-work"
   ],
@@ -13,7 +12,9 @@
     "basic"
   ],
   "maturity": "Draft",
-  "evidence": ["evals/host/results-2026-12-04.md"],
+  "evidence": [
+    "evals/host/results-2026-12-04.md"
+  ],
   "components": [
     {
       "name": "receive-review skill",
@@ -40,23 +41,6 @@
       ],
       "purpose": "先寫並看到失敗的測試，再寫最小的實作",
       "trigger": "實作功能或修 bug、而且能寫自動測試時",
-      "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
-      "dependencies": [
-        "basic"
-      ],
-      "permissions": [],
-      "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
-      "validation": "evals/scenarios.json 的正反情境；2026-12-04 兩輪量過觸發（evals/host/results-2026-12-04.md），對成果的幫助沒有量",
-      "removal": "project update 不選它不會移除；要整筆 rollback，或等專用的移除命令"
-    },
-    {
-      "name": "write-plan skill",
-      "kind": "skill",
-      "paths": [
-        "skills/write-plan"
-      ],
-      "purpose": "寫成別人照著就能做的計畫：一步一動作、附命令與預期結果、沒有佔位符",
-      "trigger": "多步驟、要交接或審查的改動",
       "io": "讀使用者的請求與專案檔；依任務產出說明、計畫或修改",
       "dependencies": [
         "basic"

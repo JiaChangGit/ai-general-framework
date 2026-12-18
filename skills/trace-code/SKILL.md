@@ -5,7 +5,7 @@ description: Explain how a concrete operation travels through actual code, state
 
 # 追蹤一個實際操作
 
-本次目的是看懂執行路徑。實際故障找根因用 `debug-root-cause`；指定 diff 的缺陷審查用 `review-change`，不因為它們也會讀程式就一起啟動。
+本次目的是看懂執行路徑。實際故障先重現、再找原因（工作指引的 Bug fix 流程）；指定 diff 的缺陷審查用 `review-change`，不因為它也會讀程式就一起啟動。
 
 選定版本、入口、具體輸入與想回答的問題。先讀相關實作、型別、呼叫者及 guard（決定是否繼續執行的檢查條件），再沿這次情境展開；不要從全庫函式清單開始。
 

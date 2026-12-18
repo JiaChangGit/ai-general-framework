@@ -62,7 +62,7 @@ python3 -B -m unittest discover -s tests
 4. 其他領域各用一個真實任務驗收，一次一個，從論文與規格開始。
 5. **推送的憑證和 AI 隔開**：推送授權記下網址、兩份沙箱範本已經做了（2026-12-15）；sandbox-runtime 實際試過，Claude Code 的沙箱範本還沒有。見 [docs/delivery.md](docs/delivery.md) 的「把推送的憑證和模型隔開」。
 6. **別人裝得起來**：Claude Code 外掛、英文版文件、macOS 的 CI 已經加上（2026-12-15）；macOS 還不支援，CI 只跑 Linux 與 Windows（見 docs/roadmap.md）。英文版沒有請別人讀過。改 guard 或四份主要文件時要同步的副本，見 [docs/maintenance.md](docs/maintenance.md)。
-7. **用開源專案，不重複造輪子**：流程在 [docs/security-process.md](docs/security-process.md)，第一道門檻用 `python -m agf.ecosystem candidate OWNER/NAME`。框架自己的元件和開源專案的對照在 [studies/records/inventory-2026-12-15.md](studies/records/inventory-2026-12-15.md)，第一批（第 4、14、18 項）做完了；第 17 項先量了 3 個 skill（studies/records/skills-pilot-2026-12-15.md），第 3、6、16 項還要量。還沒做：沒有 `module.json` 的專案的審查、移除單一 skill 與整個框架的命令。
+7. **用開源專案，不重複造輪子**：流程在 [docs/security-process.md](docs/security-process.md)，第一道門檻用 `python -m agf.ecosystem candidate OWNER/NAME`。框架自己的元件和開源專案的對照在 [studies/records/inventory-2026-12-15.md](studies/records/inventory-2026-12-15.md)，第一批（第 4、14、18 項）做完了；第 17 項先量了 3 個 skill（studies/records/skills-pilot-2026-12-15.md）：write-plan 與 debug-root-cause 比不過不裝而退役，test-first 留下並改寫描述；第 17 項其他 6 個 skill 與第 3、6、16 項還要量。還沒做：沒有 `module.json` 的專案的審查、移除單一 skill 與整個框架的命令。
 
 沒有在真實 session 觸發過的：續接 hook 的 PreCompact、PostCompact、StopFailure、PreModelSwitch。`skill-triggers.yml` 沒有在 GitHub 上跑過（會花錢、要 API key）。
 

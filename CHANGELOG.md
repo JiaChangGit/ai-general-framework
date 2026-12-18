@@ -2,6 +2,16 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-18：debug-root-cause 退役，test-first 改寫描述
+
+第二次量測在請求裡要求先載入 skill：debug-root-cause、mattpocock 的 diagnosing-bugs 與不裝 skill 都是 6/8，框架的多花約 24%。使用者照同一個規則決定退役，mattpocock 的也不採用。README 的推薦改成 `trace-code` 與 `review-change`；修 bug 的流程（重現、找原因、先寫重現的測試、再修）留在工作指引。原本預期用它的 7 個觸發情境改成不預期任何 skill。
+
+test-first 載入時 8/8 寫出抓得到 bug 的測試，不裝 0/8，和 superpowers 的一樣好而且比較便宜，所以留框架自己的；但它在自然的 bug 回報裡從沒被叫用。描述原本寫著不用在「找失敗的原因」，bug 回報看起來就是這種，現在改成開頭先寫什麼時候用：修任何回報的 bug、改任何要求的行為、寫修正之前。重新量測：skill 仍然沒被叫用，但模型照描述做，8 次有 6 次寫出抓得到 bug 的測試（舊描述 1/4，不裝 0/12）。
+
+## 2026-12-18：write-plan 退役
+
+三個重疊 skill 的量測裡，框架的 write-plan、superpowers 的 writing-plans 與不裝 skill 都是 6/8，框架的多花約 23%。照使用者定的規則（比不過的退役），使用者決定刪掉 write-plan，superpowers 的也不採用。計畫的格式（一步一個動作、附命令與預期結果）直接寫在工作指引與變更規格範本；「排計畫前先確認待辦還沒做」那條教訓原本就也在 `docs/practices.md`。觸發量測少了它的兩個情境。
+
 ## 2026-12-16：三個重疊 skill 的試水溫量測（分支 `round-skills`）
 
 [對照表](studies/records/inventory-2026-12-15.md)第 17 項的第一步：框架的 test-first、debug-root-cause、write-plan，和 superpowers、mattpocock 的對應 skill 與不裝 skill 比。結果在 [studies/records/skills-pilot-2026-12-15.md](studies/records/skills-pilot-2026-12-15.md)。

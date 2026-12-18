@@ -14,7 +14,7 @@ The framework is made of three things: rules and skills for the AI to read, hook
 |---|---|
 | Preview, install, update, roll back; files you edited are never overwritten | `agf project plan / install / update / rollback` |
 | Check whether installed files were changed and entry files are connected | `agf project status` |
-| 19 modules and 16 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
+| 18 modules and 14 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
 | Claude Code, Codex CLI, Antigravity (`agy`) and OpenCode | `--host` (`gemini` for `agy`) |
 | People who use only Claude Code can install the skills as a plugin; the guard is a second plugin | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | Your own working habits live in your personal profile and are appended to the project rules at install time | `rules` in the user profile |
@@ -26,7 +26,7 @@ The `app-web`, `creative` and `devops` modules hold only reference lists and not
 ### Helping the AI get things right
 
 - **Ask before acting**: questions that change the result are asked together at the start, each with a recommendation. To go through every decision one by one before work starts, invoke `align-with-me`.
-- **Engineering**: trace code (`trace-code`), find root causes (`debug-root-cause`), review (`review-change`), receive review comments, write tests first, write plans, finish branches, and keep work apart with worktrees.
+- **Engineering**: trace code (`trace-code`), review (`review-change`), receive review comments, write tests first, finish branches, and keep work apart with worktrees.
 - **Research and learning**: read papers and specs (`read-research`), teach (`guide-learning`); teaching material is walked through by a reader who has not seen it.
 - **Databases, UI and prose**: `review-sql`, `design-ui`, `humanize-text`.
 

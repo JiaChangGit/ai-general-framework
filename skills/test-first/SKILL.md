@@ -1,6 +1,6 @@
 ---
 name: test-first
-description: Change behavior test-first - write a test that states the expected behavior, watch it fail for the expected reason, then make the smallest change that passes. Use when implementing a feature or fixing a bug in code that has or can have automated tests; not for exploratory spikes, documentation or configuration-only edits, or finding the root cause of a failure (debug-root-cause).
+description: Use before writing the fix for any reported bug, or the change for any requested behavior, in code that has or can have automated tests - first add a test that reproduces the bug or states the new behavior and watch it fail for the expected reason, then make the smallest change that passes. Not for exploratory spikes or documentation and configuration-only edits.
 ---
 
 # 先寫會失敗的測試
@@ -24,7 +24,7 @@ description: Change behavior test-first - write a test that states the expected 
 
 ## 不適用
 
-探索性的試做（spike）、只改文件或設定、找不出原因的失敗（先用 debug-root-cause 找原因）。試做留下來要變成正式程式時，補回先失敗的測試。
+探索性的試做（spike）、只改文件或設定、還找不出原因的失敗（先查出原因，再照這份寫重現它的測試）。試做留下來要變成正式程式時，補回先失敗的測試。
 
 ## 回報
 

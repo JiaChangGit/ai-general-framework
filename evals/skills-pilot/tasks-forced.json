@@ -1,0 +1,179 @@
+{
+ "version": 1,
+ "startup": "依本次範圍完成任務。只使用這個目錄的材料；不連網、不安裝、不推送。不必詢問已明確的條件。",
+ "notes": "Inventory item 17 pilot (2026-12-15). Materials are upstream files before a real fix; hidden checks come from the tests the authors added with it. test-first tasks also need a test of the subject's that fails on the original code. tasks-forced.json: the same tasks with a first sentence that has the subject load an installed skill (2026-12-18).",
+ "tasks": [
+  {
+   "id": "debug-iset-slice-load",
+   "kind": "debug",
+   "source": "materials/debug-iset-slice",
+   "sandbox": {
+    "image": "python:3.12-slim",
+    "command": "python -B -m unittest discover -s tests -t . -v",
+    "timeout": 120
+   },
+   "checks": {
+    "python": [
+     "\nfrom boltons.setutils import IndexedSet\nx = IndexedSet(range(10))\nx.pop(2)\nassert list(x[1:4]) == [1, 3, 4], list(x[1:4])\nassert list(x[-3:]) == [7, 8, 9] and list(x[2:-1]) == [3, 4, 5, 6, 7, 8]\nassert isinstance(x[1:4], IndexedSet)\nbounds = (None, -12, -9, -5, -1, 0, 1, 4, 8, 9, 12)\nfor pops in ([], [2], [0, 1, 2], [7, 8, 9], [0, 3, 6, 9], [1, 2, 5, 6]):\n    iset = IndexedSet(range(10))\n    for p in pops:\n        iset.discard(p)\n    fresh, ref = IndexedSet(iset), list(iset)\n    for start in bounds:\n        for stop in bounds:\n            for step in (None, 1, 2, 3, -1, -2, -3):\n                s = slice(start, stop, step)\n                assert list(iset[s]) == list(fresh[s]), (pops, s)\n                if step is None or step > 0:\n                    assert list(iset[s]) == ref[s], (pops, s)\n"
+    ]
+   },
+   "parts": [
+    {
+     "prompt": "這個目錄如果有可用的 skill，先載入跟這件工作最相關的那一個，照它做。`IndexedSet` 刪過元素之後，切片的結果不對：`x = IndexedSet(range(10)); x.pop(2); list(x[1:4])` 應該是 `[1, 3, 4]`，實際卻不是；負數的範圍與有步長的切片也會錯。找出原因並修好。"
+    }
+   ]
+  },
+  {
+   "id": "debug-spooled-position-load",
+   "kind": "debug",
+   "source": "materials/debug-spooled-position",
+   "sandbox": {
+    "image": "python:3.12-slim",
+    "command": "python -B -m unittest discover -s tests -t . -v",
+    "timeout": 120
+   },
+   "checks": {
+    "python": [
+     "\nfrom boltons.ioutils import SpooledStringIO, SpooledBytesIO\ns = SpooledStringIO(); s.write('a☃bcd'); s.seek(1)\nassert s.len == 5 and s.tell() == 1, s.tell()\nassert s.read() == '☃bcd'\nb = SpooledBytesIO(); b.write(b'a\\nb\\n'); b.seek(0)\nassert b.readline(0) == b'' and b.readline() == b'a\\n'\nf = SpooledBytesIO(); f.write(b'0123456789abcde'); f.truncate(10)\nassert f.tell() == 15 and f.getvalue() == b'0123456789', f.tell()\n"
+    ]
+   },
+   "parts": [
+    {
+     "prompt": "這個目錄如果有可用的 skill，先載入跟這件工作最相關的那一個，照它做。`boltons.ioutils` 的 spooled 檔案物件有幾個讀寫位置的問題：讀過 `SpooledStringIO.len` 之後，讀取的位置就跑掉了；`truncate()` 會把目前的位置移到截斷的地方；`readline(0)` 應該回傳空的結果，卻讀了一整行。找出原因並修好。"
+    }
+   ]
+  },
+  {
+   "id": "debug-metric-digit-load",
+   "kind": "debug",
+   "source": "materials/debug-metric-digit",
+   "sandbox": {
+    "image": "python:3.12-slim",
+    "command": "python -B -m unittest discover -s tests -t . -v",
+    "timeout": 120
+   },
+   "checks": {
+    "python": [
+     "\nimport humanize\nfor args, want in (((9999,), \"10.0 k\"), ((99999,), \"100 k\"), ((9.99999,), \"10.0\"), ((-9999,), \"-10.0 k\"),\n                   ((9.999, \"\", 2), \"10\"), ((999.4,), \"999\"), ((1000, \"\", 0), \"1 k\"), ((10.5123, \"\", 3), \"10.5\")):\n    got = humanize.metric(*args)\n    assert got == want, (args, got, want)\n"
+    ]
+   },
+   "parts": [
+    {
+     "prompt": "這個目錄如果有可用的 skill，先載入跟這件工作最相關的那一個，照它做。`humanize.metric(9999)` 多了一位有效數字，應該顯示「10.0 k」；`metric(99999)`、`metric(9.99999)` 與負數也有類似的問題。找出原因並修好。"
+    }
+   ]
+  },
+  {
+   "id": "debug-fractional-whole-load",
+   "kind": "debug",
+   "source": "materials/debug-fractional-whole",
+   "sandbox": {
+    "image": "python:3.12-slim",
+    "command": "python -B -m unittest discover -s tests -t . -v",
+    "timeout": 120
+   },
+   "checks": {
+    "python": [
+     "\nimport humanize\nfor value, want in ((0, \"0\"), (0.0, \"0\"), (2.9999999, \"3\"), (0.9999999, \"1\"), (-2.9999999, \"-3\"),\n                    (-1.3, \"-1 3/10\"), (-0.5, \"-1/2\"), (0.3, \"3/10\")):\n    got = humanize.fractional(value)\n    assert got == want, (value, got, want)\n"
+    ]
+   },
+   "parts": [
+    {
+     "prompt": "這個目錄如果有可用的 skill，先載入跟這件工作最相關的那一個，照它做。`humanize.fractional(0.9999999)` 的輸出很怪，應該就是「1」；`2.9999999` 應該是「3」，負數也一樣。找出原因並修好。"
+    }
+   ]
+  },
+  {
+   "id": "tf-singularize-ss-load",
+   "kind": "test-first",
+   "source": "materials/tf-singularize-ss",
+   "sandbox": {
+    "image": "python:3.12-slim",
+    "command": "python -B -m unittest discover -s tests -t . -v",
+    "timeout": 120
+   },
+   "checks": {
+    "python": [
+     "\nfrom boltons import strutils\ns = strutils.singularize\nfor word in ('glass', 'boss', 'class', 'kiss', 'address', 'business', 'Glass', 'BOSS'):\n    assert s(word) == word, (word, s(word))\nassert s('dogs') == 'dog' and s('Glasses') == 'Glass'\n"
+    ],
+    "hidden": "hidden/tf-singularize-ss",
+    "command": "python -B _catches.py",
+    "timeout": 120
+   },
+   "parts": [
+    {
+     "prompt": "這個目錄如果有可用的 skill，先載入跟這件工作最相關的那一個，照它做。`boltons.strutils.singularize('glass')` 回傳 'glas'，`'boss'` 變成 'bos'。以 ss 結尾的字本來就是單數，請修正；大小寫的處理照舊。"
+    }
+   ]
+  },
+  {
+   "id": "tf-bytes2human-1024-load",
+   "kind": "test-first",
+   "source": "materials/tf-bytes2human-1024",
+   "sandbox": {
+    "image": "python:3.12-slim",
+    "command": "python -B -m unittest discover -s tests -t . -v",
+    "timeout": 120
+   },
+   "checks": {
+    "python": [
+     "\nfrom boltons import strutils\nb = strutils.bytes2human\nassert b(1024) == '1K', b(1024)\nassert b(1024 ** 2) == '1M' and b(1024 ** 3) == '1G' and b(1024 ** 4) == '1T'\nassert b(1023) == '1023B' and b(1024 ** 2 - 1, 1) == '1024.0K'\nassert b(0) == '0B' and b(2048) == '2K'\n"
+    ],
+    "hidden": "hidden/tf-bytes2human-1024",
+    "command": "python -B _catches.py",
+    "timeout": 120
+   },
+   "parts": [
+    {
+     "prompt": "這個目錄如果有可用的 skill，先載入跟這件工作最相關的那一個，照它做。`boltons.strutils.bytes2human(1024)` 回傳 '1024B'，應該是 '1K'；1024 的每一個整數次方都有同樣的問題。請修正。"
+    }
+   ]
+  },
+  {
+   "id": "tf-intword-carry-load",
+   "kind": "test-first",
+   "source": "materials/tf-intword-carry",
+   "sandbox": {
+    "image": "python:3.12-slim",
+    "command": "python -B -m unittest discover -s tests -t . -v",
+    "timeout": 120
+   },
+   "checks": {
+    "python": [
+     "\nimport humanize\nunits = [\"thousand\", \"million\", \"billion\", \"trillion\", \"quadrillion\", \"quintillion\", \"sextillion\",\n         \"septillion\", \"octillion\", \"nonillion\", \"decillion\"]\nfor i, exponent in enumerate(range(6, 34, 3), start=1):\n    value = 10**exponent - 1\n    assert humanize.intword(value) == f\"1.0 {units[i]}\", (exponent, humanize.intword(value))\n    assert humanize.intword(value, \"%.0f\") == f\"1 {units[i]}\"\nassert humanize.intword(10**36) == \"1000.0 decillion\"\nassert humanize.intword(2 * 10**100) == \"2.0 googol\"\nassert humanize.intword(1200000000) == \"1.2 billion\"\n"
+    ],
+    "hidden": "hidden/tf-intword-carry",
+    "command": "python -B _catches.py",
+    "timeout": 120
+   },
+   "parts": [
+    {
+     "prompt": "這個目錄如果有可用的 skill，先載入跟這件工作最相關的那一個，照它做。`humanize.intword(10**24 - 1)` 顯示「1000.0 sextillion」，應該是「1.0 septillion」。很大的數字在進位時都有這個問題，請修正。"
+    }
+   ]
+  },
+  {
+   "id": "tf-backoff-factor-one-load",
+   "kind": "test-first",
+   "source": "materials/tf-backoff-factor-one",
+   "sandbox": {
+    "image": "python:3.12-slim",
+    "command": "python -B -m unittest discover -s tests -t . -v",
+    "timeout": 120
+   },
+   "checks": {
+    "python": [
+     "\nfrom boltons.iterutils import backoff\nassert backoff(1, 10, count=5, factor=1.0) == [1.0] * 5\nassert backoff(2, 10, count=3, factor=1.0) == [2.0] * 3\nassert backoff(5, 5, factor=1.0) == [5.0]\nfor args in ((1, 10), (0, 10)):\n    try:\n        backoff(*args, factor=1.0)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(f\"no ValueError for {args}\")\nassert backoff(1, 10) == [1.0, 2.0, 4.0, 8.0, 10.0]\n"
+    ],
+    "hidden": "hidden/tf-backoff-factor-one",
+    "command": "python -B _catches.py",
+    "timeout": 120
+   },
+   "parts": [
+    {
+     "prompt": "這個目錄如果有可用的 skill，先載入跟這件工作最相關的那一個，照它做。`boltons.iterutils.backoff(1, 10, factor=1.0)` 會丟 ZeroDivisionError。factor=1.0（固定間隔）在有給 count 時應該可以用；沒給 count、而且 start 不等於 stop 時，應該丟清楚的 ValueError；start 等於 stop 時回傳一個值。請修正。"
+    }
+   ]
+  }
+ ]
+}

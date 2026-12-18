@@ -40,11 +40,11 @@ guard 是另一個外掛，自己決定要不要裝：`/plugin install agf-guard
 
 預設共用這份框架的工具；專案僅配置規則、按需指引及你選取的 skills。沒有 `--skill` 就不額外安裝技能入口。選取後由宿主依請求自動考慮使用。
 
-第一次先依眼前任務選一到兩個：追一筆輸入的執行路徑選 `trace-code`；已有錯誤現象選 `debug-root-cause`；想學陌生專案或工具選 `guide-learning`，需要追具體路徑時再搭配 `trace-code`。一般功能實作可以先不加 skill。下例適合需要追程式並找問題的專案；請換成自己的目標目錄與選擇。
+第一次先依眼前任務選一到兩個：追一筆輸入的執行路徑選 `trace-code`；要審查一段改動選 `review-change`；想學陌生專案或工具選 `guide-learning`，需要追具體路徑時再搭配 `trace-code`。一般功能實作可以先不加 skill。下例適合需要追程式並審查改動的專案；請換成自己的目標目錄與選擇。
 
 ```console
-python scripts/agf.py project plan --target ../my-project --host opencode --skill trace-code --skill debug-root-cause
-python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill debug-root-cause --apply
+python scripts/agf.py project plan --target ../my-project --host opencode --skill trace-code --skill review-change
+python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill review-change --apply
 ```
 
 **私人專案與商用產品**：上面的命令用預設的 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（只送已公開的檔，專案規則也會要求用到任何第三方之前先列出它的授權與義務），或 `--data-mode off`（什麼都不送）：
@@ -79,7 +79,6 @@ python scripts/agf.py project rollback --target ../my-project
 | Skill | 使用目的 |
 |---|---|
 | `trace-code` | 理解指定輸入的路徑、狀態、資料與資源生命週期 |
-| `debug-root-cause` | 對實際異常建立假設、重現並驗證原因與修正 |
 | `review-change` | 審查指定程式變更的可行動問題 |
 | `read-research` | 判讀論文或規格、聚焦文獻比較；依要求短答或完整帶讀 |
 | `guide-learning` | 學習專案、工具或概念，調整示範與練習深度 |
@@ -91,7 +90,7 @@ python scripts/agf.py project rollback --target ../my-project
 
 | 模組 | Skill | 使用目的 |
 |---|---|---|
-| `engineering-workflow` | `receive-review`、`test-first`、`write-plan`、`finish-branch`、`isolate-work` | 收審查意見先驗證再改、先寫失敗的測試、寫交接得出去的計畫、分支收尾不自己 push、用 worktree 隔開工作 |
+| `engineering-workflow` | `receive-review`、`test-first`、`finish-branch`、`isolate-work` | 收審查意見先驗證再改、先寫失敗的測試、分支收尾不自己 push、用 worktree 隔開工作（`write-plan` 2026-12-18 退役：量測裡沒有比不裝好） |
 | `multi-agent` | `delegate-work` | 把切得開的工作寫成契約交給子代理或其他模型，收回時看 diff 驗證 |
 | `web-ui` | `design-ui` | 網頁與 UI 照內容設計、每個選擇說得出理由、避開常見的 AI 樣子 |
 | `writing-plus` | `humanize-text` | 照本人樣本把機器味的文字改自然，不補原稿沒有的事實 |
@@ -111,7 +110,7 @@ python scripts/agf.py project rollback --target ../my-project
 | 個人化、自然中文與教學 | `profile show --root DIR` 合併偏好；[表達指引](docs/writing.md)保留因果與真實修改理由；trace 與教學 skills 依讀者選圖和示範 |
 | 降低 token 消耗 | [按問題取資料](docs/tools.md)，搜尋限制筆數與文字量，重用 scripts。要知道框架實際多花或省下多少，用 `evals/host/impact.py` 在真實 session 裡做有無框架的配對量測（tokens 分 input、cache 與 output，加上隱藏檢查判斷成敗），做法見 [evals/host/README.md](evals/host/README.md) |
 | 降低 bug | 最小修改、風險相稱的檢查與 `review-change`；用原始失敗與相關回歸驗證成果 |
-| 有效率找根因 | `debug-root-cause` 用能區分假設的觀察縮小範圍，將緩解與原因確認分開 |
+| 有效率找根因 | [工作指引](docs/workflow.md)的修 bug 流程：重現、找原因、先寫重現它的測試、再修。專用的 `debug-root-cause` 2026-12-18 退役：量測裡載入它也沒有比不裝好 |
 | Grill me、對齊想法 | 平常依[需求對齊](docs/workflow.md)只問會改變決策的未知；要徹底對齊時叫用 `align-with-me` |
 | 提醒漏項與誤解 | 指出影響結果的矛盾和缺失條件，有材料先核對，需要取捨才提問 |
 | 不過度思考 | 相關驗證足夠即交付；沒有新增觀察價值時說明缺什麼，不無限重試 |

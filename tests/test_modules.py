@@ -221,7 +221,7 @@ class ComponentTests(unittest.TestCase):
 
 
 class TriggerCaseTests(unittest.TestCase):
-    NEW = ("receive-review", "test-first", "write-plan", "finish-branch", "isolate-work", "delegate-work", "write-skill", "design-ui", "humanize-text")
+    NEW = ("receive-review", "test-first", "finish-branch", "isolate-work", "delegate-work", "write-skill", "design-ui", "humanize-text")  # write-plan retired 2026-12-18
 
     def test_every_skill_has_a_case_where_it_should_be_used_and_new_ones_a_near_miss(self):
         scenarios = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]
@@ -239,7 +239,7 @@ class TriggerCaseTests(unittest.TestCase):
         scenarios = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]
         cases = [item for item in scenarios
                  if item["expected_skill_if_available"] in self.NEW or set(item.get("negative_for", [])) & set(self.NEW)]
-        self.assertEqual(len(cases), 19)
+        self.assertEqual(len(cases), 17)  # 19 until write-plan's two cases left with it (2026-12-18)
         self.assertEqual([item["id"] for item in cases if "materials" not in item], [])
         for item in cases:
             for name in item["materials"]:

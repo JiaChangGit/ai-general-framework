@@ -238,10 +238,10 @@ Rollback 處理框架記錄的配置，不是回退整個 micro-os、Git commit 
 
 ## 6. 按需使用其他技能與腳本
 
-其他可明確選用的技能包括 `debug-root-cause`（已發生的故障）、`review-change`（指定變更）、`read-research`（論文或規格），以及 `review-sql`（慢 SQL 或資料庫變更審查）。若需要在現有目標增加技能，先用下列命令看預覽；確認計畫後再於同一命令最後加 `--apply`：
+其他可明確選用的技能包括 `review-change`（指定變更）、`read-research`（論文或規格），以及 `review-sql`（慢 SQL 或資料庫變更審查）。若需要在現有目標增加技能，先用下列命令看預覽；確認計畫後再於同一命令最後加 `--apply`：
 
 ```console
-agf project update --target "$TARGET" --skill debug-root-cause
+agf project update --target "$TARGET" --skill review-change
 ```
 
 只指定特定 skill 的 update 會更新所選項目；請以預覽和之後的 `status` 核對保留與新增的內容。使用 AI 時直接描述任務，例如：「請唯讀調查這份 QEMU log 的異常，區分已觀察的現象、可能原因和能區分假設的下一步。」需要真實 QEMU log 時提供實際檔案，不讓 AI 把範例當執行結果。
