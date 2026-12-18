@@ -51,6 +51,21 @@ Windows PowerShell 先執行 `$env:DISABLE_TELEMETRY = "1"`，再執行上面從
 - `1.11.0` 是審查過的版本：npm 上有來源證明，沒有安裝腳本，相依套件沒有已知漏洞。它的 repo 沒有 OpenSSF Scorecard 和 SECURITY.md，自己的 CI 也沒把 Action 釘在固定版本。換新版之前，請自己再看一次。
 - 它只裝 skill，不裝規則、guard 和 `agf` 工具；要這些，照下一節用 `project install`。
 
+## 裝別人的 skill
+
+別人寫好的 skill 專案（例如 superpowers、mattpocock/skills）多半沒有 `module.json`，也可以先審查再裝：
+
+```console
+git clone https://github.com/OWNER/REPO ~/vendor/REPO
+python scripts/agf.py module vet ~/vendor/REPO --skill SKILL_NAME --apply
+python scripts/agf.py project update --target ../my-project --module REPO --apply
+python scripts/agf.py project remove --target ../my-project --skill SKILL_NAME --apply
+```
+
+- `module vet` 固定 commit、檢查授權在不在名單、掃描、列出會執行的東西，並比對 skill 宣告的權限和實際帶的腳本與命令；`--skill` 只審查要裝的那幾個。
+- 有要人看過的東西時，讀完再 `module approve REPO --by 你的名字 --apply`。這一步要你先用 sudo 開那個資料夾的 install 授權，AI 不能自己核准。
+- `project remove` 拿掉一個 skill，`project uninstall` 拿掉整個框架；你改過的檔都會留著並列出來。細節見 [CLI 操作](docs/cli.md)的「資安關卡與第三方模組」。
+
 ## 各專案只帶需要的內容
 
 預設共用這份框架的工具；專案僅配置規則、按需指引及你選取的 skills。沒有 `--skill` 就不額外安裝技能入口。選取後由宿主依請求自動考慮使用。

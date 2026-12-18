@@ -24,7 +24,7 @@
       "permissions": [],
       "failure": "沒裝或宿主沒載入時，模型照一般規則做，不假稱載入",
       "validation": "evals/scenarios.json",
-      "removal": "project update --skill 時不選它不會移除；要整筆 rollback，或等專用的移除命令"
+      "removal": "project remove --skill 這個 skill --apply；你改過的檔保留並列出"
     }
   ]
 }

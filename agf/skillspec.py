@@ -117,9 +117,12 @@ def parse(text: str) -> tuple[dict | None, str]:
     return fields, ""
 
 
-def check(path: str | Path) -> list[dict]:
+def check(path: str | Path, folder: str | None = None) -> list[dict]:
+    """folder: the folder name the skill gets once installed, when it differs from where it sits now (a third-party
+    SKILL.md at the top of its checkout is installed as .agents/skills/<name>/)."""
     path = Path(path)
-    where = f"{path.parent.name}/SKILL.md"
+    folder = folder or path.parent.name
+    where = f"{folder}/SKILL.md"
 
     def finding(level: str, message: str) -> dict:
         return {"level": level, "path": where, "message": message}
@@ -137,8 +140,8 @@ def check(path: str | Path) -> list[dict]:
         found.append(finding("BLOCK", "name is required"))
     elif len(name) > 64 or not NAME.fullmatch(name):
         found.append(finding("BLOCK", "name must be 1-64 lowercase letters, digits and single hyphens, not starting or ending with a hyphen"))
-    elif name != path.parent.name:
-        found.append(finding("BLOCK", f"name {name} must match the folder name {path.parent.name}"))
+    elif name != folder:
+        found.append(finding("BLOCK", f"name {name} must match the folder name {folder}"))
     description = fields.get("description")
     if not isinstance(description, str) or not description.strip():
         found.append(finding("BLOCK", "description is required and must say what the skill does and when to use it"))

@@ -16,8 +16,17 @@ python scripts/agf.py project plan --target ../my-project --skill trace-code
 python scripts/agf.py project install --target ../my-project --skill trace-code --apply
 python scripts/agf.py project update --target ../my-project --tools copy
 python scripts/agf.py project status --target ../my-project
+python scripts/agf.py project remove --target ../my-project --skill trace-code --apply
+python scripts/agf.py project uninstall --target ../my-project --apply
 python scripts/agf.py profile show --no-user
 ```
+
+`project remove --skill 名稱` 拿掉裝過的 skill（可以重複寫 `--skill`），內建和第三方的都可以；`project uninstall` 拿掉整個框架。兩個都是先預覽，加 `--apply` 才做：
+
+- 只刪框架裝的、和 manifest 記的雜湊相同的檔；你改過的檔保留、列在 `kept_changed`，之後不再受管理。
+- `remove` 是少了這些 skill 的一次 update：存快照，`project rollback --apply` 可以回復；之後的 update 不會再裝回來。第三方模組帶了好幾個 skill 時，要一起拿掉，或重新 vet、只選要留的。
+- `uninstall` 也拿掉 manifest、`.agf/history/`，以及「不留 AI 痕跡」寫的 `.git/info/exclude` 那一段與 commit-msg hook；`.agf/` 裡你自己的檔（例如 `lessons/`、`policy.json`）留著。刪之前先複製到 `~/.local/share/agf/backups/`，`agf backup restore <備份> --apply` 可以放回去（要那個專案的 delete 授權，或自己複製回去）。hook 與 `.git/info/exclude` 的副本放在備份的 `git/`，restore 不寫進 `.git`，要的話用 `agf traces exclude --apply`、`agf traces hook --apply` 寫回。你自己的入口檔（例如 `AGENTS.md`）還寫著 `.agf/managed` 時，結果會提醒你刪那一行。
+- guard：AI 在目標專案執行這兩個命令的 `--apply`，要有那個專案的 delete 授權；你自己在終端機執行不受影響。
 
 `doctor` 除了 PATH，也找已知的個人安裝位置：`~/.opencode/bin/opencode`、`~/.local/bin/claude`、`~/.claude/local/claude`；在 WSL 裡另找 Windows 那邊的 `codex.exe`（`/mnt/c/Users/*/AppData/Local/OpenAI/Codex/bin/*/`，新的在前）與 `opencode.exe`。找到的列在 `installs`，`found` 表示有沒有找到；舊欄位 `executable`、`available_on_path` 仍只代表 PATH。從 WSL 找到的 Windows 程式要經由 WSL interop 執行，傳給它的路徑要先用 `wslpath -w` 轉。這些都不執行，`doctor` 只找執行檔及明確提供目錄的管理資料標記；不驗證登入或 repository 有效性，也不從安裝了 gh／glab 推定專案平台。自管 GitLab、企業 GitHub 與 SVN 的實際連線由原生工具和當次任務處理。
 
@@ -69,6 +78,7 @@ python scripts/agf.py health --scan
 python scripts/agf.py gate scan --root ../some-checkout --third-party
 python scripts/agf.py module vet ../some-checkout
 python scripts/agf.py module vet ../some-checkout --apply
+python scripts/agf.py module vet ../some-skills --skill one-skill --name some-skills --apply
 python scripts/agf.py module approve some-module --by 審查者的名字 --apply
 python scripts/agf.py module verify
 python scripts/agf.py project update --target ../my-project --module some-module
@@ -76,15 +86,22 @@ python scripts/agf.py project update --target ../my-project --module some-module
 
 `gate scan` 用 Docker 跑 `adapters/scanners.json` 列的掃描器：Gitleaks（祕密；`--history` 改讀 Git 歷史）、Trivy（祕密、設定錯誤與相依套件的已知漏洞；嚴重度 HIGH 以上是 WARNING）、Semgrep（程式樣式，會列出它解析不了、所以沒掃到的檔）、Zizmor（GitHub Actions）。映像檔都用 digest 固定，本機沒有就不跑，加 `--pull` 才下載。Trivy 與 Semgrep 要上網抓規則，不會送出被掃的檔；Gitleaks 與 Zizmor 斷網跑。結果分 PASS、INFO（只是註記）、WARNING（可以接受但要記下的風險）、BLOCK（重大風險，不能裝），BLOCK 時退出碼 1；不確定的重大風險不會判 PASS。掃描器沒跑時，加了 `--third-party` 算 BLOCK，否則算 WARNING（框架自己的內容）。每一項結果都標上 `where`（`ci`、`tests-examples-docs`、`shipped`），`groups` 依位置計數；加了 `--third-party` 時，不在會發佈的程式裡的 BLOCK 改成 WARNING，原本的等級留在 `original_level`。`module vet` 以「安裝會不會複製這個檔」判斷是不是會發佈的程式。CI 的 `security` 工作就是用這個命令跑 Gitleaks 與 Zizmor。
 
-第三方模組是你自己 clone 的 Git checkout，最上層有 `module.json`（必填 `name`、`version`、`summary`、`license`，只能放 skill）、`LICENSE` 與 `skills/<名稱>/SKILL.md`。agf 不會替你下載。`module vet`：
+第三方模組是你自己 clone 的 Git checkout，agf 不會替你下載。有兩種：
+
+- 最上層有 `module.json`（必填 `name`、`version`、`summary`、`license`，只能放 skill）、`LICENSE` 與 `skills/<名稱>/SKILL.md`。
+- 沒有 `module.json`（多數現成的 skill 專案）：`module vet` 自己找 skill。`.claude-plugin/plugin.json` 寫了 `skills` 就照它；否則找 `skills/<名稱>/`、`skills/<分類>/<名稱>/` 與最上層的 `SKILL.md`。最上層那種只裝 `SKILL.md` 與 `scripts/`、`references/`、`assets/`，README、測試不裝。名稱用 `SKILL.md` 的 `name`；兩份同名而內容相同時當成一份，不同就 BLOCK。`--skill` 只審查、只記錄選到的 skill，`--name` 指定記錄用的模組名稱（預設是外掛設定的 name 或資料夾名），版本記 commit。
+
+授權要在名單裡：MIT、Apache-2.0、BSD、ISC、MPL-2.0、CC0、GPL 家族（含 LGPL、AGPL）。有 `module.json` 時看它宣告的；沒有時讀最上層的授權檔，沒有就讀那個 skill 資料夾自己的。認不出或不在名單就 BLOCK。`module vet`：
 
 - 固定在 checkout 的 HEAD，有未 commit 或未追蹤的檔就拒絕；每個追蹤中的檔都記 SHA-256。
 - 檢查授權、`module.json`、每個 `SKILL.md` 是否合乎 Agent Skills 規格；不准 symlink，也不准和框架內建的模組或 skill 同名。
 - 跑 Gitleaks 與 Trivy（沒跑、或沒有正常結束就 BLOCK）、Semgrep（沒跑是 WARNING）。掃的是一份拿掉了掃描器設定檔（`.gitleaksignore`、`.semgrepignore`、`.trivyignore` 等）的副本，免得模組替自己關掉掃描；那些設定檔與 `gitleaks:allow`、`nosemgrep` 這類跳過標記都列成 WARNING。
 - 列出所有會執行的東西：腳本、執行檔（也看檔頭，沒有副檔名的二進位檔也算）、`package.json`、MCP 與 hook 設定、安裝程式、含 script 的網頁；`SKILL.md` 的 `hooks`、`shell`、`allowed-tools` 欄位與 `` !`命令` `` 行也算，因為宿主會照著執行。另列出看起來會連網的行。安裝只複製 `skills/<名稱>/` 底下的檔，所以只有這些要試跑、要人讀、要核准；放在外面的（評測程式、網站、給其他宿主的外掛檔）合成一筆 INFO 列出來，不試跑。試跑不了的檔依資料夾合成一筆 WARNING。
+- 比對每個 skill 宣告的權限（`SKILL.md` 的 `allowed-tools`）和它實際帶的東西：腳本、叫模型執行命令的 bash 區塊或 `` !`命令` ``、連網的行。宣告了卻沒有 `Bash`，又帶了腳本或命令，是 BLOCK；宣告了卻沒有 `Bash`、`WebFetch`、`WebSearch`，又有連網的行，也是 BLOCK。沒有宣告但帶了腳本或命令的，那個 `SKILL.md` 也要人讀過（列在 `to_read`）。這是文字層面的比對，藏起來的行為（例如 base64 編碼後執行）比對不出來。沒有 `module.json` 時，模組的權限（`run_commands`、`network`）照比對到的實際行為記錄，專案的政策檔照這個比對。
+- 本機有自己建好的 NVIDIA SkillSpector 映像（`agf-vet/skillspector`，或用 `AGF_SKILLSPECTOR_IMAGE` 指定）時，對每個 skill 要安裝的檔各跑一次（斷網、根目錄唯讀、`--no-llm`）：CRITICAL 是 BLOCK，HIGH 是 WARNING。NVIDIA 沒有發佈能用 digest 固定的映像，所以沒有映像就略過，結果的 `skillspector` 寫明。
 - 有 Python 或 shell 腳本時，在斷網、根目錄唯讀、拿掉所有 capability、非 root 的容器裡各跑一次（沒有參數）。Python 腳本在 audit hook 底下跑，記下連網、啟動程式、寫檔：連網是 BLOCK，即使程式把模組名稱拆開藏起來也看得到，往事件管道灌假事件也擠不掉真的連網事件；寫到 `/tmp` 以外與啟動程式是 WARNING；提早結束或逾時是 WARNING，因為沒有看完。腳本再啟動的子程序不在 hook 底下。shell 腳本沒有 hook，只讀它的錯誤訊息，所以一律 WARNING、要人看；檔頭寫 bash 的用 bash 跑。其他種類的執行檔不跑，列為 WARNING，要人看。
 
-只有 INFO 的結果算 PASS。有會執行的東西時，結果是 `NEEDS_REVIEW`，要有人讀過那些檔，再用 `module approve` 記下是誰、哪個 commit（agf 無法確認真的有人讀）。安裝時不只看狀態字串：有會執行的東西，就一定要有這個 commit 的核准紀錄。`--apply` 才寫進每個使用者自己的登錄檔 `~/.config/ai-general-framework/registry.json`（Windows 在 `%APPDATA%`；環境變數 `AGF_REGISTRY` 可以指到別處），權限 600。
+只有 INFO 的結果算 PASS。有會執行的東西、或沒宣告權限卻帶了命令時，結果是 `NEEDS_REVIEW`，要有人讀過 `to_read` 列的檔，再用 `module approve` 記下是誰、哪個 commit（agf 無法確認真的有人讀）。`approve --apply` 要有那個 checkout 資料夾的 install 授權（`sudo agf-grant add <checkout> install <時間>`），沒有就退出碼 5、什麼都不記，所以 AI 不能自己核准。安裝時不只看狀態字串：有會執行的東西，就一定要有這個 commit 的核准紀錄。`--apply` 才寫進每個使用者自己的登錄檔 `~/.config/ai-general-framework/registry.json`（Windows 在 `%APPDATA%`；環境變數 `AGF_REGISTRY` 可以指到別處），權限 600。
 
 `project install` 或 `update` 加 `--module 名稱` 才裝第三方模組（內建的 skill 模組也可以用 `--module`，和 `--skill` 一樣）。PASS 直接可裝；WARNING 要加一次 `--accept-warn 名稱`，manifest 會記住；BLOCK、`NEEDS_REVIEW` 或不在登錄裡的，預覽退出碼 5，`--apply` 不寫任何檔、退出碼 5。每次 install、update 與 status 都重新比對 checkout 的 HEAD 與每個檔的雜湊：
 

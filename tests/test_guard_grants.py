@@ -265,6 +265,32 @@ class GrantTests(Base):
                 self.assertIsNone(self.decide(hook, f"python3 -B scripts/agf.py safe-remote --repo {self.project} --apply -- git push origin main"))
                 self.assertIsNone(self.decide(hook, "gh pr view 3"))
 
+    def test_removing_agf_from_a_target_project_needs_a_delete_grant(self):
+        # Round 4 (2026-12-19): project remove/uninstall --apply delete managed files; previews and other projects pass.
+        hook = self.load()
+        other = (self.root / "elsewhere").as_posix()  # shell commands use "/", also on Windows (Git Bash)
+        project = self.project.as_posix()
+        applying = [f"python3 -B scripts/agf.py project uninstall --target {project} --apply",
+                    f"python3 -B /x/scripts/agf.py project remove --target={project} --skill trace --app",
+                    "agf project uninstall --apply",  # no --target: the cwd, which is the project
+                    "agf project uninstall --target= --apply", 'agf project remove --skill a --target "" --apply']  # empty: the cwd too
+        fake, used = self.fake(set())
+        with mock.patch.object(hook, "_grants", lambda: fake):
+            for command in applying:
+                with self.subTest(command=command):
+                    refusal = self.decide(hook, command)
+                    self.assertIn("deletes managed files", refusal)
+                    self.assertIn(f"agf-grant add {self.project.resolve()} delete", refusal)
+            for command in (f"python3 -B scripts/agf.py project uninstall --target {project}",
+                            f"python3 -B scripts/agf.py project remove --target {other} --skill trace --apply",
+                            f"python3 -B scripts/agf.py project update --target {project} --apply"):
+                with self.subTest(command=command):
+                    self.assertIsNone(self.decide(hook, command))
+        fake, used = self.fake({(self.project.resolve(), "delete")})
+        with mock.patch.object(hook, "_grants", lambda: fake):
+            self.assertIsNone(self.decide(hook, applying[0]))
+        self.assertEqual(used[0][0], "delete")
+
     def test_main_in_a_listed_project_needs_a_git_grant(self):
         hook = self.load()
         fake, _ = self.fake({(self.project.resolve(), "push"), (self.project.resolve(), "delete")})

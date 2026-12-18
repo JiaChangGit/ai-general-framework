@@ -2,6 +2,24 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-19：第 4 輪：裝得進別人的 skill，也拿得掉
+
+規格與驗收在 [studies/records/round4-spec-2026-12-19.md](studies/records/round4-spec-2026-12-19.md)。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `module vet` 不需要 `module.json`：照外掛設定的 `skills`，或 `skills/<名稱>/`、`skills/<分類>/<名稱>/`、最上層的 `SKILL.md` 找 skill；`--skill` 只審查選到的，`--name` 指定模組名稱 | 查過的現成 skill 專案都沒有 `module.json`，原本一個都裝不進來 | 新的測試；superpowers、mattpocock/skills、humanizer 實際審查、安裝 |
+| 授權要在名單裡（MIT、Apache-2.0、BSD、ISC、MPL-2.0、CC0、GPL 家族），沒有 `module.json` 時讀授權檔判斷 | 使用者 2026-12-15 定的名單 | 測試：不在名單、沒有授權檔、skill 資料夾自己的授權檔 |
+| 比對 `allowed-tools` 和實際帶的腳本、命令與連網的行：宣告不足就 BLOCK；沒宣告卻帶了命令，要人讀過 | 使用者的決定：沒宣告權限要人看過才能裝 | 測試 |
+| 本機有 SkillSpector 映像時自動對每個 skill 跑（CRITICAL 是 BLOCK、HIGH 是 WARNING） | 盤點第 5 項的決定：接成選用 | 測試；驗收時實際跑了三個專案 |
+| `module approve --apply` 要那個 checkout 的 install 授權 | AI 原本能自己核准 | 測試；驗收時沒授權被拒、有授權通過 |
+| `project remove --skill`、`project uninstall`；改過的檔保留並列出；uninstall 先備份，也拿掉 hook 與 exclude 那段 | 原本只能整筆回復 | 測試；驗收時在測試專案走完 |
+| guard：AI 在目標專案執行 `project remove／uninstall --apply` 要 delete 授權 | 這兩個命令會刪目標專案的檔 | 測試；Codex 審查找到 `--target=`（空值）會被當成目前的資料夾而繞過，已補上 |
+| uninstall 的備份另存 hook 與 `.git/info/exclude` 的副本 | Codex 審查：原本拿掉了卻沒備份 | 測試 |
+| 文件：CLI 操作（中英）、README「裝別人的 skill」、資安流程、總覽、交付指引、各模組的移除方式 | 和程式一致 | `agf audit` |
+
+沒驗證的：用備份還原（要測試專案的 delete 授權，這次沒開）；Windows 上的移除與 uninstall 只跑了單元測試。
+
 ## 2026-12-18：receive-review、isolate-work、delegate-work 退役；guard 與 module vet 的對照
 
 量測與決定在 [studies/records/measurements-2026-12-18.md](studies/records/measurements-2026-12-18.md) 第五節。

@@ -62,7 +62,9 @@ unlink, shred, truncate, find -delete or find -exec rm (every starting path),
 and the git commands that throw away work (clean, reset --hard/--merge/--keep,
 checkout -- or . or -f, switch -f/--discard-changes, restore, rm,
 branch -d/-D, stash drop/clear, worktree remove --force) are refused, so the
-user runs them. Removing a symlink that sits in a target project is refused
+user runs them. `agf project remove` or `uninstall` with --apply on a target
+project is refused too unless the user opened a delete grant for it (round 4).
+Removing a symlink that sits in a target project is refused
 even when it points elsewhere. Not covered: mv out of a project, and
 `git checkout <commit> <path>` without "--".
 
@@ -1243,6 +1245,33 @@ def git_alias(sub: str, directories: list[str], cwd: Path) -> str | None:
     return None
 
 
+def _long_option(token: str, name: str) -> bool:
+    """argparse accepts any unambiguous prefix of a long option (--app for --apply)."""
+    head = token.split("=", 1)[0]
+    return len(head) >= 4 and name.startswith(head)
+
+
+def agf_removal(argv: list[str], cwd: Path, config: dict, variables: dict | None) -> None:
+    """agf project remove/uninstall --apply deletes managed files in the target: a delete grant, or the user runs it (round 4)."""
+    if not config["delete_protected_paths"] or not any(a.endswith("agf.py") or os.path.basename(a) == "agf" for a in argv[:3]) or "project" not in argv:
+        return
+    rest = argv[argv.index("project") + 1:]
+    operation = next((token for token in rest if not token.startswith("-")), None)
+    if operation not in ("remove", "uninstall") or not any(_long_option(token, "--apply") for token in rest):
+        return
+    targets = [token.split("=", 1)[1] if "=" in token else (rest[index + 1] if index + 1 < len(rest) else "")
+               for index, token in enumerate(rest) if _long_option(token, "--target")]
+    named = expand(targets[-1], variables, cwd) if targets else str(cwd)
+    if named == "":  # --target= or --target "": argparse hands agf an empty path, which resolves to the cwd (Codex review 2026-12-19)
+        named = str(cwd)
+    if named is None:
+        raise Refuse(f"runs agf project {operation} --apply with a --target whose shell variables the hook cannot tell; write the path out, or the user runs it")
+    root = inside(named, cwd, config["delete_protected_paths"])
+    if root and not granted(root, "delete", " ".join(argv)):
+        raise Refuse(f"runs agf project {operation} --apply, which deletes managed files in the target project {root}; the user runs it, or "
+                     + GRANT_HINT.format(project=root, action="delete"))
+
+
 def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables: dict | None = None, alias_depth: int = 0) -> None:
     arguments = [a for a in argv[1:] if not a.startswith("-")]
     if name in RUNNERS and any(os.path.basename(token.split()[0]) in ELEVATE for token in argv[1:] if token.split()):
@@ -1255,6 +1284,7 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
             raise Refuse("runs agf safe-delete, safe-git or safe-remote, but this session may not use grants (three sudo attempts) "
                          "or the grant check is unavailable")
     never_granted(name, argv, variables)
+    agf_removal(argv, cwd, config, variables)
 
     def where(word: str) -> str | None:
         return expand(word, variables, cwd)

@@ -12,8 +12,8 @@ from unittest.mock import patch
 from agf import manage
 from agf.common import AgfError
 from tests.support import GUIDES, write_module, write_modules
-from tests.third_party_support import Registry, git, make_checkout, scanners_ran, trial_clean
-from agf import gate, thirdparty
+from tests.third_party_support import Registry, git, make_checkout, scanners_ran, skillspector_skipped, trial_clean
+from agf import backup, gate, thirdparty
 from tests.support import isolate_user_settings
 
 
@@ -1288,6 +1288,119 @@ class ProjectTests(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("git"), "Git is needed to pin a third-party checkout")
+class RemoveTests(unittest.TestCase):
+    """Round 4 (2026-12-19): project remove takes skills out, project uninstall takes the framework out; files the user
+    changed stay and are listed."""
+
+    def setUp(self):
+        isolate_user_settings(self)
+        self.tmp = tempfile.TemporaryDirectory(prefix=".agf-manage-test-", dir=manage.SOURCE)
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        self.source = base / "source"
+        self.root = base / "project"
+        self.root.mkdir()
+        for name in ("trace", "peer"):
+            (self.source / "skills" / name / "references").mkdir(parents=True)
+            (self.source / "skills" / name / "SKILL.md").write_text(f"---\nname: {name}\ndescription: Do {name}\n---\nSteps.\n", encoding="utf-8")
+            (self.source / "skills" / name / "references" / "more.md").write_text("More.\n", encoding="utf-8")
+        (self.source / "templates").mkdir()
+        (self.source / "templates/project-rules.md").write_text("Keep task scope.\n", encoding="utf-8")
+        (self.source / "scripts").mkdir()
+        (self.source / "scripts/agf.py").write_text("print('fixture tools')\n", encoding="utf-8")
+        (self.source / "docs").mkdir()
+        for name in GUIDES:
+            (self.source / "docs" / name).write_text(f"Fixture guide: {name}\n", encoding="utf-8")
+        write_modules(self.source, ["trace", "peer"])
+        patcher = patch.object(backup, "BACKUPS", base / "backups")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def op(self, operation, apply=False, skills=None, traces="keep"):
+        return manage.project(argparse.Namespace(operation=operation, target=str(self.root), source=str(self.source), host=["claude"], skill=skills,
+                                                 tools="shared", apply=apply, ai_traces=traces, module=None, accept_warn=None, data_mode=None))
+
+    def files(self):
+        return sorted(item.relative_to(self.root).as_posix() for item in self.root.rglob("*") if item.is_file() and ".git" not in item.relative_to(self.root).parts)
+
+    def test_remove_takes_one_skill_out_and_keeps_the_others(self):
+        self.op("install", apply=True, skills=["trace", "peer"])
+        preview = self.op("remove", skills=["trace"])
+        self.assertTrue(preview["ready"])
+        self.assertEqual({item["action"] for item in preview["changes"] if "/trace/" in item["path"]}, {"remove"})
+        self.assertIn("agf project remove", preview["next_steps"][0])
+        self.assertIn("--skill trace", preview["next_steps"][0])
+        self.assertTrue((self.root / ".claude/skills/trace/SKILL.md").exists(), "a preview changes nothing")
+        self.op("remove", apply=True, skills=["trace"])
+        for folder in (".agents", ".claude"):
+            self.assertFalse((self.root / folder / "skills/trace").exists())
+            self.assertTrue((self.root / folder / "skills/peer/SKILL.md").exists())
+        self.assertEqual(json.loads((self.root / ".agf/manifest.json").read_text(encoding="utf-8"))["skills"], ["peer"])
+        self.assertEqual(self.op("status")["status"], "CLEAN")
+        self.assertEqual(self.op("update", apply=True)["status"], "UNCHANGED", "a later update does not bring it back")
+        self.op("rollback", apply=True)
+        self.assertTrue((self.root / ".agents/skills/trace/SKILL.md").exists(), "rollback restores the removed skill")
+
+    def test_remove_keeps_a_file_the_user_changed(self):
+        self.op("install", apply=True, skills=["trace", "peer"])
+        changed = self.root / ".agents/skills/trace/SKILL.md"
+        changed.write_text("my notes\n", encoding="utf-8")
+        result = self.op("remove", apply=True, skills=["trace"])
+        self.assertEqual(result["kept_changed"], [".agents/skills/trace/SKILL.md"])
+        self.assertEqual(changed.read_text(encoding="utf-8"), "my notes\n")
+        self.assertFalse((self.root / ".agents/skills/trace/references/more.md").exists())
+        self.assertNotIn(".agents/skills/trace/SKILL.md", json.loads((self.root / ".agf/manifest.json").read_text(encoding="utf-8"))["files"])
+        self.assertEqual(self.op("status")["status"], "CLEAN")
+
+    def test_remove_names_only_installed_skills(self):
+        self.op("install", apply=True, skills=["peer"])
+        with self.assertRaises(AgfError) as caught:
+            self.op("remove", skills=["trace"])
+        self.assertIn("Installed skills: peer", str(caught.exception))
+        with self.assertRaises(AgfError):
+            self.op("remove", skills=[])
+        with self.assertRaises(AgfError):
+            manage.project(argparse.Namespace(operation="remove", target=str(self.base_empty()), source=str(self.source), host=None, skill=["peer"],
+                                              tools=None, apply=False, ai_traces=None, module=None, accept_warn=None, data_mode=None))
+
+    def base_empty(self):
+        empty = Path(self.tmp.name) / "empty"
+        empty.mkdir(exist_ok=True)
+        return empty
+
+    @unittest.skipUnless(shutil.which("git"), "Git")
+    def test_uninstall_leaves_the_project_as_it_was_except_changed_files(self):
+        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
+        (self.root / "main.py").write_text("print('mine')\n", encoding="utf-8")
+        exclude = self.root / ".git/info/exclude"
+        exclude_before = exclude.read_text(encoding="utf-8") if exclude.exists() else None
+        before = self.files()
+        self.op("install", apply=True, skills=["trace", "peer"], traces="exclude")
+        self.assertTrue((self.root / ".git/hooks/commit-msg").exists())
+        (self.root / ".agf/lessons").mkdir()
+        (self.root / ".agf/lessons/L-1.json").write_text("{}\n", encoding="utf-8")
+        (self.root / ".claude/skills/peer/SKILL.md").write_text("my change\n", encoding="utf-8")
+        (self.root / "GEMINI.md").write_text("Read .agf/managed/project-rules.md first.\n", encoding="utf-8")  # the user's own entry file
+        preview = self.op("uninstall")
+        self.assertEqual(preview["status"], "PREVIEW")
+        self.assertEqual(preview["kept_changed"], [".claude/skills/peer/SKILL.md"])
+        self.assertIn("GEMINI.md still points at .agf/managed", " ".join(preview["notices"]))
+        self.assertTrue((self.root / ".agf/manifest.json").exists(), "a preview changes nothing")
+        result = self.op("uninstall", apply=True)
+        self.assertEqual(result["status"], "UNINSTALLED")
+        left = sorted(set(self.files()) - set(before))
+        self.assertEqual(left, [".agf/lessons/L-1.json", ".claude/skills/peer/SKILL.md", "GEMINI.md"], "only the user's files stay")
+        self.assertFalse((self.root / ".git/hooks/commit-msg").exists())
+        self.assertEqual(exclude.read_text(encoding="utf-8") if exclude.exists() else None, exclude_before)
+        saved = json.loads((Path(result["backup"]) / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["command"], "project-uninstall")
+        self.assertIn(".agf/manifest.json", [item["path"] for item in saved["paths"]])
+        self.assertTrue((Path(result["backup"]) / "files/.agents/skills/trace/SKILL.md").is_file())
+        self.assertEqual([item["path"] for item in saved["git_files"]], ["info/exclude", "hooks/commit-msg"], "the hook and exclude block are kept too")
+        self.assertIn("agf traces hook --apply", result["meaning"])
+        self.assertEqual(self.op("status")["status"], "NOT_INSTALLED")
+
+
 class ThirdPartyProjectTests(unittest.TestCase):
     def setUp(self):
         isolate_user_settings(self)
@@ -1315,6 +1428,9 @@ class ThirdPartyProjectTests(unittest.TestCase):
             patcher = patch.object(gate, name, side_effect=replacement)
             patcher.start()
             self.addCleanup(patcher.stop)
+        patcher = patch.object(thirdparty, "skillspector", side_effect=skillspector_skipped)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.checkout = make_checkout(base / "vendor" / "tp-demo-main")
 
     def project(self, operation="install", apply=True, modules=None, accept=None, skills=None, hosts=None):
@@ -1433,6 +1549,24 @@ class ThirdPartyProjectTests(unittest.TestCase):
         thirdparty.vet(str(self.checkout), apply=True)
         self.project(modules=["tp-demo"], accept=["tp-demo"])
         self.assertFalse((self.root / ".agents/skills/tp-skill/.hidden.json").exists())
+
+    def test_skills_from_a_project_without_module_json_install_and_come_out_again(self):
+        from tests.test_thirdparty_layouts import MIT, repository, skill
+        vendor = repository(Path(self.tmp.name) / "vendor" / "nested", {"LICENSE": MIT, "skills/g/deep/SKILL.md": skill("deep"),
+                                                                        "skills/g/deep/references/r.md": "R.\n", "skills/g/wide/SKILL.md": skill("wide"),
+                                                                        "README.md": "Not a skill.\n"})
+        thirdparty.vet(str(vendor), apply=True, name="nested")
+        self.project(modules=["nested"])
+        self.assertTrue((self.root / ".claude/skills/deep/references/r.md").is_file())
+        self.assertFalse((self.root / ".claude/skills/README.md").exists())
+        with self.assertRaises(AgfError) as caught:
+            self.project("remove", skills=["deep"])
+        self.assertIn("brings deep, wide", str(caught.exception))
+        self.project("remove", skills=["deep", "wide"])
+        self.assertFalse((self.root / ".agents/skills/deep").exists())
+        self.assertEqual(self.manifest()["third_party"], {})
+        self.assertEqual(self.project("status", apply=False)["status"], "CLEAN")
+        self.assertEqual(self.project("update")["status"], "UNCHANGED", "the module stays out after an update")
 
     def test_a_built_in_skill_module_can_be_named_with_module(self):
         result = self.project(modules=["trace"])

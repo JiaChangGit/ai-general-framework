@@ -1,7 +1,10 @@
 """Third-party modules: pin, vet, review, record, and re-verify at every use.
 
-A third-party module is a Git checkout the user cloned themselves, with a
-module.json, a LICENSE and skills/<name>/SKILL.md. agf never downloads it.
+A third-party module is a Git checkout the user cloned themselves. With a
+module.json it says what it brings; without one (most skill projects) vet finds
+the skills itself: skills/<name>/, skills/<group>/<name>/, one SKILL.md at the
+top, or the folders a Claude Code plugin manifest names (round 4, 2026-12-19).
+agf never downloads it.
 `module vet` pins the checkout's HEAD, hashes every tracked file, checks the
 license and metadata, runs the pinned scanners, lists what can run, and runs
 scripts once in the isolated trial. Anything that can run needs a person's
@@ -18,13 +21,14 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import subprocess
 import tempfile
 import time
 import uuid
 
-from . import gate, modules as catalog, profiles, skillspec
+from . import gate, grants, modules as catalog, profiles, skillspec
 from .common import AgfError, json_text, read_json
 
 
@@ -32,6 +36,25 @@ LICENSE_FILES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING", "COPYING.md"
 ONLY_SKILLS = ("rules", "guides", "runtime", "option", "evidence")
 REQUIRED_SCANNERS = ("gitleaks", "trivy")
 OPTIONAL_SCANNERS = ("semgrep",)
+# The user's licence list (2026-12-15): permissive licences, MPL-2.0, CC0 and the GPL family. Order matters: the
+# narrower text first (BSD-3 before BSD-2, AGPL and LGPL before GPL).
+LICENSE_TEXT = (
+    ("MIT", ("permission is hereby granted, free of charge", "mit license")),
+    ("Apache-2.0", ("apache license", "www.apache.org/licenses/license-2.0")),
+    ("BSD-3-Clause", ("neither the name", "bsd 3-clause")),
+    ("BSD-2-Clause", ("redistribution and use in source and binary forms", "bsd 2-clause")),
+    ("ISC", ("isc license", "permission to use, copy, modify, and/or distribute this software")),
+    ("MPL-2.0", ("mozilla public license version 2.0", "mozilla public license, v. 2.0")),
+    ("CC0-1.0", ("cc0 1.0 universal",)),
+    ("AGPL-3.0", ("gnu affero general public license",)),
+    ("LGPL", ("gnu lesser general public license",)),
+    ("GPL", ("gnu general public license",)),
+)
+ALLOWED_LICENSE = re.compile(r"(?:MIT|Apache-2\.0|0?BSD(?:-[0-9]-Clause)?|ISC|MPL-2\.0|CC0-1\.0|(?:A|L)?GPL(?:-[0-9.]+(?:-only|-or-later|\+)?)?)", re.I)
+# Agent Skills folders a top-level SKILL.md brings along; the rest of a repository top (README, tests, CI) is not the skill.
+ROOT_PARTS = ("scripts", "references", "assets")
+COMMAND_BLOCK = re.compile(r"^\s*```\s*(?:bash|sh|shell|zsh|console|powershell|pwsh|ps1)\b", re.M | re.I)
+HOST_RUNS = re.compile(r"!`[^`\n]+`")
 
 
 def registry_path() -> Path:
@@ -128,11 +151,213 @@ def _hash(root: Path, names: list[str]) -> dict[str, str]:
     return found
 
 
+def paths_of(module: dict) -> dict[str, str]:
+    """Each skill's folder in the checkout ("" for a SKILL.md at the top); modules recorded before round 4 use skills/<name>."""
+    recorded = module.get("paths")
+    return dict(recorded) if isinstance(recorded, dict) else {skill: f"skills/{skill}" for skill in module["skills"]}
+
+
+def folder_of(value) -> str:
+    """A paths value is a folder, or for a top-level skill ["", parts it uses...]."""
+    return value if isinstance(value, str) else value[0]
+
+
+def install_name(relative: str, paths: dict) -> str | None:
+    """Where project install puts this tracked file below .agents/skills/ (<skill>/<rest>), or None when it is not copied:
+    only files inside a skill's folder, no dot or cache parts. A top-level skill brings its SKILL.md and only the
+    scripts/, references/ or assets/ folders its SKILL.md mentions; the rest of a repository top is not the skill."""
+    if relative.endswith(".pyc"):
+        return None
+    for skill, value in paths.items():
+        folder = folder_of(value)
+        if folder == "":
+            parts = () if isinstance(value, str) else tuple(value[1:])
+            rest = relative if relative == "SKILL.md" or PurePosixPath(relative).parts[0] in parts and "/" in relative else None
+        else:
+            rest = relative[len(folder) + 1:] if relative.startswith(folder + "/") else None
+        if rest and not any(part.startswith(".") or part == "__pycache__" for part in PurePosixPath(rest).parts):
+            return f"{skill}/{rest}"
+    return None
+
+
 def installed(relative: str, skills) -> bool:
-    """Whether project install copies this tracked file: only files under skills/<declared skill>/, no dot or cache parts."""
-    parts = PurePosixPath(relative).parts
-    return (len(parts) > 2 and parts[0] == "skills" and parts[1] in skills and relative.startswith(f"skills/{parts[1]}/")
-            and not any(part.startswith(".") or part == "__pycache__" for part in parts[2:]) and not relative.endswith(".pyc"))
+    """Whether project install copies this tracked file (skills: a list of names under skills/<name>/, or a paths mapping)."""
+    return install_name(relative, skills if isinstance(skills, dict) else {skill: f"skills/{skill}" for skill in skills}) is not None
+
+
+def license_kind(text: str) -> str | None:
+    """The licence a LICENSE file's text names, from LICENSE_TEXT, or None when it is not recognised."""
+    lowered = " ".join(text.lower().split())
+    for kind, markers in LICENSE_TEXT:
+        if any(marker in lowered for marker in markers):
+            return kind
+    return None
+
+
+def allowed_license(kind) -> bool:
+    return isinstance(kind, str) and bool(ALLOWED_LICENSE.fullmatch(kind.strip()))
+
+
+def _license_file(root: Path, files: dict, folder: str) -> str | None:
+    for name in LICENSE_FILES:
+        relative = f"{folder}/{name}" if folder else name
+        if relative in files:
+            return relative
+    return None
+
+
+def _skill_folders(root: Path, tracked: list[str]) -> tuple[list[str], str | None]:
+    """Candidate skill folders: what .claude-plugin/plugin.json names under "skills", or else the known layouts."""
+    with_skill = {str(PurePosixPath(name).parent) if "/" in name else "" for name in tracked if PurePosixPath(name).name == "SKILL.md"}
+    manifest = root / ".claude-plugin" / "plugin.json"
+    named = None
+    if ".claude-plugin/plugin.json" in tracked:
+        try:
+            value = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise AgfError(f".claude-plugin/plugin.json cannot be read: {exc}") from exc
+        named = value.get("skills") if isinstance(value, dict) else None
+        named = [named] if isinstance(named, str) else named
+    if named:
+        found = []
+        for entry in named:
+            if not isinstance(entry, str):
+                raise AgfError(".claude-plugin/plugin.json lists a skill path that is not text.")
+            folder = PurePosixPath(entry.strip()).as_posix()
+            folder = "" if folder in (".", "./", "") else folder.removeprefix("./").rstrip("/")
+            if folder.startswith("/") or ".." in PurePosixPath(folder).parts:
+                raise AgfError(f".claude-plugin/plugin.json names {entry}, outside the checkout.")
+            if folder in with_skill:
+                found.append(folder)
+            else:  # a folder of skill folders
+                found += sorted(item for item in with_skill if item.startswith(folder + "/" if folder else "") and item.count("/") == folder.count("/") + (1 if folder else 0))
+        return sorted(set(found)), ".claude-plugin/plugin.json"
+    layout = [item for item in with_skill if item == "" or (item.startswith("skills/") and item.count("/") in (1, 2))]
+    return sorted(layout), None
+
+
+def discover(root: Path, tracked: list[str], files: dict, selected=None, name: str | None = None) -> tuple[dict, list[dict]]:
+    """A module definition for a checkout without module.json, and the findings about how it was found."""
+    findings = []
+    folders, manifest = _skill_folders(root, tracked)
+    if not folders:
+        raise AgfError(f"{root} has no module.json and no SKILL.md in skills/<name>/, skills/<group>/<name>/ or at its top.")
+    by_name: dict[str, list[str]] = {}
+    for folder in folders:
+        text = (root / folder / "SKILL.md").read_text(encoding="utf-8", errors="replace") if folder else (root / "SKILL.md").read_text(encoding="utf-8", errors="replace")
+        fields, _ = skillspec.parse(text)
+        skill = str((fields or {}).get("name") or PurePosixPath(folder or root.name).name)
+        if not skillspec.NAME.fullmatch(skill) or len(skill) > 64:  # the name becomes a folder under .agents/skills/
+            findings.append({"tool": "agf", "level": "BLOCK", "rule": "skill-name", "path": f"{folder}/SKILL.md" if folder else "SKILL.md",
+                             "message": f"the skill name {skill[:80]!r} is not 1-64 lowercase letters, digits and hyphens; it is left out"})
+            continue
+        by_name.setdefault(skill, []).append(folder)
+    paths = {}
+    for skill, places in sorted(by_name.items()):
+        if len(places) > 1:
+            contents = {place: {install_name(item, {skill: place}): files[item] for item in files if install_name(item, {skill: place})} for place in places}
+            if len({json.dumps(value, sort_keys=True) for value in contents.values()}) > 1:
+                findings.append({"tool": "agf", "level": "BLOCK", "rule": "skill-duplicate", "path": ", ".join(places),
+                                 "message": f"two different skills are both named {skill}"})
+            places = sorted(places, key=lambda place: (place == "", place))  # identical copies: the one in a skills folder
+        paths[skill] = places[0]
+        if places[0] == "":  # the folders a top-level SKILL.md names; README images and repository tools are not the skill
+            text = (root / "SKILL.md").read_text(encoding="utf-8", errors="replace")
+            paths[skill] = [""] + [part for part in ROOT_PARTS if f"{part}/" in text]
+    if selected:
+        unknown = sorted(set(selected) - set(paths))
+        if unknown:
+            raise AgfError(f"No skill named {', '.join(unknown)} here; found: {', '.join(sorted(paths))}.")
+        paths = {skill: folder for skill, folder in paths.items() if skill in selected}
+    plugin = {}
+    if manifest:
+        plugin = json.loads((root / manifest).read_text(encoding="utf-8"))
+    label = name or (plugin.get("name") if isinstance(plugin.get("name"), str) else None) or root.name
+    label = re.sub(r"[^a-z0-9-]+", "-", label.lower()).strip("-") or "third-party"
+    module = {"name": label, "version": None, "summary": plugin.get("description") if isinstance(plugin.get("description"), str) else
+              f"{len(paths)} skills from {root.name}", "license": None, "skills": sorted(paths), "paths": paths, "requires": [],
+              "conflicts": [], "hosts": list(catalog.HOSTS), "permissions": [], "maturity": "Draft", "default": False}
+    return module, findings
+
+
+def _declared_tools(fields: dict | None) -> set[str] | None:
+    """The tool names a SKILL.md's allowed-tools field declares, or None when it declares nothing."""
+    value = (fields or {}).get("allowed-tools")
+    if value is None or value == "":
+        return None
+    text = " ".join(value) if isinstance(value, list) else str(value)
+    return {token.split("(")[0] for token in re.findall(r"[A-Za-z_][\w-]*(?:\([^)]*\))?", text)}
+
+
+def permissions_check(root: Path, paths: dict, found: dict) -> tuple[list[dict], list[str], list[str]]:
+    """Compare each skill's declared allowed-tools with what it ships: scripts, commands for the model or the host, and
+    network lines. Returns findings, the SKILL.md files a person has to read, and the module permissions that follow."""
+    findings, to_read, permissions = [], [], set()
+    for skill, value in sorted(paths.items()):
+        folder = folder_of(value)
+        skill_md = f"{folder}/SKILL.md" if folder else "SKILL.md"
+        text = (root / skill_md).read_text(encoding="utf-8", errors="replace")
+        fields, _ = skillspec.parse(text)
+        declared = _declared_tools(fields)
+        scripts = [item["path"] for item in found["executables"] if item["path"] != skill_md and install_name(item["path"], {skill: value})]
+        commands = bool(COMMAND_BLOCK.search(text) or HOST_RUNS.search(text))
+        network = [item for item in found["network_indicators"] if install_name(item["path"], {skill: value})]
+        runs = bool(scripts) or commands
+        if runs:
+            permissions.add("run_commands")
+        if network:
+            permissions.add("network")
+        if declared is None:  # the user's rule (2026-12-19): scripts or commands without a declaration need a person; network
+            if runs:          # lines alone stay the network-text warning that --accept-warn covers
+                what = " and ".join(part for part, present in (("scripts", scripts), ("commands for the model or the host", commands)) if present)
+                findings.append({"tool": "agf", "level": "INFO", "rule": "undeclared-permissions", "path": skill_md,  # the approval covers it
+                                 "message": f"{skill} declares no allowed-tools but ships {what}; a person has to read it"})
+                to_read.append(skill_md)
+            continue
+        if runs and "Bash" not in declared:
+            findings.append({"tool": "agf", "level": "BLOCK", "rule": "declared-permissions", "path": skill_md,
+                             "message": f"{skill} declares allowed-tools {', '.join(sorted(declared))} without Bash, but ships scripts or commands"})
+        if network and not declared & {"Bash", "WebFetch", "WebSearch"}:
+            findings.append({"tool": "agf", "level": "BLOCK", "rule": "declared-permissions", "path": skill_md,
+                             "message": f"{skill} declares allowed-tools {', '.join(sorted(declared))} without network tools, but has network lines"})
+    return findings, to_read, sorted(permissions)
+
+
+SKILLSPECTOR_LEVELS = {"CRITICAL": "BLOCK", "HIGH": "WARNING"}
+
+
+def skillspector(copy: Path, paths: dict) -> dict:
+    """Run NVIDIA SkillSpector on each skill's installed files when a locally built image is there (round 4: optional,
+    NVIDIA publishes no image pinned by digest). Offline, read-only, no capabilities; --no-llm."""
+    docker = shutil.which("docker")
+    image = os.environ.get("AGF_SKILLSPECTOR_IMAGE")
+    if docker and not image:
+        try:
+            listed = subprocess.run([docker, "images", "--format", "{{.Repository}}:{{.Tag}}", "agf-vet/skillspector"], capture_output=True, text=True, timeout=30)
+            image = next((line for line in listed.stdout.split() if line and not line.endswith(":<none>")), None)
+        except (OSError, subprocess.TimeoutExpired):
+            image = None
+    if not docker or not image:
+        return {"status": "skipped", "reason": "no local SkillSpector image (build agf-vet/skillspector from NVIDIA/SkillSpector to use it)", "findings": []}
+    results, findings = {}, []
+    for skill in sorted(paths):
+        folder = copy / skill
+        try:
+            # The invocation docs/security-process.md verified on 2026-12-15.
+            process = subprocess.run([docker, "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--tmpfs", "/home/skillspector",
+                                      "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-v", f"{folder}:/scan/target:ro", image,
+                                      "scan", "/scan/target", "--no-llm", "--format", "json"],
+                                     capture_output=True, timeout=600)
+            report = json.loads(process.stdout.decode("utf-8", "replace"))
+            severity = str(report.get("risk_assessment", {}).get("severity", "")).upper()
+        except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError) as exc:
+            findings.append({"tool": "skillspector", "level": "WARNING", "rule": "not-scanned", "path": skill, "message": f"SkillSpector did not finish: {exc}"})
+            continue
+        results[skill] = {"severity": severity, "recommendation": report.get("risk_assessment", {}).get("recommendation"), "issues": len(report.get("issues") or [])}
+        if severity in SKILLSPECTOR_LEVELS:
+            findings.append({"tool": "skillspector", "level": SKILLSPECTOR_LEVELS[severity], "rule": "skillspector", "path": skill,
+                             "message": f"SkillSpector rates {skill} {severity} ({results[skill]['issues']} issues, {results[skill]['recommendation']})"})
+    return {"status": "ran", "image": image, "skills": results, "findings": findings}
 
 
 def _clean_copy(root: Path, files: dict, target: Path) -> None:
@@ -161,14 +386,22 @@ def _definition(root: Path) -> dict:
     return module
 
 
-def vet(path: str, apply: bool = False, pull: bool = False, built_in: dict | None = None) -> dict:
+def vet(path: str, apply: bool = False, pull: bool = False, built_in: dict | None = None, skills=None, name: str | None = None) -> dict:
     root = Path(path).resolve()
     if not root.is_dir():
         raise AgfError(f"Not a directory: {root}")
     commit, tracked = _pin(root)
-    module = _definition(root)
-    built_in = built_in if built_in is not None else catalog.load(gate.SOURCE, require_files=False)
+    files = _hash(root, tracked)
     findings = []
+    if (root / "module.json").is_file():
+        if skills or name:
+            raise AgfError("This checkout has a module.json, which already says what it brings; drop --skill and --name.")
+        module = _definition(root)
+    else:
+        module, findings = discover(root, tracked, files, skills, name)
+        module["version"] = commit[:12]
+    paths = paths_of(module)
+    built_in = built_in if built_in is not None else catalog.load(gate.SOURCE, require_files=False)
 
     def add(level: str, rule: str, message: str, where: str | None = None) -> None:
         findings.append({"tool": "agf", "level": level, "rule": rule, "path": where, "message": message})
@@ -179,20 +412,42 @@ def vet(path: str, apply: bool = False, pull: bool = False, built_in: dict | Non
     for skill in module["skills"]:
         if skill in owners:
             add("BLOCK", "skill-collision", f"skill {skill} already comes with the framework (module {owners[skill]})", f"skills/{skill}")
-    files = _hash(root, tracked)
-    if not any(name in files for name in LICENSE_FILES):
-        add("BLOCK", "license", "no LICENSE or COPYING file at the top; without one the module may not be used")
-    for skill in module["skills"]:
-        for item in skillspec.check(root / "skills" / skill / "SKILL.md"):
-            findings.append({"tool": "skillspec", "level": item["level"], "rule": "agent-skills-spec", "path": f"skills/{item['path']}", "message": item["message"]})
+    if "paths" not in module:  # module.json declares its licence; the file must be there and the kind on the user's list
+        if not any(item in files for item in LICENSE_FILES):
+            add("BLOCK", "license", "no LICENSE or COPYING file at the top; without one the module may not be used")
+        elif not allowed_license(module["license"]):
+            add("BLOCK", "license", f"licence {module['license']} is not on the list (MIT, Apache-2.0, BSD, ISC, MPL-2.0, CC0, GPL family)")
+    else:  # no module.json: the licence file at the top, or else each skill folder's own
+        kinds = set()
+        top = _license_file(root, files, "")
+        for skill, value in sorted(paths.items()):
+            folder = folder_of(value)
+            found_file = top or (_license_file(root, files, folder) if folder else None)
+            kind = license_kind((root / found_file).read_text(encoding="utf-8", errors="replace")) if found_file else None
+            if not found_file:
+                add("BLOCK", "license", f"{skill}: no LICENSE or COPYING file at the top or in its folder; it may not be used", folder or "SKILL.md")
+            elif not allowed_license(kind):
+                add("BLOCK", "license", f"{skill}: {found_file} is {'not a recognised licence' if kind is None else kind}, which is not on the list "
+                    "(MIT, Apache-2.0, BSD, ISC, MPL-2.0, CC0, GPL family)", found_file)
+            kinds.add(kind or "unknown")
+        module["license"] = ", ".join(sorted(kinds))
+    for skill, value in sorted(paths.items()):
+        folder = folder_of(value)
+        skill_md = f"{folder}/SKILL.md" if folder else "SKILL.md"
+        for item in skillspec.check(root / skill_md, skill if "paths" in module and not folder else None):  # a top-level SKILL.md installs as <skill>/
+            findings.append({"tool": "skillspec", "level": item["level"], "rule": "agent-skills-spec", "path": skill_md, "message": item["message"]})
     found = gate.inventory(root)
-    for name in found["symlinks"]:
-        add("BLOCK", "symlink", "symlinks are not allowed", name)
+    for item in found["symlinks"]:
+        add("BLOCK", "symlink", "symlinks are not allowed", item)
+    declared_findings, to_read, actual = permissions_check(root, paths, found)
+    findings.extend(declared_findings)
+    if "paths" in module:
+        module["permissions"] = actual
     for item in found["network_indicators"]:
-        if installed(item["path"], module["skills"]):
+        if installed(item["path"], paths):
             add("WARNING", "network-text", f"line {item['line']} looks like network use: {item['text']}", item["path"])
-    for name in found["scanner_settings"]:
-        add("WARNING", "scanner-settings", "scanner settings inside the module; they were left out so the scan uses the framework's own rules", name)
+    for item in found["scanner_settings"]:
+        add("WARNING", "scanner-settings", "scanner settings inside the module; they were left out so the scan uses the framework's own rules", item)
     for item in found["suppression_markers"]:
         add("WARNING", "suppression", f"line {item['line']} tells a scanner to skip something: {item['text']}", item["path"])
     tools = []
@@ -201,13 +456,20 @@ def vet(path: str, apply: bool = False, pull: bool = False, built_in: dict | Non
         for tool in REQUIRED_SCANNERS + OPTIONAL_SCANNERS:
             result = gate.run_scanner(tool, Path(clean), pull=pull)
             tools.append({key: result.get(key) for key in ("tool", "version", "digest", "status", "reason", "unparsed")})
-            gate.by_location(result["findings"], True, lambda path: installed(path, module["skills"]))
+            gate.by_location(result["findings"], True, lambda path: installed(path, paths))
             findings.extend(result["findings"])
             if result["status"] != "ran":
                 add("BLOCK" if tool in REQUIRED_SCANNERS else "WARNING", "not-scanned", f"{tool} did not run: {result.get('reason')}")
+        for relative in files:  # what install would copy, laid out as the installed skill folders
+            target = install_name(relative, paths)
+            if target:
+                (Path(clean) / "installed" / target).parent.mkdir(parents=True, exist_ok=True)
+                (Path(clean) / "installed" / target).write_bytes((root / relative).read_bytes())
+        spector = skillspector(Path(clean) / "installed", paths)
+        findings.extend(spector.pop("findings"))
     # Only what install copies reaches a project; the rest (eval harnesses, sites, plugin files for other hosts) is listed, not run.
-    executables = [item for item in found["executables"] if installed(item["path"], module["skills"])]
-    not_installed = [item for item in found["executables"] if not installed(item["path"], module["skills"])]
+    executables = [item for item in found["executables"] if installed(item["path"], paths)]
+    not_installed = [item for item in found["executables"] if not installed(item["path"], paths)]
     if not_installed:
         examples = ", ".join(item["path"] for item in not_installed[:5])
         add("INFO", "not-installed", f"{len(not_installed)} files that can run sit outside skills/<name>/ and are never installed, so they were not run: {examples}"
@@ -226,23 +488,27 @@ def vet(path: str, apply: bool = False, pull: bool = False, built_in: dict | Non
             add("WARNING", "not-trialed", f"{len(names)} files of a kind the trial does not run; a person has to read them: {listed}", folder)
     verdict = gate.worst(item["level"] for item in findings)
     verdict = "PASS" if verdict == "INFO" else verdict  # INFO is a note, not a reason to stop
-    status = verdict if verdict == "BLOCK" or not executables else "NEEDS_REVIEW"
+    read = sorted({item["path"] for item in executables} | set(to_read))
+    status = verdict if verdict == "BLOCK" or not read else "NEEDS_REVIEW"
     entry = {"path": str(root), "commit": commit, "version": module["version"], "license": module["license"], "files": files,
-             "module": {key: module[key] for key in ("name", "version", "summary", "license", "skills", "requires", "conflicts", "hosts", "permissions", "maturity")},
+             "module": {**{key: module[key] for key in ("name", "version", "summary", "license", "skills", "requires", "conflicts", "hosts", "permissions", "maturity")},
+                        "paths": paths},
              "review": {"verdict": verdict, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "findings": findings, "executables": executables,
-                        "not_installed": not_installed, "tools": tools,
+                        "to_read": read, "skillspector": spector, "not_installed": not_installed, "tools": tools,
                         "trial": {key: trial.get(key) for key in ("status", "image", "digest", "ran", "not_run", "reason")}},
              "human": None, "status": status, "disabled_reason": None}
     registry = load_registry()
     previous = registry["modules"].get(module["name"])
     if (previous and previous.get("human") and previous.get("commit") == commit and previous.get("files") == files and status == "NEEDS_REVIEW"
-            and previous["human"].get("files") == [item["path"] for item in executables]):
+            and previous["human"].get("files") == read):
         entry["human"], entry["status"] = previous["human"], verdict
     report = {"command": "module vet", "name": module["name"], "path": str(root), "commit": commit, "status": entry["status"], "verdict": verdict,
+              "skills": {skill: {"folder": folder_of(value) or ".", "license": module["license"]} for skill, value in sorted(paths.items())},
+              "permissions": module["permissions"], "to_read": read, "skillspector": spector,
               "executables": executables, "not_installed": not_installed, "findings": findings, "tools": tools, "trial": entry["review"]["trial"], "applied": False,
               "registry": str(registry_path()),
               "summary": f"{module['name']} {module['version']} at {commit[:12]}: {entry['status']} ({sum(1 for item in findings if item['level'] == 'BLOCK')} BLOCK, "
-                         f"{sum(1 for item in findings if item['level'] == 'WARNING')} WARNING, {len(executables)} files that can run).",
+                         f"{sum(1 for item in findings if item['level'] == 'WARNING')} WARNING, {len(read)} files a person has to read).",
               "next_steps": _next(entry["status"], module["name"], apply),
               "meaning": "Screening, not proof of safety. Declared permissions are self-reported; the trial sees only what runs when a script starts with no arguments.",
               "_exit_code": 1 if entry["status"] == "BLOCK" else 0}
@@ -257,7 +523,8 @@ def _next(status: str, name: str, applied: bool) -> list[str]:
     if not applied and status != "BLOCK":
         return [f"Run the same command with --apply to record the result for {name}."]
     if status == "NEEDS_REVIEW":
-        return [f"Read every file listed under executables, then record who did: agf module approve {name} --by NAME --apply (NAME is the reader)"]
+        return [f"Read every file listed under to_read, then record who did: agf module approve {name} --by NAME --apply (NAME is the reader). "
+                "It needs an install grant for the checkout, which the user opens: sudo agf-grant add <checkout> install <time>"]
     if status == "WARNING":
         return [f"Read the warnings; to install anyway, pass --accept-warn {name} to project install or update."]
     if status == "BLOCK":
@@ -296,7 +563,8 @@ def vouches(name: str, commit: str | None = None, accept_warn: bool = True) -> s
     if entry["status"] not in ("PASS", "WARNING"):
         return f"{name} is {entry['status']}" + ("; a person has to review what can run (agf module approve)" if entry["status"] == "NEEDS_REVIEW" else "")
     # The status string alone is not enough: anything that can run needs an approval for this commit.
-    executables = entry.get("review", {}).get("executables") or []
+    review = entry.get("review", {})
+    executables = review.get("to_read") or review.get("executables") or []
     human = entry.get("human") or {}
     if executables and human.get("commit") != entry["commit"]:
         return f"{name} has files that can run but no approval recorded for commit {entry['commit'][:12]}"
@@ -315,6 +583,10 @@ def usable(name: str, accept_warn: bool = False) -> tuple[dict | None, str | Non
     return load_registry()["modules"][name], None
 
 
+def _install_grant(path: Path) -> dict | None:
+    return grants.active(path, "install", session=os.environ.get("AGF_SESSION"), directory=grants.GRANT_DIR, owner_uid=0)
+
+
 def approve(name: str, by: str, apply: bool = False) -> dict:
     registry = load_registry()
     entry = registry["modules"].get(name)
@@ -327,12 +599,21 @@ def approve(name: str, by: str, apply: bool = False) -> dict:
         raise AgfError(f"{name} cannot be approved: {problem}. Vet it again.")
     if entry["review"]["verdict"] == "BLOCK":
         raise AgfError(f"{name} failed its review; BLOCK cannot be approved.")
-    files = [item["path"] for item in entry["review"]["executables"]]
+    review = entry["review"]
+    files = review.get("to_read") or [item["path"] for item in review["executables"]]
     report = {"command": "module approve", "name": name, "commit": entry["commit"], "files": files, "by": by, "applied": False,
               "status": entry["review"]["verdict"], "summary": f"{by} read {len(files)} files of {name} at {entry['commit'][:12]}.",
               "meaning": "This records that a person read these files at this commit. agf cannot check that they did."}
+    grant = _install_grant(Path(entry["path"]))
+    if apply and not grant:  # round 4: a model must not approve code for itself; agf-grant files are root-owned
+        report.update(status="NO_GRANT", _exit_code=5,
+                      meaning=f"Approving needs an active install grant for {entry['path']}; the user opens it with "
+                              f"`sudo agf-grant add {entry['path']} install <time>`. Nothing was recorded.")
+        return report
     if apply:
-        entry["human"] = {"by": by, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "commit": entry["commit"], "files": files}
+        grants.record_use(grant, tool="agf module approve", command=f"module approve {name}", session=os.environ.get("AGF_SESSION"))
+        entry["human"] = {"by": by, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "commit": entry["commit"], "files": files,
+                          "grant": grant.get("id")}
         entry["status"] = entry["review"]["verdict"]
         save_registry(registry)
         report["applied"] = True

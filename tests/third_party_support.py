@@ -49,6 +49,13 @@ def trial_clean(root, candidates, source=gate.SOURCE, pull=False):
     return {"status": "ran", "image": "fixture", "digest": "fixture", "ran": candidates, "not_run": [], "findings": []}
 
 
+def skillspector_skipped(copy, paths):
+    return {"status": "skipped", "reason": "fixture: no image", "findings": []}
+
+
+GRANT = {"id": "fixture-grant", "project": "fixture", "action": "install"}
+
+
 class Registry:
     """Point AGF_REGISTRY at a temporary file for the duration of a test."""
 

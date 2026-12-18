@@ -45,7 +45,7 @@
       "permissions": [],
       "failure": "入口檔沒接上時 project status 列在 warnings；規則文字不是安全邊界",
       "validation": "tests/test_manage.py；S22 量測（studies/research-2026-11/R-s22-results.md）",
-      "removal": "project rollback --apply 回到上一筆配置；只拿掉這一項目前沒有專用命令，手動刪會變成 drift"
+      "removal": "basic 的一部分，不能單獨移除；project uninstall --apply 拿掉整個框架"
     },
     {
       "name": "agf-cli note",
@@ -60,7 +60,7 @@
       "permissions": [],
       "failure": "shared 模式的來源不在時，project status 的 tools_available 是 false",
       "validation": "tests/test_manage.py",
-      "removal": "project rollback --apply 回到上一筆配置；只拿掉這一項目前沒有專用命令，手動刪會變成 drift"
+      "removal": "basic 的一部分，不能單獨移除；project uninstall --apply 拿掉整個框架"
     },
     {
       "name": "on-demand guides",
@@ -82,7 +82,7 @@
       "permissions": [],
       "failure": "沒讀到只是少了指引，不會壞；內容過期要靠 agf audit 的文件檢查與人工核對",
       "validation": "tests/test_manage.py；agf audit 的 doccheck",
-      "removal": "project rollback --apply 回到上一筆配置；只拿掉這一項目前沒有專用命令，手動刪會變成 drift"
+      "removal": "basic 的一部分，不能單獨移除；project uninstall --apply 拿掉整個框架"
     },
     {
       "name": "agf core CLI",

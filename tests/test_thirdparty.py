@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agf import gate, thirdparty
+from agf import gate, grants, thirdparty
 from agf.common import AgfError
-from tests.third_party_support import Registry, git, make_checkout, scanners_missing, scanners_ran, trial_clean
+from tests.third_party_support import GRANT, Registry, git, make_checkout, scanners_missing, scanners_ran, skillspector_skipped, trial_clean
 
 
 @unittest.skipUnless(shutil.which("git"), "Git is needed to pin a checkout")
@@ -26,6 +26,13 @@ class VetTests(unittest.TestCase):
         patcher = patch.object(gate, "trial", side_effect=trial_clean)
         patcher.start()
         self.addCleanup(patcher.stop)
+        started = {}
+        for target, name, value in ((thirdparty, "skillspector", {"side_effect": skillspector_skipped}), (thirdparty, "_install_grant", {"return_value": GRANT}),
+                                    (grants, "record_use", {"return_value": None})):
+            patcher = patch.object(target, name, **value)
+            started[name] = patcher.start()
+            self.addCleanup(patcher.stop)
+        self.grant = started["_install_grant"]  # set return_value to None for a test without a grant
 
     def checkout(self, **fields):
         return make_checkout(self.base / "checkout", **fields)
@@ -84,7 +91,8 @@ class VetTests(unittest.TestCase):
         self.assertIn("module vet", thirdparty.usable("missing")[1])
         self.assertIn("NEEDS_REVIEW", thirdparty.usable("tp-demo")[1])
         approval = thirdparty.approve("tp-demo", "reviewer", apply=True)
-        self.assertEqual(approval["files"], ["skills/tp-skill/scripts/helper.py"])
+        # The script, and the SKILL.md that declares no allowed-tools for it (round 4).
+        self.assertEqual(approval["files"], ["skills/tp-skill/SKILL.md", "skills/tp-skill/scripts/helper.py"])
         entry, problem = thirdparty.usable("tp-demo")
         self.assertIsNone(problem)
         self.assertEqual(entry["human"]["by"], "reviewer")

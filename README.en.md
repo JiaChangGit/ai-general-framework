@@ -53,6 +53,21 @@ In Windows PowerShell, run `$env:DISABLE_TELEMETRY = "1"` first, then the comman
 - `1.11.0` is the vetted version: the npm release has provenance, no install scripts, and no known vulnerability in its dependencies. Its repository has no OpenSSF Scorecard result and no SECURITY.md, and its own CI does not pin actions to commits. Check again before moving to a newer version.
 - It installs skills only, not the rules, the guard or the `agf` tools; for those, use `project install` as in the next section.
 
+## Install skills written by others
+
+Skill projects by others (for example superpowers or mattpocock/skills) usually have no `module.json`; you can still vet them first and then install:
+
+```console
+git clone https://github.com/OWNER/REPO ~/vendor/REPO
+python scripts/agf.py module vet ~/vendor/REPO --skill SKILL_NAME --apply
+python scripts/agf.py project update --target ../my-project --module REPO --apply
+python scripts/agf.py project remove --target ../my-project --skill SKILL_NAME --apply
+```
+
+- `module vet` pins the commit, checks that the licence is on the list, scans, lists what can run, and compares each skill's declared permissions with the scripts and commands it ships; `--skill` reviews only the ones you want.
+- When something needs a person, read it, then run `module approve REPO --by YOUR_NAME --apply`. That needs an install grant for the folder, which you open with sudo, so a model cannot approve code for itself.
+- `project remove` takes a skill out and `project uninstall` the whole framework; files you changed stay and are listed. Details are in [CLI operations](docs/en/cli.md), "Security gate and third-party modules".
+
 ## Each project gets only what it needs
 
 By default the framework's tools are shared; a project receives only the rules, on-demand guides and the skills you pick. Without `--skill`, no skill entry points are installed. Once picked, the host considers them automatically when a request fits.

@@ -348,9 +348,11 @@ def register(subparsers) -> None:
     from . import thirdparty
     item = children.add_parser("vet", help="Review a third-party module checkout: pin, scan, trial; --apply records it")
     item.add_argument("path")
+    item.add_argument("--skill", action="append", help="Without module.json: review and record only these skills (repeatable)")
+    item.add_argument("--name", help="Without module.json: the module name to record (default: the plugin manifest's name or the folder name)")
     item.add_argument("--apply", action="store_true")
     item.add_argument("--pull", action="store_true", help="Fetch missing pinned scanner images (network)")
-    item.set_defaults(func=lambda args: thirdparty.vet(args.path, args.apply, args.pull))
+    item.set_defaults(func=lambda args: thirdparty.vet(args.path, args.apply, args.pull, skills=args.skill, name=args.name))
     item = children.add_parser("approve", help="Record that a person read a third-party module's files that can run")
     item.add_argument("name")
     item.add_argument("--by", required=True)

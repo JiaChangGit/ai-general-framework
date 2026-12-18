@@ -13,6 +13,8 @@ The framework is made of three things: rules and skills for the AI to read, hook
 | Feature | Entry point |
 |---|---|
 | Preview, install, update, roll back; files you edited are never overwritten | `agf project plan / install / update / rollback` |
+| Take out one skill or the whole framework; files you changed stay and are listed | `agf project remove --skill`, `agf project uninstall` |
+| Vet, approve and install skills by others, also without `module.json`; approval needs the user's grant | `agf module vet / approve`, `--module` |
 | Check whether installed files were changed and entry files are connected | `agf project status` |
 | 17 modules and 11 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
 | Claude Code, Codex CLI, Antigravity (`agy`) and OpenCode | `--host` (`gemini` for `agy`) |
@@ -71,9 +73,7 @@ Outside research points the same way: the more rule files and skills are added, 
 ## Not done yet, or done but not verified
 
 **Missing features**
-- A command to remove a single skill or the whole framework. Today only the whole last setup can be rolled back.
 - A package that can be published on its own. The Claude Code plugins carry only the skills and the guard; the rules, guides and `agf` tools still need a checkout.
-- Vetting third-party skills that have no `module.json`: most existing skill projects lack this file, so `module vet` cannot be used on them.
 - Engines that produce slides, voice-over and video; there are only guides, and production relies on existing tools.
 - A tool that verifies on an empty system that others can build a project; today there are only rules.
 

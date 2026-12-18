@@ -446,13 +446,15 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
     # Third-party skills come from the reviewed checkout, and only the bytes whose hash matches the review.
     for name, item in sorted(third.items()):
         checkout = Path(item["path"])
+        paths = thirdparty.paths_of(item["module"])
         for skill in item["module"]["skills"]:
             if skill in owners:
                 raise AgfError(f"Third-party module {name} brings skill {skill}, which the framework already has; no files were changed.")
             if any(f".agents/skills/{skill}/" in path for path in files):
                 raise AgfError(f"Two modules bring the skill {skill}; no files were changed.")
             for relative, expected in sorted(item["files"].items()):
-                if not relative.startswith(f"skills/{skill}/") or not thirdparty.installed(relative, [skill]):
+                target = thirdparty.install_name(relative, {skill: paths[skill]})
+                if not target:
                     continue  # the same rule module vet uses to decide what it has to run
                 current = checkout
                 for part in PurePosixPath(relative).parts:
@@ -463,9 +465,9 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
                 if _sha(data) != expected:
                     raise AgfError(f"Third-party module {name} changed after its review ({relative}); vet it again. No files were changed.")
                 origin = f"third-party:{name}@{item['commit'][:12]}:{relative}"
-                add(f".agents/skills/{relative.removeprefix('skills/')}", data, origin)
+                add(f".agents/skills/{target}", data, origin)
                 if "claude" in hosts:
-                    add(f".claude/skills/{relative.removeprefix('skills/')}", data, origin)
+                    add(f".claude/skills/{target}", data, origin)
 
     rules = source / basic["rules"]
     if not rules.is_file():
@@ -607,7 +609,7 @@ def _policy(root: Path) -> dict | None:
 
 
 def _plan(root: Path, source: Path, hosts: list[str], old: dict | None, selected: list[str], tools_mode: str, ai_traces: str,
-          registry: dict, third: dict | None = None, data_mode: str = "off") -> tuple[dict, dict]:
+          registry: dict, third: dict | None = None, data_mode: str = "off", dropped=frozenset()) -> tuple[dict, dict]:
     third = third or {}
     desired, notices = _desired(source, root, hosts, old, selected, tools_mode, ai_traces, registry, third, data_mode=data_mode)
     builtin_owners = catalog.skill_owners(registry)
@@ -622,7 +624,8 @@ def _plan(root: Path, source: Path, hosts: list[str], old: dict | None, selected
     for name, entry in previous.items():
         if name.startswith((".agents/skills/", ".claude/skills/")):
             skill = name.split("/")[2]
-            if skill not in selected and skill in builtin_owners and (source / "skills" / skill / "SKILL.md").is_file() and not (name.startswith(".claude/") and "claude" not in hosts):
+            if (skill not in selected and skill not in dropped and skill in builtin_owners and (source / "skills" / skill / "SKILL.md").is_file()
+                    and not (name.startswith(".claude/") and "claude" not in hosts)):
                 path = _path(root, name)
                 if path.is_file():
                     desired[name] = {"data": path.read_bytes(), "sha256": entry["sha256"], "source": entry.get("source", "preserved")}
@@ -910,6 +913,15 @@ def project(args: argparse.Namespace) -> dict:
                 "source": (old or {}).get("source"), "_exit_code": 1 if drift or third_failed or (old and not tools_available) else 0}
     if args.operation == "rollback":
         return _rollback(root, old, args.apply)
+    if args.operation == "uninstall":
+        return _uninstall(root, old, args.apply)
+    removing, drop_third, released = set(), set(), []
+    if args.operation == "remove":  # an update without these skills (round 4, 2026-12-19)
+        if old is None:
+            raise AgfError(_no_install(root))
+        removing, drop_third, released = _removal(root, old, getattr(args, "skill", None) or [])
+        old = {**old, "files": {name: entry for name, entry in old["files"].items() if name not in released}}
+        args = argparse.Namespace(**{**vars(args), "operation": "update", "skill": [], "module": None})
     if args.operation == "install" and old is not None:
         raise AgfError("Framework already managed here; use project update or project plan.")
     if args.operation == "update" and old is None:
@@ -950,7 +962,7 @@ def project(args: argparse.Namespace) -> dict:
     accept = set(getattr(args, "accept_warn", None) or [])
     previous_third = (old or {}).get("third_party", {})
     third, blocked, removed = {}, [], []
-    for name in sorted(set(third_named) | set(previous_third)):
+    for name in sorted((set(third_named) | set(previous_third)) - drop_third):
         accepted = name in accept or bool(previous_third.get(name, {}).get("accepted_warn"))
         entry, problem = thirdparty.usable(name, accepted)
         if problem and name in third_named:
@@ -964,8 +976,17 @@ def project(args: argparse.Namespace) -> dict:
     ai_traces = getattr(args, "ai_traces", None) or ((old.get("ai_traces", "keep") if old else "exclude"))
     # New projects send mechanical work to free models in personal mode; older installs stay off until asked (2026-11-29).
     data_mode = getattr(args, "data_mode", None) or ((old.get("data_mode", "off") if old else "personal"))
-    report, desired = _plan(root, source, hosts, old, selected, tools_mode, ai_traces, registry, third, data_mode=data_mode)
+    report, desired = _plan(root, source, hosts, old, selected, tools_mode, ai_traces, registry, third, data_mode=data_mode, dropped=removing)
     report["notices"] = removed + empty + report["notices"]
+    if removing:
+        report.update(removing=sorted(removing), kept_changed=released)
+        if released:
+            report["notices"].append(f"Kept {len(released)} files you changed; they are no longer managed: {', '.join(released[:8])}"
+                                     + (" ..." if len(released) > 8 else ""))
+        other = [item["path"] for item in report["operations"] if item["action"] != "keep" and item["path"] != LOCK
+                 and not (item["path"].startswith((".agents/skills/", ".claude/skills/")) and item["path"].split("/")[2] in removing)]
+        if other:
+            report["notices"].append(f"This also refreshes {len(other)} framework files from the source, as project update would: {', '.join(other[:5])}")
     routing = catalog.by_option(registry, "--data-mode")
     if old is None and data_mode == "personal" and routing in report["modules"]:
         report["notices"].append("agf ask runs in personal mode here: files not yet published may go to the free models listed in adapters/models.json, "
@@ -1049,9 +1070,12 @@ def project(args: argparse.Namespace) -> dict:
             raise AgfError(f"Configuration failed: {exc}; recovery incomplete: {'; '.join(failures)}. Snapshot: {history_path}") from exc
         _prune(root, created_dirs)
         raise AgfError(f"Configuration failed; completed writes were reverted where unchanged: {exc}. Snapshot: {history_path}") from exc
+    # Folders left empty by removed files (a removed or retired skill) go too; rollback recreates what it writes back.
+    _prune(root, sorted({parent.as_posix() for item in changed if item["action"] in ("remove", "retire")
+                         for parent in PurePosixPath(item["path"]).parents if parent.as_posix() != "."}, key=lambda name: (-name.count("/"), name)))
     report.update({"applied": True, "transaction": transaction, "manifest": str(manifest_path), "status": "APPLIED",
                    "summary": f"Applied {len(changed)} changes in transaction {transaction}; project rollback --apply restores the previous state."})
-    report.update(_event(root, "install" if old is None else "update", transaction, report["modules"], registry, changed=len(changed)))
+    report.update(_event(root, "install" if old is None else "remove" if removing else "update", transaction, report["modules"], registry, changed=len(changed)))
     # The exclude block lives in the clone's own .git/info/exclude, outside the managed files; keep it in step.
     report.update(_sync_traces(root, ai_traces, (old or {}).get("ai_traces")))
     return report
@@ -1060,6 +1084,12 @@ def project(args: argparse.Namespace) -> dict:
 def _apply_command(report: dict, root: Path, args: argparse.Namespace) -> str:
     """The same choices as this plan, spelled out, so the command can be pasted as is."""
     argv = ["agf", "project", "update" if report["mode"] == "update" else "install", "--target", str(root)]
+    if report.get("removing"):
+        argv = ["agf", "project", "remove", "--target", str(root)] + [part for skill in report["removing"] for part in ("--skill", skill)]
+        argv += ["--source", report["source"]] if getattr(args, "source", None) else []
+        argv.append("--apply")
+        import shlex
+        return shlex.join(argv) if os.name != "nt" else __import__("subprocess").list2cmdline(argv)
     if getattr(args, "source", None):
         argv += ["--source", report["source"]]
     for host in report["hosts"]:
@@ -1151,6 +1181,110 @@ def _sync_traces(root: Path, mode: str, before: str | None) -> dict:
         return {}
     except (AgfError, OSError) as exc:
         return {"ai_traces_warning": f"Managed files were written, but the AI-trace exclude block or hook was not: {exc}"}
+
+
+def _skill_files(manifest: dict) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    for name in manifest.get("files", {}):
+        if name.startswith((".agents/skills/", ".claude/skills/")):
+            found.setdefault(name.split("/")[2], []).append(name)
+    return found
+
+
+def _removal(root: Path, old: dict, names: list[str]) -> tuple[set, set, list[str]]:
+    """Which skills and third-party modules go, and the files of those skills the user changed (kept, no longer managed)."""
+    if not names:
+        raise AgfError("Name the skills to remove with --skill (repeatable); project uninstall removes the whole framework.")
+    by_skill = _skill_files(old)
+    missing = sorted(set(names) - set(by_skill))
+    if missing:
+        raise AgfError(f"Not installed here: {', '.join(missing)}. Installed skills: {', '.join(sorted(by_skill)) or 'none'}.")
+    module_of = {}
+    for skill, files in by_skill.items():
+        source = str(old["files"][files[0]].get("source") or "")
+        if source.startswith("third-party:"):
+            module_of[skill] = source.removeprefix("third-party:").split("@", 1)[0]
+    drop_third = set()
+    for skill in names:
+        module = module_of.get(skill)
+        if module:
+            brings = sorted(item for item, owner in module_of.items() if owner == module)
+            if not set(brings) <= set(names):
+                raise AgfError(f"Third-party module {module} brings {', '.join(brings)}; remove all of them, or vet it again with --skill "
+                               "for the ones to keep. No files were changed.")
+            drop_third.add(module)
+    released = []
+    for skill in names:
+        for name in by_skill[skill]:
+            path = _path(root, name)
+            if path.is_file() and _sha(path.read_bytes()) != old["files"][name]["sha256"]:
+                released.append(name)
+    return set(names), drop_third, sorted(released)
+
+
+def _uninstall(root: Path, old: dict | None, apply: bool) -> dict:
+    """Remove the framework from a project: every managed file still as installed, the manifest and history, and the
+    no-trace exclude block and hook this mode wrote. Files the user changed stay and are listed. Everything removed is
+    copied to a backup outside the project first (agf backup restore brings it back, with a delete grant)."""
+    from . import backup
+    if old is None:
+        raise AgfError(_no_install(root))
+    remove, kept, missing = [], [], []
+    for name, entry in sorted(old["files"].items()):
+        path = _path(root, name)
+        if not path.is_file():
+            missing.append(name)
+        elif _sha(path.read_bytes()) == entry["sha256"]:
+            remove.append(name)
+        else:
+            kept.append(name)
+    history = sorted(item.relative_to(root).as_posix() for item in _path(root, ".agf/history").glob("*") if item.is_file()) if _path(root, ".agf/history").is_dir() else []
+    state = [MANIFEST] + history
+    entries = []
+    for host in old.get("hosts", []):
+        for entry in IMPORT_ENTRIES.get(host, ()) + ("AGENTS.md", "GEMINI.md"):
+            path = root / entry
+            if (entry not in remove and entry not in entries and path.is_file()
+                    and ".agf/managed" in path.read_text(encoding="utf-8", errors="replace")):
+                entries.append(entry)
+    traced = old.get("ai_traces") == "exclude" and traces.is_repository(root)
+    report = {"command": "project uninstall", "target": str(root), "applied": False, "status": "PREVIEW",
+              "remove": remove + state, "kept_changed": kept, "missing": missing,
+              "ai_traces": "removes the exclude block and commit-msg hook it wrote" if traced else "nothing to undo",
+              "notices": [f"{entry} still points at .agf/managed; remove that line yourself" for entry in entries],
+              "summary": f"Uninstall: {len(remove)} managed files, the manifest and {len(history)} history files; {len(kept)} files you changed stay.",
+              "meaning": "Nothing was copied or deleted; add --apply." if not apply else ""}
+    if kept:
+        report["notices"].append(f"Kept {len(kept)} files you changed: {', '.join(kept[:8])}" + (" ..." if len(kept) > 8 else ""))
+    if not apply:
+        report["next_steps"] = [f"agf project uninstall --target {_quote(root)} --apply"]
+        return report
+    destination = backup._destination(root)
+    manifest = {"schema": 1, "command": "project-uninstall", "project": str(root), "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "paths": []}
+    for name in remove + state:
+        copied = backup._copy(_path(root, name), destination / "files" / name)
+        manifest["paths"].append({"path": name, "kind": "file", "copied": copied})
+    if traced:  # outside the restorable paths (restore never writes into .git), kept so nothing is lost (Codex review 2026-12-19)
+        manifest["git_files"] = []
+        for label, path in (("info/exclude", traces._exclude_file(root)), ("hooks/commit-msg", traces._hook_file(root))):
+            if path.is_file():
+                manifest["git_files"].append({"path": label, "copied": backup._copy(path, destination / "git" / label)})
+    (destination / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    for entry in manifest["paths"]:  # still what was copied, or stop before deleting anything
+        if _sha(_path(root, entry["path"]).read_bytes()) != entry["copied"][0]["sha256"]:
+            raise AgfError(f"{entry['path']} changed after it was copied; nothing was deleted. Backup: {destination}")
+    for name in remove + state:
+        _path(root, name).unlink()
+    parents = sorted({parent.as_posix() for name in remove + state for parent in PurePosixPath(name).parents if parent.as_posix() != "."},
+                     key=lambda name: (-name.count("/"), name))
+    _prune(root, parents)
+    if traced:
+        report.update(_sync_traces(root, "keep", "exclude"))
+    report.update(applied=True, status="UNINSTALLED", backup=str(destination), restore=f"agf backup restore {destination} --apply",
+                  meaning="Restoring the backup needs a delete grant for the project, or copy the files back by hand."
+                          + (f" The exclude block and commit-msg hook are copied under {destination / 'git'}; agf traces exclude --apply and "
+                             "agf traces hook --apply write them again." if traced else ""))
+    return report
 
 
 def _rollback(root: Path, old: dict | None, apply: bool) -> dict:
@@ -1307,7 +1441,7 @@ def register(subparsers) -> None:
     probe.set_defaults(func=doctor)
     command = subparsers.add_parser("project", help="Plan, synchronize and restore managed project files")
     operations = command.add_subparsers(dest="operation", required=True)
-    for operation in ("plan", "install", "update", "status", "rollback"):
+    for operation in ("plan", "install", "update", "status", "rollback", "remove", "uninstall"):
         parser = operations.add_parser(operation)
         parser.add_argument("--target", required=True)
         parser.add_argument("--source", help="Framework checkout; defaults to this package or the recorded source")

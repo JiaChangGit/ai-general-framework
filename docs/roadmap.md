@@ -11,6 +11,8 @@
 | 功能 | 入口 |
 |---|---|
 | 預覽、安裝、更新、回復；你改過的檔案不會被蓋掉 | `agf project plan／install／update／rollback` |
+| 拿掉一個 skill 或整個框架；你改過的檔留著並列出 | `agf project remove --skill`、`agf project uninstall` |
+| 審查、核准、安裝別人的 skill，沒有 `module.json` 也可以；核准要使用者的授權 | `agf module vet／approve`、`--module` |
 | 檢查裝好的檔案有沒有被改、入口有沒有接上 | `agf project status` |
 | 17 個模組、11 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
 | 支援 Claude Code、Codex CLI、Antigravity（`agy`）與 OpenCode | `--host`（`agy` 用 `gemini`） |
@@ -69,9 +71,7 @@
 ## 還沒做、或做了但還沒驗證
 
 **還沒有的功能**
-- 移除單一個 skill 或整個框架的命令。現在只能回復整筆配置。
 - 能單獨發布的安裝套件。Claude Code 外掛只帶 skill 與 guard；規則、指引與 `agf` 工具仍要保留一份 checkout。
-- 審查沒有 `module.json` 的第三方 skill：多數現成的 skill 專案都沒有這個檔，`module vet` 因此用不上。
 - 簡報、配音與影片的產生引擎；只有指引，實際產生要靠已經有的工具。
 - 在空的系統上驗證「別人也能建置」的工具；現在只有規則。
 
