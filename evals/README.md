@@ -27,4 +27,4 @@
 
 靜態 `audit`、腳本測試與真人教學成果是不同證據。本輪的獨立 forward-test 見 [驗證紀錄](../studies/records/verification.md)；只有少量樣本，不能據此宣稱通用觸發率、token 節省或真人已學會。
 
-在 Claude Code 上量「該用卻沒用」與「不該用卻用了」，可用 [host/](host/README.md) 的工具：它開全新的 headless session，開跑前做隔離預檢，再從事件串流計數。
+在 Claude Code 上量「該用卻沒用」與「不該用卻用了」，用 Claude Code 內建的 `claude plugin eval` 跑這裡的情境，做法見 [host/](host/README.md)：每次都是全新的 headless session，從事件串流計數。

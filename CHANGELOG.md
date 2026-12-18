@@ -2,6 +2,19 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-18：觸發量測改用 claude plugin eval；npx skills；guard 的 chmod 誤判
+
+量測與決定在 [studies/records/measurements-2026-12-18.md](studies/records/measurements-2026-12-18.md)。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 刪掉 `evals/host/trigger.py`；`evals/host/trigger_cases.py` 把情境寫成 `claude plugin eval` 的案例；根目錄加 `.claude-plugin/plugin.json`；手動執行的 GitHub workflow 也改用 `plugin eval` | 同樣 6 個情境、同樣的規則，兩者都是 12/12，`plugin eval` 花 0.81 美元、`trigger.py` 1.20；使用者決定換掉，不再自己維護執行器 | 新的測試涵蓋案例的寫法、材料路徑、scaffold 實際跑一次；`impact.py` 與 `taskcheck.py` 借用的函式搬進 `impact.py` |
+| README 加上 `npx skills` 的裝法，`docs/third-party.json` 登記 1.11.0 | Claude Code 以外的工具也能只裝 skill；在容器裡記下每一次連線，關掉統計並用完整網址時只連 GitHub | 審查有警告（沒有 Scorecard 與 SECURITY.md），使用者看過後決定照寫並釘住版本 |
+| guard：chmod 的權限、chown／chgrp 的擁有者不再當成路徑 | 在受保護的資料夾裡執行 `chmod 777 <別處>` 被當成改受保護的資料夾而擋下 | 先寫會失敗的測試；用破折號寫的權限（`chmod -x a`）與 `--reference` 照舊把每個參數當路徑 |
+| marketplace 的外掛說明拿掉已退役的 root cause skill | 說明和內容不符 | — |
+
+另外量了交接（框架 10/12，mattpocock 的 handoff 與不裝都 0/12，留框架的）、三個 skill 的描述改寫（只有 review-change 的叫用明顯變多，成果看不出差別，等使用者決定），以及 align-with-me（框架的 3/4、grill-me 1/4、不裝 0/4，留）。其餘 5 個 skill 的題目寫好了，要給 Bash，等 Docker 的連結換掉才能跑。
+
 ## 2026-12-18：debug-root-cause 退役，test-first 改寫描述
 
 第二次量測在請求裡要求先載入 skill：debug-root-cause、mattpocock 的 diagnosing-bugs 與不裝 skill 都是 6/8，框架的多花約 24%。使用者照同一個規則決定退役，mattpocock 的也不採用。README 的推薦改成 `trace-code` 與 `review-change`；修 bug 的流程（重現、找原因、先寫重現的測試、再修）留在工作指引。原本預期用它的 7 個觸發情境改成不預期任何 skill。

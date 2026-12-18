@@ -45,7 +45,9 @@ the tasks and decides which group starts. --resume runs only what the given
 directories did not complete, judges again what only lacked its checks, and
 counts what they spent or had set aside when they were killed. Every run gets a private parent
 directory under --base, removed afterwards, and must pass preflight.py first.
-Bash is removed (see trigger.py for why); subjects use Read, Grep, Glob, Edit,
+Bash is removed: with Claude Code 2.1.325, read-only commands such as find and
+head ran in the working directory even though Bash was not among the allowed tools.
+Subjects use Read, Grep, Glob, Edit,
 Write and Skill inside their own directory only (sandbox.confinement), and, in a
 task with "sandbox": {"image", "command"}, one run_tests tool without arguments.
 With --agf-shell every group also gets a `shell` tool that runs only `agf ask`
@@ -91,7 +93,6 @@ import grading  # noqa: E402
 import preflight  # noqa: E402
 import run_claude  # noqa: E402
 import sandbox  # noqa: E402
-import trigger  # noqa: E402
 from grading import fingerprint  # noqa: E402
 
 TOOLS = " ".join(sandbox.SUBJECT_TOOLS)
@@ -105,6 +106,55 @@ LIMIT_NOTICE = re.compile(r"\W*(you('ve|’ve| have)? (hit|reached) (your|the) .
 # Errors that the subject's own work caused: running it again would hide a failure.
 SUBJECT_ERROR = re.compile(r"exceeded the .{0,20}output token maximum|prompt is too long|violates? (our|anthropic's) usage policy", re.IGNORECASE)
 TOKEN_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+
+
+class Stopped(Exception):
+    pass
+
+
+def _stop_requested(signum, frame):
+    raise Stopped()
+
+
+def _install(framework: Path, work: Path, skills: list[str], hosts: tuple[str, ...] = ("claude",)) -> None:
+    argv = [sys.executable, "-B", str(framework / "scripts/agf.py"), "project", "install", "--target", str(work),
+            *[part for host in hosts for part in ("--host", host)], *[part for skill in skills for part in ("--skill", skill)], "--apply"]
+    subprocess.run(argv, cwd=work.parent, check=True, stdout=subprocess.DEVNULL)
+
+
+def _release(pid_file: Path) -> None:
+    """Remove the PID file only if it is still this run's."""
+    try:
+        if json.loads(pid_file.read_text(encoding="utf-8")).get("pid") == os.getpid():
+            pid_file.unlink()
+    except (OSError, ValueError):
+        pass
+
+
+def measure(summary: dict, expected: str | None) -> dict:
+    blocked = list(summary.get("skill_calls_blocked", []))
+    calls = []
+    for call in summary["skill_calls"]:
+        if call in blocked:
+            blocked.remove(call)  # a refused attempt is not a use; counted in skill_calls_blocked instead
+        else:
+            calls.append(str(call).split(":")[-1])  # plugin:skill names count as the skill
+    used = sorted(set(calls) | {read["skill"] for read in summary["skill_reads"]})
+    return {"skill_calls": summary["skill_calls"], "skill_calls_blocked": summary.get("skill_calls_blocked", []),
+            "skill_calls_blocked_errors": summary.get("skill_calls_blocked_errors", []),
+            "skill_reads": summary["skill_reads"], "skills_used": used,
+            "hit": expected in used if expected else None,
+            "hit_via_skill_tool": expected in calls if expected else None,
+            "misfire": bool(used) if expected is None else None,
+            "other_skills": [skill for skill in used if skill != expected]}
+
+
+def _commit(framework: Path) -> str | None:
+    try:
+        result = subprocess.run(["git", "-C", str(framework), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+    except OSError:
+        return None
+    return result.stdout.strip() or None
 
 
 def original_work(parts: list[dict]) -> str:
@@ -428,7 +478,7 @@ def run(args: argparse.Namespace) -> int:
         raise SystemExit(f"--base must be an empty directory: {base}")
     out.mkdir(parents=True, exist_ok=True)
     cli, env = run_claude.find_cli(args.cli), run_claude._pairs(args.env)
-    results = {"framework": str(framework), "framework_commit": trigger._commit(framework), "model": args.model,
+    results = {"framework": str(framework), "framework_commit": _commit(framework), "model": args.model,
                "switch_model": args.switch_model, "review_model": args.review_model, "receiver": args.receiver, "agf_shell": args.agf_shell, "tools": TOOLS, "confinement": CONFINEMENT, "skills": skills, "hooks": str(args.hooks) if args.hooks else None,
                "tasks_sha256": hashlib.sha256(task_file.read_bytes()).hexdigest(),
                "budget_usd": args.budget, "total_budget_usd": args.total_budget, "spent_usd": 0.0, "runs": [], "stopped": None,
@@ -486,7 +536,7 @@ def run(args: argparse.Namespace) -> int:
     previous = {}
     for stopping in (getattr(signal, name) for name in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, name)):
         if signal.getsignal(stopping) != signal.SIG_IGN:  # nohup's choice stays
-            previous[stopping] = signal.signal(stopping, trigger._stop_requested)
+            previous[stopping] = signal.signal(stopping, _stop_requested)
     pool = futures.ThreadPoolExecutor(max_workers=max(1, args.jobs))
     try:
         running = [pool.submit(block, planned) for planned in blocks]
@@ -497,7 +547,7 @@ def run(args: argparse.Namespace) -> int:
             finished.result()
         if ledger.reason:
             return 3
-    except trigger.Stopped:
+    except Stopped:
         for stopping in previous:
             signal.signal(stopping, signal.SIG_IGN)
         ledger.stop("SIGTERM")
@@ -508,7 +558,7 @@ def run(args: argparse.Namespace) -> int:
         for stopping, handler in previous.items():
             signal.signal(stopping, handler)
         if pid_file:
-            trigger._release(pid_file)
+            _release(pid_file)
     save()
     return 0
 
@@ -772,7 +822,7 @@ def _session(args, out, cli, work, model, prompt, name, ledger, given, env, expe
             **({"cost_is_upper_bound": True} if estimated else {}),
             "first_context_tokens": summary.get("first_context_tokens"), "tools_listed": summary.get("tools_listed"),
             **{key: result.get(key) for key in TOKEN_KEYS},
-            "skills_used": trigger.measure(summary, None)["skills_used"],
+            "skills_used": measure(summary, None)["skills_used"],
             "tests_run": sum(use["tool"] == TEST_TOOL for use in summary["tool_uses"]),
             **(shell_use(summary) if args.agf_shell else {}),
             "files_changed": sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key)),
@@ -821,7 +871,7 @@ def run_one(args, framework, base, out, cli, env, startup, task, task_dir, group
                 installed.append(folder.name)
         elif group != "control":
             receiving = (RECEIVERS[args.receiver.split(":", 1)[0]][1],) if args.receiver else ()
-            trigger._install(framework, work, installed, ("claude", *receiving))
+            _install(framework, work, installed, ("claude", *receiving))
             if group == "skills-only":
                 for entry in ("CLAUDE.md", "AGENTS.md"):
                     (work / entry).unlink(missing_ok=True)

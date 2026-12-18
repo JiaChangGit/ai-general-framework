@@ -1,9 +1,10 @@
 # 手動執行：在 GitHub 上量「該用 skill 時有沒有用、不該用時有沒有誤用」。
 # 每次執行都會呼叫模型、花錢，所以只在 Actions 頁面按 Run workflow 才跑，不跟 push 一起跑。
 # 需要 repository secret ANTHROPIC_API_KEY；沒有設定時這個 job 直接結束。
-# 結果上傳成 artifact（results.json、每個 session 的輸出），不因觸發率高低讓 build 失敗：
+# 用 Claude Code 內建的 claude plugin eval 跑 evals/host/trigger_cases.py 寫出的案例（2026-12-18 取代 trigger.py）。
+# 結果上傳成 artifact（aggregate-result.json、report.html），不因觸發率高低讓 build 失敗：
 # 觸發本來就會隨機變動，單次結果只能看方向，判讀方式見 evals/host/README.md。
-# 這份 workflow 寫好時（2026-11-17）還沒有在 GitHub 上實際跑過。
+# 改成 plugin eval 之後，這份 workflow 還沒有在 GitHub 上實際跑過。
 name: Skill triggers
 on:
   workflow_dispatch:
@@ -16,10 +17,14 @@ on:
         description: "受試 session 的模型 id"
         required: true
         default: "claude-sonnet-5-5"
-      budget:
-        description: "每個 session 的花費上限（美元）"
+      runs:
+        description: "每個情境跑幾次"
         required: true
-        default: "0.3"
+        default: "2"
+      budget:
+        description: "整次執行的花費上限（美元）；到了就不再開新的 session"
+        required: true
+        default: "3"
 permissions:
   contents: read
 concurrency:
@@ -46,24 +51,27 @@ jobs:
           python-version: '3.13'
       - name: Install Claude Code
         if: steps.secret.outputs.skip != 'true'
-        # 換成你在本機測過的版本；觸發行為會隨版本改變。
-        run: npm install -g @anthropic-ai/claude-code@2.1.325
+        # 換成你在本機測過的版本；觸發行為會隨版本改變。plugin eval 從 2.1.347 起可用。
+        run: npm install -g @anthropic-ai/claude-code@2.1.347
       - name: Run the trigger scenarios
         if: steps.secret.outputs.skip != 'true'
         # The inputs reach the shell as variables, not pasted into the script, so a
-        # value with quotes or $(...) stays text. --env ANTHROPIC_API_KEY copies the
-        # key by name, so it never appears on a command line.
+        # value with quotes or $(...) stays text. Exit code 1 only means some case
+        # missed; anything else (2: cost ceiling or credentials) fails the job.
         env:
           IDS: ${{ inputs.ids }}
           MODEL: ${{ inputs.model }}
+          RUNS: ${{ inputs.runs }}
           BUDGET: ${{ inputs.budget }}
-        run: >
-          python evals/host/trigger.py run --framework . --base "$RUNNER_TEMP/base" --out "$RUNNER_TEMP/out"
-          --model "$MODEL" --ids "$IDS" --group framework --budget "$BUDGET"
-          --env ANTHROPIC_API_KEY --allow-env ANTHROPIC_API_KEY
-      - name: Summarise
-        if: steps.secret.outputs.skip != 'true' && always()
-        run: python evals/host/trigger.py report "$RUNNER_TEMP/out" | tee "$RUNNER_TEMP/out/summary.json"
+        run: |
+          python evals/host/trigger_cases.py --ids "$IDS"
+          mkdir -p "$RUNNER_TEMP/out"
+          set +e
+          claude plugin eval . --eval-dir evals/host/cases --ablation none --scaffold --trust-plugin --no-publish \
+            --model "$MODEL" --runs "$RUNS" --max-cost-usd "$BUDGET" \
+            --json "$RUNNER_TEMP/out/result.json" --output-dir "$RUNNER_TEMP/out"
+          code=$?
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: steps.secret.outputs.skip != 'true' && always()
         with:

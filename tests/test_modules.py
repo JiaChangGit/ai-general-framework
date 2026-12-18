@@ -235,7 +235,7 @@ class TriggerCaseTests(unittest.TestCase):
                 self.assertNotEqual(item["expected_skill_if_available"], skill, item["id"])
 
     def test_cases_for_the_new_skills_can_be_measured(self):
-        # evals/host/trigger.py only runs scenarios that carry their materials (2026-12-04: none of these did).
+        # evals/host/trigger_cases.py only writes cases for scenarios that carry their materials (2026-12-04: none of these did).
         scenarios = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]
         cases = [item for item in scenarios
                  if item["expected_skill_if_available"] in self.NEW or set(item.get("negative_for", [])) & set(self.NEW)]

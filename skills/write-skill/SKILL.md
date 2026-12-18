@@ -20,7 +20,7 @@ description: Write or change an AGF skill by first showing how the task fails wi
 ## 驗證
 
 - 在 `evals/scenarios.json` 加至少一個該用它的情境與一個不該用它的情境（相近但屬於別的 skill 或不需要 skill）。
-- `agf audit` 通過；需要量觸發時用 `evals/host/trigger.py`，花錢之前先估。
+- `agf audit` 通過；需要量觸發時用 `evals/host/trigger_cases.py` 寫案例、`claude plugin eval` 執行（見 `evals/host/README.md`），花錢之前先估。
 - 成熟度要升到 `Tested`，正面與負面觸發的實測都要過；只過結構檢查就維持 `Draft`。
 
 ## 改既有的 skill

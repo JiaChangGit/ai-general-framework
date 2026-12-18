@@ -173,6 +173,25 @@ class GuardHookTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self.bash(command).returncode, 2, command)
 
+    def test_a_mode_or_owner_is_not_read_as_a_path(self):
+        # 2026-12-18: `chmod 777 <a folder elsewhere>` run from inside the framework was refused as a chmod on the
+        # framework: the mode 777 was taken for a relative path. The cwd here is the protected folder.
+        def from_protected(command):
+            event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(self.protected)}
+            return subprocess.run([sys.executable, str(HOOK), str(self.config)], input=json.dumps(event), capture_output=True,
+                                  text=True, timeout=10)
+
+        elsewhere = (self.work / "out").as_posix()
+        for command in [f"chmod 777 {elsewhere}", f"chmod u+x,go-w {elsewhere}", f"chmod -R 755 {elsewhere}",
+                        f"chmod =rw {elsewhere} {elsewhere}2", f"chown user:group {elsewhere}", f"chgrp -R staff {elsewhere}"]:
+            with self.subTest(command=command):
+                self.assertEqual(from_protected(command).returncode, 0, command)
+        p = self.protected.as_posix()
+        for command in [f"chmod 755 {p}/a", "chmod 755 a", "chmod -x a", "chmod -x 755 a", "chmod 777",
+                        f"chmod --reference={elsewhere} a", f"chown user:group {p}/docs", "chgrp staff a"]:
+            with self.subTest(command=command):
+                self.assertEqual(from_protected(command).returncode, 2, command)
+
     def test_reads_and_mentions_that_looked_like_writes_are_allowed(self):
         p = self.protected.as_posix()  # shell commands use "/", also on Windows (Git Bash)
         for command in [f'echo "a > {p}/b"', f"echo 'tee {p}/a'", f"git -C {p} branch", f"git -C {p} branch -a",

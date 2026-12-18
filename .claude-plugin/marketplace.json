@@ -8,7 +8,7 @@
     {
       "name": "agf-skills",
       "source": "./",
-      "description": "Narrow skills for tracing code, finding root causes, reviewing changes, reading papers and specs, teaching, and finishing branches. Rules and tools come with agf project install.",
+      "description": "Narrow skills for tracing code, reviewing changes, writing tests first, reading papers and specs, teaching, and finishing branches. Rules and tools come with agf project install.",
       "license": "MIT",
       "author": {
         "name": "JiaChangGit"

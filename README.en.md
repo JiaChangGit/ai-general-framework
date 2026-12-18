@@ -38,6 +38,21 @@ On older versions it takes two steps: `/plugin marketplace add JiaChangGit/ai-ge
 
 The guard is a separate plugin you choose on purpose: `/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`. It needs no other framework files; to protect paths, point `AGF_GUARD_CONFIG` at a guard config file. The plugins carry no resident rules, guides or `agf` tools; for those, use `project install` as in the next section. A plugin install copies the whole repository (about 10 MB).
 
+## Install into other AI tools with npx skills
+
+For tools such as Codex, OpenCode, Cursor and Gemini CLI, Vercel's [`skills`](https://github.com/vercel-labs/skills) (MIT, needs Node.js and git) installs the skills only:
+
+```console
+DISABLE_TELEMETRY=1 npx skills@1.11.0 add https://github.com/JiaChangGit/ai-general-framework/tree/main
+```
+
+In Windows PowerShell, run `$env:DISABLE_TELEMETRY = "1"` first, then the command above from `npx` on.
+
+- By default `skills` reports installs to skills.sh (anonymous usage telemetry and security-audit lookups). `DISABLE_TELEMETRY=1` turns both off.
+- Give the full URL with `/tree/main`. With only `JiaChangGit/ai-general-framework`, the skill files still download through skills.sh even with telemetry off; the URL makes it fetch them from GitHub with git. On 2026-12-18 every connection was logged in a container: written as above, it reached GitHub only.
+- `1.11.0` is the vetted version: the npm release has provenance, no install scripts, and no known vulnerability in its dependencies. Its repository has no OpenSSF Scorecard result and no SECURITY.md, and its own CI does not pin actions to commits. Check again before moving to a newer version.
+- It installs skills only, not the rules, the guard or the `agf` tools; for those, use `project install` as in the next section.
+
 ## Each project gets only what it needs
 
 By default the framework's tools are shared; a project receives only the rules, on-demand guides and the skills you pick. Without `--skill`, no skill entry points are installed. Once picked, the host considers them automatically when a request fits.

@@ -1,47 +1,53 @@
-# 在真實宿主上量 skill 的觸發
+# 在真實宿主上量 skill
 
-這裡的工具開全新、無頭（headless）的 Claude Code session 跑 [`../scenarios.json`](../scenarios.json) 的情境，從事件串流直接數：Skill 工具有沒有被呼叫、讀了哪些 `SKILL.md`、該用的有沒有用到、不該用的有沒有用。
+這裡的工具開全新、無頭（headless）的 Claude Code session 跑 [`../scenarios.json`](../scenarios.json) 的情境，從事件串流直接數：Skill 工具有沒有被呼叫、該用的有沒有用到、不該用的有沒有用。
+觸發量測交給 Claude Code 內建的 `claude plugin eval`；框架只寫一支把情境轉成它的案例的小程式。框架有沒有幫助、多花多少，用下面的 `impact.py`。
 目前只支援 Claude Code；其他宿主沒有可以驗證的登入。
 
 | 檔案 | 做什麼 |
 |---|---|
+| `trigger_cases.py` | 把有材料的情境寫成 `claude plugin eval` 的案例（`evals/host/cases/`，不進 git）。2026-12-18 取代 `trigger.py` |
 | `run_claude.py` | 開一次 session，摘要事件串流。環境只留 `HOME`、`PATH`、`LANG`、`TERM` 和明確給的 `--env`，宿主的訊息通道與 session id 不會傳下去 |
 | `preflight.py` | 開跑前檢查受試目錄：檔案裡有沒有不該出現的路徑、有沒有指到外面的連結、上層目錄有沒有會被一起載入的規則或 skill、旁邊有沒有讀得到的別次材料、會不會傳下像宿主通道的環境變數 |
-| `trigger.py` | 每次執行建一個私有目錄，只在框架組安裝框架，預檢後執行並記錄，最後刪掉目錄；`stop` 用 PID 停止，`report` 彙總 |
 | `grading.py`、`judge.py`、`taskcheck.py` | 分項評分、從分項到判定、花錢之前驗題（見最下面「分項評分與判定」） |
 | `audit.py` | 由另一個讀者（例如另一家的模型）逐項重判，分歧交給裁決者，算出程式的判錯率與改判後的結果（見「逐項覆核」） |
 | `sandbox.py` | 受試者程式唯一會執行的地方：斷網、唯讀、沒有權限與憑證、限制資源的 Docker 容器；也產生受試 session 的限制（檔案工具只能在工作目錄、不能改宿主會載入的檔、hook 與 skill 的 shell 關閉） |
 | `usage.py` | 從本機的 Claude Code 對話紀錄，統計框架的 skill 與 `agf` 子命令實際被用了幾次；只輸出總數 |
 
-## 怎麼跑
+## 量觸發：怎麼跑
+
+在框架的根目錄執行（Claude Code 2.1.347 起有 `plugin eval`）：
 
 ```console
-python evals/host/trigger.py run --framework . --base /tmp/agf-trigger-base --out /tmp/agf-trigger-out \
-  --model claude-sonnet-5-5 --ids trace-lossy-id-conversion,object-authorization-and-model-output \
-  --group framework --group control --skill trace-code --pid-file /tmp/agf-trigger.pid
-python evals/host/trigger.py report /tmp/agf-trigger-out
-python evals/host/trigger.py stop --pid-file /tmp/agf-trigger.pid
+python evals/host/trigger_cases.py --ids trace-lossy-id-conversion,object-authorization-and-model-output
+claude plugin eval . --eval-dir evals/host/cases --ablation none --scaffold --trust-plugin --no-publish \
+  --model claude-sonnet-5-5 --runs 2 --max-cost-usd 3 --json /tmp/agf-trigger.json --output-dir /tmp/agf-trigger
 ```
 
-`--base` 必須是空目錄，而且不能在任何專案底下。每次執行都在裡面建一個私有的上層目錄，跑完就刪。
-CLI 依序取 `--cli`、`CLAUDE_CLI`、PATH 上的 `claude`；`--model` 必填，沒有預設值。每次預算上限預設 2 美元，受試者只能用 `Read Grep Glob Skill`。
-Bash 預設用 `--disallowedTools Bash` 整個拿掉：Claude Code 2.1.325 實測，允許的工具裡沒有 Bash 時，`find`、`head` 這類唯讀命令仍會在工作目錄裡執行。要重現 2026-11-16 那兩輪的條件，加 `--allow-readonly-bash`；結果的 `bash_ran` 列出實際執行過的 Bash 命令。
-環境變數名稱像宿主通道或憑證的（含 CLAUDE、ANTHROPIC、SESSION、TOKEN 等），不論是保留下來的還是用 `--env` 設的，預檢都會擋下，除非用 `--allow-env 名稱` 明確放行。
-每次 session 都會真的花錢：2026-11-16 在這些情境裡，一次約 0.1 美元（CLI 的估算）。
+- 不給 `--ids` 就寫出所有帶材料的情境。每次執行都會先清掉 `evals/host/cases/` 再重寫。
+- `plugin eval` 把 `.claude-plugin/plugin.json` 所在的資料夾當成受測的外掛（`agf-skills`），案例也必須放在那個資料夾裡面，所以要在根目錄跑。
+- **一定要加 `--no-publish`**：用 claude.ai 訂閱登入時，報告預設會發布成 claude.ai 上的私人頁面；加了就只留在本機。
+- `--scaffold` 讓每個案例的 `fixture.sh` 執行。它在沙箱外、用你的身分跑，只做三件事：用 `agf project install` 裝好規則（`CLAUDE.md`、`AGENTS.md`、`.agf/managed/`），刪掉安裝出來的 skill 副本（skill 由外掛提供），再複製情境的材料。
+- `--ablation none` 只跑「裝外掛」那一組。沒裝外掛的那組本來就叫不到框架的 skill，觸發量測用不到；要比有沒有框架的差別，用 `impact.py`。
+- 受試者只能用 `Read`、`Glob`、`Grep`、`Skill`。Bash、Write、Edit 要用 `--allow-tools` 明確給，給了就在作業系統的沙箱裡跑（只能寫暫存資料夾、不能連網）。
+- 每次 session 都會真的花錢：2026-12-18 在這些情境裡，一次約 0.07 美元（plugin eval 的估算）。`--max-cost-usd` 是整次執行的上限，到了就不再開新的 session；已經開始的會跑完，所以可能略超過。
+- 結果在 `--json` 的檔案：`cases[].arms.with[]` 是每次執行，`graders[].explanation` 寫著 Skill 被呼叫幾次；`report.html` 是同一份結果的網頁。結束碼 1 只代表有案例沒達到預期。
 
-要停止進行中的量測，用 `stop`。它先確認 PID 屬於 `trigger.py run`，才送 SIGTERM；已完成的結果會保留。
-不要用 `pkill -f`：比對的字串也會出現在執行 pkill 的那個 shell 自己的命令列上，曾經因此連自己的 shell 一起殺掉。`stop` 只在 Linux 上核對行程；其他平台用宿主自己的工具停止。
+和 2026-12-18 以前的 `trigger.py` 不同的地方：
+- 每次執行都在空的暫存資料夾、用自己的 `HOME`，不載入使用者層的設定、全域 `CLAUDE.md` 與使用者的 skill（2026-12-18 實測：session 開始時列出的只有外掛的 skill 和 Claude Code 內建的 skill）。
+- 只數 Skill 工具的呼叫，用 Read 直接讀 `SKILL.md` 不算。宿主拒絕的呼叫（例如只有使用者能叫用的 skill）在事件串流裡仍是一次 Skill 呼叫，應該也會被算進去（沒有實測）；`trigger.py` 會把這兩種分開記。
+- 2026-12-18 在同樣 6 個情境、同樣的規則下，兩者都是 12 次裡 12 次符合預期；`trigger.py` 花 1.20 美元，`plugin eval` 花 0.81 美元。
 
 ## 隔離：實際踩過的坑
 
 - **兄弟目錄。** 兩組的目錄放在一起時，受試者用 Glob 搜尋上一層，讀到了另一組的材料。所以每次執行都有自己的上層目錄，預檢也會檢查旁邊有沒有東西。
 - **入口檔裡的絕對路徑。** 複製出來的專案，入口檔寫著原專案的絕對路徑，受試者照著去讀了原專案的交接文件。複製專案做實驗時，用 `--forbid <原專案路徑>` 讓預檢擋下。
 - **Read 不限於工作目錄。** 一般模式下，Read、Glob、Grep 都能讀工作目錄外的檔。Claude Code 2.1.325 的 `--restricted` 會把它們限制在工作目錄內（2026-11-16 實測），
-  但它同時不載入使用者、專案與本機的設定檔；這會不會改變 skill 與 `CLAUDE.md` 的載入，還沒有驗證，所以 `trigger.py` 沒有用它。
-- **其他行程。** 允許 `ps` 之類的命令時，受試者看得到主持實驗的 session 與它的命令列。`trigger.py` 預設拿掉 Bash。
-- **Windows。** `run_claude.py` 在 Windows 會多保留幾個系統變數（`SYSTEMROOT`、`USERPROFILE` 等）；這些工具還沒在 Windows 上跑過，`stop` 也只在 Linux 上核對行程。
+  但它同時不載入使用者、專案與本機的設定檔；這會不會改變 skill 與 `CLAUDE.md` 的載入，還沒有驗證，所以當時的 `trigger.py` 沒有用它。
+- **其他行程。** 允許 `ps` 之類的命令時，受試者看得到主持實驗的 session 與它的命令列。`impact.py` 拿掉 Bash。
+- **Windows。** `run_claude.py` 在 Windows 會多保留幾個系統變數（`SYSTEMROOT`、`USERPROFILE` 等）；這些工具還沒在 Windows 上跑過。
 - **框架本身的路徑。** shared 模式的安裝會把框架的絕對路徑寫進受試目錄的 `.agf/managed/agf-cli.md`（S20 以前是規則檔）與 manifest（那是工具入口，設計如此），受試者可能照著去讀框架的按需參考；`outside_paths` 會記下這些讀取。預檢只搜尋 `--forbid` 給的路徑，報告也會列出它讀不了的檔。
-- **使用者層的設定照樣載入。** 受試 session 仍會載入使用者的全域設定（例如 hook、全域 `CLAUDE.md`、使用者層級的 skill），兩組相同；解讀結果時要記得它們存在。
+- **使用者層的設定照樣載入。** `trigger.py` 的受試 session 仍會載入使用者的全域設定（例如 hook、全域 `CLAUDE.md`、使用者層級的 skill），兩組相同；讀 2026-12-18 以前的觸發結果時要記得它們存在。`impact.py` 與 `plugin eval` 都不載入。
 
 ## 框架到底有沒有幫助、多花多少：`impact.py`
 
@@ -65,7 +71,7 @@ python evals/host/impact.py report /tmp/agf-impact-out
 - `--group` 另有 `rules-only`（框架安裝但不帶 skill）與 `skills-only`（只帶 skill，刪掉 `CLAUDE.md`、`AGENTS.md`、`.agf/`），兩組都不裝 hook，用來拆開固定成本。還有 `reviewed`（S18）：和 `framework` 一樣安裝，做完之後再開一個 `--review-model` 的新 session，給它原本的指示與上一段的最後回覆，請它自己讀檔核對、修正並給出最後答案；隱藏檢查看審查之後的結果，花費也算進去。每一段記錄 `first_context_tokens`，也就是第一次呼叫模型時讀進去的 token 數；`probe-context` 任務只要求回覆 OK，最適合拿來比較。
 - `decision-only-in-chat` 與 `decision-only-in-chat-switch` 的關鍵決定只在第一段的對話裡，量的是續接 hook 的 `save_prompts`（`evals/impact/continuity-hooks.json` 已開啟）。
 - `--hooks` 用到的框架檔案會複製進受試目錄，設定檔不寫框架的路徑。但 shared 模式的安裝仍會把框架路徑寫進 `.agf/managed/agf-cli.md`（見上面「框架本身的路徑」），所以每次都要看讀取工作目錄以外的次數。
-- 受試者能用 Read、Grep、Glob、Edit、Write、Skill（只有這次安裝的 skill），Bash 整個拿掉；讀寫只限工作目錄。`--base` 必須在家目錄以外（否則家目錄的 `CLAUDE.md` 會被當成上層規則載入，開跑前會擋下）；不載入使用者層的設定、外掛 MCP 與自動記憶，所以和 S18 以前的數字不能直接比。預檢和 `trigger.py` 相同。
+- 受試者能用 Read、Grep、Glob、Edit、Write、Skill（只有這次安裝的 skill），Bash 整個拿掉；讀寫只限工作目錄。`--base` 必須在家目錄以外（否則家目錄的 `CLAUDE.md` 會被當成上層規則載入，開跑前會擋下）；不載入使用者層的設定、外掛 MCP 與自動記憶，所以和 S18 以前的數字不能直接比。開跑前做 `preflight.py` 的預檢。
 - 任務可以用 `source`（任務檔旁的目錄）當材料、用 `sandbox`（image 與命令）給受試者一個不收參數的 `run_tests`、用 `checks.hidden` 與 `checks.command` 放隱藏測試。所有會執行受試者程式的檢查都只在容器裡跑（Python 片段以隔離模式執行、要印出跑到最後的記號才算通過；隱藏測試命令只覆蓋測試檔，擋不住受試者改 conftest、建置設定或故意造假，量測後要看 `files_changed`）：要先有 Docker 與 `python:3.12-slim`，缺了就在花錢之前停下。
 - 模型答過之後逾時、用完單次預算、回覆超過輸出上限算失敗；額度、模型沒有回應、Docker 故障等會停下，不算失敗。兩組都不能寫宿主會自動載入的指示檔（`CLAUDE.md`、`AGENTS.md`、`.agf/managed/`）。每次執行記錄材料與隱藏測試的雜湊，`report` 不合併雜湊不同的同一格。
 - `--env NAME` 不帶值時，從目前的環境複製那個變數，例如在 CI 裡傳 API key，不必把它寫在命令列上。
@@ -101,7 +107,7 @@ S23 出了三套 kernel 追蹤題，Haiku 5.5 分別答對 96%、80.5%、92.5%�
 
 讀者與裁決者最好都不是寫題目、寫評分的那一家；判斷說明是事先公開的類別定義，送出前掃描頁面有沒有本機路徑與個人資料。這個帳號的 Codex CLI 不能用 gpt-6.1-sol。
 
-`.github/workflows/skill-triggers.yml` 讓同一套觸發檢查在 GitHub Actions 上跑：只在手動按下時執行，需要 `ANTHROPIC_API_KEY` secret，結果上傳成 artifact，不讓 build 失敗。
+`.github/workflows/skill-triggers.yml` 讓同一套觸發檢查用 `plugin eval` 在 GitHub Actions 上跑：只在手動按下時執行，需要 `ANTHROPIC_API_KEY` secret，結果上傳成 artifact，不因觸發率讓 build 失敗。
 
 ## 結果怎麼讀
 

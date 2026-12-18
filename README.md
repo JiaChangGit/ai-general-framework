@@ -36,6 +36,21 @@ python scripts/agf.py context extract examples/learning/queue_walkthrough.py --s
 
 guard 是另一個外掛，自己決定要不要裝：`/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`。它不需要框架的其他檔案；要保護路徑時，把 `AGF_GUARD_CONFIG` 設成一個 guard 設定檔。外掛不含常駐規則、指引與 `agf` 工具；要那些，照下一節用 `project install`。外掛會複製整個 repo（約 10 MB）。
 
+## 用 npx skills 裝進其他 AI 工具
+
+Codex、OpenCode、Cursor、Gemini CLI 這類工具，可以用 Vercel 的 [`skills`](https://github.com/vercel-labs/skills)（MIT 授權，需要 Node.js 和 git）只裝 skill：
+
+```console
+DISABLE_TELEMETRY=1 npx skills@1.11.0 add https://github.com/JiaChangGit/ai-general-framework/tree/main
+```
+
+Windows PowerShell 先執行 `$env:DISABLE_TELEMETRY = "1"`，再執行上面從 `npx` 開始的部分。
+
+- `skills` 預設會把安裝紀錄送到 skills.sh（匿名使用統計和安全稽核的查詢）。`DISABLE_TELEMETRY=1` 會關掉這兩種。
+- 網址要寫完整，帶 `/tree/main`。只寫 `JiaChangGit/ai-general-framework` 的話，就算關了統計，skill 的內容仍會從 skills.sh 下載；寫成網址才會用 git 直接從 GitHub 取得。2026-12-18 在容器裡記下每一次連線：照上面的寫法，只連到 GitHub。
+- `1.11.0` 是審查過的版本：npm 上有來源證明，沒有安裝腳本，相依套件沒有已知漏洞。它的 repo 沒有 OpenSSF Scorecard 和 SECURITY.md，自己的 CI 也沒把 Action 釘在固定版本。換新版之前，請自己再看一次。
+- 它只裝 skill，不裝規則、guard 和 `agf` 工具；要這些，照下一節用 `project install`。
+
 ## 各專案只帶需要的內容
 
 預設共用這份框架的工具；專案僅配置規則、按需指引及你選取的 skills。沒有 `--skill` 就不額外安裝技能入口。選取後由宿主依請求自動考慮使用。

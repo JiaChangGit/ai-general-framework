@@ -370,6 +370,13 @@ GIT_WRITES = {"add", "am", "apply", "checkout", "cherry-pick", "clean", "commit"
 WRITES_ALL_ARGUMENTS = {"rm", "rmdir", "mv", "touch", "mkdir", "truncate", "chmod", "chown", "chgrp", "shred",
                         "unlink", "tee"}
 WRITES_LAST_ARGUMENT = {"cp", "rsync", "install", "ln", "scp"}
+# chmod, chown and chgrp take a mode or an owner before the paths (2026-12-18: `chmod 777 <elsewhere>` run inside a
+# protected folder was refused because 777 was read as a relative path). The first argument is skipped only when it
+# looks like a mode or owner, at least one path follows, and every option is a known one: a mode written with a dash
+# (`chmod -x a`) or --reference leaves every argument a path.
+LEADING_MODE = {"chmod": re.compile(r"[0-7]{1,4}|(?:[ugoa]+[-+=]|[+=])[rwxXstugo]*(?:,[ugoa]*[-+=][rwxXstugo]*)*"),
+                "chown": re.compile(r"[\w.-]+(?::[\w.-]*)?|:[\w.-]+"), "chgrp": re.compile(r"[\w.-]+")}
+MODE_OPTIONS = re.compile(r"-[RcfvhHLP]+|--|--(?:recursive|changes|silent|quiet|verbose|preserve-root|no-preserve-root|dereference|no-dereference)")
 PULL_REQUESTS = {"gh": [("pr", "create"), ("pr", "merge"), ("release", "create")],
                  "glab": [("mr", "create"), ("mr", "merge"), ("release", "create")]}
 GH_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname"}
@@ -1347,7 +1354,9 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
                              "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
     candidates: list[str] = []
     if name in WRITES_ALL_ARGUMENTS:
-        candidates += arguments
+        leading = (name in LEADING_MODE and len(arguments) > 1 and LEADING_MODE[name].fullmatch(arguments[0])
+                   and all(MODE_OPTIONS.fullmatch(a) for a in argv[1:] if a.startswith("-")))
+        candidates += arguments[1:] if leading else arguments
     if name in WRITES_LAST_ARGUMENT:
         candidates += option_values(argv, {"-t", "--target-directory"}) + arguments[-1:]
     if name in WRITES_LAST_ARGUMENT or name == "mv":  # into a folder: the file keeps its name there

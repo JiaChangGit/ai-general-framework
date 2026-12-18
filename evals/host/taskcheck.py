@@ -29,7 +29,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import grading  # noqa: E402
 import impact  # noqa: E402
 import sandbox  # noqa: E402
-import trigger  # noqa: E402
 
 ITEMS = 5
 RESERVED = ("claude.md", "claude.local.md", "agents.md", "gemini.md", ".agf", ".claude", ".agents", ".git", ".mcp.json")
@@ -233,7 +232,7 @@ def installed_rules(framework: Path) -> dict[str, str]:
     with tempfile.TemporaryDirectory(prefix="agf-rules-") as folder:
         work = Path(folder) / "work"
         work.mkdir()
-        trigger._install(framework, work, sorted(path.parent.name for path in (framework / "skills").glob("*/SKILL.md")))
+        impact._install(framework, work, sorted(path.parent.name for path in (framework / "skills").glob("*/SKILL.md")))
         return {file.relative_to(work).as_posix(): file.read_text(encoding="utf-8", errors="replace")
                 for file in work.rglob("*") if file.is_file()}
 

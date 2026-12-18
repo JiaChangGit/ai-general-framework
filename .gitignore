@@ -17,3 +17,6 @@ dist/
 .pytest_cache/
 # Raw host event streams: session ids, local paths, installed plugins and skills, quota state.
 studies/**/streams/
+
+# Cases written by evals/host/trigger_cases.py
+evals/host/cases/

@@ -2,11 +2,9 @@ import json
 import os
 from pathlib import Path
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest.mock import patch
 
@@ -15,36 +13,10 @@ HOST = ROOT / "evals" / "host"
 sys.path.insert(0, str(HOST))
 import preflight  # noqa: E402
 import run_claude  # noqa: E402
-import trigger  # noqa: E402
+import impact  # noqa: E402
+import trigger_cases  # noqa: E402
 import usage  # noqa: E402
 from tests.support import isolate_user_settings, GUIDES, write_modules  # noqa: E402
-
-FAKE_CLI = '''#!{python}
-"""Stands in for the Claude Code CLI: prints a stream-json session decided by FAKE_MODE."""
-import json, os, sys, time
-from pathlib import Path
-mode = os.environ.get("FAKE_MODE", "read")
-if os.environ.get("FAKE_ARGV"):
-    Path(os.environ["FAKE_ARGV"]).write_text(json.dumps(sys.argv[1:]))
-if mode == "slow":
-    time.sleep(60)
-skills = sorted(p.name for p in Path(".claude/skills").glob("*")) if Path(".claude/skills").is_dir() else []
-print(json.dumps({{"type": "system", "subtype": "init", "skills": skills, "tools": ["Read"], "model": "fake", "cwd": os.getcwd()}}))
-uses = []
-if mode == "read" and Path(".agents/skills/trace-code/SKILL.md").exists():
-    uses.append({{"type": "tool_use", "id": "1", "name": "Read", "input": {{"file_path": str(Path(".agents/skills/trace-code/SKILL.md").resolve())}}}})
-if mode == "skill":
-    uses.append({{"type": "tool_use", "id": "1", "name": "Skill", "input": {{"skill": "trace-code"}}}})
-print(json.dumps({{"type": "assistant", "message": {{"content": uses}}}}))
-print(json.dumps({{"type": "result", "is_error": False, "num_turns": 1, "total_cost_usd": 0.01, "result": "done",
-                  "usage": {{"input_tokens": 10, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 5}}}}))
-'''
-
-
-def reap(process):
-    process.kill()
-    process.wait()
-
 
 def write_stream(path, events):
     path.write_text("\n".join(json.dumps(event) for event in events) + "\n", encoding="utf-8")
@@ -88,17 +60,17 @@ class RunClaudeTests(unittest.TestCase):
                 {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b", "content": "loaded"}]}}])
             summary = run_claude.summarize(stream)
             self.assertEqual(summary["skill_calls_blocked"], ["align-with-me"])
-            measured = trigger.measure(summary, None)
+            measured = impact.measure(summary, None)
             self.assertEqual(measured["skills_used"], ["trace-code"])
             self.assertEqual(measured["skill_calls_blocked"], ["align-with-me"])
             self.assertTrue(measured["misfire"], "trace-code really ran")
-            only_blocked = trigger.measure({**summary, "skill_calls": ["align-with-me"]}, None)
+            only_blocked = impact.measure({**summary, "skill_calls": ["align-with-me"]}, None)
             self.assertFalse(only_blocked["misfire"], "a refused attempt alone is not a misfire")
             self.assertIn("disable-model-invocation", measured["skill_calls_blocked_errors"][0])
             # One refused and one accepted call of the same plugin skill: the accepted one counts.
             twice = {"skill_calls": ["p:trace-code", "p:trace-code"], "skill_calls_blocked": ["p:trace-code"], "skill_reads": []}
-            self.assertEqual(trigger.measure(twice, "trace-code")["skills_used"], ["trace-code"])
-            self.assertFalse(trigger.measure({**twice, "skill_calls_blocked": ["p:trace-code", "p:trace-code"]}, "trace-code")["hit"])
+            self.assertEqual(impact.measure(twice, "trace-code")["skills_used"], ["trace-code"])
+            self.assertFalse(impact.measure({**twice, "skill_calls_blocked": ["p:trace-code", "p:trace-code"]}, "trace-code")["hit"])
 
     def test_first_context_skips_synthetic_messages_and_zero_usage(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -184,7 +156,9 @@ class PreflightTests(unittest.TestCase):
             self.assertFalse(report["ok"])
 
 
-class TriggerTests(unittest.TestCase):
+class TriggerCasesTests(unittest.TestCase):
+    """evals/host/trigger_cases.py writes claude plugin eval cases from evals/scenarios.json (2026-12-18)."""
+
     def setUp(self):
         isolate_user_settings(self)
         self.temp = Path(tempfile.mkdtemp())
@@ -202,106 +176,98 @@ class TriggerTests(unittest.TestCase):
         write_modules(framework, ["trace-code"])
         (framework / "evals/paired").mkdir(parents=True)
         (framework / "evals/paired/tasks.json").write_text(json.dumps({"startup": "Work here."}), encoding="utf-8")
-        scenarios = [{"id": "trace-it", "request": "Trace it.", "materials": {"a.py": "x = 1\n"}, "expected_skill_if_available": "trace-code"},
-                     {"id": "no-skill", "request": "Answer.", "materials": {"b.md": "b\n"}, "expected_skill_if_available": None}]
-        (framework / "evals/scenarios.json").write_text(json.dumps({"scenarios": scenarios}), encoding="utf-8")
+        self.write_scenarios([
+            {"id": "trace-it", "request": "Trace it.", "materials": {"a.py": "x = 1\n", "pkg/b/c.md": "c\n"},
+             "expected_skill_if_available": "trace-code"},
+            {"id": "near-miss", "request": "Fix the typo.", "materials": {"README.md": "teh\n"},
+             "expected_skill_if_available": None, "negative_for": ["trace-code"]},
+            {"id": "no-skill", "request": "Answer.", "materials": {"b.md": "b\n"}, "expected_skill_if_available": None},
+            {"id": "no-materials", "request": "Answer.", "expected_skill_if_available": "trace-code"}])
         self.framework = framework
-        self.cli = self.temp / "fake-claude"
-        self.cli.write_text(FAKE_CLI.format(python=sys.executable), encoding="utf-8")
-        self.cli.chmod(0o755)
 
-    def run_trigger(self, *extra, mode="read", wait=True):
-        argv = [sys.executable, "-B", str(HOST / "trigger.py"), "run", "--framework", str(self.framework), "--base", str(self.temp / "base"),
-                "--out", str(self.temp / "out"), "--cli", str(self.cli), "--model", "fake-model", "--env", f"FAKE_MODE={mode}",
-                "--env", f"FAKE_ARGV={self.temp / 'argv.json'}", "--allow-env", "FAKE_ARGV", *extra]
-        if not wait:
-            return subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return subprocess.run(argv, capture_output=True, text=True, timeout=120)
+    def write_scenarios(self, scenarios):
+        (self.temp / "framework/evals/scenarios.json").write_text(json.dumps({"scenarios": scenarios}), encoding="utf-8")
 
-    @unittest.skipIf(sys.platform == "win32", "the fake CLI relies on a POSIX shebang")
-    def test_hits_come_from_the_event_stream(self):
-        done = self.run_trigger("--ids", "trace-it", "--group", "framework", "--group", "control", "--skill", "trace-code")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        runs = {row["group"]: row for row in json.loads((self.temp / "out/results.json").read_text())["runs"]}
-        self.assertEqual((runs["framework"]["hit"], runs["framework"]["hit_via_skill_tool"]), (True, False))
-        self.assertEqual(runs["framework"]["skill_reads"], [{"skill": "trace-code", "copy": ".agents/skills"}])
-        self.assertEqual(runs["framework"]["framework_skills_listed"], ["trace-code"])
-        self.assertEqual(runs["control"]["hit"], False)
-        self.assertEqual(list((self.temp / "base").iterdir()), [])  # every private parent was removed
-        passed = json.loads((self.temp / "argv.json").read_text())
-        self.assertEqual(passed[passed.index("--disallowedTools") + 1:], ["Bash"])  # Bash is removed by default
+    def test_one_case_per_scenario_with_materials_and_graders_from_the_event_stream(self):
+        written = trigger_cases.write(self.framework, Path("evals/host/cases"), None)
+        self.assertEqual(written, ["trace-it", "near-miss", "no-skill"])  # a scenario without materials cannot run
+        cases = self.framework / "evals/host/cases"
+        prompt = (cases / "trace-it/prompt.md").read_text(encoding="utf-8")
+        self.assertIn("allowed_tools: [Read, Glob, Grep, Skill]", prompt)
+        self.assertTrue(prompt.rstrip().endswith("Work here.\n\nTrace it."), prompt)
+        self.assertEqual((cases / "trace-it/materials/pkg/b/c.md").read_text(encoding="utf-8"), "c\n")
+        used = (cases / "trace-it/graders/skill-used.md").read_text(encoding="utf-8")
+        self.assertIn("type: tool_used", used)
+        self.assertIn("trace-code", used)
+        self.assertIn("min: 1", used)
+        never = (cases / "near-miss/graders/not-trace-code.md").read_text(encoding="utf-8")
+        self.assertIn("max: 0", never)
+        self.assertEqual(sorted(path.name for path in (cases / "near-miss/graders").iterdir()), ["not-trace-code.md"])
+        anything = (cases / "no-skill/graders/no-skill.md").read_text(encoding="utf-8")
+        self.assertIn("max: 0", anything)
+        self.assertNotIn("input_match", anything)  # any skill at all counts
+        self.assertIn("scaffold_script: fixture.sh", (cases / "no-skill/case.yaml").read_text(encoding="utf-8"))
 
-    @unittest.skipIf(sys.platform == "win32", "the fake CLI relies on a POSIX shebang")
+    def test_only_the_given_ids_and_unknown_ones_stop(self):
+        self.assertEqual(trigger_cases.write(self.framework, Path("evals/host/cases"), ["no-skill"]), ["no-skill"])
+        self.assertEqual(sorted(path.name for path in (self.framework / "evals/host/cases").iterdir()), ["no-skill"])
+        with self.assertRaises(SystemExit):
+            trigger_cases.write(self.framework, Path("evals/host/cases"), ["no-materials"])
+
     def test_materials_may_sit_in_folders_but_not_outside_the_run(self):
-        path = self.framework / "evals/scenarios.json"
-        scenarios = [{"id": "nested", "request": "Answer.", "materials": {"a/core.py": "x = 1\n", "b/c/d.md": "d\n"},
-                      "expected_skill_if_available": None},
-                     {"id": "escape", "request": "Answer.", "materials": {"../out.md": "x\n"}, "expected_skill_if_available": None},
-                     {"id": "absolute", "request": "Answer.", "materials": {str(self.temp / "abs.md"): "x\n"}, "expected_skill_if_available": None}]
-        path.write_text(json.dumps({"scenarios": scenarios}), encoding="utf-8")
-        done = self.run_trigger("--ids", "nested", "--skill", "trace-code")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        row = json.loads((self.temp / "out/results.json").read_text())["runs"][0]
-        self.assertEqual(row["scenario"], "nested")
-        (self.temp / "argv.json").unlink()
-        for bad in ("escape", "absolute"):
-            shutil.rmtree(self.temp / "base", ignore_errors=True)
-            done = self.run_trigger("--ids", bad, "--skill", "trace-code")
-            self.assertNotEqual(done.returncode, 0, bad)
-            self.assertIn("material", done.stderr, bad)
-            self.assertFalse((self.temp / "argv.json").exists(), bad)  # refused before any session started
+        trigger_cases.write(self.framework, Path("evals/host/cases"), ["no-skill"])
+        for bad in ("../out.md", str(self.temp / "abs.md"), "C:\\abs.md"):
+            self.write_scenarios([{"id": "escape", "request": "Answer.", "materials": {bad: "x\n"}, "expected_skill_if_available": None}])
+            with self.subTest(bad=bad), self.assertRaises(SystemExit) as raised:
+                trigger_cases.write(self.framework, Path("evals/host/cases"), None)
+            self.assertIn("material", str(raised.exception))
+            self.assertTrue((self.framework / "evals/host/cases/no-skill").is_dir(), "refused before anything was replaced")
         self.assertFalse((self.temp / "abs.md").exists())
 
-    def test_model_is_an_input_not_a_default(self):
-        argv = [sys.executable, "-B", str(HOST / "trigger.py"), "run", "--framework", str(self.framework), "--base", str(self.temp / "base"),
-                "--out", str(self.temp / "out"), "--ids", "trace-it"]
-        self.assertEqual(subprocess.run(argv, capture_output=True, text=True, timeout=60).returncode, 2)
+    def test_a_scenario_id_is_one_folder_name(self):
+        # Codex review, 2026-12-18: an absolute id such as /tmp/escape replaced the output folder in the path join.
+        trigger_cases.write(self.framework, Path("evals/host/cases"), ["no-skill"])
+        for bad in (str(self.temp / "escape"), "../escape", "a/b", ""):
+            self.write_scenarios([{"id": bad, "request": "Answer.", "materials": {"x.txt": "x\n"}, "expected_skill_if_available": None}])
+            with self.subTest(bad=bad), self.assertRaises(SystemExit) as raised:
+                trigger_cases.write(self.framework, Path("evals/host/cases"), None)
+            self.assertIn("id", str(raised.exception))
+            self.assertTrue((self.framework / "evals/host/cases/no-skill").is_dir(), "refused before anything was replaced")
+        self.assertFalse((self.temp / "escape").exists())
 
+    def test_cases_must_stay_inside_the_checkout(self):
+        for out in (self.temp / "elsewhere", self.framework, Path("..")):
+            with self.subTest(out=out), self.assertRaises(SystemExit):
+                trigger_cases.write(self.framework, out, None)
+
+    @unittest.skipIf(sys.platform == "win32", "the scaffold is a Bash script")
+    def test_the_scaffold_installs_the_rules_drops_the_skill_copies_and_copies_the_materials(self):
+        trigger_cases.write(self.framework, Path("evals/host/cases"), ["trace-it"])
+        work = self.temp / "work"
+        work.mkdir()
+        subprocess.run(["bash", str(self.framework / "evals/host/cases/trace-it/fixture.sh")], cwd=work, check=True,
+                       capture_output=True, text=True, timeout=120)
+        self.assertTrue((work / "AGENTS.md").is_file())
+        self.assertIn("Skill", (work / ".agf/managed/project-rules.md").read_text(encoding="utf-8"))  # the line that asks to call skills
+        self.assertFalse((work / ".claude/skills").exists())
+        self.assertFalse((work / ".agents/skills").exists())
+        self.assertEqual((work / "pkg/b/c.md").read_text(encoding="utf-8"), "c\n")
+
+
+class ImpactHelperTests(unittest.TestCase):
     def test_pid_file_of_another_run_is_left_alone(self):
-        pid_file = self.temp / "shared.pid"
-        pid_file.write_text(json.dumps({"pid": os.getpid() + 1}))
-        trigger._release(pid_file)
-        self.assertTrue(pid_file.exists())
-        pid_file.write_text(json.dumps({"pid": os.getpid()}))
-        trigger._release(pid_file)
-        self.assertFalse(pid_file.exists())
+        with tempfile.TemporaryDirectory() as temp:
+            pid_file = Path(temp) / "shared.pid"
+            pid_file.write_text(json.dumps({"pid": os.getpid() + 1}))
+            impact._release(pid_file)
+            self.assertTrue(pid_file.exists())
+            pid_file.write_text(json.dumps({"pid": os.getpid()}))
+            impact._release(pid_file)
+            self.assertFalse(pid_file.exists())
 
     def test_commit_is_unknown_without_git(self):
-        with patch.object(trigger.subprocess, "run", side_effect=FileNotFoundError):
-            self.assertIsNone(trigger._commit(self.framework))
-
-    @unittest.skipIf(sys.platform == "win32", "the fake CLI relies on a POSIX shebang")
-    def test_a_skill_call_without_need_is_a_misfire(self):
-        done = self.run_trigger("--ids", "no-skill", "--skill", "trace-code", mode="skill")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        row = json.loads((self.temp / "out/results.json").read_text())["runs"][0]
-        self.assertEqual((row["misfire"], row["skills_used"]), (True, ["trace-code"]))
-        summary = json.loads(subprocess.run([sys.executable, "-B", str(HOST / "trigger.py"), "report", str(self.temp / "out")],
-                                            capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(summary["groups"]["framework"]["misfires"], 1)
-
-    @unittest.skipUnless(sys.platform.startswith("linux"), "stop verifies the process through /proc")
-    def test_stop_signals_only_a_trigger_run_and_keeps_results(self):
-        pid_file = self.temp / "run.pid"
-        driver = self.run_trigger("--ids", "trace-it", "--skill", "trace-code", "--pid-file", str(pid_file), mode="slow", wait=False)
-        self.addCleanup(reap, driver)
-        for _ in range(100):
-            if pid_file.exists() and (self.temp / "base").exists() and any((self.temp / "base").iterdir()):
-                break
-            time.sleep(0.1)
-        bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
-        self.addCleanup(reap, bystander)
-        wrong = self.temp / "wrong.pid"
-        wrong.write_text(json.dumps({"pid": bystander.pid}))
-        stop = [sys.executable, "-B", str(HOST / "trigger.py"), "stop", "--pid-file"]
-        refused = subprocess.run([*stop, str(wrong)], capture_output=True, text=True, timeout=30)
-        self.assertEqual(refused.returncode, 2, refused.stdout)
-        self.assertIsNone(bystander.poll())
-        stopped = subprocess.run([*stop, str(pid_file)], capture_output=True, text=True, timeout=60)
-        self.assertEqual(stopped.returncode, 0, stopped.stdout)
-        self.assertEqual(driver.wait(timeout=30), 143)
-        self.assertTrue(json.loads((self.temp / "out/results.json").read_text())["stopped"])
-        self.assertEqual(list((self.temp / "base").iterdir()), [])
+        with patch.object(impact.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertIsNone(impact._commit(ROOT))
 
 
 class UsageTests(unittest.TestCase):

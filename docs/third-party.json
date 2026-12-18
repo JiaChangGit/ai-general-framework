@@ -431,6 +431,23 @@
       "checked": "2026-12-15",
       "status": "vetted",
       "covers": []
+    },
+    {
+      "name": "skills (vercel-labs)",
+      "url": "https://github.com/vercel-labs/skills",
+      "version": "1.11.0 (npm, sha512-vR7f/MGsM35UERuDF+puDh/7I4YtJEouYMnw1VplAeyvPLu9+sec4Cph6xsZbP0kUpQUEzczb1J5k1SUMFrfrw==)",
+      "pin": "first gate PASS with a warning (44,092 stars, commit 2026-12-17, MIT, no Scorecard result); checked by hand: main blocks deletion and force pushes and requires signed commits; npm release has SLSA provenance from its publish workflow; no SECURITY.md; its own workflows use actions by tag and broad permissions (18 Zizmor WARNING). Installed with --ignore-scripts in a container: no install scripts, three runtime dependencies (nostics, tar, yaml), Trivy found no known vulnerability. Every DNS lookup, connection and fetch logged with a Node preload: telemetry (www.skills.sh/tele) and audit lookups (skills.sh/api/v1) stop with DISABLE_TELEMETRY=1, but owner/repo sources still download through skills.sh/api/download; a full GitHub URL with /tree/main uses git and api.github.com only (2026-12-18)",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE at commit 97dc068; GitHub metadata"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "README.md and README.en.md: an install route for hosts other than Claude Code, written as DISABLE_TELEMETRY=1 npx skills@1.11.0 add https://github.com/JiaChangGit/ai-general-framework/tree/main. The framework itself does not run it.",
+      "obligations": "MIT: keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-18",
+      "status": "optional",
+      "covers": []
     }
   ]
 }
