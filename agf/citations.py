@@ -125,27 +125,49 @@ def _ranges(pages: list[int]) -> str:
     return ", ".join(str(first) if first == last else f"{first}-{last}" for first, last in spans)
 
 
+def _missing_fields(readings: list[list[str]], span: range, fields: list[str], figure_pages: list[int]) -> list[dict]:
+    """Field names that stand on none of the cited pages, with the pages that define them: "Name (ABC)". In a table that runs
+    over forty pages the figure number is right and the page is not; only the field tells."""
+    problems = []
+    for name in fields:
+        word = re.compile(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])")
+        if any(word.search(pages[page - 1]) for pages in readings for page in span):
+            continue
+        defined = [index for index, text in enumerate(readings[0], 1) if f"({name})" in text]
+        found = [page for page in defined if page in figure_pages] or defined[:5]
+        problems.append({"kind": "field", "field": name, "found_on": found, "message": f"{name} is not on page {_ranges(list(span))}"
+                         + (f"; it is defined on page {_ranges(found)}." if found else ", and no definition of it was found.")})
+    return problems
+
+
 def check(path: Path, citations: list[dict]) -> dict:
-    """One result per citation, with the problems found; `found_on` says where the quote or figure really is."""
+    """One result per citation, with the problems found; `found_on` says where the quote or figure really is.
+
+    `page` is a page or (first, last). A citation without a quote is checked for its place only."""
     readings = _readings(path)
     plain = _orders(readings)
     total = len(readings[0])
     captions: dict[tuple, list[int]] = {}
     results = []
     for number, citation in enumerate(citations, 1):
-        page, quote = citation["page"], str(citation.get("quote") or "")
+        page, last = citation["page"] if isinstance(citation["page"], tuple) else (citation["page"],) * 2
+        quote, fields, span = str(citation.get("quote") or ""), list(citation.get("fields") or []), range(page, last + 1)
         problems: list[dict] = []
-        results.append({"number": number, "page": page, "problems": problems})
-        if not 1 <= page <= total:
+        results.append({"number": number, "page": page if page == last else f"{page}-{last}", "problems": problems})
+        if not 1 <= page <= last <= total:
             problems.append({"kind": "page", "message": f"The file has pages 1 to {total}."})
             continue
-        here = [pages[page - 1] for pages in plain]
-        if not any(here):
+        if not any(pages[n - 1] for pages in plain for n in span):
             problems.append({"kind": "no-text", "message": f"Page {page} has no text layer; compare it with the page by eye."})
             continue
         parts = [part for part in map(_plain, re.split(r"\[\.\.\.\]|\.\.\.|…", quote)) if part]
         whole = "".join(parts)
-        if len(whole) < SHORTEST:
+        # With a range, the quote is looked for on each of its pages, and the first one answers for the page label.
+        page = next((n for n in span if any(_holds(pages[n - 1], parts) for pages in plain)), page) if parts else page
+        here = [pages[page - 1] for pages in plain]
+        if not quote and (citation.get("figure") or fields):
+            pass  # only the place was cited, so only the place is checked
+        elif len(whole) < SHORTEST:
             problems.append({"kind": "quote-too-short", "message": f"A quote needs at least {SHORTEST} characters without spaces to show anything."})
         elif not any(_holds(text, parts) for text in here) and not (
                 page < total and len(parts) == 1 and _runs_on(here, [pages[page] for pages in plain], whole)):
@@ -154,25 +176,33 @@ def check(path: Path, citations: list[dict]) -> dict:
                 found = [page - 1]  # it starts on the page before: that is the page to cite
             problems.append({"kind": "quote", "found_on": found,
                              "message": f"The quote is not on page {page}" + (f"; it is on page {_ranges(found)}." if found else ", nor word for word on any other page.")})
-        printed = _label(readings[0][page - 1])
+        printed = _label(readings[0][span[0] - 1])
         claimed = re.sub(r"(?i)^\s*(?:pages?\b|pp?\.|第)?\s*|\s*頁?\s*$", "", str(citation.get("printed") or "")).lower()
         if claimed and printed and claimed != printed:
-            problems.append({"kind": "printed-page", "printed": printed, "message": f"Page {page} of the file is printed as {printed}, not {claimed}."})
+            problems.append({"kind": "printed-page", "printed": printed, "message": f"Page {span[0]} of the file is printed as {printed}, not {claimed}."})
+        found = []
         if (figure := _figure(citation.get("figure"))):
             kind, name, label = figure
             if (kind, label) not in captions:
                 captions[kind, label] = _captions(readings, kind, label)
-            if page not in (found := captions[kind, label]):
-                problems.append({"kind": "figure", "found_on": found, "message": f"{name} {label} is not on page {page}"
+            if not set(span) & set(found := captions[kind, label]):
+                problems.append({"kind": "figure", "found_on": found, "message": f"{name} {label} is not on page {_ranges(list(span))}"
                                  + (f"; it is on page {_ranges(found)}. Cite that page for the figure, or leave the figure out."
                                     if found else ", and no caption for it was found.")})
+        problems.extend(_missing_fields(readings, span, fields, found))
     return {"pages": total, "citations": results}
 
 
-def _page(value) -> int:
-    if isinstance(value, bool) or not (isinstance(value, int) or isinstance(value, str) and value.strip().isdecimal()):
-        raise ValueError(f"a page is a whole number, not {value!r}")
-    return int(value)
+def _page(value):
+    """A page of the file, or (first, last) for "147-149"."""
+    found = None if isinstance(value, bool) else re.fullmatch(r"\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?\s*", str(value))
+    if not found or found.group(2) and int(found.group(2)) < int(found.group(1)):
+        raise ValueError(f"a page is a whole number or a range such as 147-149, not {value!r}")
+    return (int(found.group(1)), int(found.group(2))) if found.group(2) else int(found.group(1))
+
+
+def _names(value) -> list[str]:
+    return [name.strip() for name in (value.split(",") if isinstance(value, str) else value or []) if str(name).strip()]
 
 
 def _listed(path: Path, document: str) -> tuple[list[dict], int]:
@@ -188,7 +218,7 @@ def _listed(path: Path, document: str) -> tuple[list[dict], int]:
                 others += 1
                 continue
             wanted.append({"number": number, "page": _page(item.get("page", item.get("pdf_page"))), "quote": item.get("quote"),
-                           "printed": item.get("printed", item.get("printed_page")), "figure": item.get("figure")})
+                           "printed": item.get("printed", item.get("printed_page")), "figure": item.get("figure"), "fields": _names(item.get("fields"))})
         if not wanted:
             raise ValueError(f"no citation of {document} in it ({others} name another document)")
     except (OSError, ValueError, TypeError, AttributeError) as exc:
@@ -202,10 +232,14 @@ def run(args) -> dict:
         raise AgfError(f"Not a local PDF: {path}")
     if args.list:
         wanted, others = _listed(Path(args.list), path.name)
-    elif args.page is None or not args.quote:
-        raise AgfError("Give --page and --quote, or --list with a JSON file")
+    elif args.page is None or not (args.quote or args.figure or args.field):
+        raise AgfError("Give --page with --quote, --figure or --field, or --list with a JSON file")
     else:
-        wanted, others = [{"number": 1, "page": args.page, "quote": args.quote, "printed": args.printed, "figure": args.figure}], 0
+        try:
+            page = _page(args.page)
+        except ValueError as exc:
+            raise AgfError(f"--page: {exc}") from exc
+        wanted, others = [{"number": 1, "page": page, "quote": args.quote, "printed": args.printed, "figure": args.figure, "fields": _names(args.field)}], 0
     try:
         found = check(path, wanted)
     except NoReader as exc:
@@ -213,18 +247,21 @@ def run(args) -> dict:
     for item, citation in zip(found["citations"], wanted):
         item["number"] = citation["number"]
     wrong = [item for item in found["citations"] if item["problems"]]
-    return {"status": "MISMATCH" if wrong else "MATCH", "source": str(path), "pages": found["pages"], "checked": len(wanted), "other_documents": others,
+    place_only = sum(not item.get("quote") for item in wanted)
+    return {"status": "MISMATCH" if wrong else "MATCH", "source": str(path), "pages": found["pages"], "checked": len(wanted), "place_only": place_only, "other_documents": others,
             "citations": wrong, "_exit_code": 1 if wrong else 0,
-            "limitation": "Compares words and numbers with the PDF's text layer. It does not judge whether the quote supports the claim, "
+            "limitation": "Compares words and numbers with the PDF's text layer. It does not judge whether the source supports the claim; "
+                          "for the place_only ones not even a quote was compared, "
                           "and a page label it cannot find is not reported."}
 
 
 def register(commands) -> None:
     cite = commands.add_parser("cite", help="Check that a quote, its page label and its figure number match the PDF page they name")
     cite.add_argument("input")
-    cite.add_argument("--page", type=int, help="Page of the file, counted from 1")
+    cite.add_argument("--page", help="Page of the file, counted from 1, or a range such as 147-149")
     cite.add_argument("--quote", help="Text copied word for word; ... leaves text out")
     cite.add_argument("--printed", help="The page number printed on that page")
     cite.add_argument("--figure", help="Figure number, or \"Table 3\"")
-    cite.add_argument("--list", metavar="FILE", help="JSON list of {page, quote, printed, figure, document}; only problems are printed")
+    cite.add_argument("--field", metavar="NAMES", help="Field names that must stand on the cited pages, separated by commas; tells which page defines them")
+    cite.add_argument("--list", metavar="FILE", help="JSON list of {page, quote, printed, figure, fields, document}; only problems are printed")
     cite.set_defaults(func=run)

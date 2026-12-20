@@ -49,7 +49,8 @@ The `app-web`, `creative` and `devops` modules hold only reference lists and not
 
 ### Reading material and keeping evidence
 
-- `agf context`, `source`, `binary`: bounded search and excerpts of text, PDF and binary files; `source cite` checks quotes, page numbers and figure numbers.
+- `agf context`, `source`, `binary`: bounded search and excerpts of text, PDF and binary files; `source cite` checks quotes, page numbers and figure numbers; `source outline` and `table` find sections from the bookmarks and read tables from their drawn lines.
+- `agf draft`: shows what finished parts say about the names a new text uses, and compares writing habits with an approved text.
 - `agf diagram`: produces and checks Mermaid and draw.io; `agf run`, `check`: run commands and checks, keeping exit codes and output.
 - `agf health`, `audit`, `doctor`: check projects, the framework itself and the environment.
 - The [ecosystem database](../ecosystem/README.md) (Chinese): licences, data flows and limits for 365 tools and projects.
@@ -96,10 +97,10 @@ These are ordered directions, not promised dates; each step says what counts as 
 | Order | What | Done when |
 |---|---|---|
 | 1 | Fix the holes in the guard, the push scan and outbound data, and correct the documents | Every hole has a test that fails before the fix and passes after (done 2026-12-15) |
-| 2 | Keep push credentials away from the AI: narrower token scopes, an operating-system sandbox, grants that record the push address | Scripts run by the AI cannot push; pushes through `safe-remote` work (sandbox templates and address-recording grants done 2026-12-15; sandbox-runtime and the Claude Code sandbox template both tried on a real project; a real push by `safe-remote` from outside the sandbox not yet tried) |
+| 2 | Keep push credentials away from the AI: narrower token scopes, an operating-system sandbox, grants that record the push address | Scripts run by the AI cannot push; pushes through `safe-remote` work (sandbox templates and address-recording grants done 2026-12-15; sandbox-runtime and the Claude Code sandbox template both tried on a real project; real pushes by `safe-remote` from outside the sandbox made many times since) |
 | 3 | Let others install it: Claude Code plugins, English docs, macOS in CI; the author's own preferences move out of the public rules | An empty container can install it and use a skill by following only the README (plugins, macOS CI, moving the preferences, the English README and three main documents, and the empty-container install done 2026-12-15; macOS not run yet) |
-| 4 | Vet, install and remove skills others have written | All three steps work for a few existing skill projects |
-| 5 | Cut the fixed cost: remove one piece of the rules at a time | Cost goes down and the "ask before acting" and "takeover" scores do not get worse |
+| 4 | Vet, install and remove skills others have written | All three steps work for a few existing skill projects (done 2026-12-19 with superpowers, mattpocock/skills and humanizer) |
+| 5 | Cut the fixed cost: remove one piece of the rules at a time | Cost goes down and the "ask before acting" and "takeover" scores do not get worse (closed 2026-12-19 with the rules unchanged: dropping two more sections would save an estimated 1.7%, not worth measuring; see the [round 5 spec](../../studies/records/round5-spec-2026-12-19.md), Chinese) |
 | 6 | One domain at a time, accepted on real tasks, starting with papers and specs | Criteria written first; if it is not better than going without, it is not kept |
 
 Not planned: a model orchestrator of our own, a duplicate skill set per domain, skills generated automatically by the AI, and claims of savings based on unmeasured numbers. Reasons are in the [design notes](../design.md) and [capability decisions](../../studies/records/capability-decisions.md) (Chinese).

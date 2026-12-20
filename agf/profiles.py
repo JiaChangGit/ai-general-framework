@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import copy
+from datetime import date
 import os
 from pathlib import Path
 import re
 
-from .common import AgfError, json_text, read_json, write_text
+from .common import AgfError, json_text, read_json, within, write_text
 
 
 def user_path():
@@ -77,7 +78,111 @@ def load(path):
     return value
 
 
-def show(root=".", user=None, project=None, no_user=False, no_owner=False):
+# ---- what the user asked for along the way, sorted into three layers -------------------------------------------------
+
+LAYERS = {"framework": "useful to everyone, so the framework itself should change",
+          "personal": "this user's way of working, kept on their computer, by type of work when it is not general",
+          "project": "only for the project at hand"}
+
+
+def pending_path(user=None):
+    return (Path(user) if user else user_path()).with_name("pending.json")
+
+
+def _keep(path, text):
+    """Write a file of the user's own: only they can read it."""
+    write_text(path, text, overwrite=True)
+    if os.name != "nt":
+        path.chmod(0o600)
+
+
+def _pending(path):
+    value = read_json(path) if path.is_file() else {"version": 1, "items": []}
+    if not isinstance(value, dict) or value.get("version") != 1 or not isinstance(value.get("items"), list):
+        raise AgfError(f"Not a list of pending requests: {path}")
+    return value
+
+
+def note(text, layer, work=None, why=None, user=None):
+    """Remember what the user asked for or corrected. It changes nothing until the user confirms it."""
+    text = " ".join(text.split())
+    if not 4 <= len(text) <= 300:
+        raise AgfError("A request is one sentence of 4 to 300 characters that stands on its own")
+    if work and (layer != "personal" or not re.fullmatch(r"[a-z][a-z0-9-]{1,40}", work)):
+        raise AgfError("--work goes with --layer personal and is a short name such as spec-teaching")
+    if layer == "framework":
+        for label, pattern in PRIVATE:
+            if pattern.search(text):
+                raise AgfError(f"The framework is public and this contains {label}")
+    path = pending_path(user)
+    value = _pending(path)
+    same = next((item for item in value["items"] if (item["text"], item["layer"], item.get("work")) == (text, layer, work)), None)
+    if same:
+        same["times"] = same.get("times", 1) + 1
+    else:
+        same = {"id": max((item["id"] for item in value["items"]), default=0) + 1, "text": text, "layer": layer, "times": 1, "recorded_on": date.today().isoformat()}
+        same.update({key: item for key, item in (("work", work), ("why", why)) if item})
+        value["items"].append(same)
+    _keep(path, json_text(value))
+    return {"status": "NOTED", "item": same, "pending": str(path), "meaning": "Not in force. Show the list to the user at the end of the stage; accept only what they confirm."}
+
+
+def pending(user=None):
+    path = pending_path(user)
+    items = _pending(path)["items"]
+    return {"status": "PENDING" if items else "EMPTY", "pending": str(path), "layers": LAYERS,
+            "items": {layer: [item for item in items if item["layer"] == layer] for layer in LAYERS if any(item["layer"] == layer for item in items)}}
+
+
+def decide(numbers, accept, root=".", user=None, layer=None, work=None, apply=False):
+    """Put confirmed requests where their layer keeps them, or drop them. Files that exist are copied to .bak first."""
+    path = pending_path(user)
+    value = _pending(path)
+    chosen = [item for item in value["items"] if item["id"] in numbers]
+    if missing := sorted(set(numbers) - {item["id"] for item in chosen}):
+        raise AgfError(f"No pending request has the number {', '.join(map(str, missing))}")
+    targets = {"personal": Path(user) if user else user_path(), "project": Path(root) / ".agf" / "profile.json"}
+    profiles, plan = {}, []
+    for item in chosen:
+        goes = layer or item["layer"]
+        kind = work or (item.get("work") if goes == "personal" else None)
+        if not accept or goes == "framework":
+            plan.append({"id": item["id"], "text": item["text"], "goes_to": "dropped" if not accept else "framework: change the rule or skill it belongs to, or record it with lessons add"})
+            continue
+        target = targets[goes]
+        if goes == "project":  # a link in the project must not lead the write somewhere else
+            for name in (target, target.with_name(target.name + ".bak")):
+                within(root, name)
+        profile = profiles.setdefault(target, load(target) if target.is_file() else {"version": 1})
+        where = profile.setdefault("work", {}).setdefault(kind, []) if kind else profile.setdefault("project_rules" if goes == "project" else "rules", [])
+        if item["text"] not in where:
+            where.append(item["text"])
+        plan.append({"id": item["id"], "text": item["text"], "goes_to": f"{target}" + (f" (work: {kind})" if kind else "")})
+    if apply:
+        for target, profile in profiles.items():
+            if target.is_file():
+                _keep(target.with_name(target.name + ".bak"), target.read_text(encoding="utf-8-sig"))
+            _keep(target, json_text(profile))
+        value["items"] = [item for item in value["items"] if item["id"] not in numbers]
+        _keep(path, json_text(value))
+    return {"status": "DONE" if apply else "PLAN", "applied": apply, "requests": plan}
+
+
+def by_work(value, work):
+    """Only the habits for the work at hand; the other kinds are named, not printed, so that they cost nothing."""
+    kinds = value.pop("work", {})
+    if not isinstance(kinds, dict):
+        raise AgfError("work in a profile is an object: a name for a type of work, then its list of habits")
+    if work and work not in kinds:
+        raise AgfError(f"No habits are kept for {work!r}; there are some for: {', '.join(sorted(kinds)) or 'nothing yet'}")
+    if work:
+        value["work"] = {work: kinds[work]}
+    if others := sorted(set(kinds) - {work}):
+        value["other_work_types"] = others
+    return value
+
+
+def show(root=".", user=None, project=None, no_user=False, no_owner=False, work=None):
     defaults = Path(__file__).resolve().parents[1] / "templates" / "profile.example.json"
     value = load(defaults)
     value.pop("status", None)
@@ -96,7 +201,7 @@ def show(root=".", user=None, project=None, no_user=False, no_owner=False):
             sources.append({"kind": kind, "path": str(path.resolve())})
         elif required:
             raise AgfError(f"Explicit profile is missing: {path}")
-    return {"status": "RESOLVED", "profile": value, "sources": sources,
+    return {"status": "RESOLVED", "profile": by_work(value, work), "sources": sources,
             "meaning": "Preferences for the current task, not authorization. Host policy and explicit task instructions still apply."}
 
 
@@ -122,7 +227,28 @@ def register(subparsers):
     item.add_argument("--project")
     item.add_argument("--no-user", action="store_true")
     item.add_argument("--no-owner", action="store_true", help="Skip the framework owner's published preferences")
-    item.set_defaults(func=lambda a: show(a.root, a.user, a.project, a.no_user, a.no_owner))
+    item.add_argument("--work", help="Add the habits kept for this type of work, such as spec-teaching")
+    item.set_defaults(func=lambda a: show(a.root, a.user, a.project, a.no_user, a.no_owner, a.work))
+    item = children.add_parser("note", help="Remember a request or correction from the user; it changes nothing until they confirm it")
+    item.add_argument("text")
+    item.add_argument("--layer", required=True, choices=list(LAYERS), help="; ".join(f"{name}: {meaning}" for name, meaning in LAYERS.items()))
+    item.add_argument("--work", help="With --layer personal: the type of work it belongs to")
+    item.add_argument("--why", help="What happened when the user said it")
+    item.add_argument("--user")
+    item.set_defaults(func=lambda a: note(a.text, a.layer, a.work, a.why, a.user))
+    item = children.add_parser("pending", help="Requests that wait for the user's confirmation, by layer")
+    item.add_argument("--user")
+    item.set_defaults(func=lambda a: pending(a.user))
+    for name, accept in (("accept", True), ("drop", False)):
+        item = children.add_parser(name, help="Keep requests the user confirmed" if accept else "Forget requests the user did not confirm")
+        item.add_argument("ids", nargs="+", type=int)
+        item.add_argument("--user")
+        item.add_argument("--root", default=".")
+        if accept:
+            item.add_argument("--layer", choices=["personal", "project"], help="The user chose another layer than the one noted")
+            item.add_argument("--work", help="Keep it for this type of work")
+        item.add_argument("--apply", action="store_true")
+        item.set_defaults(func=lambda a, accept=accept: decide(a.ids, accept, a.root, a.user, getattr(a, "layer", None), getattr(a, "work", None), a.apply))
     item = children.add_parser("init")
     item.add_argument("--output", default=".agf/profile.json")
     item.add_argument("--from-file")

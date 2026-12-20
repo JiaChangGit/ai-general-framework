@@ -29,6 +29,8 @@ claude plugin eval . --eval-dir evals/host/cases --ablation none --scaffold --tr
 - **一定要加 `--no-publish`**：用 claude.ai 訂閱登入時，報告預設會發布成 claude.ai 上的私人頁面；加了就只留在本機。
 - `--scaffold` 讓每個案例的 `fixture.sh` 執行。它在沙箱外、用你的身分跑，只做三件事：用 `agf project install` 裝好規則（`CLAUDE.md`、`AGENTS.md`、`.agf/managed/`），刪掉安裝出來的 skill 副本（skill 由外掛提供），再複製情境的材料。
 - `--ablation none` 只跑「裝外掛」那一組。沒裝外掛的那組本來就叫不到框架的 skill，觸發量測用不到；要比有沒有框架的差別，用 `impact.py`。
+- WSL 裝了 Docker Desktop 時，`~/.docker/contexts` 是指到 Windows 的連結，會讓要用 Bash 的案例停在沙箱檢查。換成一般的副本才能跑；那是全域設定，由使用者決定。不要改用 `DOCKER_CONFIG` 指到別處繞過，真的設定在沙箱裡仍然讀得到。
+- 寫一整套題目之前，先用最便宜的模型試三、四題，低於門檻才寫其餘的；用程式評分的格式檢查，先拿試跑的答案驗一次。
 - 受試者只能用 `Read`、`Glob`、`Grep`、`Skill`。Bash、Write、Edit 要用 `--allow-tools` 明確給，給了就在作業系統的沙箱裡跑（只能寫暫存資料夾、不能連網）。
 - 每次 session 都會真的花錢：2026-12-18 在這些情境裡，一次約 0.07 美元（plugin eval 的估算）。`--max-cost-usd` 是整次執行的上限，到了就不再開新的 session；已經開始的會跑完，所以可能略超過。
 - 結果在 `--json` 的檔案：`cases[].arms.with[]` 是每次執行，`graders[].explanation` 寫著 Skill 被呼叫幾次；`report.html` 是同一份結果的網頁。結束碼 1 只代表有案例沒達到預期。

@@ -212,9 +212,9 @@
         "profiles/owner.json",
         "templates/profile.example.json"
       ],
-      "purpose": "合併框架預設、owner、使用者、專案四層偏好",
+      "purpose": "合併框架預設、owner、使用者、專案四層偏好，依工作種類取用；記下使用者的要求，等他確認後放進對應的一層",
       "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀四層偏好；profile init --apply 才寫",
+      "io": "讀四層偏好；profile note 只寫待確認清單，init、accept、drop 加 --apply 才寫，改寫前留 .bak",
       "dependencies": [
         "agf core CLI"
       ],
@@ -287,9 +287,10 @@
       "kind": "cli",
       "paths": [
         "agf/citations.py",
+        "agf/pdfspec.py",
         "agf/sources.py"
       ],
-      "purpose": "讀本機的文件與 PDF、比較兩份來源、拿引用的引文、頁碼與圖號對照 PDF（網頁用宿主自己的工具，2026-12-15 起）",
+      "purpose": "讀本機的文件與 PDF、沿書籤找章節、照格線讀表格、比較兩份來源、拿引用的引文、頁碼與圖號對照 PDF（網頁用宿主自己的工具，2026-12-15 起）",
       "trigger": "使用者或 agent 執行這個 agf 子命令時",
       "io": "只讀本機檔案",
       "dependencies": [
@@ -299,7 +300,26 @@
         "project_files"
       ],
       "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
-      "validation": "tests/test_sources.py；tests/test_citations.py",
+      "validation": "tests/test_sources.py；tests/test_citations.py；tests/test_pdfspec.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "draft",
+      "kind": "cli",
+      "paths": [
+        "agf/drafts.py"
+      ],
+      "purpose": "拿新寫的稿子和寫完的部分對照同一個名稱的說法；和使用者核准的文字比較可以數的寫作習慣",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "只讀本機的文字檔",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2；只列出與計數，不判斷對錯",
+      "validation": "tests/test_drafts.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {

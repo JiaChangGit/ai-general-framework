@@ -26,6 +26,10 @@
 
 更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
 
+改守衛的規則時，優先列出「可以放行的」，不列「不行的」；合併前拿之前真的用過的命令，在新舊兩版各跑一次，數出改變的判斷。改的是解析命令的方式時，再跑 `python3 evals/guard_combinations.py 舊版 新版`：它組合幾千種寫法，用假的 git 讓 bash 真的執行，列出新版多放行的（2026-12-20 找到 55 種，另一個模型的審查一種都沒看出來）。
+
+程式開始讀使用者層的檔案時，整套測試要在「有那個檔」和「那個檔壞掉」各跑一次；受影響的測試把設定資料夾指到暫存位置。CI 加新的作業系統之前，先在 Linux 上把 `TMPDIR` 放到 symlink 後面、再放到 `/var/tmp` 各跑一次。推送前照 `.github/workflows` 裡的命令，在 CI 用的每個平台各跑一次；模擬 CI 的副本不要放在家目錄的隱藏資料夾裡。
+
 改 `templates/claude-guard-hook.py` 時，同一個 commit 也把它複製到 `plugins/agf-guard/scripts/`：外掛只能用自己資料夾裡的檔，`tests/test_plugin.py` 會擋下兩份不一致。
 
 `README.en.md` 與 `docs/en/` 是 README、CLI 操作、交付指引與總覽的英文版，開頭寫了翻譯日期，以中文版為準。改這四份中文文件時，同一個 commit 也改英文版；來不及翻的，在英文版開頭寫明哪幾節還沒跟上。

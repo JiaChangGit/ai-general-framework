@@ -136,8 +136,34 @@ class CiteTests(unittest.TestCase):
             path.write_text(json.dumps([{**good, "document": "C:\\docs\\Spec.PDF", "page": "2"}]), encoding="utf-8")
             self.assertEqual(self.run_command(list=str(path))["status"], "MATCH")
 
+    def test_a_place_can_be_cited_without_a_quote(self):
+        self.assertEqual(self.kinds(page=2, figure="7"), [])
+        self.assertEqual(self.kinds(page=(2, 3), figure="7", fields=["Delay"]), [])
+        self.assertEqual(self.kinds(page=2, figure="8"), ["figure"])
+        self.assertEqual(self.kinds(page=2), ["quote-too-short"], "a page alone says nothing that can be checked")
+
+    def test_a_field_that_stands_on_another_page_of_the_table_is_found(self):
+        wide = [HEAD + "Figure 9: Limits\nMaximum Size (MAXS): the largest size.\n", HEAD + "Figure 9: Limits\nMinimum Size (MINS): see MAXS.\n",
+                HEAD + "Text about (MINS) elsewhere.\n"]
+        with mock.patch.object(citations, "_readings", lambda *_: [wide]):
+            found = citations.check(Path("spec.pdf"), [{"page": 1, "figure": "9", "fields": ["MAXS", "MINS", "MAX"]},
+                                                       {"page": (1, 2), "figure": "9", "fields": ["MAXS", "MINS"]}])["citations"]
+        self.assertEqual([(item["field"], item["found_on"]) for item in found[0]["problems"]], [("MINS", [2]), ("MAX", [])])
+        self.assertEqual((found[1]["page"], found[1]["problems"]), ("1-2", []))
+
+    def test_a_quote_may_stand_on_any_page_of_a_range(self):
+        self.assertEqual(self.kinds(page=(1, 3), quote="shall not retry more than three times"), [])
+        self.assertEqual(self.kinds(page=(3, 4), quote="shall not retry more than three times"), ["quote"])
+        self.assertEqual(self.kinds(page=(4, 9), quote="shall not retry more than three times"), ["page"])
+
+    def test_pages_are_numbers_or_ranges(self):
+        self.assertEqual(self.run_command(page="2-3", figure="7")["place_only"], 1)
+        for wrong in ("3-2", "x", "2,3", ""):
+            with self.subTest(page=wrong), self.assertRaises(AgfError):
+                self.run_command(page=wrong, figure="7")
+
     def run_command(self, **given):
-        values = {"input": "spec.pdf", "page": None, "quote": None, "printed": None, "figure": None, "list": None, **given}
+        values = {"input": "spec.pdf", "page": None, "quote": None, "printed": None, "figure": None, "field": None, "list": None, **given}
         with mock.patch.object(citations, "_readings", pages), mock.patch.object(Path, "is_file", return_value=True):
             return citations.run(argparse.Namespace(**values))
 
@@ -162,7 +188,7 @@ class CiteTests(unittest.TestCase):
     def test_without_a_reader_nothing_is_claimed(self):
         with mock.patch.object(citations.shutil, "which", return_value=None), mock.patch.dict("sys.modules", {"pypdf": None}), \
              mock.patch.object(Path, "is_file", return_value=True):
-            result = citations.run(argparse.Namespace(input="spec.pdf", page=1, quote="x" * 30, printed=None, figure=None, list=None))
+            result = citations.run(argparse.Namespace(input="spec.pdf", page=1, quote="x" * 30, printed=None, figure=None, field=None, list=None))
         self.assertEqual((result["status"], result["_exit_code"]), ("UNAVAILABLE", 3))
 
 

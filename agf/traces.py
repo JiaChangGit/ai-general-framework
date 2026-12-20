@@ -116,6 +116,21 @@ def ai_file(path: str) -> bool:
     return parts[-1] in NAMES or any(part in FOLDERS for part in parts[:-1]) or path == ".github/copilot-instructions.md"
 
 
+def tracked(root: Path) -> dict[str, int]:
+    """How many committed files each pattern matches. Git keeps tracking those, but a new file beside them is ignored and is
+    then missing from the commit: a project can keep its own content in a folder such as .ai/."""
+    counts: dict[str, int] = {}
+    for path in _git(root, "ls-files", "-z", check=False).split("\0"):
+        parts = path.split("/")
+        for pattern in PATTERNS if path else ():
+            name, folder = pattern.strip("/"), pattern.endswith("/")
+            wanted = name.split("/")
+            places = range(1) if pattern.startswith("/") or len(wanted) > 1 else range(len(parts))
+            if any(parts[n:n + len(wanted)] == wanted and (len(parts) > n + len(wanted)) == folder for n in places):
+                counts[pattern] = counts.get(pattern, 0) + 1
+    return counts
+
+
 def _block() -> str:
     return "\n".join((BEGIN, *PATTERNS, END)) + "\n"
 
@@ -260,8 +275,13 @@ def exclude(target, apply: bool = False) -> dict:
         return {"status": "UNCHANGED", "target": str(root), "exclude_file": str(path), "applied": False}
     if apply:
         _write(path, updated)
-    return {"status": _done("UPDATED" if present else "ADDED", apply), "target": str(root), "exclude_file": str(path),
-            "patterns": list(PATTERNS), "applied": apply}
+    result = {"status": _done("UPDATED" if present else "ADDED", apply), "target": str(root), "exclude_file": str(path),
+              "patterns": list(PATTERNS), "applied": apply}
+    if matches := tracked(root):
+        result["tracked"] = matches
+        result["meaning"] = ("This project already commits files that these patterns match. They stay tracked, but new files there "
+                             "would be ignored; add those with git add -f, or keep the traces visible with --keep-ai-traces.")
+    return result
 
 
 def remove(target, apply: bool = False) -> dict:

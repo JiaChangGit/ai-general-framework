@@ -807,6 +807,7 @@ def segments(command: str) -> list[str]:
     """Simple commands of a shell line: split at ; & | && || ( ) and newlines outside
     quotes, keeping redirections such as >| 2>&1 &> together, plus the bodies of
     $(...) and backticks."""
+    whole, command = command, without_arithmetic(command)
     parts, current, quote, index = [], [], None, 0
     while index < len(command):
         char = command[index]
@@ -836,7 +837,41 @@ def segments(command: str) -> list[str]:
             current.append(char)
         index += 1
     parts.append("".join(current))
-    return [part for part in parts + [s for body in substitutions(command) for s in segments(body)] if part.strip()]
+    return [part for part in parts + [s for body in substitutions(whole) for s in segments(body)] if part.strip()]
+
+
+def _wrapped(text: str) -> bool:
+    """Whether the first parenthesis closes at the very end."""
+    depth = 0
+    for place, char in enumerate(text):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if depth == 0:
+            return char == ")" and place == len(text) - 1
+    return False
+
+
+def _arithmetic(inner: str) -> bool:
+    """Whether the inside of $(...) is the (...) of $((...)), which calculates and runs nothing but the substitutions in it.
+    Two words side by side are not arithmetic, and neither is $((a); (b)): those stay commands. So does anything with a quote,
+    a backslash, a comment or a second line, which can hide where the parentheses really close."""
+    bare = re.sub(r"\$\([^()]*\)|`[^`]*`", "0", inner)
+    return _wrapped(inner) and bool(re.fullmatch(r"[\w \t+*/%<>=!&|^~?:,()$\[\]{}-]*", bare)) and not re.search(r"[A-Za-z_]\w*[ \t]+[A-Za-z_/-]", bare)
+
+
+def without_arithmetic(text: str) -> str:
+    """The text with each $((...)) read as a number, so that its parentheses do not look like subshells."""
+    start = text.find("$((")
+    while start >= 0:
+        depth, end = 0, start + 1
+        while end < len(text):
+            depth += {"(": 1, ")": -1}.get(text[end], 0)
+            if depth == 0:
+                break
+            end += 1
+        if _arithmetic(text[start + 2:end]):
+            text = text[:start] + "0" + text[end + 1:]
+        start = text.find("$((", start + 1)
+    return text
 
 
 def substitutions(text: str, quotes: bool = True) -> list[str]:
@@ -866,7 +901,11 @@ def substitutions(text: str, quotes: bool = True) -> list[str]:
                 if depth == 0:
                     break
                 end += 1
-            bodies.append(text[index + 2:end])
+            inner = text[index + 2:end]
+            if _arithmetic(inner):
+                bodies.extend(substitutions(inner[1:-1], quotes=False))
+            else:
+                bodies.append(inner)
             index = end
         elif char == "`":
             end = text.find("`", index + 1)
@@ -877,9 +916,22 @@ def substitutions(text: str, quotes: bool = True) -> list[str]:
     return bodies
 
 
-HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|(\\?)([^\s;&|<>()'\"`]+))")
+HEREDOC = re.compile(r"(?<![<\\])<<(?!<)(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|(\\?)([^\s;&|<>()'\"`]+))")
 # Programs that run what they read on standard input as shell commands.
 SHELL_READERS = SHELLS | {"eval", "source", ".", "ssh", "fish"}
+
+
+# Words that can stand before a command without being its name.
+BEFORE_COMMAND = {"if", "elif", "while", "until", "then", "do", "else", "time", "!", "builtin", "command", "exec", "coproc"}
+
+
+def _sources(visible: str) -> bool:
+    """Whether "source" is the command somewhere on this line. It is also an ordinary word (`agf source cite`)."""
+    for match in re.finditer(r"(?<![^\s;&|(){}\\])source(?![^\s;&|()<>])", visible):
+        before = re.split(r"[;&|(){}]", re.sub(r"\d*[<>]+&?[ \t]*[^\s;&|()<>]*", " ", visible[:match.start()].rstrip("\\")))[-1]
+        if all(word in BEFORE_COMMAND or word.startswith(("-", "$")) or "=" in word for word in before.split()):
+            return True
+    return False
 
 
 def strip_heredocs(command: str) -> tuple[str, list[str]]:
@@ -898,9 +950,12 @@ def strip_heredocs(command: str) -> tuple[str, list[str]]:
         kept.append(line)
         index += 1
         # Hide quoted text and arithmetic, except a quoted delimiter right after <<.
-        visible = re.sub(r"'[^']*'|\"[^\"]*\"", lambda m: m.group() if re.search(r"(?<!<)<<-?[ \t]*$", line[:m.start()]) else " " * len(m.group()), line)
+        visible = re.sub(r"(['\"])source\1", " source ", line)
+        visible = re.sub(r"'[^']*'|\"[^\"]*\"", lambda m: m.group() if re.search(r"(?<!<)<<-?[ \t]*$", line[:m.start()]) else " " * len(m.group()), visible)
         visible = re.sub(r"\$\(\([^)]*\)\)", lambda m: " " * len(m.group()), visible)
-        readers = {os.path.basename(word) for word in re.findall(r"[^\s;&|()<>]+", visible)} & SHELL_READERS
+        readers = {os.path.basename(word).lstrip("\\") for word in re.findall(r"[^\s;&|()<>]+", visible)} & SHELL_READERS
+        if "source" in readers and not _sources(visible):
+            readers.remove("source")
         for dash, single, double, backslash, bare in HEREDOC.findall(visible):
             delimiter, quoted = single or double or bare, bool(single or double or backslash)
             body, closed = [], False

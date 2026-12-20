@@ -2,6 +2,35 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-20：第 6 輪：讀規格、檢查稿子、記住使用者的習慣
+
+第 6 輪用真實工作驗收：改寫一個公開教學網站的 NVMe 題庫。比較與研究在 [round6-site-comparison](studies/records/round6-site-comparison-2026-12-19.md) 和 [round6-reading-and-personalisation](studies/records/round6-reading-and-personalisation-2026-12-19.md)。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `agf source table`：照 PDF 畫的格線讀表格，內層的列帶著外層的編號 | 轉成 Markdown 的工具把 bit 編號接錯列（S24：15/27、10/14） | 同樣的 27 題全對；兩份規格 2,657 個欄位都找到所屬的格子（沒有逐一核對原頁）；測試 |
+| `agf source outline`：從書籤找章節，只取一節的文字 | 抽出的文字沒有第四層以下的編號；整頁讀很花 token | Base 1,032 個、NVM 197 個章節；抽查 5 節的頭尾；測試 |
+| `source table --figure` 一併回傳表格前面的段落 | 一條規則（SMART 沒有 namespace 專屬的內容）只寫在表格前面，只讀表格就寫錯了 | 在 870 頁的規格上會回傳那一句；測試 |
+| `source cite`：可以只查出處（頁碼範圍、圖號、欄位名稱），欄位不在那一頁時說出在哪一頁 | 45 個情境的出處裡，有 24 處頁碼指到同一張大表的別頁，圖號對、頁碼錯 | 在同一份規格上重現並查出正確頁碼；測試 |
+| 守衛：`$(( … ))` 當成數字，只檢查裡面的命令替換；`source` 只有在命令開頭才算會執行 here-document | 等待到某個時間的命令、同一行有 `agf source cite` 的命令都被誤擋 | 先重現再修；會執行命令的寫法仍然全部擋下；測試 |
+| 安裝預覽：專案已經提交的檔案符合排除樣式時，說出有幾個 | 有的專案把自己的內容放在 `.ai/`，裝了之後新檔案會被忽略，漏掉提交 | 測試；在那個專案上實際跑過 |
+| `evals/guard_combinations.py`：組合幾千種命令寫法，用假的 git 讓 bash 真的執行，和守衛的判斷對照 | 上一列的第一版多放行了 55 種寫法（括號裡有引號、註解或反斜線，`2>&1 source`、`coproc source`）；另一個模型的審查沒看出來 | 修好後多放行的是 0，另外多擋了 39 種舊版漏掉的；24,851 次真的用過的呼叫裡，判斷改變的只有 6 次，全是誤擋 |
+| `agf draft compare` | 新的一冊和寫完的一冊互相矛盾，兩次審查都沒發現 | 拿當時的版本跑，會把兩邊的句子並排列出 |
+| `agf draft tone` | 後來寫的冊口吻跑掉了，沒有人發現 | 11 冊裡 6 冊的段首粗體比核准的樣本多；測試 |
+| `agf profile note`、`pending`、`accept`、`drop`，`show --work` | 使用者的要求只存在一個模型的記憶裡，換專案或換模型就讀不到 | 測試 |
+| read-research：先查章節與表格；交出前查「為什麼」、絕對的說法、前面寫過的名稱；審查要附原文 | 26 題自己核對時改了 17 處；請別的模型審查時，第一次完全沒打開規格就回報沒有錯誤 | 下一批題庫會用到，還沒量效果 |
+| read-research 的論文指引：對照論文自己的摘要、表格與附錄，標明數字是誰量的，怎麼往外找相關研究 | 帶讀一篇論文時，發現三處前後不一致；使用者第一個問題是「這是你跑的嗎」 | 用在那一頁；沒有量效果 |
+| practices、maintenance、delivery、workflow、design-ui、guide-learning 補上 2026-12-12 到 12-20 累積的經驗 | 26 筆還沒處理的紀錄，這次一起收尾 | `agf audit` |
+| 專案規則加一段「使用者的習慣」；humanize-text 用核准過的文字當樣本 | 同上 | `agf audit`、測試 |
+
+Codex 審查（2026-12-20）找到兩個問題，都重現並補上測試：專案的 `.agf/profile.json` 是連結時，`profile accept` 會寫到專案外面；章節編號只有一個數字（例如 `6 Overview`）時，`source table` 的 `before` 會帶到上一節的文字，現在改用書籤判斷。
+
+沒驗證的：`source table`、`outline` 只在 NVMe 的三份規格試過（Word 產生、有畫格線、有書籤）；Windows 只會跑不需要 pdfminer.six 的測試；新的規則與 skill 內容還沒量過效果。
+
+## 2026-12-19：第 5 輪：規則不動
+
+原本要量「拿掉驗證、改程式與證據兩段」的精簡版規則。開跑前用 2026-11 的公開結果估算：大約只省 1.7% 的花費，到不了事先定的 5%；判定規則也有約四成機率把同一版規則判成變差。使用者決定維持完整版，沒有開跑，沒有花量測費用。估算與理由在 [studies/records/round5-spec-2026-12-19.md](studies/records/round5-spec-2026-12-19.md)。總覽的進度一併更新。
+
 ## 2026-12-19：第 4 輪：裝得進別人的 skill，也拿得掉
 
 規格與驗收在 [studies/records/round4-spec-2026-12-19.md](studies/records/round4-spec-2026-12-19.md)。

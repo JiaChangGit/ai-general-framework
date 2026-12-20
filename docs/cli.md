@@ -130,6 +130,8 @@ python scripts/agf.py traces remove --target ../my-project --apply
 
 新配置預設不留 AI 痕跡（使用者 2026-11-22 的決定）：`project install --apply` 在專案規則加一行「commit 不加 AI 署名、公開文件不提工具名、AI 工具檔不進版本庫」，並在該 clone 的 `.git/info/exclude` 寫一段有標記的排除清單（CLAUDE.md、AGENTS.md、GEMINI.md、`.claude/`、`.agents/`、`.agf/`、`.ai/` 等）。這個檔案只在本機生效、不會被 commit，也不會影響已經被追蹤的檔案。`project plan` 的 `outside_managed_files` 列出這段清單與 commit-msg hook 這兩樣管理檔案以外的寫入，以及關掉的方法。`--keep-ai-traces` 關掉這個預設；沒有這個欄位的舊配置維持原樣，更新時加 `--exclude-ai-traces` 才開啟。回復（rollback）會依還原後的配置拿掉或保留那段清單。目標目錄不是 Git work tree 的根目錄（例如在另一個 repo 底下）時，不會去改外層 repo 的檔案。
 
+`profile note "一句話" --layer framework|personal|project` 記下使用者的要求或糾正，`--work spec-teaching` 表示只用在某一種工作。它只寫進使用者設定旁邊的 `pending.json`，不會生效。`profile pending` 分層列出，給使用者看過之後，`profile accept 編號 --apply` 放進對應的一層：個人的進使用者設定（`rules`，或 `work` 裡的那一種工作），專案的進 `.agf/profile.json` 的 `project_rules`，框架的只提示要改哪裡或記成 `lessons`。改寫前留一份 `.bak`；`profile drop 編號 --apply` 拿掉。`profile show --work spec-teaching` 才會帶出那一種工作的習慣，其他種類只列名稱。
+
 `traces check` 只讀：列出被追蹤的 AI 工具檔（附移出版本庫、但保留檔案的 `git rm --cached` 命令）、commit 訊息裡的 AI 共同作者、`Assisted-by`／`Generated-by` 尾行或「Generated with」字樣、檔案裡的同類字樣，以及排除清單與 commit-msg hook 在不在。找到痕跡，或排除清單不在，退出碼都是 1。歷史 commit 只回報、不改寫。已決定不改寫的舊歷史用 `traces check --after <commit>` 略過：只檢查那個 commit 之後的訊息（它必須是 HEAD 的祖先），輸出寫明略過了幾個；被追蹤的檔與檔案裡的字樣照樣全部檢查。共同作者行只認整個名字就是 AI 工具（可帶型號）或帳號屬於 AI 工具的，含有同一個字的人名（例如 Jane Claude）不算。
 
 `traces hook --apply` 寫一支 commit-msg hook（git 在建立 commit 前執行的程式）：訊息裡有 AI 共同作者、`Assisted-by`／`Generated-by` 尾行或「Generated with」字樣就拒絕（Linux kernel 2026-01 要求的 `Assisted-by` 已在 2026-10-14 取消，改成在 cover letter 寫清楚用了什麼工具；對方要求揭露時照對方的規定，不適用這支 hook）；人名照樣放行，錯誤訊息說明怎麼改；專案原本就有 commit-msg hook 時不覆蓋；`core.hooksPath` 指到共用或會被追蹤的目錄、或 hook 是 symlink 時不寫，回報 `CUSTOM_HOOKS_PATH` 或 `FOREIGN_HOOK`；機器上沒有能執行的 Python 3 時不擋 commit，也就不會檢查。不留痕跡的配置會一起裝。`--keep-ai-traces` 的配置與之後的更新都不動排除清單與 hook，只有從不留痕跡切回 keep 時，才移除這個模式加的那兩樣。排除清單在 Git worktree 之間共用。
@@ -141,7 +143,13 @@ python scripts/agf.py context search timeout --root . --glob '*.py' --max-result
 python scripts/agf.py context extract agf/execution.py --start 1 --end 60 --max-chars 6000
 python scripts/agf.py source excerpt examples/research/mini-spec.md --query capacity
 python scripts/agf.py source cite spec.pdf --page 375 --quote "in units of 100 milliseconds" --printed 349 --figure 338
+python scripts/agf.py source cite spec.pdf --page 368-371 --figure 338 --field CTRATT,MDTS
 python scripts/agf.py source cite spec.pdf --list citations.json
+python scripts/agf.py source outline spec.pdf --find sanitize
+python scripts/agf.py source outline spec.pdf --section 8.1.27.4
+python scripts/agf.py source table spec.pdf --figure 338 --field SES,PI
+python scripts/agf.py draft compare new.md --finished chapters/
+python scripts/agf.py draft tone new.md --like approved.md
 python scripts/agf.py diagram create examples/diagrams/files-transaction.json --format mermaid
 ```
 
@@ -149,7 +157,11 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 
 PDF 抽字需選用 pypdf，`inspect` 只查 metadata，`excerpt --pages 2,4-6` 才抽指定實體頁。網頁用宿主自己的網頁工具：2026-12-15 起框架不再提供 `source fetch`，每個宿主都有自己的，框架的版本也沒有人用（[對照表](../studies/records/inventory-2026-12-15.md)第 18 項）。
 
-`source cite` 拿引用對照 PDF：引文有沒有逐字出現在那一頁、印刷頁碼對不對、圖或表的標題在不在那一頁，不對時說出實際在哪一頁。`--page` 是檔案的第幾頁（第一頁是 1），和印在頁面上的頁碼常常不同。`--list` 一次檢查一份 JSON 清單，每項有 `page`（或 `pdf_page`）、`quote`，可加 `printed`（或 `printed_page`）、`figure`、`document`；只列出有問題的，`document` 指到別的檔的項目跳過、另外計數。狀態是 `MATCH`（退出碼 0）、`MISMATCH`（1）或 `UNAVAILABLE`（3，沒有 `pdftotext` 也沒有 pypdf；不會自動安裝）。空白、斷行、行尾拆字的連字號與引號形狀的差異不算錯；接到下一頁的句子算對；`...` 表示中間略過，前後要照原文的順序、在同一頁。圖表標題認得 `Figure 3:`、`Fig. 3`、`Table A-1`、`圖 3`、`表 2` 這幾類寫法；長表格中間一兩頁沒重複標題，仍算在同一張表裡，但最後一次出現標題之後的接續頁會回報成不在那一頁。870 頁的規格，一次約 5 秒。它不判斷引文支不支持說法；找不到印刷頁碼時不回報；沒有文字層的頁（掃描件）會說要用眼睛核對。
+`source cite` 拿引用對照 PDF：引文有沒有逐字出現在那一頁、印刷頁碼對不對、圖或表的標題在不在那一頁，不對時說出實際在哪一頁。`--page` 是檔案的第幾頁（第一頁是 1），和印在頁面上的頁碼常常不同。`--page` 也可以是範圍，例如 `147-149`。沒有引文的出處，給 `--figure` 或 `--field` 就能查位置；`--field` 的名稱不在那幾頁時，會說出定義在哪一頁，回傳的 `place_only` 是只查了位置的筆數。`--list` 一次檢查一份 JSON 清單，每項有 `page`（或 `pdf_page`）、`quote`，可加 `printed`（或 `printed_page`）、`figure`、`fields`、`document`；只列出有問題的，`document` 指到別的檔的項目跳過、另外計數。狀態是 `MATCH`（退出碼 0）、`MISMATCH`（1）或 `UNAVAILABLE`（3，沒有 `pdftotext` 也沒有 pypdf；不會自動安裝）。空白、斷行、行尾拆字的連字號與引號形狀的差異不算錯；接到下一頁的句子算對；`...` 表示中間略過，前後要照原文的順序、在同一頁。圖表標題認得 `Figure 3:`、`Fig. 3`、`Table A-1`、`圖 3`、`表 2` 這幾類寫法；長表格中間一兩頁沒重複標題，仍算在同一張表裡，但最後一次出現標題之後的接續頁會回報成不在那一頁。870 頁的規格，一次約 5 秒。它不判斷引文支不支持說法；找不到印刷頁碼時不回報；沒有文字層的頁（掃描件）會說要用眼睛核對。
+
+`source outline` 讀 PDF 內建的書籤當章節目錄，`--level` 決定列到第幾層，`--find` 用正規表示式找標題，`--section` 只取那一節的文字（從它的標題切到下一個同層標題，去掉頁首頁尾；標題的編號沒有抽出來也找得到）。`source table` 照頁面上畫的格線讀表格：每一列的最後一格是內容，前面各格接成路徑，例如 `331:328 > O > O > R > 29`；表格裡的表格帶著外層那一列，`-` 是空格子。`--field` 只列定義了那些縮寫的列，`--figure` 找有那張圖標題的每一頁，並在 `before` 附上章節標題到圖之間的文字：整張表的適用條件常常只寫在那裡。兩個都要選用的 pdfminer.six（MIT），沒有就回 `UNAVAILABLE`（3），不會自動安裝。沒有書籤回 `NO_OUTLINE`，沒有畫格線的表格或掃描件回 `NO_TABLE`（都是 1），要看原頁。在兩份 NVMe 規格（870 頁與 177 頁）上，S24 留下的 27 個 bit 欄位全部對上自己的編號；整份 870 頁約 45 秒，單一頁不到 1 秒。
+
+`draft compare` 找新稿子用到的技術名稱（欄位、狀態、命令），把寫完的部分怎麼說同一個名稱並排列出，少見的在前面；`--name` 指定名稱，`--common` 調整「太常見就不列」的門檻。它不判斷有沒有矛盾，要人或模型讀。`draft tone` 數十一種常見的 AI 中文習慣（段首粗體、自問自答的小標、空泛的形容等）每千字出現幾次，和使用者核准的文字比，多出兩倍以上又多出 `--margin` 次就列出來（`DRIFTED`，退出碼 1）。它量不出文字好不好；種類參考 [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) 與 [stop-slop](https://github.com/hardikpandya/stop-slop)（都是 MIT），規則是自己寫的。
 
 `run` 的結果與可選紀錄包含完整命令參數，避免把密碼或權杖直接放進參數；工具不會自動辨識或遮罩秘密。
 

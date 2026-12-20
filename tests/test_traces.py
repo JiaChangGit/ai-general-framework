@@ -57,6 +57,16 @@ class TracesTests(unittest.TestCase):
         self.assertFalse(result["exclude_block"])
         self.assertEqual(result["_exit_code"], 1)
 
+    def test_files_the_project_already_commits_under_a_pattern_are_counted(self):
+        for name in (".ai/content/a.md", "docs/.ai/b.md", "AGENTS.md", ".github/copilot-instructions.md", "src/my.ai/c.md"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text("x\n", encoding="utf-8")
+        self.assertNotIn("tracked", traces.exclude(self.root))
+        git(self.root, "add", ".")
+        result = traces.exclude(self.root)
+        self.assertEqual(result["tracked"], {".ai/": 2, "AGENTS.md": 1, "/.github/copilot-instructions.md": 1})
+        self.assertIn("git add -f", result["meaning"])
+
     def test_settled_history_can_be_skipped_only_up_to_a_named_ancestor(self):
         traces.exclude(self.root, apply=True)
         git(self.root, "commit", "-q", "--allow-empty", "-m", "Old\n\nCo-Authored-By: Claude <noreply@anthropic.com>")

@@ -222,6 +222,31 @@ class GuardHookTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self.bash(command).returncode, 2, command)
 
+    def test_arithmetic_is_a_number_and_only_its_substitutions_run(self):
+        # Round 6: waiting until a given time was refused because "$" looked like the command's name.
+        allowed = ["sleep $(( $(date -d 13:10 +%s) - $(date +%s) ))", "echo $((5+3)) && ls", "N=$(( (2 + 3) * $(nproc) )); echo $N",
+                   "echo \"left: $(( total - used ))\""]
+        refused = ["echo $(( $(git push) + 1 ))", "echo $((git push))", "echo $((git push) )", "echo $((true); (git push))",
+                   "echo $(( 1 + `git push` ))", "echo $((1)); git push", "echo $((1+2)) | bash", "echo $(( 1 \ngit push",
+                   # Found by running thousands of combinations in bash with a stub git: a quote, a backslash or a comment
+                   # hides where the parentheses close, and then bash runs a command after all.
+                   "echo $(('))'; git push) )", "echo $((\\)); git push)) )", "x=\"$(( 1 # ))\ngit push\n))\""]
+        for code, commands in ((0, allowed), (2, refused)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(self.bash(command).returncode, code, command)
+
+    def test_source_reads_a_heredoc_only_where_a_command_starts(self):
+        # Round 6: `agf source cite` on the same line made the text of a quoted heredoc count as commands.
+        text = " python3 - <<'EOF'\nprint('run git push later')\nEOF"
+        for command in ("python3 agf.py source cite a.pdf;" + text, "npm run source &&" + text):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command).returncode, 0, command)
+        for start in ("", "ls; ", "true && ", "X=1 ", "builtin ", "command ", "! ", "if true; then ", "{ ", "if ", "while ", "until ", "A='x y' ", "time -p ", "2>&1 ", "coproc ", "$EMPTY ", "\\", "echo a source b; "):
+            with self.subTest(start=start):
+                self.assertEqual(self.bash(start + "source /dev/stdin <<'EOF'\ngit push\nEOF").returncode, 2, start)
+        self.assertEqual(self.bash("\"source\" /dev/stdin <<'EOF'\ngit push\nEOF").returncode, 2)
+
     def test_heredocs_that_a_shell_runs_or_that_never_close_are_checked(self):
         # Found by the S11 review: dropping every quoted heredoc body let these through.
         refused = ["bash <<'EOF'\ngit push\nEOF", "sh <<EOF\ngit push\nEOF", "cat <<'EOF' | bash\ngit push\nEOF",

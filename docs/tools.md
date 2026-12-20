@@ -53,7 +53,7 @@ AGF 提供原生工具欠缺的預覽、範圍、證據或還原能力時才選�
 | 獨立開發的服務常在介面交接時失敗 | 既有消費端／提供端測試；需要持續跨版本協作時再評估 Pact | 契約測試不代替完整業務流程、資料副作用與效能驗證 |
 | APP 看起來正常但使用流程走不完 | 真實瀏覽器流程；專案已有 Playwright 時可搭配 axe 做部分無障礙檢查 | 先到達 dialog、錯誤等相關狀態；鍵盤、焦點與人工檢查仍需要，不能以掃描通過宣稱全面合規 |
 | C 或 kernel 的呼叫關係、符號定義與引用 | `ctags`、`cscope`、`cflow --cpp`；有 `compile_commands.json` 時用 `clangd` | function pointer、ops table 與巨集展開後的呼叫，這些工具也常常看不到；結論要回到原始碼核對 |
-| PDF 抽字、掃描檔 OCR、兩版 PDF 的差異 | `pdftotext`、`ocrmypdf`＋`tesseract`、`diff-pdf`；頁碼與內文要對照原檔 | 抽字會丟版面與表格；OCR 的數字要抽查；視覺差異不代表內容差異。規格裡「表中有表」的 bit 欄位，轉成 Markdown 後可能黏在一起或接到隔壁列，要看原頁（[S24](../studies/research-2026-11/W-s24-result.md)）；寫好的引用用 `agf source cite` 對照 |
+| PDF 抽字、掃描檔 OCR、兩版 PDF 的差異 | `pdftotext`、`ocrmypdf`＋`tesseract`、`diff-pdf`；頁碼與內文要對照原檔 | 抽字會丟版面與表格；OCR 的數字要抽查；視覺差異不代表內容差異。規格裡「表中有表」的 bit 欄位，轉成 Markdown 後可能黏在一起或接到隔壁列（[S24](../studies/research-2026-11/W-s24-result.md)）；有畫格線的用 `agf source table` 照格線讀，沒有的看原頁；寫好的引用用 `agf source cite` 對照 |
 | YAML、二進位與檔案型別 | `yq`、`xxd`、`file`；固定格式的 byte 與 bit 用 `agf binary` | 先確認編碼與 endian；hex dump 不等於結構解析 |
 | 程式卡住、變慢或系統呼叫失敗 | `gdb`、`strace`；量效能用 `perf` 或專案 benchmark | 先能重現；追蹤工具會改變時序，不能單獨證明 race 不存在 |
 | 準備公開的內容可能夾帶秘密 | 專案已有且可信的 secret scanner，限定 diff、目錄或歷史範圍 | 核對掃描範圍與報告遮罩；掃描通過不保證沒有秘密或個資，不自製通用 regex 掃描器 |
