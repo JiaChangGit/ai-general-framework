@@ -75,6 +75,25 @@ Give it a folder that holds several projects (or the projects themselves). For e
 
 It only reads and does not use the network, so the distance to the remote is the one of the last fetch. A push is a number without a command: some branches must stay on this machine, and Git cannot tell which.
 
+### Follow a README from zero
+
+```console
+python scripts/agf.py fresh --root ../my-project --section "Run it" --list
+python scripts/agf.py fresh --root ../my-project --section "Run it" --pull
+```
+
+Your own computer has everything installed, so you cannot see where a newcomer stops. This command takes the `bash`, `sh`, `shell` and `console` blocks of one section of the README, runs them in order in a new Ubuntu container, stops after the first block that failed, and names the line and the command. `--list` only shows what would run.
+
+- The whole section uses one shell, like a reader who stays in one terminal window: `cd` and variables carry over to the next block.
+- The `git clone` line copies the last commit on your computer instead. Uncommitted changes do not count; a reader does not get them either. Without a `git clone`, the project is copied first and the shell starts inside it.
+- `--until TEXT` stops before that line, to leave out a part that needs special hardware.
+- Packages that the text names in words go into `--packages "cmake ninja-build"`, steps from another file into `--setup COMMAND` (repeatable). Both are listed under `done_before`, so that you check that the text really says them.
+- The container sees no files of this computer and is removed at the end. It has network access, because packages must be installed. The reader inside can use `sudo` without a password. It needs Docker and an image with `apt-get`.
+
+A line counts as failed when it reports failure itself. What fails inside a function or script that then reports success is not seen, and a block that handles errors itself (`trap ... ERR`) is refused, because it cannot be judged.
+
+`PASS` means only that these commands did not fail in that image. Whether the text is easy to understand, or works on another system, it cannot know.
+
 ### Framework health
 
 ```console
@@ -177,6 +196,8 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 `context search` uses the existing ripgrep; by default matched text is capped at 16,000 characters in total, adjustable with `--max-chars`; paths and JSON wrapping do not count. `text_truncated` means a single hit's text is incomplete, and `capture_truncated` means the underlying output was cut; when overlong lines leave no complete match to parse it returns an error rather than reporting no results. `context extract` reads only stored regular files, refuses devices, pipes and folders, and computes SHA-256 over the same opened file. The excerpt limit does not cap memory when reading long lines or the I/O for the whole-file hash; this is not resource isolation.
 
 `source excerpt` reads part of a document: `--pages 686-689` (or `2,4-6`) reads those pages of a PDF, and `--query "timer expires"` lists every place where the words stand with their surroundings; `matching_pages` names the pages, `printed` is the number the page itself shows when it differs, and `--regex` takes the query as a regular expression. In a PDF the words are also found over a line break, in any letter case. PDFs are read with poppler's `pdftotext` and `pdfinfo`, or with the optional pypdf when those are missing; with neither the status is `UNAVAILABLE`. `inspect` reports only the number of pages and the hash, and extracts no text. For web pages, use the host's own web tool: since 2026-12-15 the framework no longer has `source fetch`, since every host has one and the framework's own went unused (item 18 of the [inventory](../../studies/records/inventory-2026-12-15.md), Chinese).
+
+A quote needs at least 20 characters. From 10 Chinese characters on it also counts, when no other page of the document has it: official documents often repeat a sentence. When the text of the PDF came from OCR, the result has `text_from_ocr`: compare the page by eye before you call a quote wrong.
 
 `source cite` checks citations against a PDF: whether the quote appears verbatim on that page, whether the printed page number is right, whether the figure or table caption is on that page, and when not, which page it is really on. `--page` is the file's page (the first page is 1), which often differs from the number printed on the page. `--page` also takes a range such as `147-149`. `--section 7.5.1` uses the PDF's bookmarks to check that the pages belong to that section; without `--page` the section's own pages are searched (needs the optional pdfminer.six). A place cited without a quote is checked with `--figure` or `--field`; when a field name is not on those pages, the result names the page that defines it, and `place_only` counts the citations whose place alone was checked. `--list` checks a JSON list at once, each item with `page` (or `pdf_page`) and `quote`, optionally `printed` (or `printed_page`), `figure`, `fields` and `document`; only problems are listed, and items whose `document` points to another file are skipped and counted separately. Status is `MATCH` (exit 0), `MISMATCH` (1) or `UNAVAILABLE` (3: neither `pdftotext` nor pypdf; nothing is installed automatically). Differences in spaces, line breaks, end-of-line hyphenation and quote shapes do not count as errors; a sentence continuing onto the next page counts as right; `...` means something was skipped, and the parts must appear in the original order on the same page. Captions are recognised in forms such as `Figure 3:`, `Fig. 3`, `Table A-1`, `圖 3` and `表 2`; a long table missing its caption on a page or two in the middle still counts as the same table, but continuation pages after the last caption are reported as not on that page. An 870-page spec takes about 5 seconds. It does not judge whether a quote supports a claim; it does not report when no printed page number can be found; pages without a text layer (scans) are reported as needing a check by eye. `--conditions` also lists, for each quote, the sentences from three before to four after it that carry a condition (if, unless, only, permitted, ...), to compare with your own text; when the quoted sentence ends with a colon ("the following conditions are met:"), the list after it is shown too; it only lists them and does not decide whether you left one out.
 

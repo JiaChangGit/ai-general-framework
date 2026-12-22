@@ -129,14 +129,7 @@ Most free providers keep what they receive, and some use it to improve their pro
 | `review-sql` | Analyse slow SQL and plans, indexes or schema changes, keeping test, review and deployment boundaries; not needed for ordinary queries |
 | `align-with-me` | Invoked only by you (in Claude Code, type `/align-with-me`): settle every decision that would change the result, round by round, each with a recommendation, before work starts. The model cannot invoke it: in measurement S14 the model saw its file and tried once, and Claude Code blocked it as configured |
 
-Five modules added on 2026-11-29 are off by default (all Draft: triggering was measured, and over two Sonnet 5.5 runs they were used 16 of 18 times when they should have been and 0 of 14 times when they should not, see [results](../../evals/host/results-2026-12-04.md); whether they improve results is not measured). Install them with `--module` on `project install` or `update`:
-
-| Module | Skills | Purpose |
-|---|---|---|
-| `engineering-workflow` | `test-first`, `finish-branch` | Write the failing test first, finish a branch without pushing it yourself (retired on 2026-12-18: `write-plan`, `receive-review`, `isolate-work`, and `delegate-work` with its `multi-agent` module; in measurements they did no better than no skill) |
-| `web-ui` | `design-ui` | Design pages and UI from the content, with a reason for every choice and without the usual AI look |
-| `writing-plus` | `humanize-text` | Make machine-sounding text natural, using the author's own samples, without adding facts the draft lacks |
-| `skill-authoring` | `write-skill` | For framework maintainers: show how work fails without a skill first, then write the smallest skill that fixes it |
+Nine skills added on 2026-11-29, off by default, have all been retired: in their latest measurement against no skill, none did better (four went on 2026-12-18, the last five on 2026-12-23: `test-first`, `finish-branch`, `design-ui`, `humanize-text`, `write-skill`; [record](../../studies/records/default-off-skills-2026-12-23.md), in Chinese). `project update` removes them from projects that have them.
 
 `model-routing` (Draft) was also added on 2026-11-29. It is on by default for new setups and uses `agf ask` to hand quick lookups, summaries, link and format checks and first-pass reviews to measured free models; `--data-mode` sets what may be sent (personal: public and project data; commercial: public data only for the free models, project data only for Claude; off: nothing). Private data with a recognisable shape is never sent: keys, passwords, e-mail addresses, phone numbers, card numbers, Taiwanese ID numbers. Names, addresses and customer lists cannot be recognised by rules. Use commercial for commercial products. Details are under "Handing work to free models" in the [CLI guide](cli.md).
 

@@ -14,7 +14,7 @@
 | 拿掉一個 skill 或整個框架；你改過的檔留著並列出 | `agf project remove --skill`、`agf project uninstall` |
 | 審查、核准、安裝別人的 skill，沒有 `module.json` 也可以；核准要使用者的授權 | `agf module vet／approve`、`--module` |
 | 檢查裝好的檔案有沒有被改、入口有沒有接上 | `agf project status` |
-| 17 個模組、11 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
+| 13 個模組、6 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
 | 支援 Claude Code、Codex CLI、Antigravity（`agy`）與 OpenCode | `--host`（`agy` 用 `gemini`） |
 | 只用 Claude Code 的人用外掛裝 skill；guard 是另一個外掛 | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | 你自己的工作習慣放在個人設定，安裝時附在專案規則最後 | 使用者設定的 `rules` |
@@ -26,9 +26,9 @@
 ### 幫 AI 把事情做對
 
 - **先問再動**：會改變結果的問題在開始時一次問完，附上建議。想在動手前把所有決定一題一題談完時，叫用 `align-with-me`。
-- **工程**：追程式（`trace-code`）、審查（`review-change`）、先寫測試、分支收尾。
+- **工程**：追程式（`trace-code`）、審查（`review-change`）。
 - **研究與學習**：讀論文與規格（`read-research`）、教學（`guide-learning`），教學會請沒看過的讀者照著走一次。
-- **資料庫、UI 與文字**：`review-sql`、`design-ui`、`humanize-text`。
+- **資料庫**：`review-sql`。
 
 ### 擋住危險的操作
 
@@ -63,7 +63,7 @@
 | 後來改過交接規則，重量接手的 6 題 | 差距 +96.7 個百分點（上一列的接手類是 +23.3） | 兩組各一次 |
 | 同一批任務的花費 | 裝了之後每題約 1.57 倍；縮短規則後約省 7% | 省錢是確定的；「分數沒有變差」在事先定的判定沒有過，追加量測後才過，只能參考。長任務沒有量過 |
 | 同一批任務，Haiku 5.5 | 看不到好處，花費同樣是約 1.54 倍 | 便宜的模型不能代替 Opus 量這套題 |
-| 預設關閉的 9 個 skill 會不會被用到 | Sonnet 5.5 兩輪：該用的 18 次用了 16 次，不該用的 14 次 0 誤用 | 只量觸發，沒有量成果；[結果](../evals/host/results-2026-12-04.md) |
+| 2026-11-29 加的 9 個 skill，和不裝比 | 最近一次量測沒有一個比較好，全部退役；最後 5 個用 Sonnet 5.6 量，不裝時主要成果也有 5/6 以上 | 每題 2 到 3 次，題目短；換模型要重量，`test-first` 在 Sonnet 5.5 上曾經有幫助；[紀錄](../studies/records/default-off-skills-2026-12-23.md) |
 | 換 `agy` 接手 | 裝 6/6，不裝 1/6 | 每題只跑一次 |
 | 換 Codex 接手 | 第一輪 5/6 沒達標；修正一句規則後 11/12 | 兩輪不合併 |
 
@@ -76,7 +76,7 @@
 **還沒有的功能**
 - 能單獨發布的安裝套件。Claude Code 外掛只帶 skill 與 guard；規則、指引與 `agf` 工具仍要保留一份 checkout。
 - 簡報、配音與影片的產生引擎；只有指引，實際產生要靠已經有的工具。
-- 在空的系統上驗證「別人也能建置」的工具；現在只有規則。框架自己在 2026-12-22 用一套全新的 Kali Linux 照 README 走過一次，找到的五個問題已修；還沒有真的陌生人試過，外掛和 `npx skills` 也沒有在那裡試。
+- 真的陌生人用過的結果。2026-12-22 在一套全新的 Kali Linux 照 README 走過一次，找到的五個問題已修；2026-12-23 起有 `agf fresh`，在全新的 Ubuntu 容器裡照 README 的命令走。兩者都不能代替人。外掛在空的 Claude Code 設定裡裝過，skill 和 guard 都有作用，見[驗證紀錄](../studies/records/verification.md)。
 
 **擋不到的**
 - 程式執行之後做的事，例如腳本裡面再去推送或刪檔。guard 不是沙箱；推送的憑證在 AI 執行的程式拿得到的地方，就擋不住刻意的推送。照 [交付指引](delivery.md) 的「把推送的憑證和模型隔開」開沙箱之後才擋得住。
@@ -84,10 +84,10 @@
 - Windows 桌面上的 Codex 與 Antigravity：沒有接。
 
 **有程式，但沒有在真實情況驗證過**
-- 預設關閉的 skill 對成果有沒有幫助。
-- 中文 PDF、雙欄論文與掃描件的引用核對。
+- `trace-code`、`review-change`、`read-research`、`guide-learning`、`review-sql` 對成果有沒有幫助：只量過會不會被叫用，沒有和不裝比過成果。`align-with-me` 比過（3/4 對 0/4）。
+- 用掃描器或影印機掃出來的真文件。2026-12-23 量過兩份雙欄英文論文、三份中文公文和自己做成圖片再 OCR 的兩份，見[驗證紀錄](../studies/records/verification.md)。
 - 網頁、DevOps 與創作的真實任務。
-- 續接 hook 的四個事件：壓縮前、壓縮後、額度用完、換模型前。
+- 續接 hook 的自動壓縮（對話太長時自己觸發的那種）。手動壓縮的前後、請求失敗、換模型前，2026-12-23 都在真的 Claude Code 裡觸發過，見[驗證紀錄](../studies/records/verification.md)。
 - macOS：**還不支援**。2026-12-15 在 GitHub 的 CI 上試過：第一次 96 個測試沒過，同一天修了四次之後只剩一個，也已修正，但之後兩次 GitHub 都分不到 macOS 的機器，沒有跑完。使用者決定短期不處理，CI 只跑 Linux 與 Windows；要支援時，把 macOS 加回 `.github/workflows/ci.yml` 的 `os` 那一行。
 
 ## 改進方向

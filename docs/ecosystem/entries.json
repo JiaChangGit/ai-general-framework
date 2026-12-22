@@ -16049,7 +16049,7 @@
       },
       "weaknesses": "規則以英文、單一網頁為主；沒有第三方的效果量測。部分 Floor 是作者的品味（例如完全不用小標），套到既有專案時可能和該專案的設計系統衝突。",
       "learning_value": "把「AI 網頁的常見樣子」寫成可以檢查的規則，並分成不能豁免與可以附理由豁免兩級。",
-      "integration_value": "借做框架 design-ui skill 的檢查清單，不整包安裝；sloplint 要用的話先審查。",
+      "integration_value": "檢查清單值得參考，不整包安裝；sloplint 要用的話先審查。",
       "references": [
         {
           "url": "https://github.com/nutlope/hallmark/blob/main/skills/hallmark/SKILL.md",
@@ -16163,7 +16163,7 @@
       },
       "weaknesses": "內容很多、多個 skill 重疊；整包裝會增加不少固定成本，plugin 還會常駐一個 MCP 伺服器。沒有第三方的效果量測。",
       "learning_value": "每條都有「徵兆、原因、修法」三段，容易轉成檢查；也提醒字型、圓角、間距都要寫出理由。",
-      "integration_value": "借 UI 與版面的徵兆清單進 design-ui skill；不裝 plugin、不啟動它的 MCP、不用 npm 安裝器。",
+      "integration_value": "UI 與版面的徵兆清單值得參考；不裝 plugin、不啟動它的 MCP、不用 npm 安裝器。",
       "references": [
         {
           "url": "https://github.com/miqdadbadjuber/anti-slop/blob/main/skills/antislop-ui/SKILL.md",
@@ -19577,7 +19577,7 @@
       "weaknesses": "掃描 BLOCK 49 皆在上游 CI；中文支援未驗證；sync 連外。",
       "alternatives": [],
       "learning_value": null,
-      "integration_value": "humanize-text 的確定性檢查端，英文先行。",
+      "integration_value": "英文用語的確定性檢查，用在文件。",
       "tier": 2,
       "use": [
         "integrate",
@@ -19742,7 +19742,7 @@
       "weaknesses": "預設詢問但預設 yes 的遙測；下載引擎；掃描 BLOCK 7（測資、上游 CI）。",
       "alternatives": [],
       "learning_value": "審查 rubric 與設計詞彙。",
-      "integration_value": "借給 skills/design-ui 的檢查清單，不引入引擎。",
+      "integration_value": "檢查清單值得參考；引擎只在斷網的容器裡跑（agf natural page）。",
       "tier": 2,
       "use": [
         "borrow",

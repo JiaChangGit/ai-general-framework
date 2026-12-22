@@ -58,8 +58,6 @@ ai-general-framework（簡稱 AGF）是裝進專案裡的一組規則、skill �
 | 讀論文或規格 | `read-research` |
 | 查慢的 SQL、審資料庫變更 | `review-sql` |
 | 動手前把所有決定談清楚（只有你能叫它） | `align-with-me` |
-| 先寫會失敗的測試、把分支收尾 | `test-first`、`finish-branch` |
-| 設計網頁與介面、把文字改自然 | `design-ui`、`humanize-text` |
 
 一般的功能開發不加 skill 也可以。`python3 scripts/agf.py module list` 列出全部模組。
 

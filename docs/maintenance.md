@@ -20,11 +20,11 @@
 
 修改配置或技能包時，在隔離目標核對部署的是本地修改版，且單項 skill 及 shared／copy 所需的 references、scripts 與相對路徑可用；不能拿遠端舊版或僅來源目錄可讀當作驗證。另從宿主可取得的紀錄確認實際載入，沒有載入紀錄時保留未知，不從回答風格推定。
 
-需要判斷 skill 增益時，固定 host、model、材料和工具，先看沒有該 skill 的基準表現，再比較缺陷、返工、必要互動與可取得的實際用量。不用總字數、skill 數量或 AI 自評宣稱省 token。新依賴與共用 script 也要指出它比原生方法增加的實際價值。
+需要判斷 skill 增益時，固定 host、model、材料和工具，先看沒有該 skill 的基準表現，再比較缺陷、返工、必要互動與可取得的實際用量。沒有 skill 時已經幾乎全過，題目就太簡單，量不出差別；結果旁邊寫明模型和裝了哪些規則，這兩樣一變，舊的結論就不能沿用（test-first 就是這樣，見[紀錄](../studies/records/default-off-skills-2026-12-23.md)）。不用總字數、skill 數量或 AI 自評宣稱省 token。新依賴與共用 script 也要指出它比原生方法增加的實際價值。
 
 保留有用的原始失敗與修正後結果，少量可續接的紀錄即可。評估案例見 [evals](../evals/README.md)；來源採納與未照搬處見 [research.md](../studies/records/research.md)。
 
-更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
+更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。第一次推送新的 workflow 之前，在乾淨的容器裡只用已 commit 的檔案，照順序跑一次它的步驟：作者的電腦什麼都有，看不出哪一步在別處過不了。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
 
 改守衛的規則時，優先列出「可以放行的」，不列「不行的」；合併前拿之前真的用過的命令，在新舊兩版各跑一次，數出改變的判斷。改的是解析命令的方式時，再跑 `python3 evals/guard_combinations.py 舊版 新版`：它組合幾千種寫法，用假的 git 讓 bash 真的執行，列出新版多放行的（2026-12-20 找到 55 種，另一個模型的審查一種都沒看出來）。
 

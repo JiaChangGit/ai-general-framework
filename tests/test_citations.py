@@ -56,6 +56,28 @@ class CiteTests(unittest.TestCase):
     def test_a_very_short_quote_proves_nothing(self):
         self.assertEqual(self.kinds(page=2, quote="the delay"), ["quote-too-short"])
 
+    def test_a_short_chinese_sentence_counts_only_when_no_other_page_has_it(self):
+        text = ["本計畫由各機關分年辦理。\n推動期間自明年起算共計三年。\n", "各機關應指定專人負責。\n本計畫由各機關分年辦理。\n"]
+        with mock.patch.object(citations, "_readings", lambda *_: [text]):
+            problems = lambda **citation: citations.check(Path("plan.pdf"), [citation])["citations"][0]["problems"]
+            self.assertEqual(problems(page=1, quote="推動期間自明年起算共計三年。"), [])
+            repeated = problems(page=1, quote="本計畫由各機關分年辦理。")[0]
+            self.assertEqual((repeated["kind"], repeated["found_on"]), ("quote-too-short", [2]))
+            self.assertIn("also on page 2", repeated["message"])
+            self.assertEqual(problems(page=2, quote="推動期間自明年起算共計三年。")[0]["found_on"], [1])
+            self.assertEqual(problems(page=1, quote="推動期間自明年起算共計五年。")[0]["kind"], "quote")
+            self.assertEqual(problems(page=1, quote="推動期間自明年")[0]["kind"], "quote-too-short")
+
+    def test_text_read_from_pictures_is_named_when_a_quote_is_refused(self):
+        def facts(line):
+            return mock.patch.object(citations.subprocess, "run", return_value=mock.Mock(stdout=line.encode()))
+
+        with mock.patch.object(citations.shutil, "which", return_value="pdfinfo"):
+            for line, expected in (("Creator:         OCRmyPDF 17 / Tesseract OCR 5.5.0\n", True), ("Producer: Adobe Acrobat Paper Capture Plug-in\n", True),
+                                   ("Title: OCR in practice\nProducer: LaTeX\n", False)):
+                with self.subTest(line=line), facts(line):
+                    self.assertEqual(citations._from_ocr(Path("scan.pdf")), expected)
+
     def test_the_printed_label_is_compared_not_the_file_page(self):
         result = self.check(page=2, quote="shall not retry more than three times", printed="2")
         self.assertEqual((result["problems"][0]["kind"], result["problems"][0]["printed"]), ("printed-page", "1"))

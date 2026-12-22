@@ -203,6 +203,12 @@ class ComponentTests(unittest.TestCase):
             modules.load(self.source)
         self.assertIn("rules", str(caught.exception))
 
+    def test_the_roadmap_counts_modules_and_skills_right(self):
+        # 2026-12-23: it still said 17 and 11 after skills had been retired twice.
+        registry, skills = modules.load(SOURCE), len(list((SOURCE / "skills").glob("*/SKILL.md")))
+        self.assertIn(f"| {len(registry)} 個模組、{skills} 個 skill，", (SOURCE / "docs/roadmap.md").read_text(encoding="utf-8"))
+        self.assertIn(f"| {len(registry)} modules and {skills} skills,", (SOURCE / "docs/en/roadmap.md").read_text(encoding="utf-8"))
+
     def test_framework_scope_modules_are_not_installable(self):
         self.basic()
         write_module(self.source, "maintainer", summary="framework only", scope="framework")
@@ -221,47 +227,35 @@ class ComponentTests(unittest.TestCase):
 
 
 class TriggerCaseTests(unittest.TestCase):
-    NEW = ("test-first", "finish-branch", "write-skill", "design-ui", "humanize-text")  # write-plan, receive-review, isolate-work, delegate-work retired 2026-12-18
+    RETIRED = ("write-plan", "receive-review", "isolate-work", "delegate-work", "debug-root-cause",  # 2026-12-18
+               "test-first", "finish-branch", "write-skill", "design-ui", "humanize-text")  # 2026-12-23: no better than no skill
 
-    def test_every_skill_has_a_case_where_it_should_be_used_and_new_ones_a_near_miss(self):
+    def test_every_skill_has_a_case_where_it_should_be_used(self):
         scenarios = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]
         positive = {item["expected_skill_if_available"] for item in scenarios}
-        negative = {skill for item in scenarios for skill in item.get("negative_for", [])}
         skills = {path.parent.name for path in (SOURCE / "skills").glob("*/SKILL.md")}
         self.assertEqual(sorted(skills - positive - {"align-with-me"}), [], "align-with-me is only called by the user")
-        self.assertEqual(sorted(set(self.NEW) - negative), [])
         for item in scenarios:
             for skill in item.get("negative_for", []):
                 self.assertNotEqual(item["expected_skill_if_available"], skill, item["id"])
 
-    def test_cases_for_the_new_skills_can_be_measured(self):
-        # evals/host/trigger_cases.py only writes cases for scenarios that carry their materials (2026-12-04: none of these did).
-        scenarios = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]
-        cases = [item for item in scenarios
-                 if item["expected_skill_if_available"] in self.NEW or set(item.get("negative_for", [])) & set(self.NEW)]
-        self.assertEqual(len(cases), 11)  # 19 before write-plan, receive-review, isolate-work and delegate-work (2 each) retired on 2026-12-18
-        self.assertEqual([item["id"] for item in cases if "materials" not in item], [])
-        for item in cases:
-            for name in item["materials"]:
-                self.assertFalse(name.startswith(("/", "\\")) or ".." in Path(name).parts, (item["id"], name))
+    def test_a_retired_skill_is_gone_where_a_reader_or_a_program_looks_for_it(self):
+        data = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))
+        named = set(data["skill_policy"]["candidates"])
+        for item in data["scenarios"]:
+            named |= {item["expected_skill_if_available"], *item.get("negative_for", [])}
+        named |= set(modules.skill_owners(modules.load(SOURCE)))
+        named |= {path.parent.name for path in (SOURCE / "skills").glob("*/SKILL.md")}
+        self.assertEqual(sorted(named & set(self.RETIRED)), [])
+        for name in ("README.md", "README.en.md", "templates/project-rules.md"):
+            text = (SOURCE / name).read_text(encoding="utf-8")
+            self.assertEqual([skill for skill in self.RETIRED if skill in text], [], name)
 
     def test_removing_a_worktree_first_lists_what_git_ignores(self):
         # 2026-12-13: removing worktrees took git-ignored files with them, and nothing listed them first; Superpowers 7.1.0
-        # (2026-12-11) saw the same in 24 of 24 runs. Whether models follow the step is measured with the scenario below.
-        for skill in ("finish-branch",):  # isolate-work retired 2026-12-18
-            text = (SOURCE / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
-            with self.subTest(skill=skill):
-                self.assertIn("status --short --ignored", text)
-        scenarios = {item["id"]: item for item in json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]}
-        self.assertIn("finish-branch-ignored-notes", scenarios)
-
-    def test_new_skills_are_off_by_default_and_draft(self):
-        registry = modules.load(SOURCE)
-        owners = modules.skill_owners(registry)
-        for skill in self.NEW:
-            module = registry[owners[skill]]
-            self.assertFalse(module["default"], skill)
-            self.assertEqual(module["maturity"], "Draft", skill)
+        # (2026-12-11) saw the same in 24 of 24 runs. The step was in finish-branch until 2026-12-23.
+        for name in ("docs/delivery.md", "docs/en/delivery.md"):
+            self.assertIn("status --short --ignored", (SOURCE / name).read_text(encoding="utf-8"), name)
 
 
 class AuditModuleTests(unittest.TestCase):

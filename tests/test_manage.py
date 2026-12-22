@@ -899,9 +899,9 @@ class ProjectTests(unittest.TestCase):
 
     def test_a_check_that_passes_the_first_time_is_tried_on_a_planted_error(self):
         # shm_ipc Phase 7: 32 new cases passed at once; with a planted error 12 of 16 still did.
-        text = (manage.SOURCE / "skills/test-first/SKILL.md").read_text(encoding="utf-8")
-        rule = next(line for line in text.splitlines() if line.startswith("- 替已經存在的行為補測試"))
-        for part in ("副本", "仍然通過", "重試", "次數"):
+        text = (manage.SOURCE / "docs/practices.md").read_text(encoding="utf-8")
+        rule = next(line for line in text.splitlines() if line.startswith("- **測試通過，還要證明它抓得到錯。**"))  # in test-first until 2026-12-23
+        for part in ("副本", "仍然通過", "重試", "次數", "再多一次就拒絕"):
             self.assertIn(part, rule)
 
     def test_steps_for_the_user_quote_the_screen_of_the_installed_version(self):

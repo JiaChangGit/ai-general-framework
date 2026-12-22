@@ -126,14 +126,7 @@ python scripts/agf.py project remove --target ../my-project --skill SKILL_NAME -
 | `align-with-me` | 只由你叫用（Claude Code 打 `/align-with-me`）：動手前一輪一輪把會改變成果的決定講定，每題附建議。模型不能自己叫用它：S14 量測裡模型看到它的檔案、試著叫用一次，Claude Code 照設定擋下 |
 
 
-2026-11-29 加了五個預設關閉的模組（都是 Draft：觸發量過，Sonnet 5.5 兩輪裡該用的 18 次用了 16 次、不該用的 14 次沒有誤用，[結果](../evals/host/results-2026-12-04.md)；對成果有沒有幫助還沒量），要用時用 `project install` 或 `update` 的 `--module` 安裝：
-
-| 模組 | Skill | 使用目的 |
-|---|---|---|
-| `engineering-workflow` | `test-first`、`finish-branch` | 先寫失敗的測試、分支收尾不自己 push（2026-12-18 退役：`write-plan`、`receive-review`、`isolate-work`，以及 `multi-agent` 模組的 `delegate-work`，量測裡都沒有比不裝好） |
-| `web-ui` | `design-ui` | 網頁與 UI 照內容設計、每個選擇說得出理由、避開常見的 AI 樣子 |
-| `writing-plus` | `humanize-text` | 照本人樣本把機器味的文字改自然，不補原稿沒有的事實 |
-| `skill-authoring` | `write-skill` | 給框架維護者：先證明沒有 skill 時怎麼失敗，再寫最小的 skill |
+2026-11-29 加過 9 個預設關閉的 skill，都已退役：最近一次和不裝比的量測裡，沒有一個比較好（2026-12-18 拿掉 4 個，2026-12-23 拿掉最後 5 個：`test-first`、`finish-branch`、`design-ui`、`humanize-text`、`write-skill`，[紀錄](../studies/records/default-off-skills-2026-12-23.md)）。裝過的專案執行 `project update` 時會收走它們。
 
 2026-11-29 也加了 `model-routing`（Draft）：新配置的專案預設打開，用 `agf ask` 把快查、摘要、連結與格式核對、第二意見初審交給量過的免費模型；`--data-mode` 設定能送什麼（personal：公開與專案資料；commercial：免費模型只收公開資料，專案資料只給 Claude；off：關閉）。看得出形狀的私人資料不送：金鑰、密碼、e-mail、電話、卡號、身分證字號；姓名、地址與客戶名單靠規則認不出來。開發商用產品時用 commercial。說明在 [docs/cli.md](cli.md) 的「交給免費模型」。
 

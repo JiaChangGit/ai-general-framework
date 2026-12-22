@@ -268,7 +268,7 @@
       },
       "use": "container",
       "tier": 2,
-      "where": "templates/vale (English prose rules for humanize-text and docs)",
+      "where": "templates/vale (English prose rules for docs)",
       "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-05",
       "status": "in use",

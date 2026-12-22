@@ -16,6 +16,9 @@ import unicodedata
 from .common import AgfError
 
 SHORTEST = 20  # characters without spaces; anything shorter can be on a page by chance
+# A whole Chinese sentence is often shorter. From 10 characters on it counts when no other page of the document has it:
+# in three Chinese documents (2026-12-23) a piece of 10 characters also stood on another page 19 % of the time.
+SHORTEST_CHINESE = 10
 FIGURE, TABLE = r"(?:figure|fig\.?|圖)", r"(?:table|tab\.?|表)"
 NUMBER = r"(?:[A-Z][.-]?)?\d+(?:[.-]\d+)*"
 # Arabic, or a roman numeral that is one: "civil" is made of the same letters and is not.
@@ -250,8 +253,13 @@ def check(path: Path, citations: list[dict], offset: int = 0) -> dict:
         here = [pages[page - 1] for pages in plain]
         if not quote and (citation.get("figure") or fields):
             pass  # only the place was cited, so only the place is checked
-        elif len(whole) < SHORTEST:
-            problems.append({"kind": "quote-too-short", "message": f"A quote needs at least {SHORTEST} characters without spaces to show anything."})
+        elif len(whole) < SHORTEST and len(re.findall(r"[\u3400-\u9fff]", whole)) < SHORTEST_CHINESE:
+            problems.append({"kind": "quote-too-short", "message": f"A quote needs at least {SHORTEST} characters without spaces to show anything"
+                             f" ({SHORTEST_CHINESE} Chinese characters, when no other page has them)."})
+        elif len(whole) < SHORTEST and any(_holds(text, parts) for text in here) and (
+                others := sorted({index for pages in plain for index, text in enumerate(pages, 1) if index not in span and _holds(text, parts)})):
+            problems.append({"kind": "quote-too-short", "found_on": others,
+                             "message": f"This short quote is also on page {_shown(others, offset)}; quote more of the sentence."})
         elif not any(_holds(text, parts) for text in here) and not (
                 page < total and len(parts) == 1 and _runs_on(here, [pages[page] for pages in plain], whole)):
             found = sorted({index for pages in plain for index, text in enumerate(pages, 1) if _holds(text, parts)})
@@ -358,6 +366,18 @@ def _listed(path: Path, document: str) -> tuple[list[dict], int]:
     return wanted, others
 
 
+def _from_ocr(path: Path) -> bool:
+    """Whether the file says that a program read its text from pictures. A scan made by a machine that hides this is not noticed."""
+    tool = shutil.which("pdfinfo")
+    if not tool:
+        return False
+    try:
+        facts = subprocess.run([tool, str(path)], capture_output=True, timeout=60).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return bool(re.search(r"(?im)^(?:creator|producer):.*(?:ocr|tesseract|abbyy|paper capture)", facts))
+
+
 def run(args) -> dict:
     path = Path(args.input).resolve()
     if path.suffix.lower() != ".pdf" or not path.is_file():
@@ -389,6 +409,8 @@ def run(args) -> dict:
     return {"status": "MISMATCH" if wrong else "MATCH", "source": str(path), "pages": found["pages"], "checked": len(wanted), "place_only": place_only, "other_documents": others,
             **({"sections_not_compared": found["sections_not_compared"]} if found["sections_not_compared"] else {}),
             "citations": wrong, **({"conditions": beside} if beside else {}), "_exit_code": 1 if wrong else 0,
+            **({"text_from_ocr": "A program read this text from pictures and misreads characters, Chinese ones often. Compare a refused quote with the page by eye "
+                                 "before you call it wrong."} if any(problem["kind"] == "quote" for item in wrong for problem in item["problems"]) and _from_ocr(path) else {}),
             "limitation": "Compares words and numbers with the PDF's text layer. It does not judge whether the source supports the claim; "
                           "for the place_only ones not even a quote was compared, "
                           "and a page label it cannot find is not reported."}

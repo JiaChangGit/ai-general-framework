@@ -60,8 +60,6 @@ Stuck at some step? [Tell us](https://github.com/JiaChangGit/ai-general-framewor
 | Read a paper or a specification | `read-research` |
 | Look into slow SQL or a schema change | `review-sql` |
 | Settle every decision before work starts (only you can call it) | `align-with-me` |
-| Write the failing test first, finish a branch | `test-first`, `finish-branch` |
-| Design pages and interfaces, make prose sound natural | `design-ui`, `humanize-text` |
 
 Ordinary feature work needs no skill. `python3 scripts/agf.py module list` lists every module.
 

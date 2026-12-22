@@ -16,7 +16,7 @@ The framework is made of three things: rules and skills for the AI to read, hook
 | Take out one skill or the whole framework; files you changed stay and are listed | `agf project remove --skill`, `agf project uninstall` |
 | Vet, approve and install skills by others, also without `module.json`; approval needs the user's grant | `agf module vet / approve`, `--module` |
 | Check whether installed files were changed and entry files are connected | `agf project status` |
-| 17 modules and 11 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
+| 13 modules and 6 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
 | Claude Code, Codex CLI, Antigravity (`agy`) and OpenCode | `--host` (`gemini` for `agy`) |
 | People who use only Claude Code can install the skills as a plugin; the guard is a second plugin | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | Your own working habits live in your personal profile and are appended to the project rules at install time | `rules` in the user profile |
@@ -28,9 +28,9 @@ The `app-web`, `creative` and `devops` modules hold only reference lists and not
 ### Helping the AI get things right
 
 - **Ask before acting**: questions that change the result are asked together at the start, each with a recommendation. To go through every decision one by one before work starts, invoke `align-with-me`.
-- **Engineering**: trace code (`trace-code`), review (`review-change`), write tests first, and finish branches.
+- **Engineering**: trace code (`trace-code`), review (`review-change`).
 - **Research and learning**: read papers and specs (`read-research`), teach (`guide-learning`); teaching material is walked through by a reader who has not seen it.
-- **Databases, UI and prose**: `review-sql`, `design-ui`, `humanize-text`.
+- **Databases**: `review-sql`.
 
 ### Stopping dangerous operations
 
@@ -65,7 +65,7 @@ The `app-web`, `creative` and `devops` modules hold only reference lists and not
 | After the hand-off rules changed, the 6 takeover tasks again | Gap of +96.7 points (the takeover group above was +23.3) | One run per side |
 | Cost of the same tasks | About 1.57 times per task with the framework; about 7% less after shortening the rules | The saving is certain; "the score did not get worse" failed the pre-set criterion and passed only after more runs, so treat it as indicative. Long tasks were not measured |
 | Same tasks, Haiku 5.5 | No benefit seen; cost also about 1.54 times | A cheaper model cannot stand in for Opus on this task set |
-| Whether the 9 off-by-default skills get used | Two Sonnet 5.5 runs: used 16 of 18 times when they should be, 0 of 14 when they should not | Triggering only, not results; [results](../../evals/host/results-2026-12-04.md) |
+| The 9 skills added on 2026-11-29 against no skill | In their latest measurement none did better, so all were retired; the last five were measured with Sonnet 5.6, and without them the main result was already reached 5 times out of 6 or more | 2 or 3 runs per task, short tasks; a new model needs a new measurement, since `test-first` did help with Sonnet 5.5; [record](../../studies/records/default-off-skills-2026-12-23.md) (Chinese) |
 | `agy` taking over | 6/6 with, 1/6 without | One run per task |
 | Codex taking over | First round 5/6 missed the bar; 11/12 after fixing one rule | The two rounds are not pooled |
 
@@ -78,7 +78,7 @@ Outside research points the same way: the more rule files and skills are added, 
 **Missing features**
 - A package that can be published on its own. The Claude Code plugins carry only the skills and the guard; the rules, guides and `agf` tools still need a checkout.
 - Engines that produce slides, voice-over and video; there are only guides, and production relies on existing tools.
-- A tool that verifies on an empty system that others can build a project; today there are only rules. The framework itself was set up from its README on a new Kali Linux on 2026-12-22, and the five problems found there are fixed; no real stranger has tried it yet, and the plugin and `npx skills` were not tried there.
+- Results from a real stranger. On 2026-12-22 the README was followed once on a new Kali Linux, and the five problems found there are fixed; since 2026-12-23 `agf fresh` runs a README's commands in a new Ubuntu container. Neither replaces a person. The plugins were installed into an empty Claude Code configuration, and the skills and the guard worked there; see the [verification record](../../studies/records/verification.md) (Chinese).
 
 **What it cannot stop**
 - What a program does after it starts, such as a script that pushes or deletes files. The guard is not a sandbox; while push credentials sit where programs run by the AI can reach them, a deliberate push cannot be stopped. Only the sandbox described under "Keeping push credentials away from the model" in the [delivery guide](delivery.md) stops it.
@@ -86,10 +86,10 @@ Outside research points the same way: the more rule files and skills are added, 
 - Codex and Antigravity on the Windows desktop: not connected.
 
 **Code exists but has not been verified in real use**
-- Whether the off-by-default skills help results.
-- Citation checks on Chinese PDFs, two-column papers and scans.
+- Whether `trace-code`, `review-change`, `read-research`, `guide-learning` and `review-sql` help results: only whether they get used was measured, never their results against no skill. `align-with-me` was compared (3/4 against 0/4).
+- Citation checks on real documents from a scanner or copier. On 2026-12-23 two two-column English papers, three Chinese official documents, and two files turned into pictures and read back with OCR were measured; see the [verification record](../../studies/records/verification.md) (Chinese).
 - Real tasks in web, DevOps and creative work.
-- Four continuity-hook events: before compaction, after compaction, quota exhausted, before a model switch.
+- The continuity hook when compaction starts by itself, in a conversation that got too long. Before and after a manual compaction, a failed request, and a model switch were all seen in the real Claude Code on 2026-12-23; see the [verification record](../../studies/records/verification.md) (Chinese).
 - macOS: **not supported yet**. Tried on GitHub's CI on 2026-12-15: the first run failed 96 tests, and after four rounds of fixes the same day one remained and was fixed too, but the next two runs got no macOS machine from GitHub. The user decided to leave it for now, so CI runs Linux and Windows only; to support it, add macOS back to the `os` line in `.github/workflows/ci.yml`.
 
 ## Directions

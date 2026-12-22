@@ -36,8 +36,8 @@ def parser():
                                      epilog="At a terminal the result is short text; add --json (first or last) for the full JSON. A pipe always gets JSON.")
     result.add_argument("--version", action="version", version=__version__)
     children = result.add_subparsers(dest="command", required=True)
-    from . import ask, audit, backup, binary, context, diagrams, drafts, evidence, execution, gate, health, lessons, integrations, manage, modules, natural, overview, pages, profiles, review, sources, traces
-    for module in (manage, modules, gate, health, overview, ask, review, profiles, integrations, context, execution, evidence, backup, lessons, diagrams, pages, sources, drafts, natural, binary, traces, audit):
+    from . import ask, audit, backup, binary, context, diagrams, drafts, evidence, execution, fresh, gate, health, lessons, integrations, manage, modules, natural, overview, pages, profiles, review, sources, traces
+    for module in (manage, modules, gate, health, overview, fresh, ask, review, profiles, integrations, context, execution, evidence, backup, lessons, diagrams, pages, sources, drafts, natural, binary, traces, audit):
         module.register(children)
     return result
 

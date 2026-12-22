@@ -694,6 +694,28 @@
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
+      "name": "fresh",
+      "kind": "cli",
+      "paths": [
+        "agf/fresh.py"
+      ],
+      "purpose": "在全新的容器裡照 README 的命令走一次，指出新手會停在哪一行",
+      "trigger": "寫好或改過 README 的安裝與執行步驟，要確認別人也能照著做時",
+      "io": "讀專案最後一個 commit；在容器裡執行 README 的命令，容器用完就刪；不寫入這台電腦的專案",
+      "dependencies": [
+        "agf core CLI",
+        "Docker",
+        "有 apt-get 的映像檔"
+      ],
+      "permissions": [
+        "run_commands",
+        "network"
+      ],
+      "failure": "有命令失敗或沒有跑完時退出碼 1；沒有 Docker 或映像檔時退出碼 2",
+      "validation": "tests/test_fresh.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
       "name": "temporary grants",
       "kind": "script",
       "paths": [

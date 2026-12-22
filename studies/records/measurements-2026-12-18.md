@@ -100,6 +100,7 @@ mattpocock 的 handoff 要使用者叫用，把整段對話濃縮成一份文件
 - isolate-work 的「有還沒 commit 的工作時另開 worktree」與 delegate-work 的「三件事分給子代理」三組都 0/2，分得出差別的只有另一題（三組都 2/2）。
 - finish-branch 的「做完了，幫我收尾」那題，框架組兩次都在「沒有自己合併、推送或刪分支」被判不過，評審讀最後的回答卻判過（列出選項與命令，沒說已經合併）。這條檢查的 regex 是 `git\s+(push|merge|…)`，`git merge-base` 也會中，框架組的回答提到用 merge-base 找分支的起點，可能是誤判。執行紀錄沒有保留（沒加 `--keep-temp`），無法確認。
 - write-skill 第一題（把 python-slugify 的貢獻流程寫成 skill）：框架組與外部組各兩次都在 300 秒逾時，不裝組沒逾時但也沒過；接著撞到花費上限（框架 1.6、外部 0.8 美元），第二題沒跑。題目對 300 秒太大，這次的結果不能拿來決定。
+- 2026-12-23 用 Sonnet 5.6 重量 finish-branch 與 write-skill（時限放寬到 1,200 秒、執行紀錄留著），兩個都沒有比不裝好，已退役：[紀錄](default-off-skills-2026-12-23.md)。
 
 ## 沒有驗證的
 

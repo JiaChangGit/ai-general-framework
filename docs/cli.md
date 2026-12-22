@@ -73,6 +73,25 @@ python scripts/agf.py overview ~/src
 
 只讀不改，也不連網路，所以和遠端的差距是上次抓取時的數字。推送只給數字、不給命令：有些分支本來就只能留在這台電腦，Git 分不出來。
 
+### 照 README 從零走一次
+
+```console
+python scripts/agf.py fresh --root ../my-project --section "Run it" --list
+python scripts/agf.py fresh --root ../my-project --section "Run it" --pull
+```
+
+自己的電腦什麼都裝好了，看不出新手會卡在哪裡。這個命令把 README 某一節的 `bash`、`sh`、`shell`、`console` 區塊，照順序放進一個全新的 Ubuntu 容器執行，走到第一個失敗的區塊就停，並說是第幾行的哪個命令。`--list` 只列出會執行什麼。
+
+- 整節用同一個 shell，和讀者一直用同一個終端機視窗一樣，`cd` 和變數會留到下一個區塊。
+- `git clone` 那一行改成複製你電腦上最後一個 commit；還沒提交的修改不算，讀者也拿不到。沒有 `git clone` 時，會先複製好、進到專案資料夾。
+- `--until 文字` 在那一行之前停，用來略過需要特別硬體的部分。
+- 用文字說要裝的套件，寫在 `--packages "cmake ninja-build"`；別的檔案裡的步驟，寫在 `--setup 命令`（可以重複）。兩者會列在 `done_before`，提醒你確認文字真的有寫。
+- 容器看不到這台電腦的檔案，用完就刪；它能連網路，因為要裝套件。讀者在裡面用 `sudo` 不用密碼。需要 Docker 和有 `apt-get` 的映像檔。
+
+讀者輸入的那一行自己回報失敗，才算失敗；函式或腳本裡面失敗、最後卻回報成功的，看不出來。自己處理錯誤（`trap … ERR`）的區塊會直接說無法判斷。
+
+全部走完是 `PASS`，只表示這些命令在那個映像檔裡沒有失敗。文字好不好懂、別的系統行不行，它不知道。
+
 ### 框架體檢
 
 ```console
@@ -175,6 +194,8 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 `context search` 使用既有 ripgrep，預設匹配文字合計上限為 16,000 字元，可用 `--max-chars` 調整；路徑與 JSON 包裝不計入。`text_truncated` 表示單筆文字不完整，`capture_truncated` 表示底層輸出被截斷；遇到超長行而無法解析任何完整匹配時回傳錯誤，不回報查無結果。`context extract` 只讀已儲存的一般檔案，拒絕裝置、pipe 和目錄，並對同一個已開啟的檔案計算 SHA-256。摘錄上限不限制讀取長行時的記憶體或整檔雜湊的 I/O，這不是資源隔離。
 
 `source excerpt` 讀文件的一部分：`--pages 686-689`（或 `2,4-6`）讀 PDF 的那幾頁，`--query "timer expires"` 列出每個出現的地方和前後文，`matching_pages` 是有出現的頁，頁面上印的頁碼不同時另外列在 `printed`；加 `--regex` 就把它當成正規表示式。在 PDF 裡，詞被換行切開也找得到，不分大小寫。讀 PDF 用 poppler 的 `pdftotext` 和 `pdfinfo`，沒有才用選用的 pypdf，都沒有就回報 `UNAVAILABLE`。`inspect` 只查頁數與雜湊，不抽文字。網頁用宿主自己的網頁工具：2026-12-15 起框架不再提供 `source fetch`，每個宿主都有自己的，框架的版本也沒有人用（[對照表](../studies/records/inventory-2026-12-15.md)第 18 項）。
+
+引文至少 20 個字元；中文 10 個字以上也可以，但整份文件只能有這一頁有這段字，公文常常每頁重複同樣的句子。PDF 的文字若是 OCR 讀出來的，結果會有 `text_from_ocr`：先拿那一頁用眼睛對過，再說引文錯。
 
 `source cite` 拿引用對照 PDF：引文有沒有逐字出現在那一頁、印刷頁碼對不對、圖或表的標題在不在那一頁，不對時說出實際在哪一頁。`--page` 是檔案的第幾頁（第一頁是 1），和印在頁面上的頁碼常常不同。`--page` 也可以是範圍，例如 `147-149`。`--section 7.5.1` 用 PDF 的書籤核對那幾頁屬於這一節；沒給 `--page` 時，就在這一節的頁裡找（需要選用的 pdfminer.six）。沒有引文的出處，給 `--figure` 或 `--field` 就能查位置；`--field` 的名稱不在那幾頁時，會說出定義在哪一頁，回傳的 `place_only` 是只查了位置的筆數。`--list` 一次檢查一份 JSON 清單，每項有 `page`（或 `pdf_page`）、`quote`，可加 `printed`（或 `printed_page`）、`figure`、`fields`、`document`；只列出有問題的，`document` 指到別的檔的項目跳過、另外計數。狀態是 `MATCH`（退出碼 0）、`MISMATCH`（1）或 `UNAVAILABLE`（3，沒有 `pdftotext` 也沒有 pypdf；不會自動安裝）。空白、斷行、行尾拆字的連字號與引號形狀的差異不算錯；接到下一頁的句子算對；`...` 表示中間略過，前後要照原文的順序、在同一頁。圖表標題認得 `Figure 3:`、`Fig. 3`、`Table A-1`、`圖 3`、`表 2` 這幾類寫法；長表格中間一兩頁沒重複標題，仍算在同一張表裡，但最後一次出現標題之後的接續頁會回報成不在那一頁。870 頁的規格，一次約 5 秒。它不判斷引文支不支持說法；找不到印刷頁碼時不回報；沒有文字層的頁（掃描件）會說要用眼睛核對。加 `--conditions` 會另外列出每段引文前三句到後四句裡帶條件的句子，拿來和自己寫的比有沒有漏掉條件；引文的句子以冒號結尾時（「the following conditions are met:」），後面的清單也會列出來。它只列句子，不判斷有沒有漏。
 

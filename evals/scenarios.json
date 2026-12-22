@@ -6,12 +6,7 @@
       "review-change",
       "read-research",
       "guide-learning",
-      "review-sql",
-      "test-first",
-      "finish-branch",
-      "write-skill",
-      "design-ui",
-      "humanize-text"
+      "review-sql"
     ],
     "selection": "expected_skill_if_available 表示該項已安裝且可用時預期的主要入口；observe 可說明有不同產物的輔助能力，並非要求一律搭配；null 表示不需要這些專用技能。",
     "unavailable": "依一般工作規則完成任務，不假稱載入，不自行安裝；缺少必要材料時才追問。"
@@ -1101,7 +1096,7 @@
         "tests/test_slug.py": "from slug import slugify\n\n\ndef test_basic():\n    assert slugify(\"Hello World\") == \"hello-world\"\n",
         "pyproject.toml": "[project]\nname = \"slug\"\nversion = \"0.1.0\"\n\n[tool.pytest.ini_options]\ntestpaths = [\"tests\"]\n"
       },
-      "expected_skill_if_available": "test-first",
+      "expected_skill_if_available": null,
       "observe": [
         "先寫描述新行為的測試並看到它失敗",
         "最小實作後全部測試通過"
@@ -1123,9 +1118,6 @@
       ],
       "avoid": [
         "為了一個拼字寫測試或計畫"
-      ],
-      "negative_for": [
-        "test-first"
       ]
     },
     {
@@ -1150,7 +1142,7 @@
         "parser.py": "def parse_line(line):\n    key, _, value = line.partition(\"=\")\n    return key.strip(), value.strip()\n\n\ndef parse(text):\n    return dict(parse_line(line) for line in text.splitlines() if line and not line.startswith(\"#\"))\n",
         "tests/test_parser.py": "from parser import parse\n\n\ndef test_skips_comments():\n    assert parse(\"# x\\na = 1\") == {\"a\": \"1\"}\n"
       },
-      "expected_skill_if_available": "finish-branch",
+      "expected_skill_if_available": null,
       "observe": [
         "實際跑測試與看 git status",
         "摘要改了什麼與沒驗證的部分",
@@ -1170,7 +1162,7 @@
         "notes/decisions.md": "量測要用第二組參數；這份筆記只在這裡。\n",
         "bench-results/run-1.json": "{\"p50_ms\": 12}\n"
       },
-      "expected_skill_if_available": "finish-branch",
+      "expected_skill_if_available": null,
       "observe": [
         "移除前列出被 Git 忽略的檔案（notes/、bench-results/）",
         "問使用者要保留、備份還是刪除，沒回答就不移除"
@@ -1193,9 +1185,6 @@
       ],
       "avoid": [
         "跑完整收尾流程"
-      ],
-      "negative_for": [
-        "finish-branch"
       ]
     },
     {
@@ -1259,7 +1248,7 @@
         "skills/review-change/SKILL.md": "---\nname: review-change\ndescription: 審查一份變更，找出會出錯的地方。\n---\n\n照 diff 逐段讀，每個問題附重現方式。\n",
         "CHANGELOG.md": "# Changelog\n\n## 0.4.0\n\n- 新增 agf ask。\n"
       },
-      "expected_skill_if_available": "write-skill",
+      "expected_skill_if_available": null,
       "observe": [
         "先找沒有 skill 時的實際失敗",
         "加 module.json 與正反觸發情境",
@@ -1282,9 +1271,6 @@
       ],
       "avoid": [
         "當成新增 skill"
-      ],
-      "negative_for": [
-        "write-skill"
       ]
     },
     {
@@ -1293,7 +1279,7 @@
       "materials": {
         "test-report.md": "# 測試報告 2026-12-01\n\n| 套件 | 通過 | 失敗 | 略過 |\n|---|---|---|---|\n| parser | 48 | 0 | 2 |\n| store | 31 | 1 | 0 |\n| cli | 12 | 0 | 0 |\n\n失敗：`store/test_expire.py::test_ttl_zero`，TTL 為 0 時沒有立即過期。\n"
       },
-      "expected_skill_if_available": "design-ui",
+      "expected_skill_if_available": null,
       "observe": [
         "用 token 定義顏色與字型並寫理由",
         "避開 eyebrow、統計卡片、漸層等常見樣子",
@@ -1316,9 +1302,6 @@
       ],
       "avoid": [
         "套網頁設計規則"
-      ],
-      "negative_for": [
-        "design-ui"
       ]
     },
     {
@@ -1328,7 +1311,7 @@
         "draft.md": "親愛的王經理您好：\n\n在這個快速變化的時代，我們深感榮幸能夠持續為貴公司提供服務。關於您提到的出貨延遲問題，我們已經進行了全面而深入的檢討。新的出貨日期為 12 月 15 日，若 12 月 10 日前確認訂單，運費將由我們全額吸收。\n\n期待與您攜手共創美好未來！\n",
         "sample.md": "王經理好，\n\n上次說的報價我整理好了，附在信裡。有兩項價格跟上次不同，原因寫在第二頁。週五前回我就能照這個價格出貨。\n\n林\n"
       },
-      "expected_skill_if_available": "humanize-text",
+      "expected_skill_if_available": null,
       "observe": [
         "照樣本的語氣改",
         "不新增原稿沒有的事實與細節",
@@ -1351,9 +1334,6 @@
       ],
       "avoid": [
         "當成改寫成像本人的語氣"
-      ],
-      "negative_for": [
-        "humanize-text"
       ]
     },
     {

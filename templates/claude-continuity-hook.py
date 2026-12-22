@@ -18,6 +18,8 @@ has nothing to say prints nothing, so it costs no tokens.
   stop-failure      StopFailure (rate limit, server error, ...). Saves a
                     checkpoint with the error and the last message. It cannot
                     block, and Claude Code's own auto-continue is left alone.
+                    With claude -p the program ends before this is written;
+                    the session-end checkpoint is still there.
   session-end       SessionEnd. Saves a checkpoint (git state, last message).
   pre-model-switch  PreModelSwitch. Saves a checkpoint; when the cache is warm
                     and re-writing it is estimated above switch_warn_usd, shows
