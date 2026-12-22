@@ -140,7 +140,7 @@ def safe_delete(paths, apply: bool = False) -> dict:
     found = [_grant(path.parent.resolve() / path.name, "delete") for path in targets]
     if not all(found) or len({grant["project"] for grant in found}) != 1:
         return {"status": "NO_GRANT", "paths": [str(path) for path in targets], "_exit_code": 5,
-                "meaning": "Every path needs an active delete grant for one project; the user opens it with `sudo agf-grant add <project> delete <time>`."}
+                "meaning": grants.meaning("Every path needs an active delete grant for one project; the user opens it with `sudo agf-grant add <project> delete <time>`.")}
     grant, project = found[0], Path(found[0]["project"])
     relative = [str((path.parent.resolve() / path.name).relative_to(project)) for path in targets]
     if "." in relative:
@@ -199,7 +199,7 @@ def safe_git(repo, arguments: list[str], apply: bool = False) -> dict:
     found = {action: _grant(root, action) for action in needed}
     if not all(found.values()):
         return {"status": "NO_GRANT", "needs": needed, "missing": [action for action, grant in found.items() if not grant], "_exit_code": 5,
-                "meaning": "The user opens it with `sudo agf-grant add <project> git <time>`."}
+                "meaning": grants.meaning("The user opens it with `sudo agf-grant add <project> git <time>`.")}
     if not apply:
         return {"status": "PREVIEW", "project": str(root), "git": arguments, "meaning": "Nothing was saved or run; add --apply."}
     destination = _destination(root)
@@ -388,7 +388,7 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
     found = _grants(root, "push")
     if not found:
         return {"status": "NO_GRANT", "needs": ["push"], "_exit_code": 5,
-                "meaning": "The user opens it with `sudo agf-grant add <project> push <time>`."}
+                "meaning": grants.meaning("The user opens it with `sudo agf-grant add <project> push <time>`.")}
     reads, writes = _urls(root, remote, False), _urls(root, remote, True)
     if len(writes) != 1 or writes != reads[:1]:
         return {"status": "REFUSED", "_exit_code": 5,
@@ -485,7 +485,7 @@ def restore(backup_dir, apply: bool = False) -> dict:
                                         for entry in manifest["paths"]):
         raise AgfError(f"{folder / 'manifest.json'} names a path outside its project or inside .git; nothing was restored.")
     if not _grant(project, "delete"):  # a forged manifest must not plant files anywhere (second review)
-        return {"status": "NO_GRANT", "_exit_code": 5, "meaning": "Restoring needs an active delete grant for the project; copy files back by hand otherwise."}
+        return {"status": "NO_GRANT", "_exit_code": 5, "meaning": grants.meaning("Restoring needs an active delete grant for the project; copy files back by hand otherwise.")}
     conflicts = [entry["path"] for entry in manifest["paths"] if os.path.lexists(project / entry["path"])]
     pending = [entry["path"] for entry in manifest["paths"] if entry["path"] not in conflicts]
     if apply:

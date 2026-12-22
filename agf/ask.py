@@ -838,6 +838,8 @@ def _warnings(report: dict, models: dict, chosen: bool) -> list[str]:
             and (not attempt.get("error") or attempt["error"].startswith(("gateway: ", "http ")))]
     if sent and all((attempt.get("error") or "").startswith("gateway: ") for attempt in sent) and not _gateway_up(models["gateway"]["url"]):
         found.append(f"The gateway at {models['gateway']['url']} did not answer, so none of its models was reached; start it and ask again.")
+    if (keyless := [attempt for attempt in report["attempts"] if (attempt.get("error") or "").startswith("gateway key: ")]) and not _has_key(models):
+        found.append(f"{len(keyless)} models were skipped: {NO_GATEWAY}")
     return found
 
 
@@ -1007,6 +1009,14 @@ def _ask_in_pieces(report: dict, plan: dict, prompt: str, order: list, models: d
                          "whole change, and say in the review that the first pass was split.")
 
 
+NO_GATEWAY = ("this machine has no gateway for free models. That is fine: agf ask is optional, and the work can be done in the conversation "
+              "itself. To set one up, see docs/setup.md in the framework folder.")
+
+
+def _has_key(models: dict) -> bool:
+    return Path(models["gateway"].get("key_file", "")).expanduser().is_file()
+
+
 def _gateway_up(url: str) -> bool:
     base = url.split("/v1/", 1)[0]
     try:
@@ -1016,9 +1026,23 @@ def _gateway_up(url: str) -> bool:
         return False
 
 
+def _view(value: dict) -> list[str] | None:
+    """For a person, --list: whether it can be used here, and which models come first for each kind of work."""
+    if "tasks" not in value:
+        return None
+    rows = [f"Gateway: {'answers' if value['gateway_reachable'] else 'does not answer'}; its key is {'here' if value['gateway_key'] else 'not on this machine'}.",
+            f"Spent today on the fallback: {value['spent_today_usd']} US dollars."]
+    if value["gateway_key"]:
+        for name, task in value["tasks"].items():
+            rows += [f"{name}: {task['purpose']}", f"    asks in this order: {', '.join(task['order'])}"]
+    return rows
+
+
 def _list(models_path: str | None) -> dict:
     models = load_models(models_path)
-    return {"command": "ask", "gateway_reachable": _gateway_up(models["gateway"]["url"]), "tasks": {name: entry for name, entry in models["tasks"].items()},
+    key = _has_key(models)
+    return {"command": "ask", "gateway_reachable": _gateway_up(models["gateway"]["url"]), "gateway_key": key,
+            **({} if key else {"summary": NO_GATEWAY[0].upper() + NO_GATEWAY[1:]}), "tasks": {name: entry for name, entry in models["tasks"].items()},
             "models": {name: {key: entry.get(key) for key in ("backend", "provider", "measured", "terms", "limit")} for name, entry in models["models"].items()},
             "fallback": models.get("fallback"), "spent_today_usd": round(spent_today(), 4), "_exit_code": 0}
 
@@ -1060,4 +1084,4 @@ def register(subparsers) -> None:
                        fallback=not args.no_fallback, dry_run=args.dry_run, timeout=args.timeout, split=args.split,
                        index=args.index, piece_tokens=args.piece_tokens, deadline=args.deadline)
 
-    parser.set_defaults(func=run)
+    parser.set_defaults(func=run, terminal_view=_view)

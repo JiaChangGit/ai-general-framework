@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-15",
+  "updated": "2026-12-22",
   "meaning": "Third-party projects this framework actually uses, with license and security tier (docs/security-process.md). Candidates that were only studied are in docs/ecosystem/entries.json. use: reference, container, tool (runs on the host), ci, vendored. covers: the places agf audit derives from the repository (scanner:<name> and runtime:<image> from adapters/scanners.json, action:<owner/repo> from the GitHub workflows); each must be covered by an item in use.",
   "items": [
     {
@@ -446,6 +446,91 @@
       "where": "README.md and README.en.md: an install route for hosts other than Claude Code, written as DISABLE_TELEMETRY=1 npx skills@1.11.0 add https://github.com/JiaChangGit/ai-general-framework/tree/main. The framework itself does not run it.",
       "obligations": "MIT: keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-18",
+      "status": "optional",
+      "covers": []
+    },
+    {
+      "name": "Impeccable",
+      "url": "https://github.com/pbakaus/impeccable",
+      "version": "4.13.16 (npm)",
+      "pin": "first gate PASS (129k stars, pushed within 3 months, 2026-12-22). Its engine sends usage statistics and looks for updates every day, so it runs only in a container without network, read-only, without capabilities; installed with --ignore-scripts",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "GitHub metadata and the npm package"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "templates/natural/Dockerfile; agf natural page",
+      "obligations": "Apache-2.0: running it as a separate program has no obligation; keep license and notices if code is ever copied.",
+      "checked": "2026-12-22",
+      "status": "optional",
+      "covers": []
+    },
+    {
+      "name": "VoxCPM",
+      "url": "https://github.com/OpenBMB/VoxCPM",
+      "version": "voxcpm 2.0.3 (PyPI); weights openbmb/VoxCPM2 at 7936080b",
+      "pin": "first gate PASS (44k stars, 2026-12-22). Weights checked against the SHA-256 on Hugging Face; loaded as safetensors, the audio part with weights_only; the container has no network",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "package metadata; model card for the weights"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "templates/voice (Dockerfile, speak.py)",
+      "obligations": "Apache-2.0. A voice is made from a description only; never from a recording of a person who did not agree. Say that the narration is synthetic where a platform asks for it.",
+      "checked": "2026-12-22",
+      "status": "optional",
+      "covers": []
+    },
+    {
+      "name": "faster-whisper",
+      "url": "https://github.com/SYSTRAN/faster-whisper",
+      "version": "1.2.1 (PyPI); weights dropbox-dash/faster-whisper-large-v3-turbo at 0a363e91",
+      "pin": "first gate PASS (27.7k stars, 2026-12-22). Weights checked against the SHA-256 on Hugging Face; the container has no network",
+      "license": {
+        "spdx": "MIT",
+        "basis": "package metadata; model card for the weights"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "templates/voice (Dockerfile, listen.py)",
+      "obligations": "MIT: keep the license notice if code is ever copied.",
+      "checked": "2026-12-22",
+      "status": "optional",
+      "covers": []
+    },
+    {
+      "name": "pypinyin",
+      "url": "https://github.com/mozillazg/python-pinyin",
+      "version": "0.55.0 (PyPI)",
+      "pin": "5.4k stars, pushed 2026-12-22",
+      "license": {
+        "spdx": "MIT",
+        "basis": "package metadata; GitHub metadata"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "templates/voice (Dockerfile, listen.py)",
+      "obligations": "MIT: keep the license notice if code is ever copied.",
+      "checked": "2026-12-22",
+      "status": "optional",
+      "covers": []
+    },
+    {
+      "name": "OpenCC",
+      "url": "https://github.com/BYVoid/OpenCC",
+      "version": "1.4.2 (PyPI)",
+      "pin": "first gate PASS (10k stars, commit 2026-12-21; Scorecard 3.9, Token-Permissions 0); the container has no network",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "package metadata; GitHub metadata"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "templates/voice (Dockerfile, speak.py, listen.py)",
+      "obligations": "Apache-2.0: running it as a separate program has no obligation; keep license and notices if code is ever copied.",
+      "checked": "2026-12-22",
       "status": "optional",
       "covers": []
     }

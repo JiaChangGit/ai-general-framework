@@ -316,6 +316,18 @@ def _public(source: Path, module: dict) -> dict:
     return value
 
 
+def _view(value: dict) -> list[str]:
+    """For a person: what each module is for, and which of its skills a project can choose."""
+    rows = []
+    for module in value["modules"]:
+        note = "always installed" if module["name"] == "basic" else "not for projects" if module.get("scope") == "framework" else ""
+        rows.append(f"{module['name']}{f'  ({note})' if note else ''}")
+        if module.get("skills") and module["skills"] != [module["name"]]:
+            rows.append(f"    skills: {', '.join(module['skills'])}")
+        rows.append(f"    {module['summary']}")
+    return [*rows, "", "A skill goes into a project with: project install --skill NAME"]
+
+
 def list_modules(source: str | None = None) -> dict:
     root = Path(source).resolve() if source else Path(__file__).resolve().parents[1]
     registry = load(root, require_files=False)
@@ -340,7 +352,7 @@ def register(subparsers) -> None:
     children = group.add_subparsers(dest="module_action", required=True)
     item = children.add_parser("list")
     item.add_argument("--source", help="Framework checkout; defaults to this package")
-    item.set_defaults(func=lambda args: list_modules(args.source))
+    item.set_defaults(func=lambda args: list_modules(args.source), terminal_view=_view)
     item = children.add_parser("show")
     item.add_argument("name")
     item.add_argument("--source", help="Framework checkout; defaults to this package")

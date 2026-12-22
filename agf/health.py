@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import re
 
-from . import audit, gate
+from . import audit, evidence, gate
 from .common import AgfError
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -108,6 +108,12 @@ def check_memory(root: Path) -> list[dict]:
             if len(texts) != len(set(texts)):
                 found.append(finding("memory", "WARNING", "duplicate-entry", "the owner profile repeats an entry", "profiles/owner.json"))
     handoffs = [name for name in ("HANDOFF.md", ".ai/HANDOFF.md", "docs/HANDOFF.md") if (root / name).is_file()]
+    for name in handoffs:
+        text = (root / name).read_text(encoding="utf-8", errors="replace")
+        notes = len(evidence._notes(text))
+        if notes > evidence.MANY:
+            found.append(finding("memory", "WARNING", "long-handoff", f"{name} holds {notes} checkpoints ({len(text.encode('utf-8')) // 1024} KB) and every "
+                                 f"session that takes over reads them; agf task tidy {name} --apply moves the old ones to an archive", name))
     if len(handoffs) > 1:
         found.append(finding("memory", "WARNING", "several-handoffs", f"more than one hand-off file: {', '.join(handoffs)}; the next session may read the stale one"))
     return found

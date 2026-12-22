@@ -1,0 +1,56 @@
+name: 卡住了 / I got stuck
+description: 照著文件做，哪一步停下來了 / Which step of the documents stopped you
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不用找出原因，寫下你看到的就好。這裡是公開的：貼上之前，把使用者名稱、公司名稱、路徑裡的個人資料和金鑰換掉。
+
+        You do not need to find the cause; what you saw is enough. This page is public: before you paste, replace user names, company names, personal parts of paths, and keys.
+  - type: textarea
+    id: wanted
+    attributes:
+      label: 你想做什麼 / What you wanted to do
+      placeholder: 例：把 review-change 裝進我的專案 / For example, install review-change into my project
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: 你輸入了什麼 / What you typed
+      render: console
+    validations:
+      required: true
+  - type: textarea
+    id: saw
+    attributes:
+      label: 看到了什麼 / What you saw
+      description: 錯誤訊息、AI 的回答，或「什麼都沒發生」 / An error, the AI's answer, or "nothing happened"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: 電腦 / Computer
+      options:
+        - Windows
+        - WSL
+        - Linux
+        - macOS（還沒支援 / not supported yet）
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: AI 工具和版本 / AI tool and version
+      placeholder: Claude Code 2.x、Codex CLI …
+  - type: input
+    id: python
+    attributes:
+      label: Python 版本 / Python version
+      description: "`python3 --version`（Windows 用 `python --version`）"
+  - type: input
+    id: minutes
+    attributes:
+      label: 卡了多久、後來怎麼解決 / How long, and what helped
+      description: 放棄了也請寫，這對我們一樣有用 / If you gave up, say so; that helps as much

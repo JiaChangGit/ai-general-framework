@@ -115,6 +115,19 @@ def _attempts() -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def why_off() -> str | None:
+    """Why no grant counts at the moment although the user may have opened some, and how the user turns them on again."""
+    if not any_locked():
+        return None
+    return (f"Every temporary grant is off, also the ones already open: a model tried sudo {SUDO_LIMIT} times or more in one session. "
+            f"Only the user can lift this, after looking at what happened: delete {STATE / 'sudo-attempts.json'} in their own terminal.")
+
+
+def meaning(text: str) -> str:
+    """The sentence of a NO_GRANT answer; opening a grant does not help while the sudo count has switched them all off."""
+    return " ".join(part for part in (why_off(), text) if part)
+
+
 def note_sudo(session: str | None) -> int:
     """Count one sudo attempt by a model in this session; returns the new count."""
     data = _attempts()

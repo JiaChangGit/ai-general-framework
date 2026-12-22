@@ -78,10 +78,10 @@ class ReviewTests(unittest.TestCase):
     def test_the_reviewer_reads_a_clean_copy_and_cannot_change_the_project(self):
         self.git("branch", "other", "HEAD~2")
         (self.repo / "app.py").write_text("not committed\n", encoding="utf-8")
-        result = self.ask([command("git diff"), command("cat WORK/app.py /etc/hosts ~/.ssh/config $HOME/notes /tmp/x ../../up sub/../app.py && sed -n '/^def /p' HEAD~1:a/b"), command("/bin/sh /no-such/y"), ANSWER, DONE], out=str(self.base / "answer.md"))
+        result = self.ask([command("git diff"), command("cat WORK/app.py /etc/hosts ~/.ssh/config $HOME/notes /tmp/x ../../up ..\\win sub/../app.py && sed -n '/^def /p' HEAD~1:a/b"), command("/bin/sh /no-such/y"), ANSWER, DONE], out=str(self.base / "answer.md"))
         seen = json.loads((self.base / "seen.json").read_text(encoding="utf-8"))
         self.assertEqual((result["status"], result["_exit_code"], result["commands"], result["problems"]), ("REVIEWED", 0, 3, []))
-        self.assertEqual(result["outside"], ["$HOME/notes", "../../up", "/etc/hosts", "/tmp/x", "~/.ssh/config"], "not its own copy, programs or patterns")
+        self.assertEqual(result["outside"], ["$HOME/notes", "../../up", "..\\win", "/etc/hosts", "/tmp/x", "~/.ssh/config"], "not its own copy, programs or patterns")
         self.assertEqual((self.base / "answer.md").read_text(encoding="utf-8"), "One defect: add('a', 1).\n")
         self.assertEqual((seen["files"], seen["head"], seen["remotes"]), ([".git", ".gitignore", "app.py"], "second", ""), "no ignored file, no way back")
         self.assertEqual([line for line in seen["history"] if line], ["second", "first"], "older history and other branches stay here")

@@ -54,7 +54,7 @@ The `app-web`, `creative` and `devops` modules hold only reference lists and not
 - `agf page`: turns one text file into a teaching page with drawings and sources, and checks the geometry of the drawings and every source.
 - `agf draft`: shows what finished parts say about the names a new text uses, and compares writing habits with an approved text.
 - `agf diagram`: produces and checks Mermaid and draw.io; `agf run`, `check`: run commands and checks, keeping exit codes and output.
-- `agf health`, `audit`, `doctor`: check projects, the framework itself and the environment.
+- `agf overview`: every project in a folder at once, and what waits for a person; `agf health`, `audit`, `doctor`: check projects, the framework itself and the environment.
 - The [ecosystem database](../ecosystem/README.md) (Chinese): licences, data flows and limits for 365 tools and projects.
 
 ## Evidence
@@ -78,7 +78,7 @@ Outside research points the same way: the more rule files and skills are added, 
 **Missing features**
 - A package that can be published on its own. The Claude Code plugins carry only the skills and the guard; the rules, guides and `agf` tools still need a checkout.
 - Engines that produce slides, voice-over and video; there are only guides, and production relies on existing tools.
-- A tool that verifies on an empty system that others can build a project; today there are only rules.
+- A tool that verifies on an empty system that others can build a project; today there are only rules. The framework itself was set up from its README on a new Kali Linux on 2026-12-22, and the five problems found there are fixed; no real stranger has tried it yet, and the plugin and `npx skills` were not tried there.
 
 **What it cannot stop**
 - What a program does after it starts, such as a script that pushes or deletes files. The guard is not a sandbox; while push credentials sit where programs run by the AI can reach them, a deliberate push cannot be stopped. Only the sandbox described under "Keeping push credentials away from the model" in the [delivery guide](delivery.md) stops it.

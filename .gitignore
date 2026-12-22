@@ -20,3 +20,6 @@ studies/**/streams/
 
 # Cases written by evals/host/trigger_cases.py
 evals/host/cases/
+
+# Older checkpoints moved out by agf task tidy; Git history has them, and the public copy must not.
+HANDOFF-archive.md

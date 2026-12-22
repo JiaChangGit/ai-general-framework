@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>盲測</title>
+<style>
+:root{--desk:#e4e6df;--paper:#fffefa;--ink:#20262b;--soft:#646d70;--line:#c3c8bf;--mark:#9a3b26;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--desk:#191c1b;--paper:#252a29;--ink:#e9ebe6;--soft:#a2aaa6;--line:#434b48;--mark:#eb9a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:17px/1.75 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:1060px;margin:0 auto;padding:18px 16px 130px}
+h1{font-size:21px;line-height:1.5;margin:0}
+#count{color:var(--soft);font-size:15px;margin:0 0 2px;font-variant-numeric:tabular-nums}
+#hint{color:var(--soft);font-size:15px;margin:4px 0 16px}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media (max-width:720px){#pair{grid-template-columns:1fr}}
+.sheet{background:var(--paper);border:1px solid var(--line);padding:14px 18px 18px;min-width:0}
+.sheet h2{font-size:16px;margin:0 0 8px;color:var(--soft)}
+.sheet p{margin:0 0 .8em;overflow-wrap:anywhere}
+audio,img,iframe{display:block;width:100%}
+iframe{border:0;aspect-ratio:16/9}
+#bar{position:fixed;inset:auto 0 0;background:var(--desk);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+#bar div{max-width:1060px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1.6fr auto;gap:10px}
+button{font:inherit;font-weight:700;min-height:50px;padding:0 10px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:4px;cursor:pointer;white-space:nowrap}
+button:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+#back{font-weight:400;border-color:var(--line)}
+button:disabled{opacity:.4;cursor:default}
+#code{font:700 24px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;user-select:all;background:var(--paper);border:1px solid var(--line);padding:12px 16px;margin:14px 0}
+</style>
+<main>
+<p id="count"></p>
+<h1 id="ask"></h1>
+<p id="hint"></p>
+<div id="pair"></div>
+</main>
+<div id="bar"><div><button data-pick="1">甲</button><button data-pick="2">乙</button><button data-pick="0">分不出來</button><button id="back">上一題</button></div></div>
+<script>
+const DATA=/*DATA*/null;
+const $=id=>document.getElementById(id),picks=[];
+function sheet(name,side){
+ const box=document.createElement('section'),title=document.createElement('h2');box.className='sheet';title.textContent=name;box.append(title);
+ if(side.text)side.text.split('\n').filter(Boolean).forEach(line=>{const p=document.createElement('p');p.textContent=line;box.append(p)});
+ if(side.audio){const a=document.createElement('audio');a.controls=true;a.preload='auto';a.src=side.audio;box.append(a)}
+ if(side.image){const i=document.createElement('img');i.alt=name;i.src=side.image;box.append(i)}
+ if(side.html){const f=document.createElement('iframe'),again=document.createElement('button');f.title=name;f.setAttribute('sandbox','allow-scripts');f.srcdoc=side.html;again.textContent='再播一次';again.style.marginTop='12px';again.onclick=()=>{f.srcdoc=side.html};box.append(f,again)}
+ return box}
+function show(){
+ const n=picks.length,all=DATA.questions.length;scrollTo(0,0);$('pair').replaceChildren();
+ if(n===all){
+  $('count').textContent='答完了，一共 '+all+' 題';$('ask').textContent='把下面這串貼回對話';$('hint').textContent='這個網頁沒有把答案傳到任何地方。';
+  const code=document.createElement('p'),copy=document.createElement('button');code.id='code';code.textContent=DATA.name+'-'+picks.join('');copy.textContent='複製';
+  copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);copy.textContent='複製好了'}catch{getSelection().selectAllChildren(code);copy.textContent='請長按選取複製'}};
+  $('pair').style.display='block';$('pair').append(code,copy)
+ }else{
+  const q=DATA.questions[n];$('pair').style.display='';$('count').textContent='第 '+(n+1)+' 題，共 '+all+' 題';$('ask').textContent=q.ask;$('hint').textContent=q.hint||'';
+  $('pair').append(sheet('甲',q.sides[0]),sheet('乙',q.sides[1]))}
+ document.querySelectorAll('[data-pick]').forEach(b=>b.disabled=n===all);$('back').disabled=!n}
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{picks.push(+b.dataset.pick);show()});
+$('back').onclick=()=>{picks.pop();show()};
+show();
+</script>
+</html>

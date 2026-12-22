@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shlex
 import shutil
 import stat
 import sys
@@ -347,6 +348,18 @@ def _installs(host: str, on_path: str | None) -> list[dict]:
     return found
 
 
+def _doctor_view(value: dict) -> list[str]:
+    python = value["python"]
+    rows = [f"Python {python['version']}: " + ("fine" if python["supported"] else "too old, 3.11 or later is needed")]
+    for name, host in value["hosts"].items():
+        rows.append(f"{name}: " + (host["executable"] or host["installs"][0]["path"] if host["found"] else "not found"))
+    tools = value["optional_tools"]
+    rows.append("Optional tools found: " + (", ".join(name for name, path in tools.items() if path) or "none"))
+    if absent := [name for name, path in tools.items() if not path]:
+        rows.append(f"Not found, needed only by some tasks: {', '.join(absent)}")
+    return rows
+
+
 def doctor(args: argparse.Namespace) -> dict:
     selected = HOSTS if args.host == "all" else (args.host,)
     hosts = {}
@@ -500,7 +513,8 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
         cli_note += ("\n## agf ask\n\n機械性的工作（公開 repo 的快查、較長文件的摘要、大量連結與格式核對、改動的第二意見初審）"
                      "可以用 `agf ask --task 類別` 交給量過的免費模型；review-change 的初審步驟會用到。"
                      f"這個專案的資料模式是「{'個人' if data_mode == 'personal' else '商用'}」：{level}；"
-                     "私人資料（金鑰、`.env`、個人資料、對話紀錄、記憶檔）一律不送。\n")
+                     "私人資料（金鑰、`.env`、個人資料、對話紀錄、記憶檔）一律不送。"
+                     "這台電腦沒有架模型閘道時它不能用：略過這一段，工作照常自己做。\n")
     add(CLI_NOTE, cli_note.encode("utf-8"), "generated:agf-cli")
     if data_mode == "commercial":  # the user, 2026-12-15: in a commercial product every licence is pointed out
         instructions += ("這是商用產品：加入或使用任何第三方的程式碼、套件、skill、素材、模型或資料集之前，先列出它的授權與商用要注意的義務，"
@@ -991,7 +1005,7 @@ def project(args: argparse.Namespace) -> dict:
     if old is None and data_mode == "personal" and routing in report["modules"]:
         report["notices"].append("agf ask runs in personal mode here: files not yet published may go to the free models listed in adapters/models.json, "
                                  "and some of their providers may use them to improve their products. For a commercial product, pass "
-                                 "--data-mode commercial (published files only) or --data-mode off.")
+                                 "--data-mode commercial (they get published files only; other project files can go only to the Claude fallback) or --data-mode off.")
     third_record = {name: {"commit": item["commit"], "version": item["version"], "accepted_warn": item["accepted_warn"]}
                     for name, item in sorted(third.items()) if name in report["modules"]}
     report["gate"] = {"third_party": [{"module": name, **record} for name, record in third_record.items()], "blocked": blocked,
@@ -1078,7 +1092,31 @@ def project(args: argparse.Namespace) -> dict:
     report.update(_event(root, "install" if old is None else "remove" if removing else "update", transaction, report["modules"], registry, changed=len(changed)))
     # The exclude block lives in the clone's own .git/info/exclude, outside the managed files; keep it in step.
     report.update(_sync_traces(root, ai_traces, (old or {}).get("ai_traces")))
+    report["next_steps"] = _after(root, hosts, report["refresh_skills"], old is None)
     return report
+
+
+# One request for each skill, so that a first try does not start from an empty prompt.
+FIRST_TASKS = {"trace-code": "Follow one real input through this project, from where it enters to the result.",
+               "review-change": "Review my last commit.",
+               "guide-learning": "Teach me how this project is put together, starting from one example.",
+               "read-research": "Read this paper with me; the file is in this folder.",
+               "review-sql": "This query is slow; here are the query and its plan."}
+HOST_COMMANDS = {"claude": "claude", "codex": "codex", "gemini": "agy", "opencode": "opencode"}
+
+
+def _after(root: Path, hosts: list[str], skills: list[str], first: bool) -> list[str]:
+    """What to do once files are in place; 2026-12-22, a first try on an empty system ended here without a word."""
+    place = shlex.quote(str(root)) if os.name == "posix" else _quote(root)
+    steps = [f"Check the files at any time: agf project status --target {place}"]
+    if first:
+        task = next((FIRST_TASKS[skill] for skill in skills if skill in FIRST_TASKS), "Explain what this project does, with the files that show it.")
+        steps += [f"Start a new conversation in that folder (cd {place}, then {' or '.join(HOST_COMMANDS[host] for host in hosts)}) and give it a "
+                  f"small real task, for example: {task}",
+                  f"See what an undo would change (nothing happens without --apply): agf project uninstall --target {place}",
+                  "The rules are text that a model can overlook. The guard is what stops a push or a deletion; connecting it is your choice: "
+                  "docs/setup.md in the framework folder."]
+    return steps
 
 
 def _apply_command(report: dict, root: Path, args: argparse.Namespace) -> str:
@@ -1438,7 +1476,7 @@ def register(subparsers) -> None:
     probe = subparsers.add_parser("doctor", help="Discover executables without running or installing them")
     probe.add_argument("--host", choices=(*HOSTS, "all"), default="all")
     probe.add_argument("--root", help="Optionally inspect a project directory for local .git/.svn/.hg markers")
-    probe.set_defaults(func=doctor)
+    probe.set_defaults(func=doctor, terminal_view=_doctor_view)
     command = subparsers.add_parser("project", help="Plan, synchronize and restore managed project files")
     operations = command.add_subparsers(dest="operation", required=True)
     for operation in ("plan", "install", "update", "status", "rollback", "remove", "uninstall"):
@@ -1452,10 +1490,11 @@ def register(subparsers) -> None:
         parser.add_argument("--accept-warn", action="append", metavar="MODULE", help="Install a third-party module whose review has warnings (repeatable)")
         parser.add_argument("--apply", action="store_true", help="Write the reviewed plan (plan and status always remain read-only)")
         parser.add_argument("--data-mode", choices=("personal", "commercial", "off"),
-                            help="What agf ask may send: personal (public and project data; new projects), commercial (public only), off (nothing)")
+                            help="What agf ask may send: personal (public and project data; new projects), commercial (public data; project data only to the Claude fallback), off (nothing)")
         traces_mode = parser.add_mutually_exclusive_group()
         traces_mode.add_argument("--keep-ai-traces", dest="ai_traces", action="store_const", const="keep",
                                  help="Do not exclude AI tool files or add the no-trace rule (new installs exclude by default)")
         traces_mode.add_argument("--exclude-ai-traces", dest="ai_traces", action="store_const", const="exclude",
                                  help="Keep AI tool files out of Git via .git/info/exclude and add the no-trace rule")
-        parser.set_defaults(func=project)
+        parser.set_defaults(func=project, terminal_view=("target", "hosts", "refresh_skills", "modules", "data_mode", "notices", "outside_managed_files",
+                                                       "warnings", "launch_notices", "handoff_notices"))

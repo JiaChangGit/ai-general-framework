@@ -3,9 +3,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 import shutil
 import subprocess
 
+from agf import evidence, health
 from agf.common import AgfError
 from agf.evidence import check_task, checkpoint, handoff, record_task
 
@@ -116,6 +118,53 @@ class EvidenceTests(unittest.TestCase):
                     path.write_text(json.dumps({"version": 1, "evidence": [], "repository": repository}))
                     with self.assertRaisesRegex(AgfError, "repository identity"):
                         check_task(path)
+
+    def test_old_checkpoints_move_to_an_archive_and_nothing_is_lost(self):
+        note = "## 檢查點 2026-12-{:02} 10:00 +0800\n\n- 已完成：step {}\n\n"
+        for ending in ("\n", "\r\n"):
+            with self.subTest(ending=repr(ending)), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "HANDOFF.md"
+                head = "# Hand-off\n\n```text\n## 檢查點 2026-01-01 10:00 +0800\n```\n\n"
+                middle = "## Traps\n\nkept\n\n"
+                text = head + "".join(note.format(day, day) for day in range(1, 8)) + middle + "".join(note.format(day, day) for day in range(8, 13)) + "## 檢查點 by hand\n\nkept too\n"
+                path.write_text(text.replace("\n", ending), encoding="utf-8", newline="")
+                before = path.read_bytes()
+                preview = evidence.tidy(path, keep=4)
+                self.assertEqual((preview["status"], preview["notes"], preview["moved"], path.read_bytes()), ("PREVIEW", 12, 8, before))
+                self.assertEqual(evidence.tidy(path, keep=4, apply=True)["status"], "MOVED")
+                left, archive = path.read_bytes().decode(), (Path(folder) / "HANDOFF-archive.md").read_bytes().decode()
+                self.assertEqual(left, (head + middle + "".join(note.format(day, day) for day in range(9, 13)) + "## 檢查點 by hand\n\nkept too\n").replace("\n", ending))
+                self.assertTrue(archive.endswith("".join(note.format(day, day) for day in range(1, 9)).replace("\n", ending)))
+                self.assertEqual(evidence.tidy(path, keep=4, apply=True)["status"], "NOTHING_TO_MOVE")
+                evidence.tidy(path, keep=1, apply=True)
+                self.assertIn("step 11", (Path(folder) / "HANDOFF-archive.md").read_text(encoding="utf-8"), "the archive grows")
+                self.assertEqual(sorted(item.name for item in Path(folder).iterdir()), ["HANDOFF-archive.md", "HANDOFF.md"])
+
+    def test_tidying_again_after_an_interruption_doubles_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "HANDOFF.md"
+            path.write_text("# Hand-off\n\n" + "".join(f"## 檢查點 2026-12-0{day} 10:00 +0800\n\n- 已完成：step {day}\n\n" for day in range(1, 8)), encoding="utf-8")
+            before = path.read_bytes()
+            with mock.patch.object(evidence.os, "replace", side_effect=OSError("disk full")), self.assertRaisesRegex(AgfError, "disk full"):
+                evidence.tidy(path, keep=2, apply=True)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(evidence.tidy(path, keep=2, apply=True)["moved"], 5)
+            archive = (Path(folder) / "HANDOFF-archive.md").read_text(encoding="utf-8")
+            self.assertEqual([archive.count(f"step {day}") for day in range(1, 8)], [1, 1, 1, 1, 1, 0, 0])
+            self.assertEqual(len(list(Path(folder).iterdir())), 2, "no temporary file stays")
+
+    def test_a_long_hand_off_is_pointed_out_when_a_note_is_added_and_in_health(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "HANDOFF.md"
+            path.write_text("# Hand-off\n", encoding="utf-8")
+            results = [evidence.checkpoint(done=["x"], append=path) for _ in range(evidence.MANY + 1)]
+            self.assertNotIn("meaning", results[-2])
+            self.assertIn("agf task tidy", results[-1]["meaning"])
+            self.assertIn("long-handoff", [item["rule"] for item in health.check_memory(Path(folder))])
+            evidence.tidy(path, apply=True)
+            self.assertNotIn("long-handoff", [item["rule"] for item in health.check_memory(Path(folder))])
+        with self.assertRaises(AgfError):
+            evidence.tidy(path, keep=0)
 
     def test_report_does_not_overwrite(self):
         with tempfile.TemporaryDirectory() as temp:

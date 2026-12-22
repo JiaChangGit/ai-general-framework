@@ -34,7 +34,7 @@ See the changes with `git diff {base}..{head}`. The commits were copied without 
 Report only real defects, each with an input that shows it, confirmed by running the code or by the lines that prove it: file and line, input, what happens, what should happen, severity (high, medium, low). For each point above, name the inputs you tried when you found nothing.
 """
 ELSEWHERE = re.compile(r"(?<![\w.:/$}~-])((?:~|\$HOME|\$\{HOME\})/[^\s'\"`;|&)(<>]*|/[\w.-]+(?:/[^\s'\"`;|&)(<>]*)?|[A-Za-z]:\\[^\s'\"`;|&)(<>]+)")
-UPWARDS = re.compile(r"(?<![\w./-])((?:[\w.-]+/)*\.\.(?:/[^\s'\"`;|&)(<>]*)?)(?=[\s'\"`;|&)(<>]|$)")
+UPWARDS = re.compile(r"(?<![\w./-])((?:[\w.-]+[/\\])*\.\.(?:[/\\][^\s'\"`;|&)(<>]*)?)(?=[\s'\"`;|&)(<>]|$)")
 SYSTEM = {"bin", "sbin", "lib", "lib32", "lib64", "usr", "dev"}  # programs, not somebody's files
 
 
@@ -168,7 +168,7 @@ def _run(argv: list[str], prompt: str, folder: Path, environment: dict, timeout:
 def _elsewhere(commands: list[str], own: tuple) -> list[str]:
     """Paths outside the copy that the commands name, as far as they lead into a folder of this computer, and relative ones
     that leave it when read from its top folder."""
-    found = {path for command in commands for path in UPWARDS.findall(command) if posixpath.normpath(path).startswith("..")}
+    found = {path for command in commands for path in UPWARDS.findall(command) if posixpath.normpath(path.replace("\\", "/")).startswith("..")}
     for path in (path for command in commands for path in ELSEWHERE.findall(command)):
         top = path.split("/")[1] if path.startswith("/") else ""
         if not path.startswith(own) and (not top or (top not in SYSTEM and Path("/" + top).exists())):

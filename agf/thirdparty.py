@@ -607,8 +607,8 @@ def approve(name: str, by: str, apply: bool = False) -> dict:
     grant = _install_grant(Path(entry["path"]))
     if apply and not grant:  # round 4: a model must not approve code for itself; agf-grant files are root-owned
         report.update(status="NO_GRANT", _exit_code=5,
-                      meaning=f"Approving needs an active install grant for {entry['path']}; the user opens it with "
-                              f"`sudo agf-grant add {entry['path']} install <time>`. Nothing was recorded.")
+                      meaning=grants.meaning(f"Approving needs an active install grant for {entry['path']}; the user opens it with "
+                                             f"`sudo agf-grant add {entry['path']} install <time>`. Nothing was recorded."))
         return report
     if apply:
         grants.record_use(grant, tool="agf module approve", command=f"module approve {name}", session=os.environ.get("AGF_SESSION"))

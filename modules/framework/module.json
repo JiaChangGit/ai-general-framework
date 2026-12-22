@@ -92,6 +92,7 @@
       "kind": "reference",
       "paths": [
         "docs/cli.md",
+        "docs/setup.md",
         "docs/design.md",
         "docs/learning.md",
         "docs/maintenance.md",

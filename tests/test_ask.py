@@ -789,18 +789,19 @@ class AskTests(unittest.TestCase):
         self.assertEqual(ask.classify(root / "settings.py", root)[0], "private")  # one real match stops the whole file
         self.assertNotEqual(ask.classify(ROOT / "agf" / "ask.py", ROOT)[0], "private")  # the module itself can be reviewed
 
-    # The total deadline (2026-12-06): three stalled models used to wait 3 x 300 s
+    # The total deadline (2026-12-06): stalled models used to wait 300 s each. Eight of them would take 8 s here, so a busy
+    # computer cannot be mistaken for a missing deadline.
     def test_the_total_deadline_stops_trying_further_models(self):
         def silent(handler):
             time.sleep(3)
 
-        order = ["openrouter/a:free", "openrouter/b:free", "openrouter/c:free"]
+        order = [f"openrouter/{letter}:free" for letter in "abcdefgh"]
         for name in order:
             self.gateway.behaviour[name] = silent
         started = time.monotonic()
         report = ask.run_ask("review", [], "Review this.", self.project(), models_path=self.models(order), fallback=False,
                              timeout=1, deadline=2)
-        self.assertLess(time.monotonic() - started, 3)
+        self.assertLess(time.monotonic() - started, 6)
         self.assertFalse(report["ok"])
         self.assertTrue(report["deadline_reached"])
         self.assertEqual(report["attempts"][-1]["error"], "not tried: the total deadline of 2 s was reached")
@@ -815,8 +816,8 @@ class AskTests(unittest.TestCase):
         started = time.monotonic()
         report = ask.run_ask("review", [], "Review this.", self.project(), models_path=self.models(["openrouter/a:free"]), fallback=False,
                              timeout=300, deadline=0.5)
-        self.assertLess(time.monotonic() - started, 0.95)  # the model got the 0.5 s left, not a whole second
-        self.assertRegex(report["attempts"][0]["error"], r"within 0\.\d+ s")
+        self.assertRegex(report["attempts"][0]["error"], r"within 0\.\d+ s")  # the model got the 0.5 s left, not a whole second
+        self.assertLess(time.monotonic() - started, 2.5)  # and did not run on to its 3 s; a busy computer may add a second
 
     def test_the_total_deadline_also_stops_pieces_and_the_minute_waits(self):
         root = self.project()

@@ -62,7 +62,7 @@ Grill 的用途是找出假設與缺漏：哪個前提尚未確認、在哪個�
 - **子代理被上限打斷時，接著用原本的那一個。** 宿主保留了它的進度時（例如 Claude Code 可以用 SendMessage 繼續），不要另開一個從頭再做。
 - **兩次糾正都沒改好，就重來。** 同一個問題糾正兩次還是錯，清掉對話（Claude Code 的 `/clear`）、把已知的條件寫成更好的指示重來，比第三次糾正省；對話裡累積的錯誤嘗試會繼續影響之後的回答（Anthropic 的 Claude Code 建議）。
 - **讓 hook 代勞。** Claude Code 上可以裝 continuity hooks（[CLI 操作](cli.md)）：額度用完、壓縮、換模型或 session 結束時，自動把 git 狀態、錯誤與最後一則訊息寫進 `.agf/checkpoints/latest.md`，下一個 session 開始時提醒先讀交接檔與檢查點。它們只收集事實，交接檔還是要自己寫。開啟 `save_prompts` 後，檢查點也附上使用者最近說的話，對話裡才說過的決定不會隨 session 一起消失；預設關閉，原因見 CLI 操作。
-- **里程碑的短紀錄。** `task checkpoint --done … --doing … --next … --repo . --append <交接檔>` 用一行命令把三種事和 git 狀態接在交接檔最後；完整的交接還是照上一段寫。
+- **里程碑的短紀錄。** `task checkpoint --done … --doing … --next … --repo . --append <交接檔>` 用一行命令把三種事和 git 狀態接在交接檔最後；完整的交接還是照上一段寫。舊的檢查點用 `task tidy <交接檔> --apply` 收到旁邊的檔，交接檔短一點，每次接手就少讀一點。
 - **長時間的命令要能續跑。** 宿主的背景命令可能有時間上限，session 結束時也可能被停掉。用可以從中斷處繼續的腳本，結果寫進檔案；必要時讓它和 session 分開執行（例如 `setsid nohup`），再從檔案讀結果。
 
 ### 選模型、強度與粗估用量

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -51,6 +52,9 @@ TEMPLATES = {
     "claude-continuity-settings": "claude-continuity-settings.example.json",
 }
 
+GUARDS = {"claude-guard-hook", "claude-guard-settings", "codex-guard-hooks", "antigravity-guard-hooks", "opencode-guard-plugin"}
+
+
 def _adapters() -> list[dict]:
     return [read_json(SOURCE / "adapters" / f"{host}.json") for host in HOSTS]
 
@@ -64,8 +68,20 @@ def list_integrations(args: argparse.Namespace) -> dict:
 def template(args: argparse.Namespace) -> dict:
     file = SOURCE / "templates" / TEMPLATES[args.name]
     content = file.read_text(encoding="utf-8")
+    steps = []
+    if args.name in GUARDS:
+        # The program is already on this machine: a new user should not have to copy it and then edit two paths by hand.
+        program = (SOURCE / "templates/claude-guard-hook.py").as_posix()
+        if args.name != "claude-guard-hook" and re.fullmatch(r"[\w/.:+-]+", program):
+            for old in ("/ABSOLUTE/PATH/TO/claude-guard-hook.py", "FRAMEWORK/templates/claude-guard-hook.py"):
+                content = content.replace(old, program)
+        steps = [f"The guard program is {program}; settings can name it where it is, it does not need a copy.",
+                 'Write a small JSON file such as {"protected_paths": ["/path/to/a/folder"]} and put its absolute path in the place of '
+                 "/ABSOLUTE/PATH/TO/guard.json or GUARD_CONFIG; without folders to protect, take that word out.",
+                 "Where the settings go for each tool: docs/delivery.md in the framework folder."]
     result = {"command": "integration template", "name": args.name, "source": str(file),
-              "content": content, "applied": False, "validation": "source template; destination-specific execution required"}
+              "content": content, "applied": False, "validation": "source template; destination-specific execution required",
+              "next_steps": steps}
     if args.output:
         output = Path(args.output).absolute()
         if output.exists() or output.is_symlink():
@@ -200,7 +216,7 @@ def register(subparsers) -> None:
     copy.add_argument("name", choices=tuple(TEMPLATES))
     copy.add_argument("--output")
     copy.add_argument("--apply", action="store_true")
-    copy.set_defaults(func=template)
+    copy.set_defaults(func=template, terminal_view=("content", "output"))
     hooks = actions.add_parser("hook")
     hooks.add_argument("--target", required=True)
     hooks.add_argument("--kind", choices=("git", "ai"), default="git")

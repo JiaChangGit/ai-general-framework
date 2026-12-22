@@ -88,18 +88,24 @@ def _folder(root) -> Path:
 
 def _sound(record) -> bool:
     return (isinstance(record, dict) and isinstance(record.get("id"), str) and isinstance(record.get("recurrence", 1), int)
-            and all(isinstance(record.get(part), dict) for part in ("context", "evidence", "suggestion")))
+            and all(isinstance(record.get(part), dict) and isinstance(record[part].get(key), str)
+                    for part, key in (("context", "project"), ("evidence", "observed"), ("suggestion", "target"), ("suggestion", "change"))))
+
+
+def _read(path: Path) -> dict | None:
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if _sound(record) else None
 
 
 def _load(folder: Path, damaged: list[str] | None = None) -> list[dict]:
     """The records of a folder. One that somebody broke by hand is left out and named, not a reason to stop."""
     found = []
     for path in sorted(folder.glob("L-*.json")):
-        try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            record = None
-        if _sound(record):
+        record = _read(path)
+        if record is not None:
             found.append(record)
         elif damaged is not None:
             damaged.append(str(path))
@@ -164,23 +170,23 @@ def _index() -> None:
 
 
 def collect(targets, apply: bool = False) -> dict:
-    found = []
+    found, damaged = [], []
     for target in targets:
-        for record in _load(_folder(target)):
+        for record in _load(_folder(target), damaged):
             validate(record)
             found.append(record)
     if apply:
         for record in found:
             folder = STORE / (re.sub(r"[^A-Za-z0-9_-]", "-", record["context"]["project"]).strip("-") or "unnamed")
             previous = folder / f"{record['id']}.json"
-            if previous.is_file():  # keep the decision made on the collected copy (second review)
-                old = json.loads(previous.read_text(encoding="utf-8"))
+            old = _read(previous)
+            if old:  # keep the decision made on the collected copy (second review)
                 for key in ("status", "status_reason"):
                     if key in old:
                         record[key] = old[key]
             _save(folder, record)
         _index()
-    return {"status": "COLLECTED" if apply else "PREVIEW", "collected": len(found), "store": str(STORE),
+    return {"status": "COLLECTED" if apply else "PREVIEW", "collected": len(found), "damaged": damaged, "store": str(STORE),
             "ids": [record["id"] for record in found]}
 
 
@@ -188,7 +194,10 @@ def _find(lesson_id: str) -> tuple[Path, dict]:
     for folder in sorted(STORE.iterdir()) if STORE.is_dir() else []:
         path = folder / f"{lesson_id}.json"
         if path.is_file():
-            return folder, json.loads(path.read_text(encoding="utf-8"))
+            record = _read(path)
+            if record is None:
+                raise AgfError(f"{path} is damaged; repair it or collect the lesson again")
+            return folder, record
     raise AgfError(f"No collected lesson {lesson_id}; run agf lessons collect first.")
 
 

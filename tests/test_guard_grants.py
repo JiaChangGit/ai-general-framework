@@ -162,6 +162,31 @@ class SudoTests(Base):
         attempts = json.loads((self.state / "agf" / "sudo-attempts.json").read_text(encoding="utf-8"))
         self.assertEqual(attempts["s1"], 3)
 
+    def test_a_script_that_imports_the_guard_makes_no_attempt(self):
+        """2026-12-22: comparing two versions of this file in one process counted 446 attempts and ended every grant."""
+        loader = SourceFileLoader("guard_not_counting", str(HOOK))
+        module = module_from_spec(spec_from_loader(loader.name, loader))
+        loader.exec_module(module)
+        counter = mock.Mock()
+        with mock.patch.object(module, "_grants", return_value=counter):
+            with self.assertRaises(module.Refuse):
+                module.check_bash("sudo ls /root", self.project, module.load_config(str(self.config)))
+        counter.note_sudo.assert_not_called()
+
+    def test_commands_for_another_linux_through_wsl(self):
+        """2026-12-22: `wsl.exe -d kali-linux -- sh -c 'sudo -n true'` went past the hook."""
+        def judge(command):
+            return self.run_hook({"tool_name": "Bash", "tool_input": {"command": command}, "session_id": "w"}).returncode
+        for command in ("wsl.exe -d kali-linux -- sh -c 'sudo -n true'", "wsl -d kali-linux sudo id", "wsl.exe -u root -- id", "wsl.exe --user=root id",
+                        "/mnt/c/Windows/System32/wsl.exe -d k -e sh -c 'git push origin main'", "wsl.exe -- 'git push'", "WSL.EXE ~ -d k git push",
+                        "wsl.exe --unregister kali-linux", "env A=1 wsl.exe -d k -- git push origin main"):
+            with self.subTest(refused=command):
+                self.assertEqual(judge(command), 2)
+        for command in ("wsl.exe -l -v", "wsl.exe -d kali-linux -- sh -c 'python3 --version; git --version'", "wsl.exe -d k -- grep -n sudo notes.txt",
+                        "wsl.exe -d kali-linux --cd /tmp -- ls", "wsl.exe --status", "wsl.exe -t kali-linux", "echo wsl.exe"):
+            with self.subTest(allowed=command):
+                self.assertEqual(judge(command), 0)
+
 
 class ReviewTests(Base):
     """Bypasses found by the independent review of 2026-12-05."""

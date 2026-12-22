@@ -159,6 +159,25 @@ class SettingsThroughTheShellTests(Base):
                      "echo x > config.toml", "rm -r build"])
 
 
+class SubstitutionTests(Base):
+    """A command with $(...) in it was cut at the brackets: two harmless ones side by side were refused, and
+    `git -C $(pwd) push` passed (2026-12-22)."""
+
+    def test_the_text_between_two_substitutions_is_not_a_command(self):
+        self.passes(["echo $(id -u):$(id -g)", "docker run --user $(id -u):$(id -g) image sh play.sh", "X=$(id -u):$(id -g)",
+                     "echo $(for x in a b; do echo $x.txt; done) $(for x in 6 7; do echo $x; done)", "git log $(git merge-base a b)..$(git rev-parse c)",
+                     "git -C $(pwd) status", "git -C $(pwd) commit -m $(date +%F)", "for i in $(seq 3) $(seq 5); do echo $i; done"])
+
+    def test_what_follows_a_substitution_is_still_read(self):
+        self.refused(["git -C $(pwd) push", "git -C $(pwd) push origin main", "(cd a; git -C $(pwd) push)", "ls && git -C $(pwd) push; ls",
+                      'echo "$(git -C $(pwd) push)"', "git -C $(pwd)/$(echo a) push", "gh -R $(echo o/r) pr merge 1", "git -C $(pwd) push $(echo origin"])
+
+    def test_a_command_inside_or_between_them_is_still_refused(self):
+        self.refused(["echo $(id -u):$(git push)", "echo $(git push):$(id -g)", "echo $(id -u); git push; echo $(id -g)", "echo $(id -u)\ngit push $(id -g)",
+                      "echo $(id -u) && sudo ls $(id -g)", "echo $(id -u) | sudo tee $(id -g)", "$(echo git) $(echo push)", "X=1 $(echo git) $(echo push)",
+                      "if $(echo git) $(echo push); then ls; fi", "command $(echo git) $(echo push)", "X=$(id -u) $(echo git) push"])
+
+
 class UnreadableEventTests(Base):
     def test_every_host_refuses_what_is_not_an_event(self):
         for host in (None, "codex", "opencode"):

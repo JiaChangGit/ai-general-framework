@@ -126,6 +126,7 @@ GIT_BUILTINS = {"add", "am", "apply", "archive", "bisect", "blame", "branch", "b
                 "revert", "rm", "send-email", "send-pack", "shortlog", "show", "show-ref", "sparse-checkout", "stash", "status",
                 "submodule", "switch", "symbolic-ref", "tag", "update-index", "update-ref", "var", "verify-commit", "version",
                 "whatchanged", "worktree"}
+COUNTING = False  # main() turns it on: a sudo line judged by a test or a script is no attempt
 SESSION: str | None = None  # the host's session id of the call being judged (sudo attempts and grants are per session)
 HOST = "claude"
 
@@ -338,7 +339,9 @@ def granted(project: Path, action: str, command: str, record: bool = True):
 def elevate() -> None:
     """A model tried sudo (or su, doas, pkexec, run0): count it for this session and refuse (Phase 6)."""
     module = _grants()
-    count = module.note_sudo(SESSION) if module else 0
+    # Only a call that a host really sent counts: on 2026-12-22 a script that imported this file to compare two versions
+    # was counted 446 times and switched off every grant the user had opened.
+    count = module.note_sudo(SESSION) if module and COUNTING else 0
     left = max(0, 3 - count)
     raise Refuse(f"runs sudo or another way to become root; models may not ({count} attempt(s) in this session; "
                  + ("this session can no longer use temporary grants)" if left == 0 else f"{left} more and this session loses temporary grants)"))
@@ -364,6 +367,11 @@ WRAPPERS = {
               "--max-lines", "--delimiter", "--arg-file", "--eof", "--max-chars"},
     "command": set(), "nohup": set(), "exec": {"-a"}, "builtin": set(), "nocorrect": set(),
 }
+# wsl.exe starts a command in another Linux on the same computer, and `-u root` needs no password there (2026-12-22: a
+# sudo inside `wsl.exe -d NAME -- sh -c ...` went past this hook). These options take a value.
+WSL = {"wsl", "wsl.exe"}
+WSL_VALUES = {"-d", "--distribution", "--distribution-id", "-u", "--user", "--cd", "--shell-type", "-t", "--terminate",
+              "-s", "--set-default", "--set-default-version"}
 RTK_WRAPPING = {"err", "test", "summary", "proxy"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 GIT_WRITES = {"add", "am", "apply", "checkout", "cherry-pick", "clean", "commit", "fetch", "gc", "init", "merge",
@@ -803,12 +811,32 @@ def protected(path: str, cwd: Path, config: dict) -> Path | None:
     return None
 
 
+UNKNOWN = "$AGF_SUBSTITUTION"
+
+
+def _argument(joined: str, piece: str) -> bool:
+    """Whether `piece`, which runs up to the next $(, only continues an argument of the command in `joined`."""
+    word = piece[:-1]
+    if not joined or not re.fullmatch(r"[ \t]*[\w.:/,=@%+-]*", word):
+        return False
+    before = joined.split()
+    if word == word.lstrip() and ASSIGNMENT.fullmatch(before[-1]):
+        return True  # NAME=$(a):$(b)
+    names = [token for token in before if not ASSIGNMENT.fullmatch(token)]
+    return bool(names) and names[0] not in BEFORE_COMMAND and bool(re.fullmatch(r"[\w./-]+", names[0]))
+
+
 def segments(command: str) -> list[str]:
     """Simple commands of a shell line: split at ; & | && || ( ) and newlines outside
     quotes, keeping redirections such as >| 2>&1 &> together, plus the bodies of
-    $(...) and backticks."""
+    $(...) and backticks.
+
+    A command with a $(...) in it is also returned whole, with a variable that nobody knows in place of each
+    substitution: cut at the brackets, `git -C $(pwd) push` showed no push. The text between two substitutions,
+    as in `$(id -u):$(id -g)`, is left out when it is certainly part of an argument (2026-12-22)."""
     whole, command = command, without_arithmetic(command)
     parts, current, quote, index = [], [], None, 0
+    joined, outer = "", []  # this command so far, and the commands around it
     while index < len(command):
         char = command[index]
         before = "".join(current).rstrip()[-1:]
@@ -831,12 +859,24 @@ def segments(command: str) -> list[str]:
         elif (char == "|" and before == ">") or (char == "&" and (before == ">" or after == ">")):
             current.append(char)  # >|, 2>&1, &>, &>>
         elif char in ";&|\n()":
-            parts.append("".join(current))
+            piece = "".join(current)
+            substitution = char == "(" and piece.endswith("$") and command[index - 1] == "$"
+            if not (substitution and _argument(joined, piece)):
+                parts.append(piece)
+            joined += piece[:-1] + UNKNOWN if substitution else piece
+            if char == "(":
+                outer.append(joined if substitution else "")
+                joined = ""
+            else:
+                if UNKNOWN in joined:
+                    parts.append(joined)
+                joined = outer.pop() if char == ")" and outer else ""
             current = []
         else:
             current.append(char)
         index += 1
     parts.append("".join(current))
+    parts += [text for text in [joined + "".join(current), *outer] if UNKNOWN in text]  # `outer`: the line ends inside its brackets
     return [part for part in parts + [s for body in substitutions(whole) for s in segments(body)] if part.strip()]
 
 
@@ -1028,6 +1068,23 @@ def remember(assignments: list[str], variables: dict, cwd: Path) -> None:
             variables[match.group(1)] = expand(match.group(2), variables, cwd)
 
 
+def inside_wsl(argv: list[str]) -> str | None:
+    """The command line that `wsl.exe` hands to the other Linux, or None when it starts no command there."""
+    while argv and (argv[0].startswith("-") or argv[0] == "~"):
+        option, _, value = argv[0].partition("=")
+        if option == "--unregister":
+            raise Refuse(f"deletes a whole Linux installation with everything in it (wsl --unregister){NEVER}")
+        if option in {"-u", "--user"} and (value or (argv[1] if len(argv) > 1 else "")) in {"root", "0"}:
+            elevate()
+        argv = argv[2:] if option in WSL_VALUES and not value else argv[1:]
+        if option in {"--", "-e", "--exec"}:
+            break
+    if len(argv) == 1:
+        return argv[0]
+    # Windows keeps quotes only around words with spaces; the shell there reads all the others as they stand.
+    return " ".join(shlex.quote(word) if re.search(r"\s", word) or not word else word for word in argv) or None
+
+
 def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
     """Remove keywords, assignments and wrappers; (argv, shell string to check) for
     `env -S` and `rtk run`, whose argument is itself a command line."""
@@ -1056,6 +1113,8 @@ def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
                 argv = argv[2:] if option in WRAPPERS[name] else argv[1:]
             if name == "timeout" and argv and re.fullmatch(r"[0-9.]+[smhd]?", argv[0]):
                 argv = argv[1:]
+        elif name.lower() in WSL:
+            return [], inside_wsl(argv[1:])
         elif name == "rtk":
             argv = argv[1:]
             while argv and argv[0].startswith("-"):
@@ -1684,6 +1743,8 @@ def answer(host: str, refusal: str | None) -> int:
 
 
 def main() -> int:
+    global COUNTING
+    COUNTING = True
     utf8_stdio()
     arguments = sys.argv[1:]
     host = "claude"

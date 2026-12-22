@@ -362,6 +362,33 @@
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
+      "name": "natural",
+      "kind": "cli",
+      "paths": [
+        "agf/natural.py",
+        "agf/natural_text.py",
+        "agf/natural_motion.py",
+        "agf/natural_voice.py",
+        "agf/natural_vote.py",
+        "agf/natural_score.py",
+        "adapters/natural.json"
+      ],
+      "purpose": "把文字、動畫、旁白或網頁和真人做的同類作品比，指出像模型寫的習慣和念錯的字；做盲測網頁並計分",
+      "trigger": "使用者覺得成品像 AI 做的，或旁白、動畫、對外的文字要交出去之前",
+      "io": "只讀指定的檔案；vote 和 learn 把結果寫到指定的位置；page 另開一個沒有網路的容器",
+      "dependencies": [
+        "agf core CLI",
+        "Docker 與 agf-impeccable 映像（只有 page）"
+      ],
+      "permissions": [
+        "project_files",
+        "run_commands"
+      ],
+      "failure": "習慣只提醒，退出碼 0；念錯字回 MISREAD、退出碼 1；沒有容器回 UNAVAILABLE、退出碼 3；檔案讀不了回 ERROR、退出碼 2",
+      "validation": "tests/test_natural.py",
+      "removal": "basic 的一部分；不用就不會執行"
+    },
+    {
       "name": "page",
       "kind": "cli",
       "paths": [
@@ -628,6 +655,42 @@
       ],
       "failure": "有 BLOCK 時退出碼 1；掃描器不在時 WARNING",
       "validation": "tests/test_health.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "terminal view",
+      "kind": "cli",
+      "paths": [
+        "agf/show.py"
+      ],
+      "purpose": "人在終端機打命令時，把結果印成短文字；接到管線或加 --json 時是完整的 JSON",
+      "trigger": "每個 agf 命令輸出結果時",
+      "io": "讀命令的結果，寫到標準輸出",
+      "dependencies": [
+        "Python 標準函式庫"
+      ],
+      "permissions": [],
+      "failure": "不改變退出碼；長的清單會縮短並寫明",
+      "validation": "tests/test_show.py",
+      "removal": "basic 的一部分，不能單獨移除；加 --json 就不用它"
+    },
+    {
+      "name": "overview",
+      "kind": "cli",
+      "paths": [
+        "agf/overview.py"
+      ],
+      "purpose": "一次看完一個資料夾裡的所有專案：分支、沒提交的檔案、等合併的分支、授權檔、裝著的規則是不是舊的",
+      "trigger": "使用者問每個專案的狀態、有什麼等他處理時",
+      "io": "讀各個 Git 專案和臨時授權；不寫入、不連網路",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "run_commands"
+      ],
+      "failure": "資料夾不存在時退出碼 2；讀不到的項目略過",
+      "validation": "tests/test_overview.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {

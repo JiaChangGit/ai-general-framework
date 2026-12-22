@@ -4,7 +4,9 @@
 
 想在任何目錄直接打 `agf`，在 framework checkout 的根目錄執行 `pipx install -e .`。這是 editable 安裝：agf 照樣從 checkout 讀 skill、指引與模組，所以 checkout 要留著；還沒有能單獨發布的 wheel。執行期只用標準函式庫；安裝時 pip 會下載 setuptools 來建置。
 
-CLI 輸出 JSON。0.3.0 起每個結果最前面都有共用欄位：`schema_version`（目前是 1）、`command`、`status`、`exit_code`、`summary`、`findings`、`changes`、`paths`、`next_steps`。命令原有的欄位照舊保留；名稱重疊時以原有的意思為準：`run` 的 `exit_code` 是子程序的，`source diff` 的 `changes` 是差異清單，`check` 與 `profile show` 的 `status` 照舊是 `PASS`、`RESOLVED` 這類值。
+在終端機直接打命令，看到的是短文字：結果、重點和下一步可以直接貼的命令，太長的清單會縮短並寫明。接到管線、被程式或 AI 呼叫，或在最前面、最後面加 `--json` 時，輸出完整的 JSON。兩種的退出碼一樣。
+
+0.3.0 起 JSON 的每個結果最前面都有共用欄位：`schema_version`（目前是 1）、`command`、`status`、`exit_code`、`summary`、`findings`、`changes`、`paths`、`next_steps`。命令原有的欄位照舊保留；名稱重疊時以原有的意思為準：`run` 的 `exit_code` 是子程序的，`source diff` 的 `changes` 是差異清單，`check` 與 `profile show` 的 `status` 照舊是 `PASS`、`RESOLVED` 這類值。
 
 退出碼只加不改：0 完成，1 檢查發現問題，2 操作錯誤，3 缺少選用能力，5 被專案政策或資安關卡擋下（見下方的模組與政策、資安關卡與第三方模組）。不同命令的退出碼語意不同：`source diff` 成功完成比較時，即使發現差異也回傳 0，要檢查 JSON 中的差異內容，不能只靠退出碼。`PLAN`、`RECORDED`、`HEADER_RECOGNIZED` 與 `PASS` 意義不同，依輸出的說明判讀。
 
@@ -60,6 +62,16 @@ python scripts/agf.py module show trace-code
 `project install`、`update`、`rollback` 與政策擋下時，各在 `.agf/history/events.jsonl` 加一行：UTC 時間、事件、交易 ID、模組、agf 版本，不含路徑。它和回復快照一樣放在 `history`，不在 rollback 的範圍內。時間會透露工作的時段，`.agf/` 進版本庫的專案要留意。
 
 rollback 會移除那次交易新建、還原後變空的目錄；schema 1 的快照沒有這項紀錄，只還原檔案。
+
+### 一次看完所有專案
+
+```console
+python scripts/agf.py overview ~/src
+```
+
+給一個放了好幾個專案的資料夾（或直接給幾個專案），列出每個專案的分支、還沒提交的檔案、做完但還沒合併的分支、和遠端差幾個 commit、有遠端卻沒有授權檔、裝在裡面的框架規則是不是舊的，以及臨時授權到什麼時候。等人處理的事都在 `waiting`；合併會附一行可以直接貼的命令。
+
+只讀不改，也不連網路，所以和遠端的差距是上次抓取時的數字。推送只給數字、不給命令：有些分支本來就只能留在這台電腦，Git 分不出來。
 
 ### 框架體檢
 
@@ -150,6 +162,10 @@ python scripts/agf.py source outline spec.pdf --section 8.1.27.4
 python scripts/agf.py source table spec.pdf --figure 338 --field SES,PI
 python scripts/agf.py draft compare new.md --finished chapters/
 python scripts/agf.py draft tone new.md --like approved.md
+python scripts/agf.py natural text new.md --kind explain
+python scripts/agf.py natural voice narration.wav --script script.txt --heard heard.json
+python scripts/agf.py natural motion moves.json
+python scripts/agf.py natural page cover.html
 python scripts/agf.py page example lessons
 python scripts/agf.py page check chapter.md --pdf B=spec.pdf --conditions
 python scripts/agf.py page build chapter.md --out chapter.html
@@ -164,7 +180,11 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 
 `source outline` 讀 PDF 內建的書籤當章節目錄，`--level` 決定列到第幾層，`--find` 用正規表示式找標題，`--section` 只取那一節的文字（從它的標題切到下一個同層標題，去掉頁首頁尾（只比對前後各 40 頁，所以只在一章裡出現的頁首有時會留著）；標題的編號沒有抽出來也找得到）。頁上印的頁碼和檔案的頁碼不同時，兩個都列，例如 `(p. 195, printed 169)`；寫出處時用印的那個。`source table` 照頁面上畫的格線讀表格：每一列的最後一格是內容，前面各格接成路徑，例如 `331:328 > O > O > R > 29`；表格裡的表格帶著外層那一列，`-` 是空格子。`--field` 只列定義了那些欄位的列，縮寫（`SES`）或全名（`"Memory Space Enable"`）都可以；`--figure` 找有那張圖標題的每一頁，表格寫成 `"Table 7-4"`，標題只印一次的長表格會接著讀到表頭不再重複為止，並在 `before` 附上章節標題到圖之間的文字：整張表的適用條件常常只寫在那裡。兩個都要選用的 pdfminer.six（MIT），沒有就回 `UNAVAILABLE`（3），不會自動安裝。沒有書籤回 `NO_OUTLINE`，沒有畫格線的表格或掃描件回 `NO_TABLE`（都是 1），要看原頁。在兩份 NVMe 規格（870 頁與 177 頁）上，S24 留下的 27 個 bit 欄位全部對上自己的編號；整份 870 頁約 45 秒，單一頁不到 1 秒。
 
-`draft compare` 找新稿子用到的技術名稱（欄位、狀態、命令），把寫完的部分怎麼說同一個名稱並排列出，少見的在前面；`--name` 指定名稱，`--common` 調整「太常見就不列」的門檻。它不判斷有沒有矛盾，要人或模型讀。`draft tone` 數十一種常見的 AI 中文習慣（段首粗體、自問自答的小標、空泛的形容等）每千字出現幾次，和使用者核准的文字比，多出兩倍以上又多出 `--margin` 次就列出來（`DRIFTED`，退出碼 1）；粗體佔全文的比例也比（Markdown 和 HTML 的標記，不含標題；樣式表設定的粗體看不出來）。它量不出文字好不好；種類參考 [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) 與 [stop-slop](https://github.com/hardikpandya/stop-slop)（都是 MIT），規則是自己寫的。
+`draft compare` 找新稿子用到的技術名稱（欄位、狀態、命令），把寫完的部分怎麼說同一個名稱並排列出，少見的在前面；`--name` 指定名稱，`--common` 調整「太常見就不列」的門檻。它不判斷有沒有矛盾，要人或模型讀。`draft tone` 數十二種常見的 AI 中文習慣（段首粗體、自問自答的小標、空泛的形容等）每千字出現幾次，和使用者核准的文字比，多出兩倍以上又多出 `--margin` 次就列出來（`DRIFTED`，退出碼 1）；粗體佔全文的比例也比（Markdown 和 HTML 的標記，不含標題；樣式表設定的粗體看不出來）。它量不出文字好不好；種類參考 [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) 與 [stop-slop](https://github.com/hardikpandya/stop-slop)（都是 MIT），規則是自己寫的。
+
+`natural` 把一份作品和真人做的同類作品比，看它有多少模型的習慣。`natural text FILE --kind news|explain|speech|essay|story` 給 0 到 100 的分數：100 件真人寫的同類文字裡，有幾件的這些習慣比它少。90 以上回 `WARN`，附上是哪些習慣、在哪幾句、哪一段最像；不到 200 個中文字不給分。`natural motion` 讀 Lottie 檔或動作清單（JSON：`element`、`property`、`start`、`duration`、`easing`），看每個動作的長短、間隔有沒有變化。`natural voice` 讀 16-bit WAV，把停頓、一口氣的長短、音高和真人朗讀常見的範圍並排；它不給分數，因為每個人的念法差太多，換一批錄音就分不開。給 `--heard`（`templates/voice/listen.py` 聽寫的結果）就核對有沒有念錯字，聽起來不同就回 `MISREAD`，退出碼 1，因為那是錯誤，不是風格；聽寫自己也會聽錯，所以要去聽那幾個地方。數字聽寫出來都是「2024」，分不出念的是年份還是數量，所以另外列在 `listen_yourself`，要自己聽。`natural page` 用 [Impeccable](https://github.com/pbakaus/impeccable)（Apache-2.0，容器、斷網）找常見的 AI 網頁樣子，沒有那個映像回 3。分數只提醒，不擋；**它量的是習慣，不能證明是誰做的**，真人的作品也會超過 90（`checked.people_at_90`）。
+
+`natural vote PAIRS.json --output vote.html` 做一頁盲測：兩份作品放一起，選哪一份比較像 AI 做的；答案另外存在 `vote.key.json`，頁面裡沒有。`natural tally vote.key.json --answers 我=碼 別家=碼` 算每個人猜對幾題、亂猜猜到這麼多的機率、分數和人的看法合不合；別家的 AI 要和人至少有 12 題都作答、七成五以上相同，才能拿來代替人。`natural learn WORKS.jsonl` 用自己的作品重新量標準（每列有 `kind`、`by`、`pair`，和 `text`、`moves`、`file` 其中一個；真人和模型的作品每一類至少各 10 件），之後用 `--reference FILE` 拿它來比。數字怎麼來、有什麼限制見 [tools.md](tools.md)。
 
 `run` 的結果與可選紀錄包含完整命令參數，避免把密碼或權杖直接放進參數；工具不會自動辨識或遮罩秘密。
 
@@ -249,6 +269,8 @@ Task 記錄可明列任何本地檔案，不依賴 Git。`verification`、`next_
 python scripts/agf.py task checkpoint --done "parse() 完成（a1b2c3d）" --doing "format()" --next "跑 format 的測試" --repo . --append HANDOFF.md
 ```
 
+檢查點只會往後加，接手的人每次都要整份讀完。`task tidy HANDOFF.md` 列出可以收走幾個，加 `--apply` 把舊的移到旁邊的 `HANDOFF-archive.md`，只留最新的 5 個（`--keep` 可以改），其他內容一個字都不動。超過 10 個時，`task checkpoint` 和 `agf health` 會提醒。
+
 只有選用 `--repo` 才保存 Git 身分；SVN revision 或其他版本條件可用原生命令取得並列為證據。hash 相同只是檔案身分檢查，接手仍需讀來源及目前變更。`git summary/scope` 維持 Git 專用，不包裝成通用版本控制 API。
 
 Git 狀態無法可靠解碼為 UTF-8 時，交接紀錄會報錯，不將替代字元當成原始路徑。`git summary/scope` 和 `task record --repo` 會執行本機 Git：雖然 diff 已停用 textconv／external diff，Git 仍可能依本機設定啟動 clean filter（將工作檔轉換後再交給 Git 的外部程式）。對不可信的工作目錄或 Git 設定應先審查、使用適當隔離；這些命令不是 sandbox。停用文字轉換後，較早記錄的 Git 狀態雜湊可能改變；先檢查實際差異，再決定是否重新記錄交接。
@@ -328,7 +350,7 @@ python scripts/agf.py project update --target ../my-project --data-mode commerci
 
 personal 與 commercial 都會打開 model-routing 模組，常駐規則多一句「機械性的工作先用 `agf ask`」。這個模組宣告了 `network`、`run_commands`、`read_secrets` 權限：政策檔擋這些權限時，要用 `--data-mode off` 配置。
 
-閘道的 key 從權限 600 的檔讀，別人讀得到時拒絕。專案的事件紀錄只記任務、模型、成敗、資料等級與 token 數，不記送出的內容。`--list` 列出任務、模型、量測結果、今天的備援花費，以及閘道連不連得上。
+閘道的 key 從權限 600 的檔讀，別人讀得到時拒絕。專案的事件紀錄只記任務、模型、成敗、資料等級與 token 數，不記送出的內容。`--list` 列出任務、模型、量測結果、今天的備援花費、這台電腦有沒有閘道的 key，以及閘道連不連得上。沒有架閘道時它會直說這個命令可以不用；要架，見[安裝說明](setup.md)。
 
 OpenCode 與 Codex 開新 session 時讀的是 AGENTS.md。新配置的專案，框架產生的 AGENTS.md 會指到最新的交接；你自己寫的 AGENTS.md 不會被改寫，沒有指到交接檔時，`project status` 的 `handoff_notices` 會提醒。
 

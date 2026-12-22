@@ -6,7 +6,9 @@ In a framework checkout, use `python scripts/agf.py`. The working entry point fo
 
 To type `agf` in any folder, run `pipx install -e .` at the root of the framework checkout. This is an editable install: agf still reads skills, guides and modules from the checkout, so keep the checkout; there is no stand-alone wheel yet. At run time only the standard library is used; at install time pip downloads setuptools to build.
 
-The CLI prints JSON. Since 0.3.0 every result starts with shared fields: `schema_version` (currently 1), `command`, `status`, `exit_code`, `summary`, `findings`, `changes`, `paths`, `next_steps`. Each command's original fields are kept; where names overlap the original meaning wins: the `exit_code` of `run` is the child process's, the `changes` of `source diff` is the list of differences, and the `status` of `check` and `profile show` keeps values such as `PASS` and `RESOLVED`.
+At a terminal a command prints short text: the result, the main points and the next commands ready to paste; long lists are shortened, and it says so. In a pipe, when a program or an AI calls it, or with `--json` as the first or the last word, it prints the full JSON. The exit codes are the same.
+
+Since 0.3.0 every JSON result starts with shared fields: `schema_version` (currently 1), `command`, `status`, `exit_code`, `summary`, `findings`, `changes`, `paths`, `next_steps`. Each command's original fields are kept; where names overlap the original meaning wins: the `exit_code` of `run` is the child process's, the `changes` of `source diff` is the list of differences, and the `status` of `check` and `profile show` keeps values such as `PASS` and `RESOLVED`.
 
 Exit codes are only ever added, never changed: 0 done, 1 a check found problems, 2 operation error, 3 an optional capability is missing, 5 stopped by project policy or the security gate (see modules and policy, and the security gate and third-party modules, below). Exit codes mean different things per command: when `source diff` completes a comparison it returns 0 even if it found differences, so read the differences in the JSON rather than relying on the exit code. `PLAN`, `RECORDED`, `HEADER_RECOGNIZED` and `PASS` mean different things; read them with the output's explanation.
 
@@ -62,6 +64,16 @@ When the source still has an installed skill but no `module.json` for it, `updat
 `project install`, `update`, `rollback` and policy refusals each add a line to `.agf/history/events.jsonl`: UTC time, event, transaction id, modules, agf version, no paths. Like the rollback snapshots it lives in `history`, outside the scope of rollback. The times reveal when you work; mind this in projects that put `.agf/` under version control.
 
 Rollback removes folders that the transaction created and that are empty after the restore; schema-1 snapshots lack this record and only restore files.
+
+### Every project at once
+
+```console
+python scripts/agf.py overview ~/src
+```
+
+Give it a folder that holds several projects (or the projects themselves). For each one it lists the branch, uncommitted files, finished branches that nobody merged, the distance to the remote, a remote without a licence file, framework rules that are out of date, and when temporary grants end. What needs a person is under `waiting`; a merge comes with one line to paste.
+
+It only reads and does not use the network, so the distance to the remote is the one of the last fetch. A push is a number without a command: some branches must stay on this machine, and Git cannot tell which.
 
 ### Framework health
 
@@ -152,6 +164,10 @@ python scripts/agf.py source outline spec.pdf --section 8.1.27.4
 python scripts/agf.py source table spec.pdf --figure 338 --field SES,PI
 python scripts/agf.py draft compare new.md --finished chapters/
 python scripts/agf.py draft tone new.md --like approved.md
+python scripts/agf.py natural text new.md --kind explain
+python scripts/agf.py natural voice narration.wav --script script.txt --heard heard.json
+python scripts/agf.py natural motion moves.json
+python scripts/agf.py natural page cover.html
 python scripts/agf.py page example lessons
 python scripts/agf.py page check chapter.md --pdf B=spec.pdf --conditions
 python scripts/agf.py page build chapter.md --out chapter.html
@@ -166,7 +182,11 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 
 `source outline` uses the bookmarks of a PDF as its section tree: `--level` sets the depth, `--find` searches titles with a regular expression, and `--section` prints only that section (cut from its heading to the next one of the same level, without running headers, for which only 40 pages on each side are compared, so a header that stands in one chapter only may stay; it also works when the heading's number is missing from the text layer). When the number printed on a page differs from the page of the file, both are shown, such as `(p. 195, printed 169)`; a citation needs the printed one. `source table` reads a table from the lines drawn on the page: the last cell of each row is the content, and the cells before it form a path such as `331:328 > O > O > R > 29`; a table inside a cell carries the outer row, and `-` is an empty cell. `--field` lists only rows that define those fields, by abbreviation (`SES`) or full name (`"Memory Space Enable"`); `--figure` takes every page that carries the caption (`"Table 7-4"` for a table), follows a long table whose caption is printed only once until its heading row stops repeating, and returns in `before` the text between the section heading and the figure: the condition for the whole table is often stated only there. Both need the optional pdfminer.six (MIT) and answer `UNAVAILABLE` (3) without it; nothing is installed. A PDF without bookmarks gives `NO_OUTLINE`, a table without drawn lines or a scan `NO_TABLE` (both 1): look at the page. On two NVMe specifications (870 and 177 pages) all 27 bit fields kept from S24 match their own number; all 870 pages take about 45 seconds, one page less than a second.
 
-`draft compare` finds the technical names a new text uses (fields, statuses, commands) and shows what the finished parts say about the same name, rarest first; `--name` picks names and `--common` sets when a name is too common to list. It does not decide whether they contradict each other. `draft tone` counts eleven habits of machine-written Chinese per 1000 characters and compares them with a text the user approved; a habit at least twice as frequent and `--margin` above it is listed (`DRIFTED`, exit 1); so is a much larger share of bold text (Markdown and HTML marks without headings; bold from a stylesheet is not seen). It does not measure quality. The kinds follow [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) and [stop-slop](https://github.com/hardikpandya/stop-slop) (both MIT); the patterns are our own.
+`draft compare` finds the technical names a new text uses (fields, statuses, commands) and shows what the finished parts say about the same name, rarest first; `--name` picks names and `--common` sets when a name is too common to list. It does not decide whether they contradict each other. `draft tone` counts twelve habits of machine-written Chinese per 1000 characters and compares them with a text the user approved; a habit at least twice as frequent and `--margin` above it is listed (`DRIFTED`, exit 1); so is a much larger share of bold text (Markdown and HTML marks without headings; bold from a stylesheet is not seen). It does not measure quality. The kinds follow [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) and [stop-slop](https://github.com/hardikpandya/stop-slop) (both MIT); the patterns are our own.
+
+`natural` compares a work with works of the same kind made by people and shows how many habits of models it has. `natural text FILE --kind news|explain|speech|essay|story` gives a score from 0 to 100: of 100 works of that kind by people, how many show these habits less. 90 and more returns `WARN`, with the habits, the sentences and the most machine-like part; below 200 Chinese characters there is no score. `natural motion` reads a Lottie file or a list of moves (JSON: `element`, `property`, `start`, `duration`, `easing`) and looks at how much the lengths and the gaps vary. `natural voice` reads 16-bit WAV and shows pauses, breath groups and pitch next to the usual range of people; it gives no score, since readers differ so much that a new set of recordings could not be told apart. With `--heard` (written by `templates/voice/listen.py`) it checks for misread words and returns `MISREAD` with exit code 1, since that is a mistake and not a style; speech recognition mishears too, so listen to those places. It writes a number as 2024 whichever way it was read, so numbers are listed under `listen_yourself` for you to hear. `natural page` runs [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0, in a container without network) to find the usual machine-made looks of a page; without the image it returns 3. The score warns and never blocks. **It measures habits and does not prove who made a work**; works of people reach 90 too (`checked.people_at_90`).
+
+`natural vote PAIRS.json --output vote.html` makes a blind test page: two works side by side, which one looks more machine-made; the answers go to `vote.key.json` and are not in the page. `natural tally vote.key.json --answers ME=CODE OTHER=CODE` shows how often each voter was right, how likely that is by guessing, and whether the score agrees with the voter; an AI of another vendor may stand in for a person only after both answered at least 12 questions and agree in 75 percent. `natural learn WORKS.jsonl` measures the reference anew from your own works (every row has `kind`, `by`, `pair` and one of `text`, `moves`, `file`; at least 10 works by people and 10 by models of every kind); `--reference FILE` then compares with it. Where the numbers come from and what they do not show is in [tools.md](../tools.md) (Chinese).
 
 The results and optional records of `run` include the full command arguments; avoid putting passwords or tokens directly in arguments; the tool does not detect or mask secrets.
 
@@ -250,6 +270,8 @@ When a full task record at every milestone is too heavy, use `task checkpoint`: 
 python scripts/agf.py task checkpoint --done "parse() done (a1b2c3d)" --doing "format()" --next "run the format tests" --repo . --append HANDOFF.md
 ```
 
+Checkpoints are only ever added, and whoever takes over reads the whole file each time. `task tidy HANDOFF.md` says how many can go; with `--apply` it moves the old ones to `HANDOFF-archive.md` beside it and keeps the newest 5 (`--keep` changes that); nothing else in the file changes. Above 10, `task checkpoint` and `agf health` say so.
+
 Git identity is kept only with `--repo`; an SVN revision or other version conditions can be obtained with the native commands and listed as evidence. Equal hashes are only a file-identity check; whoever takes over still reads the sources and current changes. `git summary/scope` stays Git-specific and is not wrapped into a general version-control API.
 
 When the Git status cannot be decoded reliably as UTF-8, the hand-off record reports an error instead of treating replacement characters as the original path. `git summary/scope` and `task record --repo` run local Git: textconv and external diff are disabled for diffs, but Git may still start a clean filter (an outside program that converts working files before Git sees them) according to local settings. Review untrusted working folders or Git settings first and use suitable isolation; these commands are not a sandbox. With text conversion disabled, earlier recorded Git status hashes may change; check the actual differences before deciding whether to record the hand-off again.
@@ -329,7 +351,7 @@ python scripts/agf.py project update --target ../my-project --data-mode commerci
 
 Both personal and commercial turn on the model-routing module, which adds the sentence "hand mechanical work to `agf ask` first" to the resident rules. The module declares the `network`, `run_commands` and `read_secrets` permissions: when the policy file forbids them, set up with `--data-mode off`.
 
-The gateway key is read from a file with mode 600, and refused when others can read it. The project's event log records only task, model, success, data class and token counts, never the content sent. `--list` lists tasks, models, measurement results, today's fallback spending, and whether the gateway is reachable.
+The gateway key is read from a file with mode 600, and refused when others can read it. The project's event log records only task, model, success, data class and token counts, never the content sent. `--list` lists tasks, models, measurement results, today's fallback spending, whether this computer has the gateway's key, and whether the gateway is reachable. Without a gateway it says that the command is optional; to run one, see [Setup](setup.md).
 
 OpenCode and Codex read AGENTS.md when a new session starts. In newly set up projects the framework-generated AGENTS.md points to the latest hand-off; an AGENTS.md you wrote yourself is never rewritten, and when it does not point to a hand-off file, `project status` reminds you under `handoff_notices`.
 
