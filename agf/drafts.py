@@ -43,6 +43,7 @@ def prose(text: str) -> str:
     """Only running text: without front matter, code, drawings, tables, headings, links and field lines."""
     text = re.sub(r"(?s)\A---\n.*?\n---\n", "", text)
     text = re.sub(r"(?ms)^(```|~~~).*?^\1\s*$", "", text)
+    text = re.sub(r"(?is)<(script|style|svg)\b.*?</\1\s*>", "", text)
     text = re.sub(r"<[^>\n]+>", "", text)
     text = re.sub(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]|\[([^\]]+)\]\([^)]*\)", lambda found: found.group(1) or found.group(2), text)
     lines = [line for line in text.splitlines() if not re.match(r"\s*(?:\||#|===|---|[a-z-]+: )", line) and " | " not in line]
@@ -100,13 +101,26 @@ def compare(args) -> dict:
             "meaning": "Read each pair: do they say the same thing? This lists sentences, it does not find contradictions."}
 
 
+def bold_percent(text: str) -> float:
+    """How much of the text is marked bold, in Markdown or HTML. Headings and code do not count; bold from a stylesheet is not seen."""
+    text = re.sub(r"(?s)\A---\n.*?\n---\n", "", text)
+    text = re.sub(r"(?ms)^(```|~~~).*?^\1\s*$|^#+ .*?$|`[^`\n]+`", "", text)
+    text = re.sub(r"(?is)<!--.*?-->|<(script|style|svg|title|h[1-6]|th|dt|code|pre)\b.*?</\1\s*>", "", text)
+    bold = [found[1] or found[2] for found in re.findall(r"(?is)<(strong|b)\b[^>]*>(.*?)</\1\s*>|\*\*([^*\n]+)\*\*", text)]
+
+    def size(part: str) -> int:
+        return len(re.sub(r"<[^>]+>|\s|\*\*", "", part))
+
+    return round(100 * sum(map(size, bold)) / max(1, size(text)), 1)
+
+
 def habits(text: str) -> dict:
     body = prose(text)
     size = len(re.sub(r"\s", "", body))
     if size < 200:
         raise AgfError("Less than 200 characters of running text; there is nothing to count")
     lengths = [len(re.sub(r"\s", "", item)) for item in sentences(body)]
-    return {"characters": size, "sentence_median": round(statistics.median(lengths)), "sentence_spread": round(statistics.pstdev(lengths)),
+    return {"characters": size, "sentence_median": round(statistics.median(lengths)), "sentence_spread": round(statistics.pstdev(lengths)), "bold_percent": bold_percent(text),
             "per_1000": {name: round(len(re.findall(pattern, body)) / size * 1000, 1) for name, pattern in HABITS.items()}}
 
 
@@ -119,6 +133,8 @@ def tone(args) -> dict:
                 if value >= approved["per_1000"][name] + args.margin and value >= 2 * approved["per_1000"][name]}
         if approved["sentence_spread"] >= 8 and found["sentence_spread"] < 0.6 * approved["sentence_spread"]:
             more["句子長短太平均"] = f"spread {found['sentence_spread']} (approved text: {approved['sentence_spread']})"
+        if found["bold_percent"] >= max(approved["bold_percent"] + 3, 2 * approved["bold_percent"]):
+            more["粗體太多"] = f"{found['bold_percent']}% of the text (approved text: {approved['bold_percent']}%)"
         drifted += bool(more)
         result[Path(path).name] = more or "close to the approved text"
     return {"status": "DRIFTED" if drifted else "CLOSE", "approved": approved, "texts": result, "_exit_code": 1 if drifted else 0,

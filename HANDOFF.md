@@ -1,6 +1,6 @@
 # 接手文件
 
-更新日期：2026-12-20。給下一個要改這個框架、或要拿它到別的專案測試的人或模型。它描述寫下時的狀態；接手時先跑下面的命令核對，**以看到的為準**。
+更新日期：2026-12-22。給下一個要改這個框架、或要拿它到別的專案測試的人或模型。它描述寫下時的狀態；接手時先跑下面的命令核對，**以看到的為準**。
 
 任何模型接手前，先讀 [AGENTS.md](AGENTS.md) 的「Taking over and handing off」。
 
@@ -29,7 +29,7 @@ python3 -B scripts/agf.py audit
 預期 OK（有幾個依平台略過）：
 
 ```bash
-python3 -B -m unittest discover -s tests
+python3 -B scripts/run_tests.py
 ```
 
 ## 目前的位置
@@ -59,7 +59,7 @@ python3 -B -m unittest discover -s tests
 1. **研究文件**：英文的長篇規格量過了（[S24](studies/research-2026-11/W-s24-result.md)）；中文 PDF、雙欄論文與真的掃描件還沒有。
 2. **已經配置過的專案**：交接那句話改過，`AGENTS.md` 裡的舊句子要更新專案或手動換。
 3. **Windows 工具呼叫 WSL 的命令邊界**：用 `wsl.exe -e` 直接執行、不經過 bash，轉換路徑；`agf doctor` 分開回報「PATH 上找不到」與「沒有檢查」。
-4. 其他領域各用一個真實任務驗收，一次一個。規格與教材這一類做過了（第 6 輪，改寫一個教學網站的 NVMe 題庫，studies/records/round6-site-comparison-2026-12-19.md）；雙欄論文只帶讀過一篇，其他領域還沒開始。第 5 輪（常駐規則瘦身）估算後沒有開跑，規則不動（studies/records/round5-spec-2026-12-19.md）。
+4. 其他領域各用一個真實任務驗收，一次一個。規格與教材這一類做過了（第 6 輪，改寫一個教學網站的 NVMe 題庫和 20 章 PCIe 教材，studies/records/round6-site-comparison-2026-12-19.md）；雙欄論文只帶讀過一篇，其他領域還沒開始。第 5 輪（常駐規則瘦身）估算後沒有開跑，規則不動（studies/records/round5-spec-2026-12-19.md）。
 5. **推送的憑證和 AI 隔開**：推送授權記下網址、兩份沙箱範本已經做了（2026-12-15）；sandbox-runtime 實際試過，Claude Code 的沙箱範本還沒有。見 [docs/delivery.md](docs/delivery.md) 的「把推送的憑證和模型隔開」。
 6. **別人裝得起來**：Claude Code 外掛、英文版文件、macOS 的 CI 已經加上（2026-12-15）；macOS 還不支援，CI 只跑 Linux 與 Windows（見 docs/roadmap.md）。英文版沒有請別人讀過。改 guard 或四份主要文件時要同步的副本，見 [docs/maintenance.md](docs/maintenance.md)。
 7. **用開源專案，不重複造輪子**：流程在 [docs/security-process.md](docs/security-process.md)，第一道門檻用 `python -m agf.ecosystem candidate OWNER/NAME`。框架自己的元件和開源專案的對照在 [studies/records/inventory-2026-12-15.md](studies/records/inventory-2026-12-15.md)，第一批（第 4、14、18 項）做完了；第 17 項先量了 3 個 skill（studies/records/skills-pilot-2026-12-15.md）：write-plan 與 debug-root-cause 比不過不裝而退役，test-first 留下並改寫描述。2026-12-18（studies/records/measurements-2026-12-18.md）：觸發量測改用 `claude plugin eval`（第 16 項）；README 加上 `npx skills` 的裝法（第 6 項）；交接留框架的做法（第 3 項）；align-with-me 留。第 17 項其餘 5 個也量完：receive-review、isolate-work、delegate-work 和不裝一樣而退役，finish-branch 留，write-skill 的題目逾時、資料不夠，先維持原狀；review-change 的描述已改寫（使用者採用）。盤點第 1 項（guard 對 CC Safety Net）與第 5 項（module vet 對 SkillSpector）比過，都留。第 4 輪（2026-12-19，studies/records/round4-spec-2026-12-19.md）做完：沒有 `module.json` 的 skill 專案也能審查與安裝，核准要使用者的 install 授權，也有移除單一 skill（`project remove`）與整個框架（`project uninstall`）的命令。

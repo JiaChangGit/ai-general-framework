@@ -247,6 +247,21 @@ class GuardHookTests(unittest.TestCase):
                 self.assertEqual(self.bash(start + "source /dev/stdin <<'EOF'\ngit push\nEOF").returncode, 2, start)
         self.assertEqual(self.bash("\"source\" /dev/stdin <<'EOF'\ngit push\nEOF").returncode, 2)
 
+    def test_a_lone_dot_is_a_command_only_where_a_command_starts(self):
+        # `cp notes.txt . && python3 - <<'E'`: the current folder was taken for the command "." (2026-12-20).
+        text = " python3 - <<'EOF'\nprint('run git push later')\nEOF"
+        for command in ("cp ../notes.txt . &&" + text, "ls . ;" + text, "grep -r x . | sort;" + text, "cp a \".\" &&" + text):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command).returncode, 0, command)
+        for command in (". /dev/stdin", "cp a . && . /dev/stdin", "if . /dev/stdin", "\".\" /dev/stdin", "command . /dev/stdin", "X=1 . /dev/stdin"):
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command + " <<'EOF'\ngit push\nEOF").returncode, 2, command)
+        # A backtick starts a command as well (review by another model, 2026-12-22).
+        for start, end in (("echo `", "`"), ("echo ` ", "`"), ("echo \"`", "`\""), ("echo \"` ", "`\""), ("x=\"` ", "`\""), ("echo \"$( ", ")\"")):
+            for name in (".", "source"):
+                with self.subTest(start=start, name=name):
+                    self.assertEqual(self.bash(f"{start}{name} /dev/stdin <<'EOF'\ngit push\nEOF\n{end}").returncode, 2)
+
     def test_heredocs_that_a_shell_runs_or_that_never_close_are_checked(self):
         # Found by the S11 review: dropping every quoted heredoc body let these through.
         refused = ["bash <<'EOF'\ngit push\nEOF", "sh <<EOF\ngit push\nEOF", "cat <<'EOF' | bash\ngit push\nEOF",

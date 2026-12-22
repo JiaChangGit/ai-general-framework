@@ -101,6 +101,31 @@ class LessonTests(unittest.TestCase):
         lessons.collect([self.project], apply=True)
         self.assertFalse(any(self.store.parent.glob("L-*.json")), "a project named .. never writes outside the store")
 
+    def test_the_list_shows_what_has_no_decision_yet(self):
+        first = lessons.add(self.write(GOOD), root=self.project)["id"]
+        lessons.collect([self.project], apply=True)
+        other = json.loads(json.dumps(GOOD))
+        other["suggestion"]["target"] = "elsewhere"
+        second = lessons.add(self.write(other), root=self.project)["id"]
+        lessons.add(self.write(other), root=self.project, same_as=second)
+        rows = lessons.listing([self.project])["lessons"]
+        self.assertEqual([(row["id"], row["collected"], row["seen"]) for row in rows], [(second, False, 2), (first, True, 1)], "what came back is first")
+        lessons.set_status(first, "adopted", "Rule added.")
+        result = lessons.listing([self.project])
+        self.assertEqual([row["id"] for row in result["lessons"]], [second], "the project's own copy still says open")
+        self.assertIn("collect", result["next_steps"][0])
+        self.assertEqual([(row["id"], row["reason"]) for row in lessons.listing([], "adopted")["lessons"]], [(first, "Rule added.")])
+        self.assertEqual(lessons.listing([self.project], "all")["shown"], 2)
+        (self.store / "broken").mkdir()
+        for name, text in (("L-1", "[]"), ("L-2", "{"), ("L-3", '{"id": "L-3", "suggestion": "damaged", "evidence": {}, "context": {}}'), ("L-4", '{"id": "L-4"}')):
+            (self.store / "broken" / f"{name}.json").write_text(text, encoding="utf-8")
+        (self.project / ".agf/lessons/L-5.json").write_text('{"id": "L-5", "suggestion": "damaged"}', encoding="utf-8")
+        result = lessons.listing([self.project])
+        self.assertEqual((result["shown"], [Path(path).stem for path in result["damaged"]]), (1, ["L-1", "L-2", "L-3", "L-4", "L-5"]))
+        self.assertEqual(lessons.collect([self.project], apply=True)["status"], "COLLECTED", "the other commands go on too")
+        lessons.set_status(second, "rejected", "Not needed.")
+        self.assertEqual(lessons.add(self.write(other), root=self.project)["status"], "SIMILAR_EXISTS")
+
     def test_publish_gives_a_summary_without_local_details(self):
         recorded = lessons.add(self.write(GOOD), root=self.project)
         lessons.collect([self.project], apply=True)

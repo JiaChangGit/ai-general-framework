@@ -17,4 +17,4 @@ description: Teach a repository, programming or engineering concept, or tool thr
 
 一系列的教材（多章、多題）寫樣本之前，先定四件事：每一項有哪幾段、順序如何；講觀念還是講實作；各版本給誰用；在什麼裝置上讀。形式還沒定時，給使用者看一項，不給一整冊。
 
-依需要讀 [methods.md](references/methods.md) 選教學方法，或讀 [repo-and-tools.md](references/repo-and-tools.md) 安排 repo／工具任務；寫好的教學有步驟或練習時，交出去前讀 [follow-along.md](references/follow-along.md)，請沒看過的讀者照著做一遍。教學試驗與正式貢獻使用不同完成標準，不將實驗程式自動當成可發布的成果。
+依需要讀 [methods.md](references/methods.md) 選教學方法，或讀 [repo-and-tools.md](references/repo-and-tools.md) 安排 repo／工具任務；寫好的教學有步驟或練習時，交出去前讀 [follow-along.md](references/follow-along.md)，請沒看過的讀者照著做一遍；要做成有圖、有出處的網頁時讀 [teaching-page.md](references/teaching-page.md)。教學試驗與正式貢獻使用不同完成標準，不將實驗程式自動當成可發布的成果。

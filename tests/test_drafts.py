@@ -62,6 +62,21 @@ class ToneTests(unittest.TestCase):
         with self.assertRaises(AgfError):
             drafts.habits("太短了。")
 
+    def test_the_share_of_bold_text_is_compared(self):
+        self.assertEqual(drafts.bold_percent("# **標題**\n\n一二**三四**五六七八九十\n\n```\n**code**\n```\n"), 20.0)
+        self.assertEqual(drafts.bold_percent("<style>b{x:1}</style><h2><b>標題</b></h2><p>一二<strong class='x'>三<i>四</i></strong>五六七八九十</p><th><b>欄</b></th>"), 20.0)
+        self.assertEqual(drafts.bold_percent("寫成 `**code**` 就會變粗"), 0, "code that shows the marks")
+        self.assertEqual(drafts.bold_percent(""), 0)
+        plain = "這一段是拿來比較的普通文字，長短不一。它說明一件事，然後停下來。" * 12
+        with tempfile.TemporaryDirectory() as folder:
+            good, loud, few = (Path(folder) / name for name in ("good.md", "loud.md", "few.md"))
+            good.write_text(plain, encoding="utf-8")
+            loud.write_text(plain + "中間有**很多很多很多很多很多很多很多很多很多很多粗體**的字。" * 3, encoding="utf-8")
+            few.write_text(plain + "中間有**一點**粗體。", encoding="utf-8")
+            result = drafts.tone(argparse.Namespace(texts=[str(loud), str(few)], like=[str(good)], margin=50.0))
+        self.assertIn("粗體太多", result["texts"]["loud.md"])
+        self.assertEqual(result["texts"]["few.md"], "close to the approved text")
+
 
 if __name__ == "__main__":
     unittest.main()

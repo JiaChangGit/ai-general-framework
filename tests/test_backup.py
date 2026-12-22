@@ -99,6 +99,44 @@ class BackupTests(unittest.TestCase):
         self.grant("delete")
         self.assertEqual(backup.safe_delete([self.project], apply=True)["status"], "REFUSED")
 
+    def test_a_deletion_says_which_files_still_name_what_goes(self):
+        (self.project / "tools").mkdir()
+        for name, text in (("tools/old_steps.py", "import old_steps\n"), ("tools/README.md", "old\n"), ("tools/index.md", "x\n"),
+                           ("README.md", "Run tools/old_steps.py first.\nSee the README.md here.\n"),
+                           ("check.py", "from tools.old_steps import run\nfrom tools.old_steps_two import run\n"),
+                           ("list.txt", "test_old_steps.py\nindex.md\ntools/README.md\n"), (".gitignore", "secret.txt\n"), ("secret.txt", "old_steps.py\n")):
+            (self.project / name).write_text(text, encoding="utf-8")
+        self.grant("delete")
+        found = {"still_named": ["README.md:1: tools/old_steps.py", "check.py:1: tools.old_steps", "list.txt:2: index.md", "list.txt:3: tools/README.md"],
+                 "still_named_count": 4}
+        targets = [self.project / "tools" / name for name in ("old_steps.py", "README.md", "index.md")]
+        self.assertLessEqual(found.items(), backup.safe_delete(targets).items(), "README.md alone is another file; ignored files stay out")
+        self.assertEqual(backup._still_named(self.project, ["tools"]), found, "a folder means every file in it")
+        self.assertEqual(backup._still_named(self.project, ["tools"], most=1), {"still_named": found["still_named"][:1], "still_named_count": 4})
+        self.assertLessEqual(found.items(), backup.safe_delete(targets, apply=True).items())
+        self.assertFalse((self.project / "tools/old_steps.py").exists())
+        with mock.patch.object(backup, "_git", side_effect=FileNotFoundError("git")):
+            self.assertEqual(list(backup._still_named(self.project, ["tools"])), ["still_named_unknown"], "without Git nothing is claimed")
+
+    def test_the_search_for_names_takes_odd_files_and_never_stops_a_deletion(self):
+        self.grant("delete")
+        (self.project / ".gitignore").write_text("local.cfg\n", encoding="utf-8")
+        (self.project / "local.cfg").write_text("x", encoding="utf-8")
+        (self.project / "two\nlines.md").write_text("reads local.cfg\n", encoding="utf-8")
+        self.assertEqual(backup._still_named(self.project, ["local.cfg"])["still_named"], [".gitignore:1: local.cfg", "two\nlines.md:1: local.cfg"])
+        self.assertEqual(backup._still_named(self.project, ["-e"]), {"still_named": [], "still_named_count": 0}, "too short to search for")
+        run = subprocess.run
+        for failure in (subprocess.TimeoutExpired("git", 10), subprocess.CompletedProcess([], 128, b"", b"broken")):
+            def broken(command, *rest, **more):
+                if "grep" not in command:
+                    return run(command, *rest, **more)
+                if isinstance(failure, Exception):
+                    raise failure
+                return failure
+            with self.subTest(failure=failure), mock.patch.object(backup.subprocess, "run", side_effect=broken):
+                self.assertEqual(list(backup._still_named(self.project, ["local.cfg"])), ["still_named_unknown"])
+                self.assertIn("still_named_unknown", backup.safe_delete([self.project / "local.cfg"]))
+
     def test_safe_git_bundles_refs_and_saves_uncommitted_work_first(self):
         self.grant("git")
         git(self.project, "switch", "-q", "-c", "topic")

@@ -150,23 +150,28 @@ python scripts/agf.py source outline spec.pdf --section 8.1.27.4
 python scripts/agf.py source table spec.pdf --figure 338 --field SES,PI
 python scripts/agf.py draft compare new.md --finished chapters/
 python scripts/agf.py draft tone new.md --like approved.md
+python scripts/agf.py page example lessons
+python scripts/agf.py page check chapter.md --pdf B=spec.pdf --conditions
+python scripts/agf.py page build chapter.md --out chapter.html
 python scripts/agf.py diagram create examples/diagrams/files-transaction.json --format mermaid
 ```
 
 `context search` 使用既有 ripgrep，預設匹配文字合計上限為 16,000 字元，可用 `--max-chars` 調整；路徑與 JSON 包裝不計入。`text_truncated` 表示單筆文字不完整，`capture_truncated` 表示底層輸出被截斷；遇到超長行而無法解析任何完整匹配時回傳錯誤，不回報查無結果。`context extract` 只讀已儲存的一般檔案，拒絕裝置、pipe 和目錄，並對同一個已開啟的檔案計算 SHA-256。摘錄上限不限制讀取長行時的記憶體或整檔雜湊的 I/O，這不是資源隔離。
 
-PDF 抽字需選用 pypdf，`inspect` 只查 metadata，`excerpt --pages 2,4-6` 才抽指定實體頁。網頁用宿主自己的網頁工具：2026-12-15 起框架不再提供 `source fetch`，每個宿主都有自己的，框架的版本也沒有人用（[對照表](../studies/records/inventory-2026-12-15.md)第 18 項）。
+`source excerpt` 讀文件的一部分：`--pages 686-689`（或 `2,4-6`）讀 PDF 的那幾頁，`--query "timer expires"` 列出每個出現的地方和前後文，`matching_pages` 是有出現的頁，頁面上印的頁碼不同時另外列在 `printed`；加 `--regex` 就把它當成正規表示式。在 PDF 裡，詞被換行切開也找得到，不分大小寫。讀 PDF 用 poppler 的 `pdftotext` 和 `pdfinfo`，沒有才用選用的 pypdf，都沒有就回報 `UNAVAILABLE`。`inspect` 只查頁數與雜湊，不抽文字。網頁用宿主自己的網頁工具：2026-12-15 起框架不再提供 `source fetch`，每個宿主都有自己的，框架的版本也沒有人用（[對照表](../studies/records/inventory-2026-12-15.md)第 18 項）。
 
-`source cite` 拿引用對照 PDF：引文有沒有逐字出現在那一頁、印刷頁碼對不對、圖或表的標題在不在那一頁，不對時說出實際在哪一頁。`--page` 是檔案的第幾頁（第一頁是 1），和印在頁面上的頁碼常常不同。`--page` 也可以是範圍，例如 `147-149`。沒有引文的出處，給 `--figure` 或 `--field` 就能查位置；`--field` 的名稱不在那幾頁時，會說出定義在哪一頁，回傳的 `place_only` 是只查了位置的筆數。`--list` 一次檢查一份 JSON 清單，每項有 `page`（或 `pdf_page`）、`quote`，可加 `printed`（或 `printed_page`）、`figure`、`fields`、`document`；只列出有問題的，`document` 指到別的檔的項目跳過、另外計數。狀態是 `MATCH`（退出碼 0）、`MISMATCH`（1）或 `UNAVAILABLE`（3，沒有 `pdftotext` 也沒有 pypdf；不會自動安裝）。空白、斷行、行尾拆字的連字號與引號形狀的差異不算錯；接到下一頁的句子算對；`...` 表示中間略過，前後要照原文的順序、在同一頁。圖表標題認得 `Figure 3:`、`Fig. 3`、`Table A-1`、`圖 3`、`表 2` 這幾類寫法；長表格中間一兩頁沒重複標題，仍算在同一張表裡，但最後一次出現標題之後的接續頁會回報成不在那一頁。870 頁的規格，一次約 5 秒。它不判斷引文支不支持說法；找不到印刷頁碼時不回報；沒有文字層的頁（掃描件）會說要用眼睛核對。
+`source cite` 拿引用對照 PDF：引文有沒有逐字出現在那一頁、印刷頁碼對不對、圖或表的標題在不在那一頁，不對時說出實際在哪一頁。`--page` 是檔案的第幾頁（第一頁是 1），和印在頁面上的頁碼常常不同。`--page` 也可以是範圍，例如 `147-149`。`--section 7.5.1` 用 PDF 的書籤核對那幾頁屬於這一節；沒給 `--page` 時，就在這一節的頁裡找（需要選用的 pdfminer.six）。沒有引文的出處，給 `--figure` 或 `--field` 就能查位置；`--field` 的名稱不在那幾頁時，會說出定義在哪一頁，回傳的 `place_only` 是只查了位置的筆數。`--list` 一次檢查一份 JSON 清單，每項有 `page`（或 `pdf_page`）、`quote`，可加 `printed`（或 `printed_page`）、`figure`、`fields`、`document`；只列出有問題的，`document` 指到別的檔的項目跳過、另外計數。狀態是 `MATCH`（退出碼 0）、`MISMATCH`（1）或 `UNAVAILABLE`（3，沒有 `pdftotext` 也沒有 pypdf；不會自動安裝）。空白、斷行、行尾拆字的連字號與引號形狀的差異不算錯；接到下一頁的句子算對；`...` 表示中間略過，前後要照原文的順序、在同一頁。圖表標題認得 `Figure 3:`、`Fig. 3`、`Table A-1`、`圖 3`、`表 2` 這幾類寫法；長表格中間一兩頁沒重複標題，仍算在同一張表裡，但最後一次出現標題之後的接續頁會回報成不在那一頁。870 頁的規格，一次約 5 秒。它不判斷引文支不支持說法；找不到印刷頁碼時不回報；沒有文字層的頁（掃描件）會說要用眼睛核對。加 `--conditions` 會另外列出每段引文前三句到後四句裡帶條件的句子，拿來和自己寫的比有沒有漏掉條件；引文的句子以冒號結尾時（「the following conditions are met:」），後面的清單也會列出來。它只列句子，不判斷有沒有漏。
 
-`source outline` 讀 PDF 內建的書籤當章節目錄，`--level` 決定列到第幾層，`--find` 用正規表示式找標題，`--section` 只取那一節的文字（從它的標題切到下一個同層標題，去掉頁首頁尾；標題的編號沒有抽出來也找得到）。`source table` 照頁面上畫的格線讀表格：每一列的最後一格是內容，前面各格接成路徑，例如 `331:328 > O > O > R > 29`；表格裡的表格帶著外層那一列，`-` 是空格子。`--field` 只列定義了那些縮寫的列，`--figure` 找有那張圖標題的每一頁，並在 `before` 附上章節標題到圖之間的文字：整張表的適用條件常常只寫在那裡。兩個都要選用的 pdfminer.six（MIT），沒有就回 `UNAVAILABLE`（3），不會自動安裝。沒有書籤回 `NO_OUTLINE`，沒有畫格線的表格或掃描件回 `NO_TABLE`（都是 1），要看原頁。在兩份 NVMe 規格（870 頁與 177 頁）上，S24 留下的 27 個 bit 欄位全部對上自己的編號；整份 870 頁約 45 秒，單一頁不到 1 秒。
+`source outline` 讀 PDF 內建的書籤當章節目錄，`--level` 決定列到第幾層，`--find` 用正規表示式找標題，`--section` 只取那一節的文字（從它的標題切到下一個同層標題，去掉頁首頁尾（只比對前後各 40 頁，所以只在一章裡出現的頁首有時會留著）；標題的編號沒有抽出來也找得到）。頁上印的頁碼和檔案的頁碼不同時，兩個都列，例如 `(p. 195, printed 169)`；寫出處時用印的那個。`source table` 照頁面上畫的格線讀表格：每一列的最後一格是內容，前面各格接成路徑，例如 `331:328 > O > O > R > 29`；表格裡的表格帶著外層那一列，`-` 是空格子。`--field` 只列定義了那些欄位的列，縮寫（`SES`）或全名（`"Memory Space Enable"`）都可以；`--figure` 找有那張圖標題的每一頁，表格寫成 `"Table 7-4"`，標題只印一次的長表格會接著讀到表頭不再重複為止，並在 `before` 附上章節標題到圖之間的文字：整張表的適用條件常常只寫在那裡。兩個都要選用的 pdfminer.six（MIT），沒有就回 `UNAVAILABLE`（3），不會自動安裝。沒有書籤回 `NO_OUTLINE`，沒有畫格線的表格或掃描件回 `NO_TABLE`（都是 1），要看原頁。在兩份 NVMe 規格（870 頁與 177 頁）上，S24 留下的 27 個 bit 欄位全部對上自己的編號；整份 870 頁約 45 秒，單一頁不到 1 秒。
 
-`draft compare` 找新稿子用到的技術名稱（欄位、狀態、命令），把寫完的部分怎麼說同一個名稱並排列出，少見的在前面；`--name` 指定名稱，`--common` 調整「太常見就不列」的門檻。它不判斷有沒有矛盾，要人或模型讀。`draft tone` 數十一種常見的 AI 中文習慣（段首粗體、自問自答的小標、空泛的形容等）每千字出現幾次，和使用者核准的文字比，多出兩倍以上又多出 `--margin` 次就列出來（`DRIFTED`，退出碼 1）。它量不出文字好不好；種類參考 [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) 與 [stop-slop](https://github.com/hardikpandya/stop-slop)（都是 MIT），規則是自己寫的。
+`draft compare` 找新稿子用到的技術名稱（欄位、狀態、命令），把寫完的部分怎麼說同一個名稱並排列出，少見的在前面；`--name` 指定名稱，`--common` 調整「太常見就不列」的門檻。它不判斷有沒有矛盾，要人或模型讀。`draft tone` 數十一種常見的 AI 中文習慣（段首粗體、自問自答的小標、空泛的形容等）每千字出現幾次，和使用者核准的文字比，多出兩倍以上又多出 `--margin` 次就列出來（`DRIFTED`，退出碼 1）；粗體佔全文的比例也比（Markdown 和 HTML 的標記，不含標題；樣式表設定的粗體看不出來）。它量不出文字好不好；種類參考 [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) 與 [stop-slop](https://github.com/hardikpandya/stop-slop)（都是 MIT），規則是自己寫的。
 
 `run` 的結果與可選紀錄包含完整命令參數，避免把密碼或權杖直接放進參數；工具不會自動辨識或遮罩秘密。
 
 為降低大型或重複資料耗盡資源的風險，文字來源限 50 MB、50,000 行，HTML 另限 50,000 個文字單位；PDF 單次選取不超過 50,000 頁、抽取文字總計不超過 2,000 萬字元。超限明確報錯，不把未讀內容當成完整結果；可縮小檔案或 PDF 選頁，已知行號可用 `context extract`。不同來源的 `source diff` 另限兩側單位合計 10,000 且數量乘積不超過 400 萬，相同的正規化內容可直接比較；超過時先縮小本地比對範圍。輸出 `--limit` 不等於運算時間或記憶體上限。PDF 解析器仍可能在抽取單頁前消耗大量資源，這些限制不是隔離機制。
 
+
+`page build` 把一份文字檔變成單一 HTML 教學頁：情境、編號圖、各節與出處、容易搞混、自我檢查；明暗主題與手機寬度都處理好，不載入外部檔案。`--edition en` 改輸出短版，`--fragment` 只輸出內文，給有自己版型的網站用。`page check` 不開瀏覽器就檢查：字比方塊寬、字疊在一起、線穿過字、方塊互相壓到、圖號不連續、`series.json` 訂的限制（每節粗體數、出處數、不該出現的寫法），給了 `--pdf 代號=檔案` 就逐條核對出處；有問題時狀態是 `PROBLEMS`（退出碼 1）。字寬是估計值；它看不出圖或文字的意思對不對。`page example` 產生一章範例。格式見 [teaching-page.md](../skills/guide-learning/references/teaching-page.md)。
 
 `diagram create` 將 flowchart／sequence／state 的 JSON 模型轉成圖源；`--format mermaid` 預設採 `look: neo`。模型需有 1–15 個節點、每個標籤 1–12 個顯示字元（不計 `<br/>` 換行），超過就拆圖或明確映射短別名，不自動截斷。流程圖節點可加 `"shape": "decision"` 畫菱形，所有出線都需非空條件標籤；draw.io 也保留菱形。其他圖型直接改[圖解樣板](../templates/diagrams/README.md)，不另外包 JSON 語法。
 
@@ -248,6 +253,17 @@ python scripts/agf.py task checkpoint --done "parse() 完成（a1b2c3d）" --doi
 
 Git 狀態無法可靠解碼為 UTF-8 時，交接紀錄會報錯，不將替代字元當成原始路徑。`git summary/scope` 和 `task record --repo` 會執行本機 Git：雖然 diff 已停用 textconv／external diff，Git 仍可能依本機設定啟動 clean filter（將工作檔轉換後再交給 Git 的外部程式）。對不可信的工作目錄或 Git 設定應先審查、使用適當隔離；這些命令不是 sandbox。停用文字轉換後，較早記錄的 Git 狀態雜湊可能改變；先檢查實際差異，再決定是否重新記錄交接。
 
+### 踩過的坑
+
+```console
+python scripts/agf.py lessons add --input lesson.json --root .
+python scripts/agf.py lessons list --target .
+python scripts/agf.py lessons collect --target . --apply
+python scripts/agf.py lessons status L-20261222-1257-40cc adopted --reason "寫進 review-change"
+```
+
+`add` 把一次經驗記在專案的 `.agf/lessons/`；`collect` 收到只在這台電腦的共用資料夾；`status` 記下採用或不採用和理由，只改共用資料夾那一份。`list` 列出還沒決定的，重複發生的排前面，讀不懂的紀錄列在 `damaged`；`collected` 是 `false` 的要先 `collect` 才能記決定。改框架之前先看一次 `list`，才不會漏掉。
+
 ## 交給免費模型
 
 ```console
@@ -299,7 +315,7 @@ python scripts/agf.py project update --target ../my-project --data-mode commerci
   - 內容裡看起來像金鑰或密碼的字串，包括 `API_KEY=...`、`password: ...` 這種沒加引號的設定行；`password = getpass()` 這種執行時才讀的不算。
   - 二進位或不是 UTF-8 的檔（例如 UTF-16），因為沒辦法檢查。
   - 沒有寫在設定名稱後面的登入資料：JSON Web Token、`Bearer` token、網址裡的密碼（`user:password` 這類範例字樣除外）、Slack 與 Discord 的 webhook，以及一行中間的 `api_key = 長字串`。
-  - 還沒公開的檔裡的個人資料：e-mail、電話（台灣手機與 `+` 開頭的國際號碼）、台灣身分證字號與信用卡號。身分證字號與卡號要通過檢查碼，一般的長數字不算。姓名、地址、客戶名單沒有固定的形狀，**認不出來**，所以「沒擋下」不代表沒有個資。
+  - 還沒公開的檔裡的個人資料：e-mail（`example.com`、`.invalid` 這類保留給範例的網域與 `git@主機` 除外）、電話（台灣手機與 `+` 開頭的國際號碼）、台灣身分證字號與信用卡號。身分證字號與卡號要通過檢查碼，一般的長數字不算。姓名、地址、客戶名單沒有固定的形狀，**認不出來**，所以「沒擋下」不代表沒有個資。
   - 不在這次呼叫的專案裡、又沒公開的檔。
 - **公開**：已追蹤、沒改過、和 origin 的遠端分支上是同一份，而且 origin 是公開的 repo。追蹤的是本機分支或另一個 remote（例如私人的 fork）都不算。repo 是否公開用 `gh api` 查，快取一天。
 - **專案**：其他檔，以及 `--prompt` 的文字。
@@ -315,6 +331,20 @@ personal 與 commercial 都會打開 model-routing 模組，常駐規則多一�
 閘道的 key 從權限 600 的檔讀，別人讀得到時拒絕。專案的事件紀錄只記任務、模型、成敗、資料等級與 token 數，不記送出的內容。`--list` 列出任務、模型、量測結果、今天的備援花費，以及閘道連不連得上。
 
 OpenCode 與 Codex 開新 session 時讀的是 AGENTS.md。新配置的專案，框架產生的 AGENTS.md 會指到最新的交接；你自己寫的 AGENTS.md 不會被改寫，沒有指到交接檔時，`project status` 的 `handoff_notices` 會提醒。
+
+## 請另一家的模型正式審查
+
+```console
+python scripts/agf.py review --base 上次審過的commit --intent-file intent.md --out review.md
+```
+
+`agf ask --task review` 是便宜的初審，只看得到送出去的檔。`agf review` 是正式審查：請 Codex CLI 自己讀 `--base` 之後的 commit，也可以執行程式和測試。
+
+- **它拿到的是乾淨的複本**：只有從 `--base` 到 `--head` 的 commit，沒有更早的歷史、別的分支、作者的名字和 email、被 Git 忽略的檔，也沒有還沒 commit 的修改（結果的 `uncommitted_not_reviewed` 是有幾個檔沒審到）。複本用完就刪，它改不到你的專案，也不能連網路。
+- **擋不住的**：它的沙箱仍然讀得到這台電腦上的其他檔案。結果的 `outside` 列出它的命令提到哪些複本以外的路徑；只看命令的文字，程式裡面自己開的檔看不到；`../` 開頭的路徑從複本最上層算。submodule 的內容不在複本裡，有改到的列在 `submodules_not_reviewed`。
+- **怎樣才算審過**：執行失敗、逾時、中途停掉、沒有執行過任何命令，或沒有寫回答，都回 `NOT_A_REVIEW`、退出碼 1。
+- **什麼不送**：資料模式不是 `personal` 的專案；要審的 commit 裡有檔名像金鑰的檔；改到的檔或 commit 訊息看起來有密碼，或檔裡有個人資料（會列出哪個 commit、第幾行）。後來的 commit 刪掉了也算，因為歷史裡還讀得到。看過確定不是真的，才加 `--looked-at 那個檔`。這些 commit 沒改到的檔也看，第一次用在一個專案時會一次全部列出來；看過之後加 `--looked-at-unchanged`，以後只看改到的檔。
+- **`--intent-file`**：逐點寫這次改動要做到什麼、最該檢查哪裡。`--dry-run` 只檢查並列出要送的文字。
 
 ## Hooks 與範本
 

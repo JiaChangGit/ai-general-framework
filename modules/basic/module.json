@@ -108,6 +108,45 @@
       "removal": "basic 的一部分；pipx 安裝的用 pipx uninstall ai-general-framework 移除"
     },
     {
+      "name": "formal review",
+      "kind": "cli",
+      "paths": [
+        "agf/review.py"
+      ],
+      "purpose": "請 Codex CLI 正式審查一段 commit：給它一份乾淨的複本，可以在裡面執行程式與測試；沒有開過任何檔案、失敗或沒有回答的都不算審過",
+      "trigger": "使用者或規則要求另一家的模型審查，而且改動已經 commit",
+      "io": "複製 repository 到暫存資料夾並送給 Codex（OpenAI）；只印出結果，--out 另存回答",
+      "dependencies": [
+        "agf core CLI",
+        "Git",
+        "Codex CLI 與它的登入"
+      ],
+      "permissions": [
+        "network",
+        "run_commands"
+      ],
+      "failure": "資料模式不是 personal、檔名像金鑰或改到的檔像有密碼時回 BLOCKED、退出碼 5；沒有真的審到回 NOT_A_REVIEW、退出碼 1；沒有 Codex CLI 回 3",
+      "validation": "tests/test_review.py",
+      "removal": "basic 的一部分；不用就不會執行"
+    },
+    {
+      "name": "parallel test runner",
+      "kind": "cli",
+      "paths": [
+        "scripts/run_tests.py"
+      ],
+      "purpose": "把 tests/ 的 unittest 分成多個程序同時跑，結果和逐一跑相同",
+      "trigger": "改完框架要跑全部測試時；也可以指定另一個用 unittest 的專案",
+      "io": "讀專案的 tests/；印出失敗的測試與總數，不寫檔案",
+      "dependencies": [
+        "Python 3.11+"
+      ],
+      "permissions": [],
+      "failure": "有測試失敗、無法載入或沒跑到時退出碼 1；沒有符合的測試時 2",
+      "validation": "tests/test_run_tests.py",
+      "removal": "刪掉檔案即可；測試仍可用 python -m unittest discover 跑"
+    },
+    {
       "name": "doctor and project lifecycle",
       "kind": "cli",
       "paths": [
@@ -320,6 +359,29 @@
       ],
       "failure": "錯誤時回傳 status ERROR、退出碼 2；只列出與計數，不判斷對錯",
       "validation": "tests/test_drafts.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "page",
+      "kind": "cli",
+      "paths": [
+        "agf/pages.py",
+        "templates/pages/example.md",
+        "templates/pages/review-prompt.md",
+        "templates/pages/series.json"
+      ],
+      "purpose": "把一份文字檔變成有圖、有出處的教學頁；檢查圖的位置、系列的限制，並對照每個出處的 PDF",
+      "trigger": "使用者或 agent 執行這個 agf 子命令時",
+      "io": "讀本機的文字檔、series.json 與 PDF；寫 --out 指定的 HTML，或 example 指定的資料夾",
+      "dependencies": [
+        "agf core CLI",
+        "對照 PDF 時用 pdftotext 或 pypdf；核對章節時用 pdfminer.six（都是選用）"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "錯誤時回傳 status ERROR、退出碼 2；有問題時 PROBLEMS、退出碼 1；沒有給 PDF 的出處列在 not_compared",
+      "validation": "tests/test_pages.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
@@ -593,7 +655,7 @@
       "paths": [
         "agf/backup.py"
       ],
-      "purpose": "授權下的動作先備份再做：safe-delete 複製並核對雜湊，safe-git 存 git bundle、patch 與未追蹤的檔，safe-remote 先掃描再備份遠端才 push 或開 PR，設定檔改前由 guard 複製；backup list、restore、prune 管理備份",
+      "purpose": "授權下的動作先備份再做：safe-delete 複製並核對雜湊、列出還有誰提到被刪的檔，safe-git 存 git bundle、patch 與未追蹤的檔，safe-remote 先掃描再備份遠端才 push 或開 PR，設定檔改前由 guard 複製；backup list、restore、prune 管理備份",
       "trigger": "agent 執行 agf safe-delete、safe-git、safe-remote、backup 時，或 guard 放行設定檔的修改前",
       "io": "讀寫目標專案；備份在 ~/.local/share/agf/backups，保留 30 天",
       "dependencies": [

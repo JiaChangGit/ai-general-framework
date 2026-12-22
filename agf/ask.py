@@ -85,6 +85,8 @@ LETTER_CODES = dict(zip("ABCDEFGHJKLMNPQRSTUVXYWZIO", range(10, 36)))
 CARD = re.compile(r"(?<![\w.-])(?:\d{13,19}|\d{4}([ -])\d{4}\1\d{4}\1\d{4}|3\d{3}([ -])\d{6}\2\d{5})(?![\w-])")
 CARD_PREFIX = re.compile(r"4(?:\d{12}|\d{15})$|(?:5[1-5]|2[2-7]|35|65)\d{14}$|6011\d{12}$|62\d{14,17}$|3[47]\d{13}$|3[68]\d{12}$")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Nobody's address: names reserved for examples (RFC 2606) and the user of Git's SSH addresses.
+NOBODY = re.compile(r"(?i)git@[a-z0-9.-]+|.*@(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|example|invalid|test)")
 RETRYABLE = ("rate", "limit", "quota", "overload", "unavailable", "timed out", "timeout", "429", "503", "502", "500", "529")
 
 
@@ -225,7 +227,7 @@ def _taiwan_id(letter: str, digits: str) -> bool:
 def personal(text: str) -> str | None:
     """Personal data with a shape a rule can check (check digits included), or None. Names, street addresses and customer
     lists have none, so None does not mean the text is free of personal data."""
-    if EMAIL.search(text):
+    if any(not NOBODY.fullmatch(address) for address in EMAIL.findall(text)):
         return "it contains an e-mail address (personal data)"
     if PHONE.search(text):
         return "it contains a phone number (personal data)"
@@ -501,20 +503,25 @@ def call_claude(model: str, prompt: str, timeout: int) -> dict:
             "cost_usd": data.get("total_cost_usd") or 0, "tokens": data.get("usage", {}), "error": None if text else "empty answer"}
 
 
-def call_codex(prompt: str, timeout: int, model: str | None = None) -> dict:
-    """codex exec in its read-only sandbox; the last message is read from --output-last-message. Without a model
-    the CLI uses the account's default."""
+def codex_cli() -> tuple[str | None, str | None]:
+    """(the Codex CLI to run, or None and the reason)."""
     given = os.environ.get("AGF_CODEX")
     if given:
         chosen = Path(given)
         # Only an existing file named codex: the variable may not pick some other program to run.
         if not (chosen.is_absolute() and chosen.is_file() and chosen.name.lower() in {"codex", "codex.exe"}):
-            return {"ok": False, "error": "AGF_CODEX must be the absolute path of an existing codex executable"}
-        cli = str(chosen)
-    else:
-        cli = shutil.which("codex")
+            return None, "AGF_CODEX must be the absolute path of an existing codex executable"
+        return str(chosen), None
+    found = shutil.which("codex")
+    return found, None if found else "the codex CLI is not on PATH (set AGF_CODEX)"
+
+
+def call_codex(prompt: str, timeout: int, model: str | None = None) -> dict:
+    """codex exec in its read-only sandbox; the last message is read from --output-last-message. Without a model
+    the CLI uses the account's default."""
+    cli, problem = codex_cli()
     if not cli:
-        return {"ok": False, "error": "the codex CLI is not on PATH (set AGF_CODEX)"}
+        return {"ok": False, "error": problem}
     with tempfile.TemporaryDirectory(prefix="agf-codex-") as work:
         out = Path(work) / "last.txt"
         argv = [cli, "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--color", "never",

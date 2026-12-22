@@ -10,6 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class HealthTests(unittest.TestCase):
+    def test_a_project_is_told_that_this_is_for_the_framework(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = health.health(folder)
+        self.assertEqual((result["status"], result["_exit_code"], result["findings"]), ("NOT_THE_FRAMEWORK", 2, []))
+        self.assertIn("agf project status", result["next_steps"][0])
+
     def test_the_framework_has_no_blocking_finding(self):
         result = health.health(ROOT)
         self.assertNotEqual(result["verdict"], "BLOCK", [item for item in result["findings"] if item["level"] == "BLOCK"])

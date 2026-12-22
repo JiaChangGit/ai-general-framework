@@ -51,7 +51,7 @@ def sections(path: Path) -> list[dict]:
             return numbers.get(getattr(target[0], "objid", None)) if isinstance(target, list) and target else None
 
         try:
-            entries = [(level, re.sub(r"\s+", " ", title).strip(), page_of(dest if dest is not None else (pdftypes.resolve1(action) or {}).get("D")))
+            entries = [(level, re.sub(r"^Section (?=(?:[A-Z]\.)?\d)", "", re.sub(r"\s+", " ", title).strip()), page_of(dest if dest is not None else (pdftypes.resolve1(action) or {}).get("D")))
                        for level, title, dest, action, _ in document.get_outlines()]
         except pdfdocument.PDFNoOutlines:
             return []
@@ -113,6 +113,8 @@ def text_of(chars: list[tuple]) -> str:
     lines: list[list] = []
     for y in sorted(rows, reverse=True):
         if lines and lines[-1][0] - y <= RAISED:
+            # A footnote mark comes first but stands above its line: measure the next distance from the line itself.
+            lines[-1][0] = y if len(rows[y]) > len(lines[-1][1]) else lines[-1][0]
             lines[-1][1].update(rows[y])
         else:
             lines.append([y, dict(rows[y])])
@@ -141,6 +143,15 @@ def cells(chars: list[tuple], horizontal: list[tuple], vertical: list[tuple]) ->
                 borders.append([at, at])
         left = next((last for first, last in reversed(borders) if last <= x), None)
         right = next((first for first, last in borders if last > x), None)
+        if (left is None) != (right is None):
+            # A table drawn without its side borders ends where the lines above and below it end.
+            over = min((line for line in horizontal if line[0] <= x <= line[1] and line[2] > y), key=lambda line: line[2], default=None)
+            under = max((line for line in horizontal if line[0] <= x <= line[1] and line[2] <= y), key=lambda line: line[2], default=None)
+            side = left if right is None else right
+            # The one border there is must reach both lines; underlined links are short lines above each other as well.
+            if over and under and abs(over[0] - under[0]) <= 3 and abs(over[1] - under[1]) <= 3 and over[0] < side < over[1] and any(
+                    abs(at - side) <= DOUBLE and low <= under[2] + 3 and high >= over[2] - 3 for low, high, at in vertical):
+                left, right = over[0] if left is None else left, over[1] if right is None else right
         if left is None or right is None or right <= left:
             continue
         # only a line as wide as the cell bounds it: a narrower one belongs to a table inside the cell
@@ -235,14 +246,18 @@ def _unavailable(exc: NoReader) -> dict:
     return {"status": "UNAVAILABLE", "detail": str(exc), "_exit_code": 3}
 
 
-def without_headers(pages: list[str]) -> list[str]:
+AROUND, MOST = 40, 0.7  # pages read on each side of a section, and the share of them a running header stands on: a table's heading row
+# repeats over dozens of pages too. Same text as from the whole file for all 1,341 sections of PCIe 6.0 and 1,032 of NVMe 2.4 (2026-12-22).
+
+
+def without_headers(pages: list[str], share: float = 0.2) -> list[str]:
     """Pages without the running header and the page number."""
     edges: dict = defaultdict(int)
     for page in pages:
         lines = [re.sub(r"\s+", " ", line).strip() for line in page.splitlines() if line.strip()]
         for line in {*lines[:2], *lines[-2:]}:
             edges[line] += 1
-    running = {line for line, count in edges.items() if count > max(5, len(pages) // 5)}
+    running = {line for line, count in edges.items() if count > max(5, int(len(pages) * share))}
 
     def kept(page: str) -> str:
         lines = [line for line in page.splitlines() if line.strip()]
@@ -250,6 +265,22 @@ def without_headers(pages: list[str]) -> list[str]:
             re.sub(r"\s+", " ", line).strip() in running or (number < 2 or number >= len(lines) - 2) and re.fullmatch(r"\s*(?:\d{1,5}|[ivxlc]+)\s*", line)))
 
     return [kept(page) for page in pages]
+
+
+def _where(page: int, printed: str | None) -> str:
+    """The page of the file, and the number printed on it when that is another one: citations need the printed one."""
+    return f"(p. {page}, printed {printed})" if printed and printed != str(page) else f"(p. {page})"
+
+
+def _printed(path: Path, pages: list[int]) -> dict[int, str | None]:
+    """The numbers printed on these pages; nothing when no reader is here, because the outline is still right without them."""
+    from .citations import _label
+    from .sources import _open_pdf
+    try:
+        encrypted, _, read = _open_pdf(path)
+        return {} if encrypted else dict(zip(pages, map(_label, read(pages))))
+    except AgfError:
+        return {}
 
 
 def outline(args) -> dict:
@@ -267,20 +298,27 @@ def outline(args) -> dict:
         if index is None:
             raise AgfError(f"No section starts with {args.section!r}")
         item = tree[index]
-        pages = _readings(path)[0]
+        first, last = max(1, item["page"] - AROUND), item["end"] + AROUND  # the whole of a 1,900-page file took 3 seconds
+        pages = _readings(path, ("-layout",), first, last)[0]
+        if len(pages) <= item["page"] - first:
+            raise AgfError(f"The bookmark {item['title']!r} points to page {item['page']}, and the file ends before it")
+        whole = first == 1 and len(pages) < last
+        label = lambda page: _label(pages[min(page - first, len(pages) - 1)])  # noqa: E731
         following = next((other["title"] for other in tree[index + 1:] if other["level"] <= item["level"]), None)
-        text = cut(without_headers(pages)[item["page"] - 1:item["end"]], item["title"], following)
+        text = cut(without_headers(pages, 0.2 if whole else MOST)[item["page"] - first:item["end"] - first + 1], item["title"], following)
         text = re.sub(r"[ \t]{2,}", "  ", re.sub(r"\n\s*\n+", "\n", text))
         size = len(text)
-        inner = [f"{other['title']} (p. {other['page']})" for other in tree[index + 1:] if item["page"] <= other["page"] <= item["end"]
+        inner = [f"{other['title']} {_where(other['page'], label(other['page']))}" for other in tree[index + 1:] if item["page"] <= other["page"] <= item["end"]
                  and other["level"] > item["level"] and (following is None or tree.index(other) < next(n for n, o in enumerate(tree) if n > index and o["title"] == following))]
         return {"status": "SECTION", "title": item["title"], "pages": [item["page"], item["end"]],
-                "printed": [_label(pages[item["page"] - 1]), _label(pages[item["end"] - 1])], "inside": inner,
+                "printed": [label(item["page"]), label(item["end"])], "inside": inner,
                 "text": text[args.start:args.start + args.max_chars], "characters": size, "cut_at": args.start + args.max_chars if size > args.start + args.max_chars else None}
     wanted = re.compile(args.find, re.IGNORECASE) if args.find else None
     chosen = [item for item in tree if (wanted.search(item["title"]) if wanted else item["level"] <= args.level)]
-    return {"status": "OUTLINE", "sections": len(tree), "shown": min(len(chosen), args.limit),
-            "tree": [f"{'  ' * (item['level'] - 1)}{item['title']} (p. {item['page']})" for item in chosen[:args.limit]]}
+    shown = chosen[:args.limit]
+    printed = _printed(path, sorted({item["page"] for item in shown}))
+    return {"status": "OUTLINE", "sections": len(tree), "shown": len(shown),
+            "tree": [f"{'  ' * (item['level'] - 1)}{item['title']} {_where(item['page'], printed.get(item['page']))}" for item in shown]}
 
 
 def lead(text: str, figure: str, titles: list[str] | tuple = (), longest: int = 1500) -> str:
@@ -288,12 +326,40 @@ def lead(text: str, figure: str, titles: list[str] | tuple = (), longest: int = 
     nowhere in its rows: one base specification says before the SMART table, and only there, that nothing in it is
     specific to a namespace. `titles` are the bookmarks of these pages: "6 Overview" looks like any other line without them."""
     lines = text.splitlines()
-    caption = next((n for n, line in enumerate(lines) if re.match(rf"\s*(?i:figure|fig\.?|table|圖|表)\s*{re.escape(figure)}\s*[:：.]", line)), None)
+    caption = next((n for n, line in enumerate(lines) if re.match(rf"\s*(?:§\s*)?(?i:figure|fig\.?|table|圖|表)\s*{re.escape(figure)}\s*(?:[:：.§]|[A-Z\u3400-\u9fff])", line)), None)
     if not caption:
         return ""
     start = max((n for n, line in enumerate(lines[:caption]) if re.match(r"\s*(?:[A-Z]\.)?\d+(?:\.\d+)+\.?\s+\S|\s*(?i:figure|table)\s+\d+\s*:", line)
                  or any(_heading(line, title) for title in titles)), default=0)
     return re.sub(r"[ \t]+", " ", "\n".join(line.strip() for line in lines[start:caption] if line.strip()))[-longest:]
+
+
+def _first_row(found: list[dict]) -> list[str]:
+    """The cells of a page's first row of two or more cells, as a continued table repeats them."""
+    for cell in found:
+        row = [other for other in found if abs(other["top"] - cell["top"]) <= 1 and abs(other["bottom"] - cell["bottom"]) <= 1]
+        if len(row) > 1:
+            return [_key(other["text"]) for other in sorted(row, key=lambda other: other["left"])]
+    return []
+
+
+def _continued(path: Path, page: int, texts: list[str], most: int = 30) -> list[int]:
+    """The pages after a caption on which the same table runs on: they repeat its heading row and carry no new caption
+    above it. Some publishers print the caption only once."""
+    heading, more = None, []
+    for number, chars, horizontal, vertical in read_pages(path, list(range(page, min(page + most, len(texts)) + 1))):
+        found = cells(chars, horizontal, vertical)
+        if number == page:
+            rows_here = {tuple(_first_row(found[start:])) for start in range(len(found))} - {()}
+            heading = rows_here
+            continue
+        first = _first_row(found)
+        above = next((line for line in texts[number - 1].splitlines() if re.match(r"\s*(?:§\s*)?(?i:table|figure|表|圖)\s*[\dA-Z][\d.-]*\s*(?:[:：§]|\s[A-Z\u3400-\u9fff])", line)
+                      or first and _key(line).startswith(first[0])), "")
+        if not first or tuple(first) not in heading or not _key(above).startswith(first[0]):
+            break
+        more.append(number)
+    return more
 
 
 def table(args) -> dict:
@@ -302,15 +368,17 @@ def table(args) -> dict:
         if args.pages:
             pages = _pages(args.pages)
         elif args.figure:
-            from .citations import FIGURE, _captions, _readings
+            from .citations import FIGURE, _captions, _figure, _readings
             readings = _readings(path)
-            pages = _captions(readings, FIGURE, str(args.figure))
+            kind, name, label = _figure(args.figure) or (FIGURE, "Figure", str(args.figure))
+            pages = _captions(readings, kind, label)
             if not pages:
-                raise AgfError(f"No caption for Figure {args.figure} was found")
+                raise AgfError(f"No caption for {name} {label} was found")
+            pages += _continued(path, pages[-1], readings[0])
             # The table often starts at the top of a page and its introduction ends on the page before.
             first = pages[0]
             titles = [item["title"] for item in sections(path) if first - 1 <= item["page"] <= first]
-            before = lead("\n".join(without_headers(readings[0])[max(first - 2, 0):first]), str(args.figure), titles)
+            before = lead("\n".join(without_headers(readings[0])[max(first - 2, 0):first]), label, titles)
         else:
             raise AgfError("Give --pages or --figure")
         found = []
@@ -322,8 +390,13 @@ def table(args) -> dict:
     total = len(found)
     if args.field:
         names = [name.strip() for name in args.field.split(",")]
-        found = [row for row in found if any(re.search(rf"\({re.escape(name)}\)", row["text"]) for name in names)]
-    lines = [f"p. {row['page']} | {' > '.join(row['path'])} | {row['text'][:args.width]}{'…' if len(row['text']) > args.width else ''}" for row in found]
+        # "Capability Supported (CSUPP): ..." in one family of specifications, "Memory Space Enable - ..." in another
+        found = [row for row in found if any(re.search(rf"\({re.escape(name)}\)|^{re.escape(name)}(?: -|\s*[:–—])", cell) for name in names for cell in [*row["path"], row["text"]])]
+
+    def short(text: str) -> str:
+        return text[:args.width] + ("…" if len(text) > args.width else "")
+
+    lines = [f"p. {row['page']} | {' > '.join(map(short, row['path']))} | {short(row['text'])}" for row in found]
     if not total:
         return {"status": "NO_TABLE", "pages": pages, "detail": "No ruled table on these pages; look at the page itself", "_exit_code": 1}
     return {"status": "TABLE", "pages": pages, **({"before": before} if before else {}), "rows": total, "shown": len(lines), "table": lines,
@@ -343,7 +416,7 @@ def register(commands) -> None:
     item = commands.add_parser("table", help="Rows of a ruled table, each with the cells left of it (bit numbers stay with their field)")
     item.add_argument("input")
     item.add_argument("--pages", help="Page of the file, counted from 1, or a range such as 208-209")
-    item.add_argument("--figure", help="Every page that carries this figure's caption")
-    item.add_argument("--field", help="Only rows that define these abbreviations, such as SES,PI")
+    item.add_argument("--figure", help="Every page that carries this caption, and the pages its table runs on to: 217, or \"Table 7-4\"")
+    item.add_argument("--field", help="Only rows that define these fields, such as SES,PI or \"Memory Space Enable\"")
     item.add_argument("--width", type=int, default=400, help="Longest text shown for a row")
     item.set_defaults(func=table)

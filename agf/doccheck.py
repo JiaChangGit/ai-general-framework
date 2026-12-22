@@ -81,7 +81,7 @@ def check(root) -> list[str]:
         text = path.read_text(encoding="utf-8-sig")
         relative = path.relative_to(directory).as_posix()
         for match in CODE.finditer(text):
-            code = match.group(1) or match.group(2)
+            code = match.group(1) or match.group(2) or ""  # an empty block has neither
             line = text.count("\n", 0, match.start()) + 1
             for command in COMMAND.finditer(CONTINUED.sub(" ", code)):
                 problem = _check_command(command.group(1), command.group(2) or "", parsers)

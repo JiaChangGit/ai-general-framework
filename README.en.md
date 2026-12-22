@@ -79,7 +79,7 @@ python scripts/agf.py project plan --target ../my-project --host opencode --skil
 python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill review-change --apply
 ```
 
-**Private projects and commercial products**: the commands above use the default `personal` mode, in which `agf ask` may send unpublished project content to the free models in `adapters/models.json`; the terms of some of those providers allow them to use it to improve their products. For a commercial product, or when you handle other people's data, add `--data-mode commercial` (only published files are sent, and the project rules ask for every third-party licence and its obligations before it is used) or `--data-mode off` (nothing is sent):
+**Private projects and commercial products**: the commands above use the default `personal` mode, in which `agf ask` may send unpublished project content to the free models in `adapters/models.json`; the terms of some of those providers allow them to use it to improve their products. When you run `agf review`, the commits under review go to Codex (OpenAI); the other two modes refuse. For a commercial product, or when you handle other people's data, add `--data-mode commercial` (only published files are sent, and the project rules ask for every third-party licence and its obligations before it is used) or `--data-mode off` (nothing is sent):
 
 ```console
 python scripts/agf.py project install --target ../my-product --host opencode --skill trace-code --data-mode commercial --apply
@@ -183,9 +183,11 @@ New projects can use the `project plan` / `project install --apply` commands abo
 ## Maintenance and verification
 
 ```console
-python -X utf8 -m unittest discover -s tests -v
+python scripts/run_tests.py
 python scripts/agf.py audit
 ```
+
+`run_tests.py` runs the tests in several processes at once; the same as `python -X utf8 -m unittest discover -s tests`.
 
 `audit` checks only structure, links and syntax, and whether the `agf` subcommands, options and framework paths named in the documents still exist (stale names fail the audit; it cannot tell whether a described behaviour is right). The [behaviour cases](evals/README.md) look at whether choices are appropriate and add no burden. Read the [maintenance guide](docs/maintenance.md) (Chinese) before changing the framework, and keep the protections and tests that help; file counts, skill counts and unmeasured token ratios are not evidence of quality. The project is under the MIT licence.
 

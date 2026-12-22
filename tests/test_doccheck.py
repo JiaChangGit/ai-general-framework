@@ -25,6 +25,10 @@ class DocCheckTests(unittest.TestCase):
                                "python scripts/agf.py project install --target x --keep-ai-traces --apply\n```\n\nSee `templates/spec.md`.\n")
         self.assertEqual(doccheck.check(self.root), [])
 
+    def test_an_empty_code_block_is_no_problem(self):
+        self.write("guide.md", "~~~text\n```draw\nx\n```\n```\n```\n~~~\n")
+        self.assertEqual(doccheck.check(self.root), [])
+
     def test_stale_commands_options_and_paths_are_reported(self):
         self.write("guide.md", "`agf traces scan`\n\n`agf audit --config x`\n\n`agf frobnicate`\n\n`templates/missing.md`\n\n`docs/ecosystem/gone.md`\n")
         problems = "\n".join(doccheck.check(self.root))

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from agf import citations, pdfspec
+from agf import citations, pdfspec, sources
 from agf.common import AgfError
 
 
@@ -66,6 +66,22 @@ class RowTests(unittest.TestCase):
         chars = write("two", 20, 20) + write("two", 20, 20) + write("words", 45, 20)
         self.assertEqual(pdfspec.text_of(chars), "two words")
 
+    def test_a_table_without_side_borders_keeps_its_first_and_last_column(self):
+        """PCI-SIG draws the lines between rows and between columns, but no outer border: the bit numbers were lost."""
+        chars = write("1", 12, 70) + write("MSE", 60, 70) + write("RW", 170, 70) + write("2", 12, 40) + write("BME", 60, 40) + write("RO", 170, 40)
+        lines = [(10, 200, 90), (10, 200, 60), (10, 200, 30)], [(30, 90, 50), (30, 90, 160)]
+        self.assertEqual(table(chars, lines), [(["1", "MSE"], "RW"), (["2", "BME"], "RO")])
+        between = write("a paragraph between two tables", 12, 10)
+        self.assertEqual(table(chars + between, (lines[0] + [(10, 200, 0)], lines[1])), [(["1", "MSE"], "RW"), (["2", "BME"], "RO")])
+
+    def test_underlined_links_beside_a_border_are_not_a_table(self):
+        chars = write("Figure", 60, 45)
+        self.assertEqual(table(chars, ([(58, 92, 60), (58, 92, 42)], [(44, 50, 88)])), [])
+
+    def test_a_footnote_mark_does_not_change_the_order_of_its_line(self):
+        chars = write("issue", 20, 20) + [(46, 23, 49, 31, "1")] + write("Enable", 60, 18.6)
+        self.assertEqual(pdfspec.text_of(chars), "issue1 Enable")
+
     def test_text_outside_the_lines_is_left_out(self):
         self.assertEqual(table(write("running header", 10, 300), page((10, 50, 10, 40))), [])
 
@@ -84,12 +100,41 @@ class SectionTests(unittest.TestCase):
         pages = pdfspec.without_headers([f"Example Spec\nline {number}\n{number}\n" for number in range(1, 10)])
         self.assertEqual(pages[0], "line 1")
 
+    def test_a_section_is_read_with_its_neighbours_only_and_keeps_repeated_table_rows(self):
+        pages = [f"Example Spec\n{'Bit Description' if 95 <= number <= 125 else 'text'}\nline {number}\n{number}\n" for number in range(1, 301)]
+        pages[99] = "Example Spec\n7 Registers\nBit Description\nline 100\n100\n"
+        asked = []
+
+        def readings(path, modes, first=1, last=None):
+            asked.append((first, last))
+            return [pages[first - 1:last]]
+        tree = [{"level": 1, "title": "7 Registers", "page": 100, "end": 110}, {"level": 1, "title": "8 Next", "page": 111, "end": 111}]
+        args = argparse.Namespace(input="x.pdf", level=2, find=None, section="7", start=0, max_chars=12000, limit=120)
+        with mock.patch.object(pdfspec, "_pdf", Path), mock.patch.object(pdfspec, "sections", lambda _: tree), mock.patch.object(citations, "_readings", readings):
+            result = pdfspec.outline(args)
+        self.assertEqual(asked, [(60, 150)])
+        self.assertNotIn("Example Spec", result["text"])
+        self.assertEqual(result["text"].count("Bit Description"), 11, "a heading row on many pages is not a running header")
+        self.assertEqual((result["pages"], result["printed"]), ([100, 110], ["100", "110"]))
+
+    def test_a_bookmark_past_the_last_page_is_an_error_and_an_end_past_it_is_not(self):
+        args = argparse.Namespace(input="x.pdf", level=2, find=None, section="9", start=0, max_chars=12000, limit=120)
+        for tree, message in (([{"level": 1, "title": "9 Gone", "page": 60, "end": 60}], "ends before it"), ([{"level": 1, "title": "9 Last", "page": 3, "end": 8}], None)):
+            with mock.patch.object(pdfspec, "_pdf", Path), mock.patch.object(pdfspec, "sections", lambda _: tree), \
+                    mock.patch.object(citations, "_readings", lambda path, modes, first=1, last=None: [self.PAGES[first - 1:last]]):
+                if message:
+                    with self.assertRaisesRegex(AgfError, message):
+                        pdfspec.outline(args)
+                else:
+                    self.assertEqual(pdfspec.outline(args)["printed"], ["3", "3"])
+
     def outline(self, **options):
         tree = [{"level": 1, "title": "4 Commands", "page": 1, "end": 3}, {"level": 2, "title": "4.1 Retry", "page": 1, "end": 2},
                 {"level": 2, "title": "4.2 Abort", "page": 2, "end": 3}, {"level": 3, "title": "4.2.1 Immediate Abort requirements", "page": 2, "end": 3},
                 {"level": 2, "title": "4.3 Next", "page": 3, "end": 3}, {"level": 2, "title": "4.30 Far", "page": 3, "end": 3}]
         args = argparse.Namespace(**{"input": "x.pdf", "level": 2, "find": None, "section": None, "start": 0, "max_chars": 12000, "limit": 120, **options})
-        with mock.patch.object(pdfspec, "_pdf", Path), mock.patch.object(pdfspec, "sections", lambda _: tree), mock.patch.object(citations, "_readings", lambda _: [self.PAGES]):
+        with mock.patch.object(pdfspec, "_pdf", Path), mock.patch.object(pdfspec, "sections", lambda _: tree), mock.patch.object(citations, "_readings", lambda *_: [self.PAGES]), \
+                mock.patch.object(sources, "_open_pdf", lambda _: (False, 3, lambda numbers: (self.PAGES[number - 1] for number in numbers))):
             return pdfspec.outline(args)
 
     def test_the_tree_can_be_searched_and_a_number_is_not_a_prefix_of_another(self):
@@ -100,6 +145,22 @@ class SectionTests(unittest.TestCase):
         self.assertEqual(self.outline(section="4.3")["title"], "4.3 Next")
         with self.assertRaises(AgfError):
             self.outline(section="9.9")
+
+    def test_the_outline_names_the_printed_page_when_the_file_runs_ahead(self):
+        with mock.patch.object(self, "PAGES", [page.replace(f"\n{number}\n", f"\n{number + 26}\n") for number, page in enumerate(self.PAGES, 1)]):
+            self.assertEqual(self.outline(find="abort")["tree"][0], "  4.2 Abort (p. 2, printed 28)")
+            self.assertEqual(self.outline(section="4.2")["inside"], ["4.2.1 Immediate Abort requirements (p. 2, printed 28)"])
+        for failure in (sources.SourceUnavailable("no reader"), AgfError("cannot extract")):
+            with self.subTest(failure=failure), mock.patch.object(sources, "_open_pdf", side_effect=failure):
+                self.assertEqual(pdfspec._printed(Path("x.pdf"), [2]), {}, "the outline is still right without them")
+
+    def test_a_table_goes_on_while_its_heading_row_is_repeated(self):
+        head = write("Bit", 12, 70) + write("Text", 60, 70)
+        lines = [(10, 200, 90), (10, 200, 60), (10, 200, 30)], [(30, 90, 50)]
+        pages = {1: head + write("1", 12, 40) + write("MSE", 60, 40), 2: head + write("2", 12, 40) + write("BME", 60, 40), 3: head + write("0", 12, 40) + write("X", 60, 40)}
+        texts = ["Table 7-4 Command\nBit Text\n1 MSE", "Example Specification\nBit Text\n2 BME", "Table 7-5 Status\nBit Text\n0 X"]
+        with mock.patch.object(pdfspec, "read_pages", side_effect=lambda path, numbers: ((n, pages[n], *lines) for n in numbers)):
+            self.assertEqual(pdfspec._continued(Path("a.pdf"), 1, texts), [2])
 
     def test_the_paragraphs_before_a_table_are_shown_with_it(self):
         page = "Example Specification\n5.2 Health Log\nFigure 3: Another Table\n12  Old\n5.2.13 SMART\nThere is no namespace   specific information.\nFigure 4: SMART\n0  Warning\n"
@@ -132,7 +193,7 @@ class RealPdfTests(unittest.TestCase):
         objects = [b"<</Type/Catalog/Pages 2 0 R/Outlines 6 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
                    b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>",
                    b"<</Length " + str(len(content)).encode() + b">>\nstream\n" + content + b"\nendstream", b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
-                   b"<</Type/Outlines/First 7 0 R/Last 7 0 R/Count 1>>", b"<</Title(1.2 Fields)/Parent 6 0 R/Dest[3 0 R/Fit]>>"]
+                   b"<</Type/Outlines/First 7 0 R/Last 7 0 R/Count 1>>", b"<</Title(Section 1.2 Fields)/Parent 6 0 R/Dest[3 0 R/Fit]>>"]
         data, places = b"%PDF-1.4\n", []
         for number, item in enumerate(objects, 1):
             places.append(len(data))

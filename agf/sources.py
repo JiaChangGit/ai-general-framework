@@ -7,6 +7,9 @@ import hashlib
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
+import re
+import shutil
+import subprocess
 
 from .common import AgfError
 
@@ -103,6 +106,43 @@ class _HTMLText(HTMLParser):
         self._flush()
 
 
+def _open_pdf(path: Path):
+    """(encrypted, number of pages, reader of chosen pages): poppler when it is here, or the optional pypdf."""
+    info, tool = shutil.which("pdfinfo"), shutil.which("pdftotext")
+    if info and tool:
+        def run(*command):
+            try:
+                done = subprocess.run(command, capture_output=True, timeout=300)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise AgfError(f"Cannot extract PDF: {exc}") from exc
+            if done.returncode != 0:
+                raise AgfError(f"Cannot extract PDF: {done.stderr.decode('utf-8', 'replace').strip()[:300]}")
+            return done.stdout.decode("utf-8", "replace")
+
+        facts = dict(re.findall(r"(?m)^(Pages|Encrypted):\s*(\S+)", run(info, str(path))))
+
+        def read(numbers):
+            runs: list[list[int]] = []
+            for number in numbers:
+                if runs and number == runs[-1][1] + 1 and number - runs[-1][0] < 200:  # in parts, so that the text limit is met before all of it is in memory
+                    runs[-1][1] = number
+                else:
+                    runs.append([number, number])
+            for first, last in runs:
+                pages = run(tool, "-enc", "UTF-8", "-layout", "-f", str(first), "-l", str(last), str(path), "-").split("\f")
+                # The columns of a table stay apart; the rest of the empty space only costs the reader.
+                yield from ("\n".join(re.sub(r"[ \t]{3,}", "  ", line.strip()) for line in page.splitlines() if line.strip()) for page in pages[:last - first + 1])
+
+        return facts.get("Encrypted", "no") != "no", int(facts.get("Pages", 0)), read
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:
+        raise SourceUnavailable("PDF extraction is UNAVAILABLE: neither pdftotext with pdfinfo (poppler) nor the optional pypdf is here; no package was installed") from exc
+    reader = PdfReader(str(path))
+    encrypted = bool(reader.is_encrypted)
+    return encrypted, 0 if encrypted else len(reader.pages), lambda numbers: (reader.pages[number - 1].extract_text() or "" for number in numbers)
+
+
 def load_source(path: str | Path, pages: str | None = None, metadata_only: bool = False) -> dict:
     path = Path(path)
     if not path.is_file():
@@ -113,21 +153,16 @@ def load_source(path: str | Path, pages: str | None = None, metadata_only: bool 
     result = {"source": str(path.resolve()), "sha256": _hash(path)}
     if suffix == ".pdf":
         try:
-            from pypdf import PdfReader
-        except ImportError as exc:
-            raise SourceUnavailable("PDF extraction is UNAVAILABLE: optional pypdf is not installed; no package was installed") from exc
-        try:
-            reader = PdfReader(str(path))
-            if reader.is_encrypted:
+            encrypted, total_pages, read = _open_pdf(path)
+            if encrypted:
                 raise AgfError("Encrypted PDF is not supported; provide an authorized decrypted local copy")
-            total_pages = len(reader.pages)
             if not pages and total_pages > MAX_SOURCE_UNITS:
                 raise AgfError(f"PDF exceeds {MAX_SOURCE_UNITS} pages; use a smaller PDF or source excerpt --pages for a smaller range")
             selected = _page_selection(pages, total_pages) if pages else set(range(1, total_pages + 1))
             entries = []
             extracted_chars = 0
-            for index in sorted(selected):
-                text = "" if metadata_only else (reader.pages[index - 1].extract_text() or "")
+            chosen = sorted(selected)
+            for index, text in zip(chosen, ("" for _ in chosen) if metadata_only else read(chosen)):
                 extracted_chars += len(text)
                 if extracted_chars > MAX_PDF_TEXT_CHARS:
                     raise AgfError(f"PDF extracted text exceeds {MAX_PDF_TEXT_CHARS} characters; select a smaller page range")
@@ -200,13 +235,44 @@ def _page_selection(value: str, total: int) -> set[int]:
     return selected
 
 
+CJK = "\u3400-\u9fff\uff00-\uffef\u3000-\u303f"
+
+
+def _wanted(query: str, regex: bool) -> re.Pattern:
+    """The words of a query in any letter case, over line breaks: a sentence in a PDF is cut wherever the line ends."""
+    if not regex:
+        query = r"\s+".join(re.sub(rf"(?<=[{CJK}])(?=[{CJK}])", " ", word).replace(" ", r"\s*") for word in map(re.escape, query.split()))
+    try:
+        return re.compile(query, re.IGNORECASE)
+    except re.error as exc:
+        raise AgfError(f"--regex: {exc}") from exc
+
+
+def _windows(text: str, wanted: re.Pattern, context: int) -> list[str]:
+    """Every place where the words stand, each with its surroundings; places close to each other are one window."""
+    spans: list[list[int]] = []
+    for match in wanted.finditer(text):
+        if match.end() == match.start():
+            continue
+        start, end = max(0, match.start() - context), min(len(text), match.end() + context)
+        if spans and start <= spans[-1][1]:
+            spans[-1][1] = end
+        else:
+            spans.append([start, end])
+    return [text[start:end] for start, end in spans]
+
+
 def _excerpt(args):
     if args.limit < 1 or args.max_chars < 1 or args.context < 0 or args.start_line < 1:
         raise AgfError("limit, max-chars and start-line must be positive; context cannot be negative")
     if args.end_line is not None and args.end_line < args.start_line:
         raise AgfError("end-line must not precede start-line")
-    if args.query == "":
+    if args.query is not None and not args.query.strip():
         raise AgfError("Query cannot be empty")
+    if args.regex and args.query is None:
+        raise AgfError("--regex needs --query")
+    from .citations import _label, _ranges
+    wanted = _wanted(args.query, args.regex) if args.query else None
     try:
         source = load_source(args.input, pages=args.pages)
     except SourceUnavailable as exc:
@@ -226,6 +292,11 @@ def _excerpt(args):
             continue
         text = entry["text"]
         if not text.strip():
+            continue
+        if "page" in entry and (printed := _label(text)) and printed != str(entry["page"]):
+            entry = {**entry, "printed": printed}  # the number the page itself shows; citations often need this one
+        if wanted and ("page" in entry or args.regex):
+            matches += [{k: v for k, v in entry.items() if k != "text"} | {"text": window} for window in _windows(text, wanted, args.context)]
             continue
         if query:
             index = text.casefold().find(query)
@@ -247,7 +318,8 @@ def _excerpt(args):
         used += len(excerpts[-1]["text"])
         if clipped:
             break
-    return {"status": "EXCERPTED", **source, "query": args.query, "matches": len(matches), "excerpts": excerpts,
+    where = {"matching_pages": _ranges(sorted({entry["page"] for entry in matches}))} if query and source["format"] == "pdf" else {}
+    return {"status": "EXCERPTED", **source, "query": args.query, "matches": len(matches), **where, "excerpts": excerpts,
             "truncated": len(excerpts) < len(matches) or any(e["truncated"] for e in excerpts), "text_characters": used}
 
 
@@ -294,13 +366,14 @@ def register(subparsers):
     from . import citations, pdfspec
     citations.register(commands)
     pdfspec.register(commands)
-    inspect = commands.add_parser("inspect")
+    inspect = commands.add_parser("inspect", help="Format, size and hash of a local document, without its text")
     inspect.add_argument("input")
     inspect.set_defaults(func=_inspect)
-    excerpt = commands.add_parser("excerpt")
+    excerpt = commands.add_parser("excerpt", help="Read chosen pages or lines, or every place where some words stand")
     excerpt.add_argument("input")
-    excerpt.add_argument("--query")
-    excerpt.add_argument("--pages")
+    excerpt.add_argument("--query", help="Words to look for, in any letter case; in a PDF also over line breaks")
+    excerpt.add_argument("--regex", action="store_true", help="The query is a regular expression")
+    excerpt.add_argument("--pages", help="Pages of a PDF, counted from 1: 686-689 or 2,4-6; a query looks only there")
     excerpt.add_argument("--start-line", type=int, default=1)
     excerpt.add_argument("--end-line", type=int)
     excerpt.add_argument("--context", type=int, default=180)

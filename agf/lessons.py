@@ -86,13 +86,23 @@ def _folder(root) -> Path:
     return Path(root).resolve() / ".agf" / "lessons"
 
 
-def _load(folder: Path) -> list[dict]:
+def _sound(record) -> bool:
+    return (isinstance(record, dict) and isinstance(record.get("id"), str) and isinstance(record.get("recurrence", 1), int)
+            and all(isinstance(record.get(part), dict) for part in ("context", "evidence", "suggestion")))
+
+
+def _load(folder: Path, damaged: list[str] | None = None) -> list[dict]:
+    """The records of a folder. One that somebody broke by hand is left out and named, not a reason to stop."""
     found = []
     for path in sorted(folder.glob("L-*.json")):
         try:
-            found.append(json.loads(path.read_text(encoding="utf-8")))
+            record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            continue
+            record = None
+        if _sound(record):
+            found.append(record)
+        elif damaged is not None:
+            damaged.append(str(path))
     return found
 
 
@@ -192,6 +202,26 @@ def set_status(lesson_id: str, status: str, reason: str) -> dict:
     return {"status": "UPDATED", "id": lesson_id, "lesson_status": status}
 
 
+def listing(targets, status: str = "open") -> dict:
+    """The collected lessons and those of the given projects, once each. The decision on the collected copy counts: `status`
+    changes only that one, so a project's own copy says open for ever."""
+    damaged: list[str] = []
+    collected = {record["id"]: record for folder in sorted(STORE.iterdir()) if folder.is_dir() for record in _load(folder, damaged)} if STORE.is_dir() else {}
+    records = {record["id"]: record for target in targets for record in _load(_folder(target), damaged)}
+    rows = []
+    for key, record in (records | collected).items():
+        state, suggestion, evidence = record.get("status", "open"), record["suggestion"], record["evidence"]
+        if status in ("all", state):
+            rows.append({"id": key, "status": state, "seen": max(item.get("recurrence", 1) for item in (record, records.get(key, {}))),
+                         "collected": key in collected, "project": record["context"].get("project"), "observed": evidence.get("observed"),
+                         "target": suggestion.get("target"), "change": suggestion.get("change"),
+                         **({"reason": record["status_reason"]} if record.get("status_reason") else {})})
+    rows.sort(key=lambda row: (-row["seen"], row["id"]))
+    waiting = sum(not row["collected"] for row in rows)
+    return {"status": "LISTED", "shown": len(rows), "lessons": rows, "damaged": damaged, "store": str(STORE),
+            "next_steps": ["agf lessons collect --target PROJECT --apply, before a decision can be recorded with agf lessons status"] if waiting else []}
+
+
 def publish(lesson_id: str) -> dict:
     """A summary for the public repository: no reproduction commands, evidence locations or excerpts."""
     _, record = _find(lesson_id)
@@ -223,6 +253,10 @@ def register(subparsers) -> None:
     item.add_argument("--target", action="append", required=True)
     item.add_argument("--apply", action="store_true")
     item.set_defaults(func=lambda args: collect(args.target, args.apply))
+    item = children.add_parser("list", help="Lessons without a decision yet, those that came back first")
+    item.add_argument("--target", action="append", help="Also read this project's own records (repeatable; default: this folder)")
+    item.add_argument("--status", choices=[*STATUSES, "all"], default="open")
+    item.set_defaults(func=lambda args: listing(args.target or ["."], args.status))
     item = children.add_parser("status")
     item.add_argument("id")
     item.add_argument("state", choices=STATUSES)

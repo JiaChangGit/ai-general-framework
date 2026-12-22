@@ -170,7 +170,7 @@ class AskTests(unittest.TestCase):
         root = self.project()
         cases = {".env": "A=1\n", "config/.env.local": "A=1\n", "id_rsa": "x\n", "server.pem": "x\n", "aws_credentials.json": "{}\n",
                  "notes.txt": "key = " + "AKIA" + "QYLPMN5HHHFPZAM2" + "\n", "deploy.txt": "-----BEGIN OPENSSH " + "PRIVATE KEY-----\n",
-                 "token.txt": "ghp_" + "a" * 36 + "\n", "contact.md": "Mail me at someone@example.com\n"}
+                 "token.txt": "ghp_" + "a" * 36 + "\n", "contact.md": "Mail me at someone@mail.example.tw\n"}
         for name, text in cases.items():
             with self.subTest(name=name):
                 path = root / name
@@ -336,6 +336,14 @@ class AskTests(unittest.TestCase):
         self.assertIn('"kind": "ask"', events)
         self.assertNotIn("SECRET-PROMPT-TEXT", events)
         self.assertNotIn("fake answer", events)
+
+    def test_addresses_that_belong_to_nobody_are_not_personal_data(self):
+        for text in ("write to someone@example.com", "x@mail.example.org, y@example.invalid", "git@github.com:owner/repo.git", "a@b.test"):
+            with self.subTest(text=text):
+                self.assertIsNone(ask.personal(text))
+        for name, host in (("wang", "example.com.tw"), ("wang", "myexample.com"), ("wang", "mail.tw"), ("digit", "github.com"), ("git.wang", "mail.tw"), ("wang", "test.com")):
+            with self.subTest(host=host):
+                self.assertIn("e-mail", ask.personal(f"git@github.com and {name}@{host}") or "")
 
     def test_codex_runs_read_only_through_its_cli(self):
         if os.name == "nt":

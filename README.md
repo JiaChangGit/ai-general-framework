@@ -77,7 +77,7 @@ python scripts/agf.py project plan --target ../my-project --host opencode --skil
 python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill review-change --apply
 ```
 
-**私人專案與商用產品**：上面的命令用預設的 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（只送已公開的檔，專案規則也會要求用到任何第三方之前先列出它的授權與義務），或 `--data-mode off`（什麼都不送）：
+**私人專案與商用產品**：上面的命令用預設的 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品；你執行 `agf review` 時，要審的 commit 會交給 Codex（OpenAI），另外兩種模式不會送。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（只送已公開的檔，專案規則也會要求用到任何第三方之前先列出它的授權與義務），或 `--data-mode off`（什麼都不送）：
 
 ```console
 python scripts/agf.py project install --target ../my-product --host opencode --skill trace-code --data-mode commercial --apply
@@ -182,9 +182,11 @@ python scripts/agf.py integration template claude-guard-settings
 ## 維護與驗證
 
 ```console
-python -X utf8 -m unittest discover -s tests -v
+python scripts/run_tests.py
 python scripts/agf.py audit
 ```
+
+`run_tests.py` 把測試分成多個程序同時跑，等於 `python -X utf8 -m unittest discover -s tests`。
 
 `audit` 只查結構、連結與語法，以及文件裡寫到的 `agf` 子命令、選項與框架內路徑是否還存在（過期的名稱會讓 audit 失敗；描述的行為對不對它看不出來）。[行為案例](evals/README.md)另看選用是否合適及是否增加負擔。修本框架時再讀[維護指引](docs/maintenance.md)，保留真正有用的保護與測試；不以檔數、skill 數或未量測的 token 比例當品質證明。本專案採 MIT 授權。
 

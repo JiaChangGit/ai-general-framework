@@ -140,6 +140,10 @@ def health(root: str | Path = SOURCE, scan: bool = False) -> dict:
     root = Path(root).resolve()
     if not root.is_dir():
         raise AgfError(f"Not a directory: {root}")
+    if not any((root / part).is_dir() for part in ("skills", "modules", "templates")):
+        return {"command": "health", "root": str(root), "verdict": "NOT_THE_FRAMEWORK", "status": "NOT_THE_FRAMEWORK", "checks": [], "findings": [], "_exit_code": 2,
+                "summary": "This folder has no skills/, modules/ or templates/: agf health checks the framework itself, not a project that uses it.",
+                "next_steps": [f"agf project status --target {root}"]}
     checks, findings = [], []
 
     def add(name: str, items: list[dict], status: str = "ran", **extra) -> None:

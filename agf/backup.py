@@ -90,6 +90,46 @@ def _destination(project: Path, now: float | None = None) -> Path:
     return destination
 
 
+def _still_named(project: Path, relative: list[str], most: int = 40) -> dict:
+    """Where the files that stay name the ones that go: by path, by a file name no other file has, or as a Python module.
+    Files that Git ignores and the insides of submodules are not searched. A deletion never fails because of this."""
+    unknown = {"still_named_unknown": "The remaining files were not searched for the deleted names; search by hand."}
+    try:
+        listed = _git(project, "ls-files", "-z", "--cached", "--others", "--exclude-standard", check=False)
+    except OSError:
+        return unknown
+    if listed.returncode != 0:
+        return unknown
+    every = [name for name in listed.stdout.decode(errors="surrogateescape").split("\0") if name]
+    gone = {name for name in every if any(name == path or name.startswith(path + "/") for path in relative)}
+    gone |= {path for path in relative if (project / path).is_symlink() or not (project / path).is_dir()}  # also one that Git ignores
+    kept = {Path(name).name for name in every if name not in gone}
+    words = gone | {path for path in relative if "/" in path}  # a folder called "build" alone would match every "build"
+    for name in gone:
+        path = Path(name)
+        if path.name not in kept and len(path.name) > 5:
+            words.add(path.name)
+        if path.suffix == ".py":
+            words |= {".".join(path.with_suffix("").parts)} | ({path.stem} if "_" in path.stem.strip("_") and path.name not in kept else set())
+    asked = [word for word in words if "\n" not in word and len(word) > 2]
+    if not asked:
+        return {"still_named": [], "still_named_count": 0}
+    try:
+        grep = subprocess.run(["git", "-C", str(project), "grep", "--untracked", "-I", "-n", "-o", "-w", "-F", "-z", "-f", "-"],
+                              input="\n".join(sorted(asked)).encode(errors="surrogateescape"), capture_output=True, timeout=10,
+                              env={key: value for key, value in os.environ.items() if not key.startswith("GIT_")})
+    except subprocess.TimeoutExpired:
+        return unknown
+    if grep.returncode > 1:
+        return unknown
+    rows: dict[tuple[str, int], str] = {}
+    for name, number, word in re.findall(r"([^\0]+)\0(\d+)\0([^\n]*)\n", grep.stdout.decode(errors="surrogateescape")):  # a file name may hold a line break
+        if name not in gone and len(word) > len(rows.get((name, int(number)), "")):
+            rows[name, int(number)] = word
+    shown = [f"{name}:{number}: {word}".encode(errors="surrogateescape").decode(errors="replace") for (name, number), word in sorted(rows.items())[:most]]
+    return {"still_named": shown, "still_named_count": len(rows)}
+
+
 def safe_delete(paths, apply: bool = False) -> dict:
     targets = [Path(path).absolute() for path in paths]
     if not targets:
@@ -106,8 +146,9 @@ def safe_delete(paths, apply: bool = False) -> dict:
     if "." in relative:
         return {"status": "REFUSED", "meaning": "The project folder itself is never deleted this way.", "_exit_code": 5}
     if not apply:
-        return {"status": "PREVIEW", "project": str(project), "paths": relative, "grant": grant["id"],
+        return {"status": "PREVIEW", "project": str(project), "paths": relative, "grant": grant["id"], **_still_named(project, relative),
                 "meaning": "Nothing was copied or deleted; add --apply."}
+    named = _still_named(project, relative)
     destination = _destination(project)
     manifest = {"schema": 1, "command": "safe-delete", "project": str(project), "grant": grant["id"],
                 "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "paths": []}
@@ -130,7 +171,7 @@ def safe_delete(paths, apply: bool = False) -> dict:
         else:
             path.unlink()
     grants.record_use(grant, tool="agf safe-delete", command="safe-delete " + " ".join(relative), session=os.environ.get("AGF_SESSION"))
-    return {"status": "DELETED", "project": str(project), "paths": relative, "backup": str(destination),
+    return {"status": "DELETED", "project": str(project), "paths": relative, **named, "backup": str(destination),
             "restore": f"agf backup restore {destination} --apply"}
 
 

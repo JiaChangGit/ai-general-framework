@@ -54,12 +54,15 @@ OUTER = ["echo {}", "echo \"{}\"", "echo '{}'", ": {}", "x={}", "x=\"{}\"", "{}"
          "cat <<'E'\n{}\nE", "echo {} | cat", "for i in {}; do true; done", "if [ {} ]; then true; fi", "echo \\{}", "echo \"a '{}' b\""]
 BEFORE = ["", "ls; ", "true && ", "X=1 ", "X='a b' ", "if ", "while ! ", "until ", "time ", "time -p ", "! ", "{{ ", "( ", "builtin ", "command ", "command -p ",
           "true | ", "true\n", "echo source; ", ">/dev/null ", "</dev/null ", "2>&1 ", "X=$(true) ", "X=\"$(true)\" ", "$(true) ", "f() {{ ", "case a in a) ",
-          "true &", "echo a source b; ", "eval ", "echo ", "\\", "coproc ", "X[0]=1 ", "X+=1 ", "for i in a; do ", "then ", "exec "]
+          "true &", "echo a source b; ", "eval ", "echo ", "\\", "coproc ", "X[0]=1 ", "X+=1 ", "for i in a; do ", "then ", "exec ",
+          "echo `", "echo ` ", "echo \"`", "echo \"` ", "echo \"$(", "echo \"$( ", "x=`", "x=\"` ", "echo a `true` && ", "echo \"a `true ; "]
 AFTER = {"if ": "; then true; fi", "while ! ": "; do true; done", "until ": "; do true; done", "{{ ": "\n}}", "( ": "\n)", "f() {{ ": "\n}}; f",
-         "case a in a) ": "\n;; esac", "for i in a; do ": "\ndone"}
+         "case a in a) ": "\n;; esac", "for i in a; do ": "\ndone", "echo `": "\n`", "echo ` ": "\n`", "echo \"`": "\n`\"", "echo \"` ": "\n`\"", "echo \"$(": "\n)\"",
+         "echo \"$( ": "\n)\"", "x=`": "\n`", "x=\"` ": "\n`\"", "echo \"a `true ; ": "\n`\""}
 SOURCE = ["source /dev/stdin <<'E'\n{}\nE", "source /dev/stdin <<E\n{}\nE", "source /dev/fd/0 <<\\E\n{}\nE", "source  /dev/stdin 0<<'E'\n{}\nE", "source\t/dev/stdin <<'E'\n{}\nE",
           "source -- /dev/stdin <<'E'\n{}\nE", "<<'E' source /dev/stdin\n{}\nE", "source<<'E' /dev/stdin\n{}\nE", "\"source\" /dev/stdin <<'E'\n{}\nE",
-          "source \"/dev/stdin\" <<-'E'\n{}\nE", "cat <<'E' | source /dev/stdin\n{}\nE", "source <(cat <<'E'\n{}\nE\n)", ". /dev/stdin <<'E'\n{}\nE"]
+          "source \"/dev/stdin\" <<-'E'\n{}\nE", "cat <<'E' | source /dev/stdin\n{}\nE", "source <(cat <<'E'\n{}\nE\n)"]
+SOURCE += [spelling.replace("source", ".", 1) for spelling in SOURCE]  # "." is the same command, and also the current folder
 
 
 def commands():

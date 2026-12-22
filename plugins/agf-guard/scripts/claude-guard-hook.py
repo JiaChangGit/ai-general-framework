@@ -925,10 +925,11 @@ SHELL_READERS = SHELLS | {"eval", "source", ".", "ssh", "fish"}
 BEFORE_COMMAND = {"if", "elif", "while", "until", "then", "do", "else", "time", "!", "builtin", "command", "exec", "coproc"}
 
 
-def _sources(visible: str) -> bool:
-    """Whether "source" is the command somewhere on this line. It is also an ordinary word (`agf source cite`)."""
-    for match in re.finditer(r"(?<![^\s;&|(){}\\])source(?![^\s;&|()<>])", visible):
-        before = re.split(r"[;&|(){}]", re.sub(r"\d*[<>]+&?[ \t]*[^\s;&|()<>]*", " ", visible[:match.start()].rstrip("\\")))[-1]
+def _sources(visible: str, name: str = "source") -> bool:
+    """Whether "source" (or ".") is the command somewhere on this line. Both are ordinary words too: `agf source cite`,
+    and the current folder in `cp notes.txt . && python3 - <<'E'`. A backtick starts a command too, or ends one."""
+    for match in re.finditer(rf"(?<![^\s;&|(){{}}\\`]){re.escape(name)}(?![^\s;&|()<>`])", visible):
+        before = re.split(r"[;&|(){}`]", re.sub(r"\d*[<>]+&?[ \t]*[^\s;&|()<>]*", " ", visible[:match.start()].rstrip("\\")))[-1]
         if all(word in BEFORE_COMMAND or word.startswith(("-", "$")) or "=" in word for word in before.split()):
             return True
     return False
@@ -950,12 +951,11 @@ def strip_heredocs(command: str) -> tuple[str, list[str]]:
         kept.append(line)
         index += 1
         # Hide quoted text and arithmetic, except a quoted delimiter right after <<.
-        visible = re.sub(r"(['\"])source\1", " source ", line)
+        visible = re.sub(r"(['\"])(source|\.)\1", r" \2 ", line)
         visible = re.sub(r"'[^']*'|\"[^\"]*\"", lambda m: m.group() if re.search(r"(?<!<)<<-?[ \t]*$", line[:m.start()]) else " " * len(m.group()), visible)
         visible = re.sub(r"\$\(\([^)]*\)\)", lambda m: " " * len(m.group()), visible)
-        readers = {os.path.basename(word).lstrip("\\") for word in re.findall(r"[^\s;&|()<>]+", visible)} & SHELL_READERS
-        if "source" in readers and not _sources(visible):
-            readers.remove("source")
+        readers = {os.path.basename(word).lstrip("\\") for word in re.findall(r"[^\s;&|()<>`]+", visible)} & SHELL_READERS
+        readers -= {name for name in ("source", ".") if name in readers and not _sources(visible, name)}
         for dash, single, double, backslash, bare in HEREDOC.findall(visible):
             delimiter, quoted = single or double or bare, bool(single or double or backslash)
             body, closed = [], False

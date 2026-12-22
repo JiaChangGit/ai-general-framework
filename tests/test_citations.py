@@ -94,6 +94,51 @@ class CiteTests(unittest.TestCase):
         self.assertEqual([item["kind"] for item in self.on(["Figure 1: Pump\nthe pump is rated for 250 bar at most\n"], page=1,
                                                            quote="the pump is rated for 250 bar at most", figure="Table A-1")], ["figure"])
 
+    def test_the_sentences_that_limit_a_quote_are_shown(self):
+        page = ("Some software depends on reading all ones. A Root Complex intended for use with software that depends on this value must synthesize it. "
+                "The register is eight bits wide. • Unless the device is ready, software waits 100 ms. Page 4 follows. A. B. C. Only this one is too far away.")
+        found = citations.conditions(page, "must synthesize it")
+        self.assertEqual([sentence[:20] for sentence in found], ["A Root Complex inten", "• Unless the device "])
+        self.assertEqual(citations.conditions(page, "words that are not there"), [])
+        self.assertEqual(citations.conditions("控制器會回報。除非主機先設定，否則不會回報。", "控制器會回報"), ["除非主機先設定，否則不會回報。"])
+
+    def test_the_list_after_a_quote_that_ends_with_a_colon_is_shown(self):
+        page = ("Software may retry. Software must ensure that the following conditions are met before margining: • The rate is 16.0 GT/s. • The width includes the Lanes. "
+                "• The Port stays in D0. • Power saving is off. • Speed changes are off. • Width changes are off. The commands follow. • Not in the list.")
+        found = citations.conditions(page, "the following conditions are met")
+        self.assertEqual([sentence[:18] for sentence in found], ["Software must ensu", "• The rate is 16.0", "• The width includ", "• The Port stays i", "• Power saving is ", "• Speed changes ar", "• Width changes ar"])
+        self.assertEqual(len(citations.conditions(page, "the following conditions are met", items=2)), 3)
+        for page in ("The following conditions are met: 1. The rate is 16.0 GT/s. 2. The Port is in D0. 3. Power saving is off. Then software proceeds.",
+                     "The following conditions are met:\n a) the rate is 16.0 GT/s;\n b) the Port is in D0; and\n c) power saving is off.\nThen software proceeds."):
+            with self.subTest(page=page):
+                self.assertEqual([sentence[:2] for sentence in citations.conditions(page, "The following conditions are met")], ["Th", "a)", "b)", "c)"] if "b)" in page else ["Th", "1.", "2.", "3."])
+        self.assertEqual(citations.conditions("The bit is Set to 1. If the bit is Clear, nothing is sent.", "The bit is Set to 1"), ["If the bit is Clear, nothing is sent."])
+        self.assertEqual(citations.conditions("The register has two parts: the first is a number. It counts up.", "The register has two parts"), [])
+
+    def test_a_footnote_belongs_to_the_heading_where_its_number_is(self):
+        text = [["4.1 Status\nReceiver Error 166 RW1C\n4.2 Mask\nA masked error is not sent.\n166. For historical reasons, this bit is optional.\n167. No mark for this note is on the page.\nPage 9"]]
+        tree = [{"level": 1, "title": "4.1 Status", "page": 1, "end": 1}, {"level": 1, "title": "4.2 Mask", "page": 1, "end": 1}]
+
+        def problems(section, quote):
+            with mock.patch.object(citations, "_readings", lambda *_: text), mock.patch.object(citations, "_tree", lambda _: tree):
+                return [problem["message"] for problem in citations.check(Path("x.pdf"), [{"page": 1, "section": section, "quote": quote}])["citations"][0]["problems"]]
+
+        self.assertEqual(problems("4.1", "For historical reasons, this bit is optional"), [])
+        self.assertIn("under 4.1 Status, not under 4.2", problems("4.2", "For historical reasons, this bit is optional")[0])
+        self.assertIn("under 4.2 Mask, not under 4.1", problems("4.1", "No mark for this note is on the page")[0], "without a mark, the place in the text decides")
+
+    def test_captions_with_a_link_mark_are_found_and_sentences_are_not(self):
+        for text in ("\u00a7 Table 7-7 Header Type Register", "Table 7-10\u00a7Expansion ROM", "Table 7-4 \u00a7", "Table 7-9\n\u00a7 Memory Base",
+                     "Table\n     \u00a7 7-138 Correctable Error Status Register", "Figure \u00a7\n2-19 32-bit Address Routing".replace("Figure", "Table"), "Table\u00a77-49 Message Control",
+                     "Table 7-71 16.0 GT/s First Retimer\n   \u00a7 Mismatch Status Register", "Table 8-13 2.5 and 5.0 GT/s Margining \u00a7\nVoltage Levels"):
+            with self.subTest(text=text):
+                number = citations._figure(text)[2]
+                self.assertEqual(citations._captions([["nothing", text]], citations.TABLE, number), [2])
+        for text in ("\u00a7 Table 7-7 defines the register", "in \u00a7 Table 7-7. The field", "\u00a7 Table 7-7. The field", "\u00a7 Table 7-77 Other",
+                     "Table 7-7 16 rows are listed in\n\u00a7 Section 4", "Table \u00a7 7-77 Other", "Table \u00a7 7-7.1 Other"):
+            with self.subTest(text=text):
+                self.assertEqual(citations._captions([[text]], citations.TABLE, "7-7"), [])
+
     def test_a_table_goes_on_over_pages_that_do_not_repeat_its_caption(self):
         # Figure 338 of the NVMe Base Specification repeats its caption on 38 of 43 pages.
         head, row = "Figure 5: Long Table\n", "131:130 the delay time in units of 100 milliseconds\n"
@@ -163,7 +208,7 @@ class CiteTests(unittest.TestCase):
                 self.run_command(page=wrong, figure="7")
 
     def run_command(self, **given):
-        values = {"input": "spec.pdf", "page": None, "quote": None, "printed": None, "figure": None, "field": None, "list": None, **given}
+        values = {"input": "spec.pdf", "page": None, "section": None, "quote": None, "printed": None, "figure": None, "field": None, "list": None, **given}
         with mock.patch.object(citations, "_readings", pages), mock.patch.object(Path, "is_file", return_value=True):
             return citations.run(argparse.Namespace(**values))
 
@@ -185,10 +230,65 @@ class CiteTests(unittest.TestCase):
         with self.assertRaises(AgfError):
             self.run_command(page=2)
 
+    def test_a_section_holds_its_pages_and_stands_for_them(self):
+        tree = [{"level": 1, "title": "4 Commands", "page": 2, "end": 4}, {"level": 2, "title": "4.1 Retry", "page": 2, "end": 2},
+                {"level": 2, "title": "4.10 Values", "page": 3, "end": 4}, {"level": 2, "title": "A.1 Tables", "page": 4, "end": 4}]
+        quote = "shall not retry more than three times"
+        with mock.patch.object(citations, "_tree", lambda _: tree):
+            self.assertEqual(self.kinds(page=2, section="4.1", quote=quote), [])
+            self.assertEqual(self.kinds(section="§4.1", quote=quote), [], "the section alone is a place")
+            self.assertEqual(self.kinds(section="4.10", quote=quote), ["quote"])
+            self.assertIn("4.10 is on page 3-4, not on all of 2", self.check(page=2, section="4.10", quote=quote)["problems"][0]["message"])
+            self.assertEqual(self.kinds(page=2, section="4.2", quote=quote), ["section"])
+            self.assertEqual(self.kinds(section="9", quote=quote), ["section"])
+            self.assertEqual(self.run_command(section="4.1", quote=quote)["status"], "MATCH")
+        with mock.patch.object(citations, "_tree", lambda _: None):
+            self.assertEqual(self.kinds(page=2, section="4.10", quote=quote), [], "without bookmarks a section is not compared")
+            self.assertIn("no bookmarks", self.run_command(page=2, section="4.10", quote=quote)["sections_not_compared"], "and the result says so")
+            self.assertEqual(self.kinds(section="4.1", quote=quote), ["section"])
+
+    def test_messages_name_the_printed_pages_when_the_file_runs_ahead(self):
+        # Four places in one chapter were wrong twice: the message named the page of the file, and the chapter cites the printed one.
+        def messages(citation):
+            with mock.patch.object(citations, "_readings", pages):
+                return [problem["message"] for problem in citations.check(Path("x.pdf"), [citation], offset=1)["citations"][0]["problems"]]
+
+        self.assertEqual(messages({"page": 3, "quote": "The controller shall wait for the delay in Figure 7"}), ["The quote is not on page 2; it is on page 1."])
+        self.assertIn("Figure 8 is not on page 1; it is on page 3.", messages({"page": 2, "figure": "8"})[0])
+        self.assertIn("it is on page 1 of the file, before page 1.", messages({"page": 2, "quote": "Figure 7: Retry Timing ............ 2 Figure 8"})[0])
+        self.assertIn("runs 1 pages ahead", messages({"page": 9, "quote": "x"})[0])
+        with mock.patch.object(citations, "_readings", lambda *_: [["Figure 7: Retry", "maximum attempts (MAXS)", "nothing"]]):
+            field, front = citations.check(Path("x.pdf"), [{"page": 3, "fields": ["MAXS"]}, {"page": 2, "figure": "7"}], offset=1)["citations"]
+        self.assertEqual((field["problems"][0]["message"], field["problems"][0]["found_on"]), ("MAXS is not on page 2; it is defined on page 1.", [2]))
+        self.assertNotIn("cite 0", front["problems"][0]["message"], "there is no printed page 0")
+
+    def test_the_number_of_a_figure_starts_no_list(self):
+        for name in ("Fig.", "Sec.", "No.", "Figure"):
+            quote = f"The controller shall wait as shown in {name} 1."
+            with self.subTest(name=name):
+                self.assertEqual(citations.conditions(f"{quote} If the timer expires, retry.", quote), ["If the timer expires, retry."])
+
+    def test_a_quote_under_another_heading_of_the_same_page_is_reported(self):
+        text = [["4.1 Retry\nThe controller shall wait for the first delay.\n4.2 Abort §\nThe host shall not send the command again.\n4.2.1 Limits\nNo more than sixteen commands are aborted."]]
+        tree = [{"level": 1, "title": "4.1 Retry", "page": 1, "end": 1}, {"level": 1, "title": "4.2 Abort", "page": 1, "end": 1}, {"level": 2, "title": "4.2.1 Limits", "page": 1, "end": 1}]
+
+        def kinds(section, quote):
+            with mock.patch.object(citations, "_readings", lambda *_: text), mock.patch.object(citations, "_tree", lambda _: tree):
+                return [problem["message"] for problem in citations.check(Path("x.pdf"), [{"page": 1, "section": section, "quote": quote}])["citations"][0]["problems"]]
+
+        self.assertEqual(kinds("4.1", "The controller shall wait for the first delay"), [])
+        self.assertEqual(kinds("4.2", "No more than sixteen commands are aborted"), [], "a section holds the ones inside it")
+        self.assertIn("under 4.2 Abort, not under 4.1", kinds("4.1", "The host shall not send the command again")[0])
+        text[0].append("and it shall wait for the completion of the first one.")
+        self.assertIn("under 4.2.1 Limits, not under 4.1", kinds("4.1", "sixteen commands are aborted. and it shall wait for the completion")[0], "a quote over a page end")
+        self.assertEqual(kinds("4.2", "sixteen commands are aborted. and it shall wait for the completion"), [])
+        tree[1]["title"] = "4.2 A heading that is not in the text"
+        self.assertEqual(kinds("4.1", "The host shall not send the command again"), [], "no claim when a heading was not found")
+
     def test_without_a_reader_nothing_is_claimed(self):
         with mock.patch.object(citations.shutil, "which", return_value=None), mock.patch.dict("sys.modules", {"pypdf": None}), \
              mock.patch.object(Path, "is_file", return_value=True):
-            result = citations.run(argparse.Namespace(input="spec.pdf", page=1, quote="x" * 30, printed=None, figure=None, field=None, list=None))
+            result = citations.run(argparse.Namespace(input="spec.pdf", page=1, section=None, quote="x" * 30, printed=None, figure=None, field=None, list=None))
         self.assertEqual((result["status"], result["_exit_code"]), ("UNAVAILABLE", 3))
 
 

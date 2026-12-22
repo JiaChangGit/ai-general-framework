@@ -44,12 +44,14 @@ The `app-web`, `creative` and `devops` modules hold only reference lists and not
 ### Carrying on across models and conversations
 
 - Hand-off rules, `agf task checkpoint`, and a hook that keeps a record when quota runs out or the conversation is compacted (content that looks like a key is masked before saving).
+- `agf review`: a formal review of commits by the Codex CLI, which reads a clean copy, may run the tests, and says when no review took place.
 - `agf ask`: hands first-pass reviews, summaries and quick lookups to other models, deciding by data class what may be sent. Private data with a recognisable shape is never sent (keys, passwords, e-mail addresses, phone numbers, card numbers, Taiwanese ID numbers); names, addresses and customer lists cannot be recognised. Use `--data-mode commercial` for commercial products.
 - `agf lessons`: records mistakes so others can understand them; they enter the rules only after approval.
 
 ### Reading material and keeping evidence
 
 - `agf context`, `source`, `binary`: bounded search and excerpts of text, PDF and binary files; `source cite` checks quotes, page numbers and figure numbers; `source outline` and `table` find sections from the bookmarks and read tables from their drawn lines.
+- `agf page`: turns one text file into a teaching page with drawings and sources, and checks the geometry of the drawings and every source.
 - `agf draft`: shows what finished parts say about the names a new text uses, and compares writing habits with an approved text.
 - `agf diagram`: produces and checks Mermaid and draw.io; `agf run`, `check`: run commands and checks, keeping exit codes and output.
 - `agf health`, `audit`, `doctor`: check projects, the framework itself and the environment.
@@ -101,6 +103,6 @@ These are ordered directions, not promised dates; each step says what counts as 
 | 3 | Let others install it: Claude Code plugins, English docs, macOS in CI; the author's own preferences move out of the public rules | An empty container can install it and use a skill by following only the README (plugins, macOS CI, moving the preferences, the English README and three main documents, and the empty-container install done 2026-12-15; macOS not run yet) |
 | 4 | Vet, install and remove skills others have written | All three steps work for a few existing skill projects (done 2026-12-19 with superpowers, mattpocock/skills and humanizer) |
 | 5 | Cut the fixed cost: remove one piece of the rules at a time | Cost goes down and the "ask before acting" and "takeover" scores do not get worse (closed 2026-12-19 with the rules unchanged: dropping two more sections would save an estimated 1.7%, not worth measuring; see the [round 5 spec](../../studies/records/round5-spec-2026-12-19.md), Chinese) |
-| 6 | One domain at a time, accepted on real tasks, starting with papers and specs | Criteria written first; if it is not better than going without, it is not kept |
+| 6 | One domain at a time, accepted on real tasks, starting with papers and specs | Criteria written first; if it is not better than going without, it is not kept (specifications and teaching text done 2026-12-22: the NVMe question bank and 20 PCIe chapters of a public site; for the question bank a few volumes were compared with volumes written without the framework, see the [comparison](../../studies/records/round6-site-comparison-2026-12-19.md) (in Chinese); PCIe had no such comparison. Next: writing, animation, music) |
 
 Not planned: a model orchestrator of our own, a duplicate skill set per domain, skills generated automatically by the AI, and claims of savings based on unmeasured numbers. Reasons are in the [design notes](../design.md) and [capability decisions](../../studies/records/capability-decisions.md) (Chinese).

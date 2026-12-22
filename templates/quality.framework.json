@@ -4,7 +4,7 @@
   "checks": [
     {
       "name": "unit-tests",
-      "argv": ["{python}", "-X", "utf8", "-m", "unittest", "discover", "-s", "tests", "-v"],
+      "argv": ["{python}", "-X", "utf8", "-B", "scripts/run_tests.py"],
       "cwd": ".",
       "timeout": 900,
       "max_output_bytes": 16777216,
