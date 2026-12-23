@@ -5,7 +5,7 @@
 1. `agf page example 資料夾` 產生一章範例 `example.md` 和系列設定 `series.json`，照著改。
 2. 寫完跑 `agf page check 章.md --pdf 代號=規格.pdf --conditions`，改到沒有問題，再逐條看列出的條件句：自己漏掉的條件會不會讓讀者得到錯的結論？
 3. `agf page build 章.md --out 章.html`，在電腦和手機寬度各看一次。檢查抓得到圖的位置錯誤，抓不到圖畫錯了意思。
-4. 要公開的教材，請另一家的模型對照來源審一次：填好 `templates/pages/review-prompt.md` 的檔名送出（`agf ask`，或專案自己的審查方式；先確認來源可以給那個服務看），把回來的 JSON 交給 `agf source cite 規格.pdf --list 回覆.json`，原文對不上的項目不採信。只說「沒有問題」、沒有逐項附原文的，不算審過。
+4. 要公開的教材，請另一家的模型對照來源審一次：先確認來源可以給那個服務看，再用 `agf page review 章.md --source 代號=規格.pdf --sources-may-be-sent`。它要對方每一句都附頁碼與原文，由程式回頭對，對不上的不算；只說「沒有問題」的回 `NOT_A_REVIEW`，就是沒有審到。`to_decide` 裡的每一項，先看頁面前後文和原文的下一句再決定改不改。沒有 Codex CLI 時，把 `templates/pages/review-prompt.md` 的大寫字填好，送給別的模型，回來的 JSON 用 `agf source cite 規格.pdf --list 回覆.json` 核對。
 
 ## 檔案裡有什麼
 

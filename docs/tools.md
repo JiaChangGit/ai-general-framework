@@ -62,7 +62,7 @@ PDF 規格不用整章讀，沿著它自己的結構找：
 
 1. `agf source outline 檔案.pdf --find 關鍵字` 從書籤找章節，`--section 8.1.27.4` 只取那一節；不知道在哪一節時用 `agf source excerpt 檔案.pdf --query "words"`。
 2. `agf source table 檔案.pdf --figure 338 --field SES,PI` 照格線讀欄位。整張表的適用條件常常只寫在表格前面的段落，看結果的 `before`。
-3. 交出前用 `agf source cite 檔案.pdf --list 清單.json --conditions` 對照引文、頁碼與圖號，並列出每個出處旁邊帶條件的句子。請別的模型對照來源審查時，要求每一項都附頁碼與原文，再用同一個命令核對；沒附或對不上就不算審過（`templates/pages/review-prompt.md` 是現成的提示）。
+3. 交出前用 `agf source cite 檔案.pdf --list 清單.json --conditions` 對照引文、頁碼與圖號，並列出每個出處旁邊帶條件的句子。請別的模型對照來源審查時，要求每一項都附頁碼與原文，再逐項核對；沒附或對不上就不算審過。`agf page review` 一次做完送審和核對。
 
 要做成有圖、有出處的網頁教材，用 `agf page example 資料夾` 產生一章範例照著改。
 

@@ -393,6 +393,7 @@
       "kind": "cli",
       "paths": [
         "agf/pages.py",
+        "agf/page_review.py",
         "templates/pages/example.md",
         "templates/pages/review-prompt.md",
         "templates/pages/series.json"
@@ -600,6 +601,28 @@
       "failure": "選不到工具時退出碼 2 擋下 commit",
       "validation": "tests/test_cli.py；tests/test_integrations.py",
       "removal": "刪掉 .git/hooks/pre-commit 與 .agf/git-hook.json"
+    },
+    {
+      "name": "merge and push list",
+      "kind": "script",
+      "paths": [
+        "templates/land.sh"
+      ],
+      "purpose": "使用者自己貼一行，把檢查過的好幾個 commit 合併並推上去；分支不是檢查過的就跳過",
+      "trigger": "有幾個專案做完、等使用者合併和推送時，複製一份填好",
+      "io": "讀各專案的分支；只做快轉合併和一般推送，--show 什麼都不動",
+      "dependencies": [
+        "Bash",
+        "Git"
+      ],
+      "permissions": [
+        "project_files",
+        "run_commands",
+        "network"
+      ],
+      "failure": "跳過做不成的那一項，做完其餘的，最後列出來並回 1",
+      "validation": "tests/test_land.py",
+      "removal": "刪掉複製出來的那個檔"
     },
     {
       "name": "opencode plugin",

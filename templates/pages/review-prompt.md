@@ -10,10 +10,10 @@ Go through each page from top to bottom: paragraphs, lists, tables, drawings (th
 - a drawing, a table, a short edition or another page that says something else than the text;
 - a reason or a consequence that the source does not give and the page does not mark as its own.
 
-A simplification is fine when the reader would still decide correctly.
+A simplification is fine when the reader would still decide correctly, and a statement the page itself calls its own inference, example or assumption is wrong only when it contradicts the source. Before you call a statement wrong or misleading, read the sentences around it and the rest of its section: conditions are often given there. Use "minor" only when a reader would do something different after your suggestion.
 
 Answer with one JSON list and nothing else. Every statement you compared is one item, also when it is right:
 
-{"file": "...", "statement": "the words of the page, shortened", "page": 123, "quote": "at least 20 characters, word for word from that page of the source", "verdict": "ok | wrong | misleading | minor", "why": "empty when ok", "suggestion": "a corrected sentence in the language of the page; empty when ok"}
+{"file": "...", "source": "SOURCE_NAME", "statement": "the words of the page, shortened", "page": 123, "quote": "at least 20 characters, word for word from that page of the source", "verdict": "ok | wrong | misleading | minor", "why": "empty when ok", "suggestion": "a corrected sentence in the language of the page; empty when ok"}
 
-An item without a page and a quote does not count as checked. The quotes will be compared with the source by a program.
+Copy every quote from the page you name; a quote that joins separate places does not count. An item without a page and a quote does not count as checked. The quotes will be compared with the source by a program.

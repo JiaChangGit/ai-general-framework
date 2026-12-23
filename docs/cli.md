@@ -188,6 +188,7 @@ python scripts/agf.py natural page cover.html
 python scripts/agf.py page example lessons
 python scripts/agf.py page check chapter.md --pdf B=spec.pdf --conditions
 python scripts/agf.py page build chapter.md --out chapter.html
+python scripts/agf.py page review chapter.md --source B=spec.pdf --sources-may-be-sent
 python scripts/agf.py diagram create examples/diagrams/files-transaction.json --format mermaid
 ```
 
@@ -213,6 +214,8 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 
 
 `page build` 把一份文字檔變成單一 HTML 教學頁：情境、編號圖、各節與出處、容易搞混、自我檢查；明暗主題與手機寬度都處理好，不載入外部檔案。`--edition en` 改輸出短版，`--fragment` 只輸出內文，給有自己版型的網站用。`page check` 不開瀏覽器就檢查：字比方塊寬、字疊在一起、線穿過字、方塊互相壓到、圖號不連續、`series.json` 訂的限制（每節粗體數、出處數、不該出現的寫法），給了 `--pdf 代號=檔案` 就逐條核對出處；有問題時狀態是 `PROBLEMS`（退出碼 1）。字寬是估計值；它看不出圖或文字的意思對不對。`page example` 產生一章範例。格式見 [teaching-page.md](teaching-page.md)。
+
+`page review` 請另一家的模型（Codex CLI）拿來源核對教學頁，可以一次給好幾頁、好幾份來源（`--source 代號=檔案`，PDF、HTML、純文字或程式碼）。它在暫存資料夾裡只放這幾個檔，對方只能讀、不能連網路，並且每比對一句就要附頁碼和原文；程式再把每段原文找一次：在那一頁（`on-the-page`；沒有頁碼的來源另外列出行號 `line`）、在別頁（`on-another-page`）、找不到（`not-found`，放進 `not_counted`，不算數）。`to_decide` 是對方認為有問題的，`pages_without_a_statement` 是沒有人看過的頁。沒有任何一句對得上、沒有打開檔案、或沒跑完，都回 `NOT_A_REVIEW`（退出碼 1）。**來源的全文會送出去**，很多規格和論文不允許，所以沒加 `--sources-may-be-sent` 就只回 `BLOCKED`（5），不會送；`--dry-run` 只顯示要送的提示。頁面裡有像金鑰或個人資料的內容、或專案不是 `personal` 模式時也不送。`--focus "先看哪裡、哪些已經談定"` 會附在提示後面。它核對的是「原文有沒有這句話」，頁面對不對還是要你讀。
 
 `diagram create` 將 flowchart／sequence／state 的 JSON 模型轉成圖源；`--format mermaid` 預設採 `look: neo`。模型需有 1–15 個節點、每個標籤 1–12 個顯示字元（不計 `<br/>` 換行），超過就拆圖或明確映射短別名，不自動截斷。流程圖節點可加 `"shape": "decision"` 畫菱形，所有出線都需非空條件標籤；draw.io 也保留菱形。其他圖型直接改[圖解樣板](../templates/diagrams/README.md)，不另外包 JSON 語法。
 

@@ -690,6 +690,8 @@ def register(subparsers) -> None:
     other.set_defaults(func=check)
     for command in (item, other):
         command.add_argument("--series", help="The series file (default: series.json beside the input)")
+    from . import page_review
+    page_review.register(commands)
     item = commands.add_parser("example", help="Write a small example page and its series file into a folder")
     item.add_argument("folder")
     item.set_defaults(func=example)

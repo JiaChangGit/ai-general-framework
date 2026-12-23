@@ -110,7 +110,8 @@ DEFAULTS = {"protected_paths": [], "block_push": True, "block_pull_requests": Tr
 PATH_LISTS = ("protected_paths", "worktree_roots", "delete_protected_paths", "main_protected_paths")
 SAFE_COMMAND = re.compile(r"\bsafe-(?:delete|git|remote)\b")
 # `|` and `|&` feed the shell. After `||` it runs on its own: a script it names is checked like any command, a bare one could still read a pipe.
-SHELL_INPUT = re.compile(r"(?<!\|)\|&?\s*(?:#[^\n]*\n\s*)*(?:(?:(?:\S*/)?(?:env|command|exec|nohup|nice|time)|-\S+(?:\s+\d+)?|[A-Za-z_]\w*=\S*)\s+)*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|\|\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+(?:-c\b|[\w./~]))|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
+# The word after an option such as `env -u NAME` can be read in one way only, so a long line cannot make the search slow.
+SHELL_INPUT = re.compile(r"(?<!\|)\|&?\s*(?:#[^\n]*\n\s*)*(?:(?:(?:\S*/)?(?:env|command|exec|nohup|nice|time)|-\S+(?:\s+\d+)?|(?:-[uCaf]|--unset|--chdir)\s+(?!(?:\S*/)?(?:env|command|exec|nohup|nice|time)\s)[^\s\d=-][^\s=]*|[A-Za-z_]\w*=\S*)\s+)*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|\|\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+(?:-c\b|[\w./~]))|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
 ELEVATE = {"sudo", "su", "doas", "pkexec", "run0", "sudoedit", "sudo-rs", "sg", "chroot", "nsenter", "setpriv", "systemd-run", "machinectl"}
 # Programs that run another command given among their arguments; sudo anywhere in them counts (review 2026-12-05).
 RUNNERS = {"setsid", "taskset", "flock", "watch", "chrt", "unshare", "parallel", "find", "script", "nice", "ionice", "stdbuf",
