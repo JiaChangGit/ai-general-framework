@@ -5,9 +5,9 @@
 <!-- ecosystem:table code-understanding -->
 | 名稱 | 類型 | Tier | 授權 | 最後更新 | 證據 | 說明 |
 |---|---|---|---|---|---|---|
-| [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) | MCP | 1 | 可使用（MIT） | 2026-11-28 | 實際執行 | 原生 C 寫的 MCP server，把 repo 解析成 SQLite 知識圖，提供 17 個 MCP 工具（trace_path、search_graph、detect_changes、check_index_coverage、manage_adr 等），也能用 CLI 查。涵蓋 164 種文法、C/C++ Hybrid LSP、IaC（Kubernetes、Helm、Terraform）、跨服務連線、Smart CI 測試選擇與 CBM Lens 視覺化。只管程式結構，不記對話或決策歷程。 |
+| [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) | MCP | 1 | 可使用（MIT） | 2026-12-23 | 實際執行 | 原生 C 寫的 MCP server，把 repo 解析成 SQLite 知識圖，提供 17 個 MCP 工具（trace_path、search_graph、detect_changes、check_index_coverage、manage_adr 等），也能用 CLI 查。涵蓋 164 種文法、C/C++ Hybrid LSP、IaC（Kubernetes、Helm、Terraform）、跨服務連線、Smart CI 測試選擇與 CBM Lens 視覺化。只管程式結構，不記對話或決策歷程。 |
 | [CodeGraph（codegraph-ai 版）](https://github.com/codegraph-ai/CodeGraph) | MCP | 1 | 可使用（Apache-2.0） | 2026-11-15 | 讀原始碼 | 單一 Rust binary 同時提供 MCP（stdio）與 LSP，用 tree-sitter 解析 38 種語言建 call／import 圖，加上 BGE 向量與 BM25 混合搜尋、記憶與文件索引，共 42 個社群版 MCP 工具，另有付費 Pro 的資安工具。和 colbymchenry/codegraph 是不同作者、不同程式碼的專案。 |
-| [CodeGraph（colbymchenry 版）](https://github.com/colbymchenry/codegraph) | MCP | 1 | 可使用（MIT） | 2026-11-28 | 實際執行 | 把 repo 建成 SQLite（FTS5）符號與關係圖，經 MCP 的 codegraph_explore 等工具一次回傳相關原始碼、呼叫路徑與影響範圍。這次版本把 20 種語言的解析移到 Rust native kernel，並加強 C／C++ 的 function pointer 與 macro 解析。 |
+| [CodeGraph（colbymchenry 版）](https://github.com/colbymchenry/codegraph) | MCP | 1 | 可使用（MIT） | 2026-12-13 | 實際執行 | 把 repo 建成 SQLite（FTS5）符號與關係圖，經 MCP 的 codegraph_explore 等工具一次回傳相關原始碼、呼叫路徑與影響範圍。這次版本把 20 種語言的解析移到 Rust native kernel，並加強 C／C++ 的 function pointer 與 macro 解析。 |
 | [Joern](https://github.com/joernio/joern) | 專案 | 1 | 可使用（Apache-2.0） | 2026-11-28 | 讀原始碼 | 產生 code property graph（CPG：AST＋控制流＋資料流合在一張圖）並用 Scala DSL 查詢的漏洞研究平台，支援原始碼、bytecode、binary。C/C++ 前端 c2cpg 以 Eclipse CDT 為基礎。 |
 | [Serena](https://github.com/oraios/serena) | MCP | 1 | 有條件（GPL-3.0-or-later） | 2026-11-27 | 讀原始碼 | 把 language server（LSP）包成 MCP 工具，讓 agent 用 find_symbol、find_referencing_symbols、replace_symbol_body 等符號層級操作讀改程式，不必整檔讀取。另有付費 JetBrains 外掛後端與簡單的記憶檔。 |
 | [Aider repo map](https://github.com/Aider-AI/aider/blob/main/aider/repomap.py) | 專案 | 2 | 可使用（Apache-2.0） | 2026-05-22 | 讀原始碼 | Aider 在每次對話附上一份「repo 地圖」：用 tree-sitter 抽出每個檔案的定義與引用，以識別字連成檔案圖，跑 PageRank 排出重要符號，再壓到 token 預算（預設 1024）內。 |
@@ -31,4 +31,5 @@
 | [Tree-sitter](https://github.com/tree-sitter/tree-sitter) | 函式庫 | 3 | 可使用（MIT） | 2026-11-28 | 讀文件 | 增量解析器產生器與函式庫：每種語言一份文法，產出具體語法樹（CST），檔案改動時只重新解析受影響的部分。上面那些 code graph 工具（Graphify、兩個 CodeGraph、codebase-memory-mcp、Repomix --compress、Aider repo map、ast-grep）幾乎都建在它上面。 |
 | [Universal Ctags](https://github.com/universal-ctags/ctags) | CLI | 3 | 有條件（GPL-2.0） | 2026-11-27 | 實際執行 | 持續維護的 ctags：為原始碼產生 tags 索引（定義的位置），編輯器與其他工具（Bootlin Elixir、zoekt、GNU Global 外掛）拿它做符號定位。 |
 | [Zoekt（Sourcegraph 維護）](https://github.com/sourcegraph/zoekt) | CLI | 3 | 可使用（Apache-2.0） | 2026-11-27 | 讀文件 | 以 trigram 索引為基礎的程式碼文字搜尋引擎，支援子字串、regex、布林查詢與多 repo；排序會參考是否命中符號（建議搭配 Universal Ctags）。2017 年從 google/zoekt fork，Sourcegraph 持續維護。 |
+| [SpannerCG](https://github.com/cloudspannerecosystem/spannercg) | MCP | 4 | 可使用（MIT） | 2026-12-22 | 讀文件 | 整個團隊共用一份程式關係圖，放在 Google Cloud Spanner；由 CodeGraph（colbymchenry 版）改出來。 |
 <!-- /ecosystem -->

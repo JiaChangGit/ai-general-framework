@@ -70,6 +70,7 @@ class PageReviewTests(unittest.TestCase):
         self.assertEqual(result["verdicts"], {"ok": 1, "misleading": 1})
         self.assertEqual([entry["suggestion"] for entry in result["to_decide"]], ["Firmware may refuse."])
         self.assertEqual([entry["quote"] for entry in result["not_counted"]], [invented["quote"]])
+        self.assertEqual(result["next_steps"], [], "one quote in three is no reason to ask again")
         self.assertEqual(len(json.loads((self.base / "answer.json").read_text(encoding="utf-8"))), 3)
         seen = json.loads((self.base / "seen.json").read_text())
         self.assertEqual(seen["files"], [".git", "S.txt", "chapter.md"])
@@ -79,6 +80,9 @@ class PageReviewTests(unittest.TestCase):
         self.assertEqual(seen["source"].strip(), SOURCE.strip())
         for word in ("PAGE_FILES", "SOURCE_FILES", "SOURCE_NAME", "words below in capitals"):
             self.assertNotIn(word, seen["prompt"])
+        mostly = self.ask(READ, answer(GOOD, invented, item("every controller shall answer within one second")), DONE)
+        self.assertEqual(mostly["status"], "REVIEWED")
+        self.assertIn("2 of 3 quotes are not in the sources", mostly["next_steps"][0])
 
     @unittest.skipIf(os.name == "nt", "the fake codex is a POSIX script")
     def test_an_answer_that_rests_on_nothing_is_not_a_review(self):

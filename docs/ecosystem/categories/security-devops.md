@@ -28,6 +28,7 @@ CI/CD、秘密掃描、相依漏洞、SBOM、GitHub Actions 的安全檢查、�
 | [Snyk Agent Scan（原 mcp-scan）](https://github.com/snyk/agent-scan) | CLI | 2 | 有條件（Apache-2.0） | 2026-11-27 | 讀文件 | 發現本機的 agent 元件（harness、MCP server、skill）並掃描 prompt injection、敏感資料處理與惡意負載。 |
 | [Trivy](https://github.com/aquasecurity/trivy) | CLI | 2 | 有條件（Apache-2.0） | 2026-11-27 | 只有搜尋摘要 | 容器映像、檔案系統、IaC 與 SBOM 的漏洞、設定、祕密掃描器。 |
 | [act](https://github.com/nektos/act) | CLI | 3 | 可使用（MIT） | 2026-11-27 | 讀原始碼 | 本次深查（commit 9ae6f10002）：MIT；掃描 BLOCK 31（皆上游 CI 與測資）；Docker 執行，映像取自 catthehacker，從 github.com 拉 action；未見遙測；最新版 v0.2.99。 |
+| [Biome](https://github.com/biomejs/biome) | CLI | 3 | 可使用（MIT OR Apache-2.0） | 2026-12-23 | 讀文件 | 網頁專案的排版和檢查合成一個工具：JavaScript、TypeScript、JSON、CSS、HTML 等，用 Rust 寫。 |
 | [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner) | CLI | 3 | 可使用（Apache-2.0） | 2026-11-25 | 讀文件 | 掃描 MCP server 與工具的 CLI／REST：YARA 規則、LLM 分析、Cisco AI Defense API 三引擎，可離線靜態掃描 JSON。 |
 | [Claude-BugHunter（elementalsouls）](https://github.com/elementalsouls/Claude-BugHunter) | skill 集 | 3 | 可使用（MIT） | — | 讀文件 | 這是一個 Claude Code skill 套件，提供 bug hunting 與外部 red-team 的 85 個 skills、16 個 slash commands，以及 681 筆披露報告模式，用於 web app、SaaS 與企業平台的弱點測試。 |
 | [commitlint](https://github.com/conventional-changelog/commitlint) | CLI | 3 | 可使用（MIT） | 2026-12-03 | 只有搜尋摘要 | 檢查 commit 訊息是否符合 Conventional Commits 或自訂規則的 Node 工具，常掛在 husky／lefthook／pre-commit 的 commit-msg 階段。 |
@@ -44,6 +45,7 @@ CI/CD、秘密掃描、相依漏洞、SBOM、GitHub Actions 的安全檢查、�
 | [strix（usestrix）](https://github.com/usestrix/strix) | CLI | 3 | 可使用（Apache-2.0） | — | 讀文件 | Strix 是開源的 AI penetration testing 工具，由多個自主 AI agent 進行 reconnaissance、exploitation 與 validation，找出並驗證應用程式的 vulnerabilities，並可產生 auto-fix 與報告。 |
 | [Syft 與 Grype（Anchore）](https://github.com/anchore/syft) | CLI | 3 | 可使用（Apache-2.0） | 2026-11-27 | 只有搜尋摘要 | Syft 產生 SBOM（SPDX、CycloneDX）；Grype 用 SBOM 或映像找漏洞。 |
 | [〈你知道嗎：vibe coding 做的 app，資安要從哪裡顧起？〉（人蔘 Try Catch ep091）](https://ginseng.dnplus.dev/blog/ep091) | 文章 | 3 | 可使用 | — | 讀文件 | 用永豐銀行、91APP、幣安三起 2026 事件講資安三段（事前、事中、事後）與三個 A（認證、授權、稽核）；示範每講一個名詞就跑一次 pstack 的 teach，讓 AI 用自己的專案（PA Cafe）舉例。 |
+| [Decepticon](https://github.com/BitterSecurity/Decepticon) | 應用 | 4 | 不建議（Apache-2.0） | 2026-12-23 | 讀文件 | 自動做滲透測試（攻擊演練）的 agent 系統。 |
 | [destructive_command_guard (dcg)](https://github.com/Dicklesworthstone/destructive_command_guard) | CLI | 4 | 不建議（NOASSERTION） | 2026-12-03 | 讀文件 | Rust 寫的危險指令 hook，擋 git reset --hard、rm -rf 等；以 gh api 讀 LICENSE：MIT 文字加一段 OpenAI／Anthropic rider，對 OpenAI、Anthropic 及其關係人與代表者不授與任何權利，連「執行、測試、納入評測流程」都算 use。 |
 | [FOSSology](https://github.com/fossology/fossology) | 服務 | 4 | 可使用（GPL-2.0） | 2026-11-27 | 只有搜尋摘要 | 授權合規 Web 服務：上傳原始碼、掃描授權與著作權、人工確認、產生報告（SPDX、ReadMe_OSS）。 |
 | [Harden-Runner](https://github.com/step-security/harden-runner) | 服務 | 4 | 有條件（Apache-2.0） | — | 只有搜尋摘要 | 在 GitHub Actions runner 上監看並限制對外網路的 Action；Apache-2.0，1314 星，最新 v2.24.0。只查 gh api；完整功能依賴 StepSecurity 雲端，會外送 runner 活動，AGF 需先確認資料條款。 |

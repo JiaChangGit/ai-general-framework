@@ -139,7 +139,9 @@ def _events(raw: str) -> dict:
             found["tokens"], found["completed"] = event.get("usage") or {}, True
         elif kind in ("turn.failed", "error"):  # an error alone may be a lost connection that it took up again
             found["completed"] = found["completed"] and kind == "error"
-            found["problems"].append(str(event.get("message") or event.get("error") or event)[:300])
+            error = event.get("error")
+            reason = str(event.get("message") or (error.get("message") if isinstance(error, dict) else error) or event)[:300]
+            found["problems"] += [] if reason in found["problems"] else [reason]
         elif kind == "item.completed" and item.get("type") == "agent_message":
             found["text"] = (item.get("text") or "").strip() or found["text"]
         elif kind == "item.completed" and item.get("type") == "command_execution":
@@ -164,6 +166,14 @@ def _run(argv: list[str], prompt: str, folder: Path, environment: dict, timeout:
         out, err = process.communicate()
         code = None
     return code, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
+
+
+def _failures(code: int | None, err: str, problems: list[str], timeout: int) -> list[str]:
+    """Why the run failed, what Codex itself says first: a used-up quota stood behind a cut-off line about settings and was missed (2026-12-23)."""
+    if code is None:
+        return [f"the time of {timeout} s ran out", *problems]
+    tail = "" if problems else ": " + " / ".join(line.strip() for line in err.strip().splitlines()[-3:])[:300]
+    return problems + ([f"codex ended with exit code {code}{tail}"] if code else [])
 
 
 def _elsewhere(commands: list[str], own: tuple) -> list[str]:
@@ -230,8 +240,7 @@ def review(args) -> dict:
         report["seconds"] = round(time.monotonic() - started)
         seen = _events(out)
         outside = _elsewhere(seen["commands"], (work, str(Path(work).resolve())))
-    reasons = ([f"the time of {args.timeout} s ran out"] if code is None else [f"codex ended with exit code {code}: {err.strip()[-300:]}"] if code else []) \
-        + seen["problems"] + ([] if seen["completed"] else ["its turn did not complete"]) + ([] if seen["commands"] else ["it ran no command, so it opened nothing"]) + ([] if seen["text"] else ["it wrote no answer"])
+    reasons = _failures(code, err, seen["problems"], args.timeout) + ([] if seen["completed"] else ["its turn did not complete"]) + ([] if seen["commands"] else ["it ran no command, so it opened nothing"]) + ([] if seen["text"] else ["it wrote no answer"])
     report.update(commands=len(seen["commands"]), tokens=seen["tokens"], outside=outside[:20], text=seen["text"])
     if args.out and seen["text"]:
         Path(args.out).expanduser().write_text(seen["text"] + "\n", encoding="utf-8")

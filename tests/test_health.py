@@ -83,6 +83,21 @@ class HealthTests(unittest.TestCase):
             self.assertEqual(failed, {"research", "hooks", "memory"})
             self.assertEqual(result["verdict"], "BLOCK")
 
+    def test_studied_projects_that_are_due_are_named(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "docs/ecosystem").mkdir(parents=True)
+            entry = {"id": "demo", "name": "Demo", "category": "tools", "type": "cli", "urls": {"source": "https://github.com/example/demo"}, "summary": "示範。",
+                     "license": {"label": "usable"}, "tier": 1, "evidence": "docs", "confidence": "medium", "checked": "2099-01-01",
+                     "references": [{"url": "https://github.com/example/demo", "level": "READ"}],
+                     "study": {"on": "2026-01-01", "version": "abc1234", "took": ["一件事。"], "next": "看新版。", "every": 30}}
+            data = {"categories": {"tools": {"title": "工具", "page": "tools.md"}}, "entries": [entry],
+                    "topics": {"demo": {"title": "示範", "best": [{"id": "demo", "why": "清楚。"}]}}}
+            (root / "docs/ecosystem/entries.json").write_text(json.dumps(data), encoding="utf-8")
+            found = health.check_research(root)
+            self.assertEqual([(item["rule"], item["examples"]) for item in found], [("study-due", ["demo"])])
+            self.assertIn("due --news", found[0]["message"])
+
     def test_ci_checks_ignore_comments_and_look_at_every_checkout(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

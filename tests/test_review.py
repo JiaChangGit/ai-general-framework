@@ -108,6 +108,8 @@ class ReviewTests(unittest.TestCase):
                 result = self.ask(events, **options)
                 self.assertEqual((result["status"], result["_exit_code"]), ("NOT_A_REVIEW", 1))
                 self.assertIn(reason, " ".join(result["problems"]))
+        twice = self.ask([{"type": "error", "message": "usage limit"}, failed], code=1)
+        self.assertEqual(twice["problems"][:2], ["usage limit", "codex ended with exit code 1"], "the reason comes first, and once")
 
     def test_nothing_private_goes_out(self):
         (self.base / "seen.json").unlink(missing_ok=True)

@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import re
 
-from . import audit, evidence, gate
+from . import audit, ecosystem, evidence, gate
 from .common import AgfError
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -131,7 +131,12 @@ def check_research(root: Path) -> list[dict]:
         match = re.match(r"(\d{4}-\d{2}-\d{2})", str(entry.get("checked", "")))
         if match and (today - datetime.date.fromisoformat(match.group(1))).days > STALE_DAYS:
             stale.append(entry.get("id"))
-    return [finding("research", "INFO", "stale-entries", f"{len(stale)} entries were last checked more than {STALE_DAYS} days ago", examples=stale[:5])] if stale else []
+    found = [finding("research", "INFO", "stale-entries", f"{len(stale)} entries were last checked more than {STALE_DAYS} days ago", examples=stale[:5])] if stale else []
+    again = ecosystem.due(root) if isinstance(data, dict) and data.get("topics") else {"total": 0}
+    if again["total"]:
+        found.append(finding("research", "INFO", "study-due", f"{again['total']} studied projects are due for another look: python -m agf.ecosystem due --news",
+                             examples=[row["id"] for row in again["results"][:5]]))
+    return found
 
 
 def check_triggers(root: Path) -> tuple[list[dict], str | None]:

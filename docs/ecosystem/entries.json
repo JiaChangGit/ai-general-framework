@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-07",
+  "updated": "2026-12-24",
   "categories": {
     "agent-workflows": {
       "title": "AI coding 工作流程",
@@ -2362,7 +2362,7 @@
         "official": null,
         "docs": null
       },
-      "read_at": "2026-11-21",
+      "read_at": "2e59c9d（2026-12-24）",
       "summary": "開源音樂生成基礎模型：文字加歌詞生成含人聲歌曲，1.5 版 README 自稱品質介於 Suno v4.5 與 v5 之間（作者自報）；可 LoRA 訓練。",
       "architecture": null,
       "integration": [
@@ -2377,24 +2377,23 @@
       "runs": "local",
       "privacy": null,
       "security": null,
-      "resources": "README VRAM 對照表：≤6 GB 可跑 2B turbo（INT8＋完整 CPU offload，不啟用 LM）；XL（4B）至少 12 GB（含 offload 與量化）；也支援 CPU，但本機沒有 GPU，8 GB WSL 只能走 CPU 極慢，實用性低。模型自 Hugging Face 下載。",
+      "resources": "README 的顯示記憶體表：6 GB 以下可跑 2B turbo（INT8 加 CPU offload，不啟用 LM）；XL（4B）至少 12 GB。8 GB 的顯示卡用 2B 的版本。模型自 Hugging Face 下載。",
       "license": {
         "spdx": "MIT",
-        "basis": "LICENSE（2026-11-27）：程式 MIT",
+        "basis": "LICENSE 與 README",
         "label": "conditional",
-        "notes": "程式 MIT；模型權重授權要看 Hugging Face 模型卡，這次沒有讀；生成的音樂可能和既有作品近似。"
+        "notes": "README 說模型和程式都是 MIT，產生的音樂可以商用；仍可能和既有作品近似，公開前自己聽過。"
       },
-      "weaknesses": "需 GPU 才實用；README 警告有假網域冒充官方；品質比較為作者自報；訓練資料來源與授權本輪未查。",
+      "weaknesses": "沒有試過；README 警告有假網域冒充官方；品質比較為作者自報；支援 50 多種語言，沒有寫台語；訓練資料來源沒有查。",
       "alternatives": [
         "yue",
         "audiocraft-musicgen"
       ],
       "learning_value": "按 VRAM 分級的建議配置表（DiT 與 LM 大小、offload、量化）是本機模型文件的好範例。",
-      "integration_value": "使用者沒有 GPU，只當選項記錄；若要試，改用雲端 GPU 並先讀權重條款。",
-      "tier": 3,
+      "integration_value": "自己寫詞、自己的角色唱新歌，用它在本機做；不拿它翻唱別人的歌。",
+      "tier": 2,
       "use": [
-        "study-only",
-        "needs-review"
+        "direct"
       ],
       "evidence": "docs",
       "confidence": "medium",
@@ -2402,17 +2401,26 @@
         {
           "url": "https://github.com/ace-step/ACE-Step-1.5",
           "level": "READ",
-          "note": "README（VRAM 表、授權段）；維護 gh api（1.5 倉庫 2026-11-08）"
+          "note": "2e59c9d：README（顯示記憶體表、授權段）"
         }
       ],
-      "checked": "2026-11-27",
+      "checked": "2026-12-24",
       "github": {
         "archived": false,
-        "full_name": "ace-step/ACE-Step-1.5",
+        "full_name": "ACE-Music/ACE-Step-1.5",
         "license": "MIT",
-        "pushed_at": "2026-11-08T16:58:40Z",
-        "stars": 15255,
-        "fetched": "2026-11-28"
+        "pushed_at": "2026-12-14T01:33:06Z",
+        "stars": 16499,
+        "fetched": "2026-12-24"
+      },
+      "study": {
+        "on": "2026-12-24",
+        "version": "2e59c9d",
+        "took": [
+          "按顯示記憶體大小列出該用哪個模型。"
+        ],
+        "next": "看台語和中文咬字有沒有改善。",
+        "every": 90
       }
     },
     {
@@ -3270,8 +3278,18 @@
         "full_name": "Moh4696/cinematic-skill",
         "license": "MIT",
         "pushed_at": "2026-11-09T15:35:12Z",
-        "stars": 1116,
-        "fetched": "2026-11-28"
+        "stars": 2214,
+        "fetched": "2026-12-23"
+      },
+      "study": {
+        "on": "2026-11-22",
+        "version": "bf43556",
+        "took": [
+          "旁白的時間決定畫面，素材下載時就記授權。",
+          "先給人看分鏡表，同意了才做。"
+        ],
+        "next": "看歷史片的地圖和照片鏡頭有沒有新做法。",
+        "every": 60
       }
     },
     {
@@ -3475,7 +3493,7 @@
         "official": null,
         "docs": null
       },
-      "read_at": "2026-11-21",
+      "read_at": "a317623（2026-12-24）",
       "summary": "3Blue1Brown 風格的數學與演算法動畫，Python 場景類別，輸出 MP4／GIF。",
       "architecture": null,
       "integration": [
@@ -3502,7 +3520,7 @@
         "remotion"
       ],
       "learning_value": "Scene.play 加 Animation 物件的宣告式時間軸。",
-      "integration_value": "技術報告中需要數學或演算法視覺化時，由 Claude 寫 Scene、本機渲染。",
+      "integration_value": "一步一步變形的概念動畫（封包怎麼走、資料結構怎麼變）用它，由 agent 寫場景、本機輸出；中文字用 Text，不必裝 LaTeX。",
       "tier": 2,
       "use": [
         "direct"
@@ -3516,14 +3534,23 @@
           "note": "README／官方頁與 gh api 維護狀態（2026-11-21）"
         }
       ],
-      "checked": "2026-11-21",
+      "checked": "2026-12-24",
       "github": {
         "archived": false,
         "full_name": "ManimCommunity/manim",
         "license": "MIT",
-        "pushed_at": "2026-11-27T21:26:17Z",
-        "stars": 43028,
-        "fetched": "2026-11-28"
+        "pushed_at": "2026-12-22T15:49:55Z",
+        "stars": 44768,
+        "fetched": "2026-12-24"
+      },
+      "study": {
+        "on": "2026-12-24",
+        "version": "a317623",
+        "took": [
+          "同一個物件慢慢變成下一個樣子，觀眾才跟得上；不要換一張新圖。"
+        ],
+        "next": "看新版的字幕、旁白對時間的做法。",
+        "every": 180
       }
     },
     {
@@ -3651,9 +3678,18 @@
         "archived": false,
         "full_name": "remotion-dev/remotion",
         "license": "NOASSERTION",
-        "pushed_at": "2026-11-28T12:08:55Z",
-        "stars": 76291,
-        "fetched": "2026-11-28"
+        "pushed_at": "2026-12-23T15:49:27Z",
+        "stars": 81113,
+        "fetched": "2026-12-23"
+      },
+      "study": {
+        "on": "2026-11-21",
+        "version": "970849f",
+        "took": [
+          "每一格畫面都由格數算出來，重跑結果一樣。"
+        ],
+        "next": "看官方 skill 和授權有沒有改。",
+        "every": 180
       }
     },
     {
@@ -3923,7 +3959,7 @@
         "official": null,
         "docs": null
       },
-      "read_at": "2026-11-21",
+      "read_at": "88a3dbe（2026-12-23）；前次 ed04a10",
       "summary": "Go 寫的本地優先、可恢復的長篇小說生產引擎：先推演世界與角色、封存章節計畫、逐章渲染與審核；角色獨立 Agent、世界裁決、RAG、伏筆與資源台帳、Dashboard。",
       "architecture": "source（ed04a10）：cmd/、internal/{agents,rag,store,writer,rules,eval,…}、deconstruction-library/、quality/、evals/、docs/；以 digest 與正文 SHA-256 綁定計畫、候選稿、審核與發佈，有 checkpoint 與租約。",
       "integration": [
@@ -3965,14 +4001,24 @@
           "note": "ed04a10：README、目錄結構、third_party/litellm 確認為 Go 套件"
         }
       ],
-      "checked": "2026-11-21",
+      "checked": "2026-12-23",
       "github": {
         "archived": false,
         "full_name": "Xiaoyangy/novel-studio",
         "license": "Apache-2.0",
-        "pushed_at": "2026-09-23T11:35:41Z",
-        "stars": 167,
-        "fetched": "2026-11-28"
+        "pushed_at": "2026-12-20T15:11:50Z",
+        "stars": 178,
+        "fetched": "2026-12-23"
+      },
+      "study": {
+        "on": "2026-12-23",
+        "version": "88a3dbe",
+        "took": [
+          "每個重要角色只看得到自己知道的事；裁判只能決定結果，不能替角色改心意。",
+          "先把計畫定下來再寫正文，審稿時對的是那一版計畫。"
+        ],
+        "next": "看品質校準的資料，和角色分開決定的實際效果。",
+        "every": 180
       }
     },
     {
@@ -5735,9 +5781,18 @@
         "archived": false,
         "full_name": "DeusData/codebase-memory-mcp",
         "license": "MIT",
-        "pushed_at": "2026-11-28T20:07:32Z",
-        "stars": 49299,
-        "fetched": "2026-11-29"
+        "pushed_at": "2026-12-23T06:53:29Z",
+        "stars": 50301,
+        "fetched": "2026-12-23"
+      },
+      "study": {
+        "on": "2026-11-29",
+        "version": "5e78b05",
+        "took": [
+          "查不到時要說「沒有紀錄到的缺口」，不能說「完整」。",
+          "分清楚「有用到」和「有呼叫」。"
+        ],
+        "next": "看 C 的呼叫關係準不準。"
       }
     },
     {
@@ -5970,9 +6025,18 @@
         "archived": false,
         "full_name": "colbymchenry/codegraph",
         "license": "MIT",
-        "pushed_at": "2026-11-28T04:08:09Z",
-        "stars": 79020,
-        "fetched": "2026-11-28"
+        "pushed_at": "2026-12-13T02:27:45Z",
+        "stars": 80952,
+        "fetched": "2026-12-23"
+      },
+      "study": {
+        "on": "2026-11-21",
+        "version": "461a5d8",
+        "took": [
+          "找得到 C 的 ops table 函式指標指到哪個函式。",
+          "使用統計要先關：CODEGRAPH_TELEMETRY=0 或 DO_NOT_TRACK=1。"
+        ],
+        "next": "C 的巨集處理改用 Rust 之後，拿 kernel 子目錄再比一次對錯和速度。"
       }
     },
     {
@@ -14966,9 +15030,18 @@
         "archived": false,
         "full_name": "unclecode/crawl4ai",
         "license": "Apache-2.0",
-        "pushed_at": "2026-11-23T06:00:27Z",
-        "stars": 88079,
-        "fetched": "2026-11-28"
+        "pushed_at": "2026-12-23T14:28:30Z",
+        "stars": 89346,
+        "fetched": "2026-12-23"
+      },
+      "study": {
+        "on": "2026-11-21",
+        "version": "67a7177",
+        "took": [
+          "抓網頁時先去掉導覽和頁尾，只留和題目有關的段落。",
+          "用模型產生一次擷取規則，之後就不用再問模型。"
+        ],
+        "next": "看 0.9.6 之後的安全修正和 MCP 的變化。"
       }
     },
     {
@@ -20819,6 +20892,2068 @@
         }
       ],
       "checked": "2026-12-07"
+    },
+    {
+      "id": "oh-story",
+      "name": "Oh Story",
+      "category": "ai-writing",
+      "also": [
+        "agent-skills"
+      ],
+      "type": "skill-collection",
+      "urls": {
+        "source": "https://github.com/zenstory-ai/oh-story",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "78d4ed8（2026-12-23）",
+      "summary": "14 個寫長篇與短篇網路小說的 skill：設定、大綱、正文、追蹤四層資料夾，一章寫完才把變化提交進追蹤檔。",
+      "architecture": "skills/（story-long-write、story-review、story-deslop 等）＋ Node 腳本；追蹤的主資料是 _tracking-state.json，狀態卡、角色快照、伏筆表、兩條時間線都由它產生；7 個分工 agent、8 個 hook。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "資料都是本機檔案；正文會送到你用的模型。內建的掃榜腳本會連小說網站，不用就不會執行。",
+      "security": "沒有執行。安裝會放進 hook（寫正文前可擋下），採用前要先讀 story_hook_core.js。掃榜與拆解別人作品的部分不採用。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit 78d4ed8）",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "規則很多，偏中國網路小說平台的口味；文風部分不一定適合台灣讀者。",
+      "alternatives": [
+        "novel-studio"
+      ],
+      "learning_value": "「作者知道的真相」和「讀者已經知道的事」分成兩條時間線；每章只寫下會影響後面的變化；主資料只有一份，其他檔由程式產生，被手改會提醒。",
+      "integration_value": "長篇小說功能的骨架：四層資料夾、逐章提交、兩條時間線直接照這個做法。",
+      "tier": 1,
+      "use": [
+        "learn",
+        "borrow"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/zenstory-ai/oh-story",
+          "level": "CLONED",
+          "note": "78d4ed8：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "78d4ed8",
+        "took": [
+          "主資料只有一份，狀態卡和角色表都由程式產生；手改衍生檔只提醒、不擋。",
+          "真相和讀者已知分成兩條時間線，角色就不會說出他不該知道的事。",
+          "寫之前先列本章一定要發生、不能發生、停在哪裡；寫完才提交變化。",
+          "角色的性格（不變）和狀態（會變）分開存、分開讀。"
+        ],
+        "next": "看追蹤檔的格式有沒有改、超過 100 章的實例，還有新的一致性檢查。"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "zenstory-ai/oh-story",
+        "license": "MIT",
+        "pushed_at": "2026-12-23T15:24:51Z",
+        "stars": 9739,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "inkos",
+      "name": "InkOS",
+      "category": "ai-writing",
+      "also": [],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/Narcooo/inkos",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "9a46f83（2026-12-23）",
+      "summary": "寫長短篇、劇本、同人與互動故事的創作系統；有網頁、終端機和命令列三種介面。",
+      "architecture": "TypeScript monorepo：packages/core（agents、state、forecast、retrieval、harness）、cli、studio；正文、狀態、伏筆先在章節工作區驗證，再一次提交；材料用 SQLite FTS5／BM25 檢索。",
+      "hosts": {
+        "claude_code": "partial"
+      },
+      "runs": "hybrid",
+      "privacy": "資料在本機；正文送到你設定的模型。README 大力推銷贊助商的模型轉接站，不要把金鑰放進去。",
+      "security": "沒有執行。需要自己的 API key；另有雲端網頁版，不採用。",
+      "license": {
+        "spdx": "AGPL-3.0",
+        "basis": "根目錄 LICENSE（commit 9a46f83）",
+        "label": "conditional",
+        "notes": "只在自己的電腦執行沒有限制；把改過的版本架成網路服務就要公開原始碼。框架只借做法，不搬程式。"
+      },
+      "weaknesses": "需要 API key 才能用，和現有訂閱不相容；功能多、變動快（2.0 開發中）。",
+      "alternatives": [
+        "oh-story",
+        "novel-studio"
+      ],
+      "learning_value": "同人先選模式：正典延續、架空世界、性格改寫、配對；原作放得下就整份給，放不下才摘要，而且沒依據的地方要留白。寫下一章前先推演 2 到 5 條互不影響的走向，選了也只存成候選，不改正文。",
+      "integration_value": "同人和混搭的做法參考首選；多條走向讓使用者挑，正好接「每 10 章看一次」。",
+      "tier": 1,
+      "use": [
+        "learn"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/Narcooo/inkos",
+          "level": "CLONED",
+          "note": "9a46f83：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "9a46f83",
+        "took": [
+          "同人先定模式，原作的事實和新故事的事件分開存，不把打算寫的當成已經發生。",
+          "下一章先給幾條走向讓作者挑；正文改了，舊的推演就標成過期。",
+          "驗收從讀者拿到的檔案開始：改了一段，要同時查其他章有沒有被動到、該改的有沒有漏。"
+        ],
+        "next": "看 2.0 正式版的同人審稿項目，和多條走向的實際效果。"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "Narcooo/inkos",
+        "license": "AGPL-3.0",
+        "pushed_at": "2026-12-13T06:29:32Z",
+        "stars": 11859,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "chinese-novelist-skill",
+      "name": "chinese-novelist",
+      "category": "ai-writing",
+      "also": [
+        "agent-skills"
+      ],
+      "type": "skill",
+      "urls": {
+        "source": "https://github.com/PenglongHuang/chinese-novelist-skill",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "2d37dee（2026-12-23）",
+      "summary": "一個 skill 寫完整本中文小說：分三層提問、規劃、逐章寫、最後檢查；附一個只能看的本機書房網頁。",
+      "architecture": "SKILL.md ＋ references/flows、references/guides；scripts/visual 是只讀的 Node 書房（預設 5112 埠）。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "全在本機；沒有統計。",
+      "security": "沒有執行。預設寫作階段完全不問使用者，和「每 10 章看一次」相反。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit 2d37dee）",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "一致性只靠大綱和計畫檔，沒有角色狀態；並行寫作容易前後不合。",
+      "alternatives": [
+        "oh-story"
+      ],
+      "learning_value": "提問分三層：先題材、主角、衝突，再細節，最後書名；中斷後能從計畫檔接著寫。",
+      "integration_value": "借提問的順序；一致性改用 Oh Story 的做法。",
+      "tier": 2,
+      "use": [
+        "borrow"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/PenglongHuang/chinese-novelist-skill",
+          "level": "CLONED",
+          "note": "2d37dee：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "2d37dee",
+        "took": [
+          "提問分三層，每層都有可以直接用的預設。",
+          "給作者一個只能看的書房頁，不會改到稿子。"
+        ],
+        "next": "看有沒有加上角色狀態或伏筆的紀錄。"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "PenglongHuang/chinese-novelist-skill",
+        "license": "MIT",
+        "pushed_at": "2026-12-19T04:00:26Z",
+        "stars": 6666,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "ai-novelgenerator",
+      "name": "AI Novel Generator",
+      "category": "ai-writing",
+      "also": [],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/YILING0013/AI_NovelGenerator",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "3f1ce0f（2026-12-23）",
+      "summary": "本機的小說工作台：從點子到世界、分卷、情節、場景、正文，每一步產生候選，作者確認才存。",
+      "architecture": "Python 3.13 後端＋Node 24 前端＋MongoDB（Docker）。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "hybrid",
+      "privacy": "本機執行；正文送到你設定的模型。",
+      "security": "沒有執行；要跑三個服務。",
+      "license": {
+        "spdx": "AGPL-3.0",
+        "basis": "根目錄 LICENSE（commit 3f1ce0f）",
+        "label": "conditional",
+        "notes": "只在自己的電腦執行沒有限制；把改過的版本架成網路服務就要公開原始碼。框架只借做法，不搬程式。"
+      },
+      "weaknesses": "要自己架資料庫和前後端，對一個人太重。",
+      "alternatives": [
+        "inkos"
+      ],
+      "learning_value": "分卷、情節弧、場景、章節四層規劃，每一步都是「候選→看過→存檔」。",
+      "integration_value": "只參考規劃的層次。",
+      "tier": 3,
+      "use": [
+        "learn"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/YILING0013/AI_NovelGenerator",
+          "level": "READ",
+          "note": "3f1ce0f：README、LICENSE 與目錄，沒有讀程式"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "3f1ce0f",
+        "took": [
+          "AI 的輸出一律先是候選，作者確認才成為正式內容。"
+        ],
+        "next": "沒有特別要追的；半年後看是否還在維護。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "YILING0013/AI_NovelGenerator",
+        "license": "AGPL-3.0",
+        "pushed_at": "2026-11-05T07:39:13Z",
+        "stars": 6711,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "ai-novel-writing-assistant",
+      "name": "AI 小說創作工作台（Biz Novel Studio）",
+      "category": "ai-writing",
+      "also": [],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "85cbd59（2026-12-23）",
+      "summary": "桌面版的長篇小說工作台：「自動導演」在授權範圍內規劃和逐章寫，手寫的內容不會被偷改。",
+      "architecture": "TypeScript 前後端與桌面版，約 5,900 個檔案；規劃、正文、審校、知識庫檢索分開。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "hybrid",
+      "privacy": "本機資料加你自己的模型 API；程式裡的使用統計沒有逐項確認。",
+      "security": "沒有執行。",
+      "license": {
+        "spdx": "AGPL-3.0",
+        "basis": "根目錄 LICENSE（commit 85cbd59）",
+        "label": "conditional",
+        "notes": "只在自己的電腦執行沒有限制；把改過的版本架成網路服務就要公開原始碼。框架只借做法，不搬程式。"
+      },
+      "weaknesses": "很大，沒有能單獨拿來用的部分；只過寬鬆門檻（3,821 顆星）。",
+      "alternatives": [
+        "inkos"
+      ],
+      "learning_value": "給各種材料固定的份量（知識庫不會被其他設定擠掉）；檢索失敗要說原因，不默默略過。",
+      "integration_value": "只參考。",
+      "tier": 3,
+      "use": [
+        "learn"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/ExplosiveCoderflome/AI-Novel-Writing-Assistant",
+          "level": "READ",
+          "note": "85cbd59：README、LICENSE 與目錄，沒有讀程式"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "85cbd59",
+        "took": [
+          "每種材料有自己的 context 份量，超過就明說。"
+        ],
+        "next": "看跨章事實核對怎麼做。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "ExplosiveCoderflome/AI-Novel-Writing-Assistant",
+        "license": "AGPL-3.0",
+        "pushed_at": "2026-12-23T14:27:04Z",
+        "stars": 3821,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "sillytavern",
+      "name": "SillyTavern",
+      "category": "ai-writing",
+      "also": [],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/SillyTavern/SillyTavern",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "591f1eb（2026-12-23）",
+      "summary": "本機的角色對話介面；World Info（設定書）在對話提到關鍵字時，才把那一條設定放進提示詞。",
+      "architecture": "Node 伺服器＋網頁；public/scripts/world-info.js 管關鍵字、次要關鍵字、連鎖觸發、停留與冷卻。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "hybrid",
+      "privacy": "本機執行，README 說不追蹤使用者；對話送到你選的模型。",
+      "security": "沒有執行。社群的角色卡和擴充是外來內容，不要匯入。",
+      "license": {
+        "spdx": "AGPL-3.0",
+        "basis": "根目錄 LICENSE（commit 591f1eb）",
+        "label": "conditional",
+        "notes": "只在自己的電腦執行沒有限制；把改過的版本架成網路服務就要公開原始碼。框架只借做法，不搬程式。"
+      },
+      "weaknesses": "重點是即時聊天，不是寫書。",
+      "alternatives": [
+        "oh-story"
+      ],
+      "learning_value": "設定很多時，靠關鍵字只帶用得到的；設定可以連鎖帶出相關設定，但有層數上限。",
+      "integration_value": "混合多個世界時，人物、地點、規則各一條，提到才帶。",
+      "tier": 2,
+      "use": [
+        "learn"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/SillyTavern/SillyTavern",
+          "level": "CLONED",
+          "note": "591f1eb：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "591f1eb",
+        "took": [
+          "設定書：每條設定有關鍵字，提到才放進來，並限制連鎖的層數。"
+        ],
+        "next": "看設定書的規則有沒有新的觸發方式。"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "SillyTavern/SillyTavern",
+        "license": "AGPL-3.0",
+        "pushed_at": "2026-12-23T00:10:11Z",
+        "stars": 37071,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "explainer-video",
+      "name": "Explainer Video",
+      "category": "ai-video",
+      "also": [
+        "visualization"
+      ],
+      "type": "skill",
+      "urls": {
+        "source": "https://github.com/doorlessai/explainer-video",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "54a75ec（2026-12-23）",
+      "summary": "132 種用程式畫的影片樣式（three.js 與 Canvas），照知名說明頻道的樣子重做；本機輸出 1080p MP4。",
+      "architecture": "styles/<樣式>/（STYLE.md、style.json、demo/index.html）＋ core/runtime（stage、cinema、three-helpers）＋ core/render（readcheck、render-video）＋ core/audio。相依只有 playwright-core 與 three。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "示範畫面不連網、不載入別人的圖。預設旁白是 edge-tts，會把旁白文字送到微軟；換成本機聲音就不用。另有付費聲音的推薦連結。",
+      "security": "沒有執行。專案 2026-12-06 才建立，還很新；安裝會在快取資料夾 clone 整個 repo 並 npm install。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit 54a75ec）",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。樣式模仿真實頻道的外觀：可以參考鏡頭和版面，不用它們的名字、標誌或片段。"
+      },
+      "weaknesses": "很新，長片沒有實例（示範都是 24 秒）；說明文字鼓勵開頭下鉤子，和使用者要的白話相反。",
+      "alternatives": [
+        "cinematic-skill-moh4696",
+        "remotion",
+        "hyperframes"
+      ],
+      "learning_value": "每個樣式一頁說明：每一秒的鏡頭、顏色、字放哪裡、改哪個變數要一起改什麼。readcheck 自動查字有沒有出框、互相蓋住、畫面有沒有停住。",
+      "integration_value": "中途島的兩段樣本直接用它的海戰樣式起頭：俯視航跡（ops-room-track、flotilla-track-diagram）和戰役畫卷（epichistory-3d-campaign、battle-map-tactics）；旁白換成本機聲音。",
+      "tier": 1,
+      "use": [
+        "direct",
+        "borrow"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/doorlessai/explainer-video",
+          "level": "CLONED",
+          "note": "54a75ec：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "54a75ec",
+        "took": [
+          "海戰有現成樣式：雙方航跡、時鐘、損失數一起走，只有沉船才加一。",
+          "一個樣式就是一張表：每段幾秒、鏡頭怎麼動、哪些字何時出現。",
+          "成片前自動查字的位置：出框、重疊、畫面停住，橫直兩種都查。"
+        ],
+        "next": "看新的地圖與戰史樣式、3 分鐘以上的實例，以及旁白能不能全在本機。",
+        "every": 60
+      },
+      "github": {
+        "archived": false,
+        "full_name": "doorlessai/explainer-video",
+        "license": "MIT",
+        "pushed_at": "2026-12-20T11:53:42Z",
+        "stars": 5697,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "cinetic",
+      "name": "Cinetic",
+      "category": "ai-video",
+      "also": [
+        "agent-skills"
+      ],
+      "type": "skill",
+      "urls": {
+        "source": "https://github.com/Leonxlnx/cinetic",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "3f7836b（2026-12-23）",
+      "summary": "用程式做電影感產品片的 skill：先寫故事和分鏡，再用 Remotion 元件庫拍，最後照評分表修。",
+      "architecture": "skills/cinetic（SKILL.md、references 20 多份、kit）＋ skills/cinetic-studio；靠 Remotion 4、ffmpeg。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "本機；下載音效、音樂和標誌時連網，並記下每個檔的授權。",
+      "security": "沒有執行。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit 3f7836b）",
+        "label": "conditional",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。但要用 Remotion，它有自己的授權（個人免費）。"
+      },
+      "weaknesses": "專門做 30 到 60 秒的產品片，節奏很快，不適合 3 到 10 分鐘的歷史片。",
+      "alternatives": [
+        "remotion"
+      ],
+      "learning_value": "分鏡先寫三個概念、說明為什麼不選另外兩個；畫面永遠在動，靜止超過 15 格就算失敗；每個音檔都有來源和授權。",
+      "integration_value": "借導演和聲音的規則，不借產品片的節奏。",
+      "tier": 2,
+      "use": [
+        "learn",
+        "borrow"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/Leonxlnx/cinetic",
+          "level": "CLONED",
+          "note": "3f7836b：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "3f7836b",
+        "took": [
+          "分鏡先比三個概念，寫下不選的理由。",
+          "聲音要少而準：音效落在畫面動作上，結尾只留音樂。",
+          "素材連同來源、授權一起存，讀不到授權就不用。"
+        ],
+        "next": "看有沒有長片或敘事片的範例。"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "Leonxlnx/cinetic",
+        "license": "MIT",
+        "pushed_at": "2026-12-19T21:40:49Z",
+        "stars": 11243,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "ffmpeg-skill",
+      "name": "ffmpeg-skill",
+      "category": "ai-video",
+      "also": [
+        "shell-utilities",
+        "agent-skills"
+      ],
+      "type": "skill",
+      "urls": {
+        "source": "https://github.com/kajisho5/ffmpeg-skill",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "6e452fe（2026-12-23）",
+      "summary": "給 agent 用的影片剪輯工具：41 個命令包住本機 ffmpeg，剪完自己檢查成品。",
+      "architecture": "scripts/*.py（只用 Python 標準函式庫）、mcp/server.py、references；流程是量測→不重新壓縮就能剪→檢查→驗證。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "不連網、沒有統計；轉文字用你自己裝的語音工具。",
+      "security": "沒有執行。Scorecard 8.3。以前有路徑逃逸的漏洞，已修；setup 會裝 ffmpeg，用 --no-ffmpeg 跳過。",
+      "resources": "需要 ffmpeg；純 CPU。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit 6e452fe）",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "功能多，說明很長；畫面設計不是它的事。",
+      "alternatives": [],
+      "learning_value": "缺陷清單：同一類錯誤出現三次，就一定要有一個掃過所有工具的測試，否則修正不能合併。另一支程式把新測試拿去跑舊程式，證明測試真的抓得到那個錯。",
+      "integration_value": "影片的剪接、字幕、音量、輸出檢查用它就好，不自己寫 ffmpeg 命令。防止錯誤再犯的兩個做法直接用在框架。",
+      "tier": 1,
+      "use": [
+        "direct",
+        "borrow"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/kajisho5/ffmpeg-skill",
+          "level": "CLONED",
+          "note": "6e452fe：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "6e452fe",
+        "took": [
+          "把新測試拿去跑改之前的程式：會失敗才算有測到（框架已加 run_tests.py --prove）。",
+          "同一類錯誤出現三次，就要有一個涵蓋全部的檢查。",
+          "拿 agent 真的打錯過的命令，改進錯誤訊息。"
+        ],
+        "next": "看缺陷清單多了哪些類別，還有音量和字幕的新檢查。"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "kajisho5/ffmpeg-skill",
+        "license": "MIT",
+        "pushed_at": "2026-12-23T01:19:12Z",
+        "stars": 18587,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "drama-skills",
+      "name": "drama-skills",
+      "category": "ai-video",
+      "also": [
+        "ai-writing"
+      ],
+      "type": "skill-collection",
+      "urls": {
+        "source": "https://github.com/zenstory-ai/drama-skills",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "8c2f51d（2026-12-23）",
+      "summary": "12 個做短劇和漫劇的 skill：從小說改編、劇本、分鏡、圖與影片的提示詞到剪輯。",
+      "architecture": "每集五份 Markdown（劇本、視覺設定、分鏡、圖片提示詞、影片提示詞）＋ Python 檢查腳本＋本機創作台。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "hybrid",
+      "privacy": "寫作都在本機；要產生圖和影片才送到付費服務，而且先預覽、確認才送。",
+      "security": "沒有執行；金鑰不寫進作品檔。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit 8c2f51d）",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "真正的畫面靠付費的影片模型，免費做不到。",
+      "alternatives": [
+        "shuohao-skills"
+      ],
+      "learning_value": "只有百分之百確定的錯（編號對不上、時間算錯）才擋下；猜的一律只提醒。",
+      "integration_value": "以後要用付費影片模型時的流程參考；現在先用它的分鏡表格式。",
+      "tier": 2,
+      "use": [
+        "learn",
+        "borrow"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/zenstory-ai/drama-skills",
+          "level": "CLONED",
+          "note": "8c2f51d：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "8c2f51d",
+        "took": [
+          "確定的錯才擋，猜的只提醒。",
+          "花錢的步驟先給預覽和估價，確認了才送。"
+        ],
+        "next": "看模型表裡各家影片長度和價格的變化。"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "zenstory-ai/drama-skills",
+        "license": "MIT",
+        "pushed_at": "2026-12-23T02:53:42Z",
+        "stars": 6174,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "shuohao-skills",
+      "name": "shuohao-skills",
+      "category": "ai-video",
+      "also": [],
+      "type": "skill-collection",
+      "urls": {
+        "source": "https://github.com/eternityspring/shuohao-skills",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "6b00bd6（2026-12-23）",
+      "summary": "把小說改成短劇的七個 skill：大綱、角色、場景道具、劇本、開場站位、分鏡。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "hybrid",
+      "privacy": "本機產生報告；圖和影片靠外部服務。",
+      "security": "只讀 README。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "程式碼 Apache-2.0。"
+      },
+      "weaknesses": "分鏡以影片模型每段 15 秒內為前提。",
+      "alternatives": [
+        "drama-skills"
+      ],
+      "learning_value": "每場戲開頭先定好誰站在哪、面向哪裡，鏡頭之間才不會跳位。",
+      "integration_value": "角色站位表可以借給動畫用。",
+      "tier": 3,
+      "use": [
+        "learn"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/eternityspring/shuohao-skills",
+          "level": "READ",
+          "note": "6b00bd6：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "6b00bd6",
+        "took": [
+          "每場戲先固定站位和面向，再分鏡。"
+        ],
+        "next": "看站位能不能直接接進分鏡。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "eternityspring/shuohao-skills",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-21T15:28:35Z",
+        "stars": 7947,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "toonflow",
+      "name": "Toonflow",
+      "category": "ai-video",
+      "also": [],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/HBAI-Ltd/Toonflow-app",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "51faf98（2026-12-23）",
+      "summary": "把小說變成短劇的桌面工具：角色、劇本、分鏡、影片一條線做完。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "hybrid",
+      "privacy": "要接外部的圖和影片模型。",
+      "security": "只讀 README。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "成果全看付費模型。",
+      "alternatives": [
+        "drama-skills"
+      ],
+      "learning_value": "一套工具從頭做到尾時的畫面流程。",
+      "integration_value": "現在不用；免費的做法先試。",
+      "tier": 3,
+      "use": [
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/HBAI-Ltd/Toonflow-app",
+          "level": "READ",
+          "note": "51faf98：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "51faf98",
+        "took": [
+          "沒有採用：要付費的影片模型。"
+        ],
+        "next": "只有決定付費時再看。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "HBAI-Ltd/Toonflow-app",
+        "license": "MIT",
+        "pushed_at": "2026-12-19T18:53:22Z",
+        "stars": 25106,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "stickman-video-director",
+      "name": "Stickman Video Director",
+      "category": "ai-video",
+      "also": [],
+      "type": "skill",
+      "urls": {
+        "source": "https://github.com/doorlessai/stickman-video-director",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "fe587eb（2026-12-23）",
+      "summary": "火柴人影片的 skill：20 種樣式，可以選影片模型或純程式兩種做法。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "hybrid",
+      "privacy": "純程式的做法在本機；模型的做法要外部服務。",
+      "security": "只讀 README。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "行銷味很重；和 Stickman Kino 重疊。",
+      "alternatives": [
+        "stickman-kino"
+      ],
+      "learning_value": "同一個樣式寫清楚用模型或用程式各怎麼做。",
+      "integration_value": "要做火柴人時和 Stickman Kino 比較。",
+      "tier": 3,
+      "use": [
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/doorlessai/stickman-video-director",
+          "level": "READ",
+          "note": "fe587eb：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "fe587eb",
+        "took": [
+          "沒有採用：現在先做歷史片。"
+        ],
+        "next": "要做火柴人影片時再看。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "doorlessai/stickman-video-director",
+        "license": "MIT",
+        "pushed_at": "2026-12-21T10:01:56Z",
+        "stars": 13332,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "claude-animation-skills",
+      "name": "Claude animation skills",
+      "category": "ai-video",
+      "also": [],
+      "type": "skill-collection",
+      "urls": {
+        "source": "https://github.com/artemnovitckii/claude-animation-skills",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "e225238（2026-12-23）",
+      "summary": "15 種直式短動畫，一個命令一種樣式，在本機輸出。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "本機。",
+      "security": "只讀 README。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。有些樣式模仿商業遊戲的外觀，公開前要留意。"
+      },
+      "weaknesses": "都是短片；品質要自己看。",
+      "alternatives": [
+        "explainer-video"
+      ],
+      "learning_value": "一種樣式就是一個小 skill，拿掉哪個都不影響其他。",
+      "integration_value": "生活類短片可以參考。",
+      "tier": 3,
+      "use": [
+        "learn"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/artemnovitckii/claude-animation-skills",
+          "level": "READ",
+          "note": "e225238：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "e225238",
+        "took": [
+          "一種樣式一個 skill，不做一個什麼都會的大 skill。"
+        ],
+        "next": "看有沒有紙上地圖類的新樣式。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "artemnovitckii/claude-animation-skills",
+        "license": "MIT",
+        "pushed_at": "2026-12-14T01:59:55Z",
+        "stars": 3671,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "three-terrain",
+      "name": "THREE.Terrain",
+      "category": "ai-video",
+      "also": [
+        "visualization"
+      ],
+      "type": "library",
+      "urls": {
+        "source": "https://github.com/IceCreamYou/THREE.Terrain",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "c268412（2026-12-23）",
+      "summary": "three.js 的地形產生器，也能讀高度圖，附給 AI 看的 SKILL.md。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "本機函式庫。",
+      "security": "只讀 README。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "星數 942，略低於寬鬆門檻；只用在自己電腦上的影片。",
+      "alternatives": [],
+      "learning_value": "真實高度圖和程式產生的地形可以混用。",
+      "integration_value": "三維中途島要真實海底地形時的候選；先試 explainer-video 自己的地形。",
+      "tier": 3,
+      "use": [
+        "needs-review"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/IceCreamYou/THREE.Terrain",
+          "level": "READ",
+          "note": "c268412：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "c268412",
+        "took": [
+          "還沒採用：先看 explainer-video 的地形夠不夠用。"
+        ],
+        "next": "做三維樣本時再決定。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "IceCreamYou/THREE.Terrain",
+        "license": "MIT",
+        "pushed_at": "2026-12-17T10:00:50Z",
+        "stars": 942,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "awesome-claude-video-skills",
+      "name": "Awesome Claude Video Skills",
+      "category": "ai-video",
+      "also": [
+        "benchmark-evaluation"
+      ],
+      "type": "catalog",
+      "urls": {
+        "source": "https://github.com/zhuyansen/awesome-claude-video-skills",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "85c8975（2026-12-23）",
+      "summary": "737 個影片 skill 的清單，自動分級；作者把其中 16 個各跑一次同一個題目。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "只是清單。",
+      "security": "只讀 README。分級由模型讀 README 得出，不能代替自己檢查。",
+      "license": {
+        "spdx": null,
+        "basis": "gh api 授權欄位",
+        "label": "needs-review",
+        "notes": "GitHub 認不出授權；只當索引看，不搬內容。"
+      },
+      "weaknesses": "只測了一支 15 秒的產品片；外觀好壞是作者用眼睛判斷。",
+      "alternatives": [],
+      "learning_value": "同一題給 16 個工具和「什麼都不裝」各做一次：四項檢查全部都過，不裝也過，只花 4.4 分鐘；星數最多的反而最慢（23.5 分鐘）。",
+      "integration_value": "找影片工具先看它的實測表，不用自己從頭試。",
+      "tier": 2,
+      "use": [
+        "learn"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/zhuyansen/awesome-claude-video-skills",
+          "level": "READ",
+          "note": "85c8975：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "85c8975",
+        "took": [
+          "影片 skill 的價值在樣子和做法，不在「做得出來」：不裝 skill 也能過全部檢查（別人測的，15 秒產品片）。",
+          "量新功能一定要有「不裝」那一組。"
+        ],
+        "next": "看實測表有沒有新的一輪，特別是長片和歷史片。",
+        "every": 60
+      },
+      "github": {
+        "archived": false,
+        "full_name": "zhuyansen/awesome-claude-video-skills",
+        "license": "NOASSERTION",
+        "pushed_at": "2026-12-23T15:13:07Z",
+        "stars": 4188,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "gpt-sovits",
+      "name": "GPT-SoVITS",
+      "category": "ai-music",
+      "also": [
+        "ai-video"
+      ],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/bilibili/GPT-SoVITS",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "6d51ffc（2026-12-23）",
+      "summary": "用 5 秒樣本就能模仿聲音，用 1 分鐘錄音可以再訓練；支援中、英、日、韓、粵語。",
+      "architecture": "Python／PyTorch＋WebUI；v2Pro、v4、V5 多組模型；附分離人聲、自動切段、轉文字工具。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "local",
+      "privacy": "全在本機。",
+      "security": "沒有執行。模型檔另外從 Hugging Face 下載。",
+      "resources": "README 自報 4060 Ti 上約 0.028 倍時間；CPU 慢很多。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit 6d51ffc）",
+        "label": "usable",
+        "notes": "程式碼 MIT；模型檔的條款要另外看。"
+      },
+      "weaknesses": "要 CUDA 顯卡才快；沒有內建的台灣口音聲音，要有授權清楚的樣本。",
+      "alternatives": [
+        "kokoro-tts",
+        "bluemagpie-tts-openformosa"
+      ],
+      "learning_value": "旁白一致：整支片用同一段參考聲音。",
+      "integration_value": "Raft 影片的溫和女聲已經夠用；要固定一個自己的旁白聲音時再裝。不模仿真人的聲音，除非本人同意。",
+      "tier": 3,
+      "use": [
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/bilibili/GPT-SoVITS",
+          "level": "READ",
+          "note": "6d51ffc：README、LICENSE 與目錄，沒有讀程式"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "6d51ffc",
+        "took": [
+          "沒有採用：現有的聲音使用者已經同意沿用。"
+        ],
+        "next": "想要固定的旁白聲音，或現有聲音念錯字太多時再看。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "bilibili/GPT-SoVITS",
+        "license": "MIT",
+        "pushed_at": "2026-11-11T16:26:18Z",
+        "stars": 65361,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "freehand",
+      "name": "Freehand（Microsoft）",
+      "category": "agent-workflows",
+      "also": [
+        "benchmark-evaluation"
+      ],
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/microsoft/FreeHand",
+        "official": "https://arxiv.org/abs/2612.02442",
+        "docs": null
+      },
+      "read_at": "a7c857e（2026-12-23）",
+      "summary": "只給模型約 200 字說明和一個 bash 工具，其餘都讓模型自己決定的 agent 執行環境。",
+      "architecture": "Python；src/freehand/prompt.md 就是全部的說明；模型可以改自己的對話紀錄檔來控制 context。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "hybrid",
+      "privacy": "README 與 security.md 說沒有統計，只連你設定的模型。",
+      "security": "沒有執行。沒有沙箱：模型的命令用你的權限直接跑，不會先問；不能放在使用者的環境。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit a7c857e）",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "Alpha；沒有守衛，和使用者的資安規則相反。需要模型 API。",
+      "alternatives": [],
+      "learning_value": "作者自報：頂級模型在 11 組比較全部分數較高、花費較少；換成較小的模型，結果相反，原廠的執行環境比較好。",
+      "integration_value": "不換執行環境。它的結果支持 AGF 已經在做的事：指引越短越好，skill 沒有量到用處就拿掉，換模型要重量。",
+      "tier": 1,
+      "use": [
+        "learn"
+      ],
+      "evidence": "source",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/microsoft/FreeHand",
+          "level": "CLONED",
+          "note": "a7c857e：README、目錄與主要檔案，沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "a7c857e",
+        "took": [
+          "頂級模型：說明越少越好；小模型：流程反而有幫助。所以量 skill 時要寫明用哪一級的模型，不能互相套用。",
+          "框架沒有因此刪掉守衛：它比的是分數和花費，不是安全。"
+        ],
+        "next": "看別人有沒有重做出同樣的結果，還有較小模型的新數字。"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "microsoft/FreeHand",
+        "license": "MIT",
+        "pushed_at": "2026-12-23T15:19:50Z",
+        "stars": 14346,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "context-mode",
+      "name": "Context Mode",
+      "category": "memory-context",
+      "also": [
+        "mcp-cli-api"
+      ],
+      "type": "mcp",
+      "urls": {
+        "source": "https://github.com/mksglu/context-mode",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "01a9550（2026-12-23）",
+      "summary": "把工具的長輸出留在本機資料庫，只把 agent 問到的部分放進對話。",
+      "architecture": "TypeScript；hook＋SQLite FTS5，每個專案一個 context.db；agent 寫小程式去讀資料，只有印出來的進對話。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "README 說零統計，四種連網都列出檔案位置，還有測試守著。另有要付費的雲端 Gateway。",
+      "security": "沒有執行。會裝 hook；「沙箱」指的是輸出不進對話，不是隔離執行。",
+      "license": {
+        "spdx": "Elastic-2.0",
+        "basis": "根目錄 LICENSE（commit 01a9550）",
+        "label": "not-recommended",
+        "notes": "Elastic License 2.0 不是開源授權，也不在使用者同意的名單。"
+      },
+      "weaknesses": "授權不合；RTK 已經在縮短輸出。",
+      "alternatives": [],
+      "learning_value": "把「會連網的地方」列成表，再用測試掃原始碼，多一個就失敗，表就不會過期。",
+      "integration_value": "不安裝。借它的連網清單加測試。",
+      "tier": 2,
+      "use": [
+        "learn",
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/mksglu/context-mode",
+          "level": "READ",
+          "note": "01a9550：README、LICENSE 與目錄，沒有讀程式"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "01a9550",
+        "took": [
+          "沒有採用：授權不在名單。",
+          "會連網的地方列成表，用測試守住；AGF 還沒有，是值得做的候選。"
+        ],
+        "next": "看授權有沒有改回開源。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "mksglu/context-mode",
+        "license": "NOASSERTION",
+        "pushed_at": "2026-12-23T13:09:15Z",
+        "stars": 44098,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "spannercg",
+      "name": "SpannerCG",
+      "category": "code-understanding",
+      "also": [],
+      "type": "mcp",
+      "urls": {
+        "source": "https://github.com/cloudspannerecosystem/spannercg",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "e647ecc（2026-12-23）",
+      "summary": "整個團隊共用一份程式關係圖，放在 Google Cloud Spanner；由 CodeGraph（colbymchenry 版）改出來。",
+      "architecture": "TypeScript＋codegraph-kernel（Rust）＋terraform；平台組建圖，其他人只讀。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "cloud",
+      "privacy": "程式關係圖（可含原始碼）放到雲端。程式裡沿用 CodeGraph 的使用統計。",
+      "security": "沒有執行。要 Google Cloud 帳號和費用。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "根目錄 LICENSE（commit e647ecc）",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "一個人用不到；私人程式要送上雲端，和使用者的規則衝突。只過寬鬆門檻。",
+      "alternatives": [
+        "codegraph-colbymchenry"
+      ],
+      "learning_value": "建圖和用圖分成兩種人。",
+      "integration_value": "不採用；需要關係圖時用本機的 CodeGraph。",
+      "tier": 4,
+      "use": [
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/cloudspannerecosystem/spannercg",
+          "level": "READ",
+          "note": "e647ecc：README、LICENSE 與目錄，沒有讀程式"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "e647ecc",
+        "took": [
+          "沒有採用：為團隊和雲端設計。"
+        ],
+        "next": "不用再看，除非要做多人共用。",
+        "every": 365
+      },
+      "github": {
+        "archived": false,
+        "full_name": "cloudspannerecosystem/spannercg",
+        "license": "MIT",
+        "pushed_at": "2026-12-22T22:48:44Z",
+        "stars": 2924,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "anything-llm",
+      "name": "AnythingLLM",
+      "category": "web-research",
+      "also": [
+        "document-processing"
+      ],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/Mintplex-Labs/anything-llm",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "5290caa（2026-12-23）",
+      "summary": "和自己的文件對話的完整應用：多人、多模型、內建 agent，可以自己架。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "hybrid",
+      "privacy": "預設會送使用統計，設 DISABLE_TELEMETRY=true 關掉；關了仍會連它的 CDN 抓模型。",
+      "security": "只讀 README。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "是給人用的完整應用，不是可以組進框架的零件；常駐服務。",
+      "alternatives": [
+        "open-notebook"
+      ],
+      "learning_value": "給不寫程式的人用的文件問答。",
+      "integration_value": "不採用：AGF 的查來源和引用核對更嚴格。Open Notebook 已經是同類的參考。",
+      "tier": 3,
+      "use": [
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/Mintplex-Labs/anything-llm",
+          "level": "READ",
+          "note": "5290caa：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "5290caa",
+        "took": [
+          "沒有採用：功能和現有的重疊，而且預設送統計。"
+        ],
+        "next": "想給不用終端機的人用時再看。",
+        "every": 365
+      },
+      "github": {
+        "archived": false,
+        "full_name": "Mintplex-Labs/anything-llm",
+        "license": "MIT",
+        "pushed_at": "2026-12-23T00:05:35Z",
+        "stars": 69546,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "qdrant",
+      "name": "Qdrant",
+      "category": "memory-context",
+      "also": [
+        "web-research"
+      ],
+      "type": "service",
+      "urls": {
+        "source": "https://github.com/qdrant/qdrant",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "59dc45d（2026-12-23）",
+      "summary": "用意思相近來找資料的向量資料庫，Rust 寫的，可以在本機跑。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "local",
+      "privacy": "資料在本機；設定檔的 telemetry_disabled 預設是 false，要自己改成 true。",
+      "security": "只讀 README 與預設設定檔。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "程式碼 Apache-2.0。"
+      },
+      "weaknesses": "常駐服務，還要另外算向量；資料少時沒有好處。",
+      "alternatives": [],
+      "learning_value": "資料大到關鍵字找不到時才需要。",
+      "integration_value": "不採用：小說一卷 10 萬字、AGF 的紀錄都很小，SQLite 全文檢索就夠（InkOS 也是這樣做）。",
+      "tier": 3,
+      "use": [
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/qdrant/qdrant",
+          "level": "READ",
+          "note": "59dc45d：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "59dc45d",
+        "took": [
+          "沒有採用：資料量用不到。"
+        ],
+        "next": "資料超過幾百萬字，而且關鍵字常找不到時再看。",
+        "every": 365
+      },
+      "github": {
+        "archived": false,
+        "full_name": "qdrant/qdrant",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-23T15:07:18Z",
+        "stars": 36155,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "slidev",
+      "name": "Slidev",
+      "category": "visualization",
+      "also": [
+        "ai-writing"
+      ],
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/slidevjs/slidev",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "d6246ea（2026-12-23）",
+      "summary": "用 Markdown 寫簡報，支援程式碼、公式、Mermaid，輸出網頁、PDF 或圖片。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "本機。",
+      "security": "只讀 README。Scorecard 5.7。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "程式碼 MIT；搬用時保留授權聲明。"
+      },
+      "weaknesses": "要 Node 和 Vue；手寫 Vue 才能做特別的動畫。",
+      "alternatives": [],
+      "learning_value": "內容是純文字，能進 Git，AI 也容易改。",
+      "integration_value": "要做技術簡報時的首選；程式碼逐行顯示很適合教學。",
+      "tier": 2,
+      "use": [
+        "direct"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/slidevjs/slidev",
+          "level": "READ",
+          "note": "d6246ea：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "d6246ea",
+        "took": [
+          "技術簡報用純文字寫，程式碼可以一行一行亮起來。"
+        ],
+        "next": "真的要做簡報時裝起來試。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "slidevjs/slidev",
+        "license": "MIT",
+        "pushed_at": "2026-12-21T04:17:01Z",
+        "stars": 49914,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "biome",
+      "name": "Biome",
+      "category": "security-devops",
+      "also": [
+        "shell-utilities"
+      ],
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/biomejs/biome",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "fe18712（2026-12-23）",
+      "summary": "網頁專案的排版和檢查合成一個工具：JavaScript、TypeScript、JSON、CSS、HTML 等，用 Rust 寫。",
+      "hosts": {
+        "claude_code": "yes"
+      },
+      "runs": "local",
+      "privacy": "本機。",
+      "security": "只讀 README。",
+      "license": {
+        "spdx": "MIT OR Apache-2.0",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": "雙授權。"
+      },
+      "weaknesses": "只管網頁語言，和使用者主要的 C、Python 專案無關。",
+      "alternatives": [],
+      "learning_value": "壞掉的程式也能排版；一個工具取代兩個。",
+      "integration_value": "使用者有網頁或 Node 專案時的預設選擇；框架本身不需要。",
+      "tier": 3,
+      "use": [
+        "direct"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/biomejs/biome",
+          "level": "READ",
+          "note": "fe18712：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "fe18712",
+        "took": [
+          "還沒用到：等有網頁專案。"
+        ],
+        "next": "開始 Node 或網頁專案時再看。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "biomejs/biome",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-23T15:35:42Z",
+        "stars": 26511,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "decepticon",
+      "name": "Decepticon",
+      "category": "security-devops",
+      "also": [],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/BitterSecurity/Decepticon",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "9b49ab0（2026-12-23）",
+      "summary": "自動做滲透測試（攻擊演練）的 agent 系統。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "local",
+      "privacy": "要接模型；攻擊用的工具在 Docker 裡。",
+      "security": "只讀 README。攻擊工具，沒有書面授權不能對任何系統使用；不安裝、不執行。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "gh api 授權欄位",
+        "label": "not-recommended",
+        "notes": "程式碼 Apache-2.0；使用本身有法律風險。"
+      },
+      "weaknesses": "正在整個改寫成 Rust；Scorecard 的漏洞與權限項目是 0 分。",
+      "alternatives": [],
+      "learning_value": "每次行動前先有計畫和範圍。",
+      "integration_value": "不採用。守衛的檢查用自己的隨機測試就好。",
+      "tier": 4,
+      "use": [
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-23",
+      "references": [
+        {
+          "url": "https://github.com/BitterSecurity/Decepticon",
+          "level": "READ",
+          "note": "9b49ab0：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-23",
+        "version": "9b49ab0",
+        "took": [
+          "沒有採用：攻擊工具，和框架的目的無關。"
+        ],
+        "next": "不用再看。",
+        "every": 365
+      },
+      "github": {
+        "archived": false,
+        "full_name": "BitterSecurity/Decepticon",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-23T08:40:03Z",
+        "stars": 22964,
+        "fetched": "2026-12-23"
+      }
+    },
+    {
+      "id": "voxcpm",
+      "name": "VoxCPM2",
+      "category": "ai-video",
+      "also": [
+        "ai-music"
+      ],
+      "type": "project",
+      "urls": {
+        "source": "https://github.com/OpenBMB/VoxCPM",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "300e426（2026-12-24）",
+      "summary": "本機的語音合成模型：用一段文字描述就能做出一個不存在的人的聲音，30 種語言、48 kHz。",
+      "hosts": {
+        "claude_code": "no"
+      },
+      "runs": "local",
+      "privacy": "範本在沒有網路的容器裡跑，文字不會送出去。",
+      "security": "只在容器裡跑。它也能複製真人的聲音；範本不做這件事。",
+      "resources": "約 2B 參數；8 GB 顯示卡要用半精度載入（範本已處理）。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "根目錄 LICENSE 與 Hugging Face 模型卡",
+        "label": "usable",
+        "notes": "程式和模型檔都是 Apache-2.0。"
+      },
+      "weaknesses": "會念錯字，要再聽一次核對（templates/voice/listen.py）；中文方言的品質沒有試過。",
+      "alternatives": [
+        "bluemagpie-tts-openformosa",
+        "kokoro-tts",
+        "piper-tts"
+      ],
+      "learning_value": "聲音用描述產生，就不必拿真人的錄音。",
+      "integration_value": "框架的旁白範本就是用它；README 寫支援九種中文方言，包括閩南話，台灣腔要試過才知道。",
+      "tier": 1,
+      "use": [
+        "direct"
+      ],
+      "evidence": "ran",
+      "confidence": "medium",
+      "checked": "2026-12-24",
+      "references": [
+        {
+          "url": "https://github.com/OpenBMB/VoxCPM",
+          "level": "READ",
+          "note": "300e426：README 與 LICENSE；模型用範本 templates/voice 在容器裡實際跑過（2026-12-22）"
+        }
+      ],
+      "study": {
+        "on": "2026-12-24",
+        "version": "300e426",
+        "took": [
+          "旁白範本：用描述做聲音，第一段的聲音帶著後面每一段。"
+        ],
+        "next": "看閩南話和情緒控制的說明有沒有更清楚。",
+        "every": 90
+      },
+      "github": {
+        "archived": false,
+        "full_name": "OpenBMB/VoxCPM",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-11-09T07:36:59Z",
+        "stars": 44536,
+        "fetched": "2026-12-24"
+      }
+    },
+    {
+      "id": "stable-diffusion-cpp",
+      "name": "stable-diffusion.cpp",
+      "category": "ai-video",
+      "also": [],
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/leejet/stable-diffusion.cpp",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "56bf821（2026-12-24）",
+      "summary": "一個 C++ 程式就能在本機跑畫圖和影片模型（Z-Image、Qwen-Image、Wan 2.2、LTX），不用裝 PyTorch。",
+      "hosts": {
+        "claude_code": "partial"
+      },
+      "runs": "local",
+      "privacy": "本機執行，不需要帳號。",
+      "security": "沒有執行。模型檔要自己下載，只拿 safetensors 或 GGUF，並核對來源。",
+      "resources": "說明文件寫 Z-Image 在 4 GB 顯示記憶體也能跑；影片模型要量過才知道。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "conditional",
+        "notes": "程式是 MIT，每個模型檔另有授權：Z-Image-Turbo 和 Wan2.2-TI2V-5B 是 Apache-2.0；Qwen-Image-2.1 是研究用授權，LTX-2.3 是自訂授權，要公開的作品先不用這兩個。"
+      },
+      "weaknesses": "沒有內建工作流程；顯示記憶體小的時候只能做小尺寸、幾秒的影片。",
+      "alternatives": [
+        "comfyui-comfy-org"
+      ],
+      "learning_value": "每個模型一頁：要哪些檔、從哪裡拿、哪個配哪個。",
+      "integration_value": "8 GB 顯示卡畫情境圖、讓靜態圖動幾秒，先試它；要複雜流程再用 ComfyUI。",
+      "tier": 2,
+      "use": [
+        "direct"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-24",
+      "references": [
+        {
+          "url": "https://github.com/leejet/stable-diffusion.cpp",
+          "level": "READ",
+          "note": "56bf821：README、docs/models/z_image.md、docs/models/wan.md；沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-24",
+        "version": "56bf821",
+        "took": [
+          "模型的程式授權和模型檔授權要分開查。"
+        ],
+        "next": "看有沒有新的、授權寬鬆又能在 8 GB 跑的影片模型。",
+        "every": 60
+      },
+      "github": {
+        "archived": false,
+        "full_name": "leejet/stable-diffusion.cpp",
+        "license": "MIT",
+        "pushed_at": "2026-12-23T16:02:19Z",
+        "stars": 8440,
+        "fetched": "2026-12-24"
+      }
+    },
+    {
+      "id": "reelmimic",
+      "name": "ReelMimic",
+      "category": "ai-video",
+      "also": [
+        "agent-skills"
+      ],
+      "type": "app",
+      "urls": {
+        "source": "https://github.com/edenfunf/reelmimic",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "0c3bfa1（2026-12-24）",
+      "summary": "給它一支參考影片，量出鏡頭長度、節拍、轉場和顏色，再用程式做一支同樣風格、內容全新的 2D 動畫。",
+      "hosts": {
+        "claude_code": "yes",
+        "others": "Codex"
+      },
+      "runs": "local",
+      "privacy": "工作走使用者自己的 Claude Code 或 Codex 帳號；金鑰放在家目錄。可選的發布功能會把影片送到外部服務，不要開。",
+      "security": "沒有執行。可以貼 YouTube 連結讓它下載，這部分不用，只給自己有權使用的檔案。",
+      "resources": "作者自述：30 到 60 秒的影片約 1 到 3.5 小時，會用掉帳號額度。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "conditional",
+        "notes": "程式 MIT；內含的 painted-animation 和 HyperFrames 各有授權，搬用前再查。"
+      },
+      "weaknesses": "只做 2D；七種畫法裡有五種還很新；作者主要在 Windows 上測試。星數在 2026-10-20 歸零過。",
+      "alternatives": [
+        "explainer-video",
+        "hyperframes"
+      ],
+      "learning_value": "每一鏡做完交給另一個 agent 檢查；修正要附修改前後的畫面；參考影片只學手法，不拿畫面和角色。",
+      "integration_value": "水彩、蠟筆、剪紙、動畫賽璐珞這幾種畫法不用付費模型，做國風和 2D 短片的樣本前先看它的做法。",
+      "tier": 2,
+      "use": [
+        "borrow"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-24",
+      "references": [
+        {
+          "url": "https://github.com/edenfunf/reelmimic",
+          "level": "READ",
+          "note": "0c3bfa1：README；沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-24",
+        "version": "0c3bfa1",
+        "took": [
+          "量參考影片的鏡頭長度和節拍，不靠感覺說「節奏像」。",
+          "修正要附前後兩張畫面，由別人確認。"
+        ],
+        "next": "看新的畫法有沒有真的作品，以及 Linux 上能不能跑。",
+        "every": 60
+      },
+      "github": {
+        "archived": false,
+        "full_name": "edenfunf/reelmimic",
+        "license": "MIT",
+        "pushed_at": "2026-11-21T13:48:46Z",
+        "stars": 2130,
+        "fetched": "2026-12-24"
+      }
+    },
+    {
+      "id": "video-use",
+      "name": "video-use",
+      "category": "ai-video",
+      "also": [],
+      "type": "skill",
+      "urls": {
+        "source": "https://github.com/browser-use/video-use",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "43cfc56（2026-12-24）",
+      "summary": "把拍好的素材放進資料夾，由 agent 剪成一支影片：去掉停頓、調色、上字幕，剪完檢查每個接點。",
+      "hosts": {
+        "claude_code": "yes",
+        "others": "Codex"
+      },
+      "runs": "hybrid",
+      "privacy": "轉文字要用 ElevenLabs，錄音會送出去，還要金鑰。",
+      "security": "沒有執行。安裝說明叫 agent 讀遠端檔案並照做，不要照貼。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": null
+      },
+      "weaknesses": "離不開 ElevenLabs；本機已有的聽寫工具要自己接。",
+      "alternatives": [
+        "ffmpeg-skill"
+      ],
+      "learning_value": "每個剪接點加 30 毫秒淡入淡出，就不會有爆音；成品的每個接點都自己看過一次。",
+      "integration_value": "不安裝，剪接用 ffmpeg-skill；只借接點的做法。",
+      "tier": 3,
+      "use": [
+        "borrow"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-24",
+      "references": [
+        {
+          "url": "https://github.com/browser-use/video-use",
+          "level": "READ",
+          "note": "43cfc56：README；沒有執行"
+        }
+      ],
+      "study": {
+        "on": "2026-12-24",
+        "version": "43cfc56",
+        "took": [
+          "剪接點的聲音都要有很短的淡入淡出。"
+        ],
+        "next": "看能不能改用本機的聽寫。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "browser-use/video-use",
+        "license": "MIT",
+        "pushed_at": "2026-10-08T22:17:01Z",
+        "stars": 32698,
+        "fetched": "2026-12-24"
+      }
     }
-  ]
+  ],
+  "topics": {
+    "long-novel": {
+      "title": "長篇小說不前後矛盾",
+      "best": [
+        {
+          "id": "oh-story",
+          "why": "狀態檔的做法最完整：一份主資料、逐章提交、真相和讀者已知分開；MIT 可以直接借。"
+        },
+        {
+          "id": "novel-studio",
+          "why": "角色只知道自己該知道的事。"
+        }
+      ]
+    },
+    "fan-fiction": {
+      "title": "同人與混合世界觀",
+      "best": [
+        {
+          "id": "inkos",
+          "why": "先選同人模式，原作事實和新事件分開；下一章給幾條走向挑。只借做法（AGPL）。"
+        },
+        {
+          "id": "sillytavern",
+          "why": "設定書：提到才帶進來，世界多也不會塞爆。"
+        }
+      ]
+    },
+    "history-film": {
+      "title": "歷史戰役與地圖動畫",
+      "best": [
+        {
+          "id": "explainer-video",
+          "why": "有現成的海戰航跡、戰役地圖樣式，全用程式畫，不用付費模型。"
+        },
+        {
+          "id": "cinematic-skill-moh4696",
+          "why": "旁白決定節奏；照片下載時就記授權。"
+        }
+      ]
+    },
+    "film-direction": {
+      "title": "分鏡、節奏與聲音設計",
+      "best": [
+        {
+          "id": "cinetic",
+          "why": "導演規則寫得最細：概念比較、鏡頭銜接、聲音落點。"
+        },
+        {
+          "id": "drama-skills",
+          "why": "分鏡表的格式清楚；花錢前一定先預覽。"
+        }
+      ]
+    },
+    "film-finish": {
+      "title": "剪接、字幕、音量與成片檢查",
+      "best": [
+        {
+          "id": "ffmpeg-skill",
+          "why": "41 個剪輯命令，剪完自己驗證；不連網，Scorecard 8.3。"
+        }
+      ]
+    },
+    "film-tools-measured": {
+      "title": "影片工具的實測比較",
+      "best": [
+        {
+          "id": "awesome-claude-video-skills",
+          "why": "16 個工具做同一題，也比了「什麼都不裝」。"
+        }
+      ]
+    },
+    "how-much-guidance": {
+      "title": "該給模型多少指示",
+      "best": [
+        {
+          "id": "freehand",
+          "why": "有對照數據：頂級模型說明越少越好，小模型相反（作者自報）。"
+        }
+      ]
+    },
+    "errors-stay-fixed": {
+      "title": "修好的錯不再回來",
+      "best": [
+        {
+          "id": "ffmpeg-skill",
+          "why": "新測試要在舊程式上失敗才算數；同類錯三次就要有總檢查。"
+        }
+      ]
+    },
+    "long-output": {
+      "title": "工具輸出太長",
+      "best": [
+        {
+          "id": "context-mode",
+          "why": "做法最完整，但授權不在名單，只學不裝。"
+        }
+      ]
+    },
+    "read-c-code": {
+      "title": "讀大型 C 程式",
+      "best": [
+        {
+          "id": "codegraph-colbymchenry",
+          "why": "實際跑過，唯一找出 ops table 函式指標的工具；要先關統計。"
+        },
+        {
+          "id": "codebase-memory-mcp-deusdata",
+          "why": "會說自己哪裡沒看到。"
+        }
+      ]
+    },
+    "read-web-pages": {
+      "title": "把網頁變成乾淨的文字",
+      "best": [
+        {
+          "id": "crawl4ai",
+          "why": "本機執行，去掉網頁雜訊；Apache-2.0。"
+        }
+      ]
+    },
+    "slides": {
+      "title": "技術簡報",
+      "best": [
+        {
+          "id": "slidev",
+          "why": "用 Markdown 寫，程式碼逐行顯示。"
+        }
+      ]
+    },
+    "concept-animation": {
+      "title": "一步一步變形的概念動畫",
+      "best": [
+        {
+          "id": "manim",
+          "why": "3Blue1Brown 風格的開源工具，本機輸出。"
+        }
+      ]
+    },
+    "narration-voice": {
+      "title": "不模仿真人的旁白和配音",
+      "best": [
+        {
+          "id": "voxcpm",
+          "why": "用文字描述做聲音；旁白範本已經實際用過。"
+        }
+      ]
+    },
+    "local-pictures": {
+      "title": "在 8 GB 顯示卡上畫圖、讓圖動起來",
+      "best": [
+        {
+          "id": "stable-diffusion-cpp",
+          "why": "一個程式跑多種模型；模型檔的授權要逐個看。"
+        }
+      ]
+    },
+    "same-style-new-film": {
+      "title": "學一支影片的手法，做全新的內容",
+      "best": [
+        {
+          "id": "reelmimic",
+          "why": "先量鏡頭和節拍；每一鏡由另一個 agent 檢查。"
+        }
+      ]
+    },
+    "song-with-lyrics": {
+      "title": "自己寫詞的歌",
+      "best": [
+        {
+          "id": "ace-step",
+          "why": "本機、MIT；還沒試過中文和台語的咬字。"
+        }
+      ]
+    }
+  }
 }

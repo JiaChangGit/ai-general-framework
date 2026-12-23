@@ -428,7 +428,7 @@ def run(args) -> dict:
             **({"text_from_ocr": "A program read this text from pictures and misreads characters, Chinese ones often, and 1 as l or I, 0 as O. Compare a refused quote "
                                  "with the picture of the page by eye before you call it wrong."}
                if (refused := [item["page"] for item in wrong if any(problem["kind"] == "quote" for problem in item["problems"])])
-               and _from_ocr(path, int(re.match(r"\d+", str(refused[0])).group())) else {}),
+               and any(_from_ocr(path, page) for page in dict.fromkeys(int(re.match(r"\d+", str(page)).group()) for page in refused)) else {}),
             "limitation": "Compares words and numbers with the PDF's text layer. It does not judge whether the source supports the claim; "
                           "for the place_only ones not even a quote was compared, "
                           "and a page label it cannot find is not reported."}

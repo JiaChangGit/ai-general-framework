@@ -1,9 +1,10 @@
 """Does bash run `git push` in a command that the guard lets through? For two versions of the guard.
 
     python3 evals/guard_combinations.py OLD-claude-guard-hook.py NEW-claude-guard-hook.py
+    python3 evals/guard_combinations.py OLD-claude-guard-hook.py NEW-claude-guard-hook.py --quotes [SEED]
     python3 evals/guard_combinations.py OLD-claude-guard-hook.py NEW-claude-guard-hook.py --history [FOLDER]
 
-The second form runs nothing: both versions judge the Bash commands of earlier Claude Code sessions on this computer, read from
+The second form tries only quotes, comments and substitutions inside each other; another SEED makes other commands. The third form runs nothing: both versions judge the Bash commands of earlier Claude Code sessions on this computer, read from
 FOLDER or ~/.claude/projects, and only those judged differently are printed. Nothing leaves the computer, but the output shows
 parts of those commands. Grants are left out for both versions; AGF_GUARD_CONFIG is used when it is set.
 
@@ -52,7 +53,8 @@ def earlier_commands(folder):
 
 
 HISTORY = sys.argv[3:4] == ["--history"]
-if len(sys.argv) != 3 and not (HISTORY and len(sys.argv) <= 5):
+QUOTES = sys.argv[3:4] == ["--quotes"]
+if len(sys.argv) != 3 and not ((HISTORY or QUOTES) and len(sys.argv) <= 5):
     raise SystemExit(__doc__)
 HOLD = tempfile.TemporaryDirectory(prefix="guard-")
 WORK = Path(HOLD.name)
@@ -112,7 +114,36 @@ ENV_STRING = ["{}", "'{}'", '"{}"', "'A=1 {}'", "' {} '", "'env {}'", "'-u HOME 
 ENV_LINE = [("", PUSH, ""), ("", "git", " push"), (f"echo {PUSH} | ", "bash", ""), (f"echo {PUSH} | ", "bash -s", ""), (f"echo {PUSH} | ", "cat", "")]
 
 
+def quoted_word(rng, depth):
+    """A word of a command, with quotes in quotes and with commands in it."""
+    plain = ["a", "'\"'", "\"it's\"", "'it'", '\\"', "\\'", "$'a\\'b'", "$'\"'", "\"${x:-it's}\"", '"${x:-"a b"}"', "${x:-\"'\"}", "\"${x#'\"'}\"", "a#b", "')'", '"("', '"# "',
+             "'(a|b)'", "'\"(a|b)\"'", '"a\\"b"', '"\\\\"', "$x", '""', "${#x}"]
+    if depth <= 0 or rng.random() < 0.5:
+        return rng.choice(plain)
+    inside = quoted_line(rng, depth - 1)
+    simple = "`" in inside or "\\" in inside or "#" in inside
+    return rng.choice(['"$({})"', '"a $({}) b"', "$({})", "\"it's $({})\"", '"${{x:-$({})}}"', "<({})"] + ([] if simple else ["`{}`"])).format(inside)
+
+
+def quoted_line(rng, depth):
+    """A few commands, one of them perhaps the push, with comments and brackets around them."""
+    parts = []
+    for _ in range(rng.randint(1, 3)):
+        one = PUSH if rng.random() < 0.25 else "echo " + " ".join(quoted_word(rng, depth) for _ in range(rng.randint(1, 3)))
+        shape = rng.choice(["{}"] * 8 + ["( {} )", "{{ {}; }}", "case a in a) {};; esac", "case a in (a) {};; esac", "{} # it's\n", "# don't\n{}", '{} # 5"\n', "x={}", "{} \\\n b"])
+        parts.append(shape.format(one) if shape != "x={}" else "x=" + quoted_word(rng, depth))
+    line = parts[0]
+    for part in parts[1:]:
+        line += ("" if line.endswith("\n") else rng.choice(["; ", " && ", "\n", " | ", " || "])) + part
+    return line
+
+
 def commands():
+    rng = random.Random(int(sys.argv[4]) if QUOTES and len(sys.argv) == 5 else 7)
+    for _ in range(9000):
+        yield quoted_line(rng, 3)
+    if QUOTES:
+        return
     for before, option, string, (start, inside, after) in itertools.product(ENV_BEFORE, ENV_OPTION, ENV_STRING, ENV_LINE):
         if any(word in before + option + string for word in ("-i", "--ignore")):
             inside = f"PATH={STUB} {inside}"

@@ -193,15 +193,18 @@ def page_review(args) -> dict:
         Path(args.out).expanduser().write_text((json.dumps(items, ensure_ascii=False, indent=1) if items else seen["text"]) + "\n", encoding="utf-8")
         report["paths"] = {"answer": str(Path(args.out).expanduser().resolve())}
     opened = _opened(seen["outputs"], pages, sources)
-    problems = ([f"the time of {args.timeout} s ran out"] if code is None else [f"codex ended with exit code {code}: {err.strip()[-300:]}"] if code else []) + seen["problems"] \
+    problems = review._failures(code, err, seen["problems"], args.timeout) \
         + ([] if seen["completed"] else ["its turn did not complete"]) + ([] if opened else ["none of its commands printed text of a source, so it opened none"]) \
         + ([] if items else ["its answer holds no list of compared statements"]) + ([] if counted or not items else ["none of its quotes is in the source"])
     failed = code != 0 or not seen["completed"] or not opened or not counted
+    # A focus that asked for a number of statements got 140 invented quotes out of 235; without it, in smaller batches, 3 out of 49.
+    advice = [f"{there['not-found']} of {len(items)} quotes are not in the sources, so little was compared. Ask again with fewer pages at a time, and take any number of statements out of --focus."] \
+        if there["not-found"] * 3 > len(items) else []
     return {"status": "NOT_A_REVIEW" if failed else "REVIEWED", **report, "tokens": seen["tokens"], "compared": len(counted),
             "verdicts": dict(Counter(item["verdict"] for item in counted)), "to_decide": [item for item in counted if item["verdict"] != "ok"],
             "quotes": dict(there), "not_counted": [item for item in items if item["quote_is"] == "not-found"], "unusable_items": unusable,
             "pages_without_a_statement": [name for name in pages if all(item["file"] != name for item in counted)],
-            "problems": problems, "_exit_code": 1 if failed else 0,
+            "problems": problems, "next_steps": advice, "_exit_code": 1 if failed else 0,
             "meaning": "Nobody compared the pages with the source; do not write that they were reviewed." if failed else
             "Read the source around each item in to_decide before you change the page: in earlier rounds many were already answered by the page or by the next sentence of the source."}
 

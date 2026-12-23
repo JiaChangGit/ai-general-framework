@@ -15,6 +15,7 @@
 | [draw.io MCP（官方）](https://github.com/jgraph/drawio-mcp) | MCP | 2 | 可使用（Apache-2.0） | 2026-11-26 | 讀原始碼 | draw.io 官方提供四種整合：MCP App Server（hosted `mcp.draw.io`，在對話中內嵌互動圖）、MCP Tool Server（npm，在瀏覽器開編輯器）、各 agent 的 plugin skill（產生 .drawio，可用 draw.io Desktop 匯出 PNG／SVG／PDF）、免 MCP 的專案指示。吃 draw.io XML、Mermaid、PlantUML、CSV，輸出可編輯的原生圖形。 |
 | [Graphviz（dot）](https://gitlab.com/graphviz/graphviz) | CLI | 2 | 有條件（EPL-2.0） | — | 讀文件 | 最老牌的圖形排版工具，DOT 語言描述節點與邊，dot／neato／fdp 等排版。Doxygen、cflow 後處理、許多 call graph 工具的輸出終點。 |
 | [Hallmark](https://github.com/nutlope/hallmark) | skill | 2 | 可使用（MIT） | — | 讀原始碼 | 讓模型做的網頁不像 AI 做的 skill：16 條不能豁免的「Floor」（顏色與字型一律走 token、不用小標與字距拉開的大寫標籤、不用「·」串字、不做紫藍漸層、不在卡片裡放卡片、不捏造數字與評價、每個互動元素有 focus 樣式、動畫要有 reduced-motion），其上是可附理由豁免的 Reflex 與 Finish 檢查。 |
+| [Slidev](https://github.com/slidevjs/slidev) | CLI | 2 | 可使用（MIT） | 2026-12-21 | 讀文件 | 用 Markdown 寫簡報，支援程式碼、公式、Mermaid，輸出網頁、PDF 或圖片。 |
 | [taste-skill](https://github.com/leonxlnx/taste-skill) | skill | 2 | 可使用（MIT） | — | 讀原始碼 | 依「這是什麼生意」決定網頁規劃與設計的 skill：先判斷業態，再決定頁面結構、什麼內容放哪裡；Never 清單包括捲動淡入、假的照片、畫出來的仿冒 logo、捏造的評價與數字、紫色系、抄參考網站的程式與文案。 |
 | [claude-mermaid](https://github.com/veelenga/claude-mermaid) | MCP | 3 | 可使用（MIT） | 2026-11-23 | 讀原始碼 | Mermaid 渲染 MCP server＋mermaid-diagrams skill：mermaid_preview 在瀏覽器即時預覽（live reload），mermaid_save 輸出 SVG／PNG／PDF；也能改成發布成 Claude artifact。 |
 | [Cytoscape.js](https://github.com/cytoscape/cytoscape.js) | 函式庫 | 3 | 可使用（MIT） | 2026-11-10 | 讀文件 | 多倫多大學出身的圖論與網路視覺化 JS 函式庫，可做互動式節點連線圖與圖分析（最短路徑、中心性等），有學術論文（2016、2023）。 |

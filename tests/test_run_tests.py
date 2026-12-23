@@ -51,6 +51,36 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("nowhere_at_all", output)
 
+    def test_prove_runs_the_new_tests_on_the_old_code(self):
+        old = "    def test_kept(self):\n        self.assertEqual(code.double(0), 0)\n"
+        root = self.suite()
+        case = root / "tests" / "test_code.py"
+        case.write_text("import code_under_test as code\n" + CASE + old, encoding="utf-8")
+        (root / "code_under_test.py").write_text("def double(n):\n    return n * n\n", encoding="utf-8")
+        git = lambda *words: subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *words],
+                                            check=True, capture_output=True, text=True).stdout.strip()
+        git("init", "-q"), git("add", "."), git("commit", "-qm", "old")
+        base = git("rev-parse", "HEAD")
+        self.assertEqual(self.run_it(root, "--prove", base), (1, f"no test was added or edited since {base[:7]}\n"))
+        (root / "code_under_test.py").write_text("def double(n):\n    return n + n\n", encoding="utf-8")
+        case.write_text(case.read_text(encoding="utf-8") + "\n    def test_two(self):\n        self.assertEqual(code.double(2), 4)\n", encoding="utf-8")
+        code, output = self.run_it(root, "--prove", base)
+        self.assertEqual(code, 1, "2 * 2 is 4 as well, so this test shows nothing")
+        self.assertIn("same   tests.test_code.Case.test_two\n", output)
+        self.assertNotIn("test_kept", output)
+        git("add", "."), git("commit", "-qm", "new")  # committed or not, both count
+        (root / "tests" / "test_more.py").write_text(case.read_text(encoding="utf-8").replace("double(2), 4", "double(3), 6"), encoding="utf-8")
+        code, output = self.run_it(root, "--prove", base)
+        self.assertEqual(code, 0, output)
+        self.assertIn("proves tests.test_more.Case.test_two: AssertionError: 9 != 6\n", output)
+        self.assertIn("3 new or edited tests since", output)
+        self.assertEqual(git("status", "--porcelain"), "?? tests/test_more.py", "the folder itself is left alone")
+        (root / "code_under_test.py").write_text("def double(n):\n    return 0\n", encoding="utf-8")
+        code, output = self.run_it(root, "--prove", base)
+        self.assertEqual((code, "BROKEN tests.test_more.Case.test_two: AssertionError: 0 != 6" in output), (1, True), output)
+        self.assertEqual(self.run_it(root, "--prove")[0], 2)
+        self.assertNotEqual(self.run_it(root, "--prove", "no-such-commit")[0], 0)
+
     def test_a_split_module_runs_every_test_once(self):
         whole = run_tests.names(unittest.defaultTestLoader.loadTestsFromName("tests.test_run_tests"))
         with mock.patch.dict(run_tests.SPLIT, {"test_run_tests": 2}):

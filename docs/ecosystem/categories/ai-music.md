@@ -8,13 +8,14 @@
 | 名稱 | 類型 | Tier | 授權 | 最後更新 | 證據 | 說明 |
 |---|---|---|---|---|---|---|
 | [music-composition-skills（jtydhr88）](https://github.com/jtydhr88/music-composition-skills) | skill 集 | 1 | 有條件（MIT） | 2026-10-30 | 讀原始碼 | 29 個 Claude Code／Codex skill，依 50 本編曲與音樂書籍整理成流程，輸出 ARR-SPEC（key、tempo、逐小節段落圖、和弦、誰何時進出、能量曲線）；不產生音訊。 |
+| [ACE-Step（1.5）](https://github.com/ace-step/ACE-Step-1.5) | 專案 | 2 | 有條件（MIT） | 2026-12-14 | 讀文件 | 開源音樂生成基礎模型：文字加歌詞生成含人聲歌曲，1.5 版 README 自稱品質介於 Suno v4.5 與 v5 之間（作者自報）；可 LoRA 訓練。 |
 | [Kokoro（Kokoro-82M／kokoro-onnx）](https://github.com/thewh1teagle/kokoro-onnx) | 函式庫 | 2 | 可使用（MIT（kokoro-onnx）；模型權重 Apache-2.0（Hugging Face 模型卡 hexgrad/Kokoro-82M）） | 2026-09-01 | 只有搜尋摘要 | 82M 參數的開放權重 TTS；kokoro-onnx 提供輕量 ONNX 推論，Stickman Kino 用它做本機旁白。 |
 | [lyrics-to-song-skill（Beatra）](https://github.com/beatra-ai/lyrics-to-song-skill) | skill | 2 | 有條件（MIT-0） | 2026-11-20 | 讀原始碼 | 把完整歌詞、草稿或 hook 整理成有段落、風格與唱腔指示的歌曲請求，經 Beatra 以 Suno 6／MiniMax Music 3.0 渲染成音檔。 |
 | [music21](https://github.com/cuthbertLab/music21) | 函式庫 | 2 | 可使用（BSD-3-Clause） | 2026-11-18 | 只有搜尋摘要 | MIT 開發的 Python 音樂分析與符號音樂工具包：讀寫 MusicXML、MIDI、ABC、和聲分析、輸出譜。 |
 | [ABC notation（abcjs、abc2midi）](https://github.com/paulrosen/abcjs) | 函式庫 | 3 | 可使用（MIT） | 2026-11-18 | 只有搜尋摘要 | ABC 是文字記譜格式；abcjs 在瀏覽器渲染與播放，abc2midi（abcMIDI）轉成 MIDI。 |
-| [ACE-Step（1.5）](https://github.com/ace-step/ACE-Step-1.5) | 專案 | 3 | 有條件（MIT） | 2026-11-08 | 讀文件 | 開源音樂生成基礎模型：文字加歌詞生成含人聲歌曲，1.5 版 README 自稱品質介於 Suno v4.5 與 v5 之間（作者自報）；可 LoRA 訓練。 |
 | [BlueMagpie-TTS（OpenFormosa）](https://github.com/OpenFormosa/BlueMagpie-TTS) | 專案 | 3 | 可使用（Apache-2.0） | — | 讀文件 | 一個以台灣華語與中英夾雜句子為目標的開源文字轉語音（Text-to-Speech）模型，輸出 48 kHz 語音，並提供 Python 推論程式碼。 |
 | [DiffSinger（openvpi）](https://github.com/openvpi/DiffSinger) | 專案 | 3 | 有條件（Apache-2.0） | 2026-11-19 | 讀文件 | 歌聲合成：輸入樂譜與歌詞，用擴散模型輸出歌聲；社群重構版，面向 OpenUtau 等製作流程。 |
+| [GPT-SoVITS](https://github.com/bilibili/GPT-SoVITS) | 應用 | 3 | 可使用（MIT） | 2026-11-11 | 讀文件 | 用 5 秒樣本就能模仿聲音，用 1 分鐘錄音可以再訓練；支援中、英、日、韓、粵語。 |
 | [LilyPond](https://github.com/lilypond/lilypond) | CLI | 3 | 有條件（GPL-3.0-or-later） | 2026-11-27 | 只有搜尋摘要 | 文字描述樂譜、輸出排版精美的 PDF／SVG／MIDI。 |
 | [MuseScore（命令列轉檔）](https://github.com/musescore/MuseScore) | CLI | 3 | 有條件（GPL-3.0-only） | 2026-11-27 | 只有搜尋摘要 | 開源記譜軟體；可用命令列轉檔 MusicXML、MIDI、PDF、PNG、音訊。 |
 | [Piper（rhasspy → OHF-Voice/piper1-gpl）](https://github.com/OHF-Voice/piper1-gpl) | CLI | 3 | 有條件（GPL-3.0（piper1-gpl）；舊 rhasspy/piper 為 MIT） | 2026-11-28 | 只有搜尋摘要 | 快速、可純 CPU 的本機神經 TTS。原 rhasspy/piper 已封存（2025-08-26），維護轉到 OHF-Voice/piper1-gpl（GPL-3.0）。 |

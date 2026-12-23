@@ -100,6 +100,69 @@ class CatalogTests(unittest.TestCase):
         page = (self.root / "docs" / "ecosystem" / "categories" / "shell-utilities.md").read_text(encoding="utf-8")
         self.assertIn("| 2026-10-01 |", page)
 
+    STUDY = {"on": "2026-12-01", "version": "abc1234", "took": ["借了它的提交方式。"], "next": "看新的檢查。"}
+
+    def write_topics(self, entries, topics):
+        self.write(entries)
+        path = self.root / "docs" / "ecosystem" / "entries.json"
+        path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "topics": topics}, ensure_ascii=False), encoding="utf-8")
+
+    def test_a_study_says_what_was_learned_and_a_topic_needs_one(self):
+        topics = {"shell": {"title": "整理檔案", "best": [{"id": "demo-tool", "why": "最清楚。"}]}}
+        for study, message in (({**self.STUDY, "took": []}, "study.took"), ({**self.STUDY, "on": "2026-13-40"}, "study.on"), ({**self.STUDY, "next": " "}, "study.next"),
+                               ({**self.STUDY, "version": "../../x"}, "study.version"), ({**self.STUDY, "every": 0}, "study.every"), ("read", "study must be")):
+            self.write_topics([entry(study=study)], topics)
+            self.assertIn(message, "\n".join(ecosystem.check(self.root)["errors"]), study)
+        self.write_topics([entry()], topics)
+        self.assertIn("demo-tool has no study", "\n".join(ecosystem.check(self.root)["errors"]))
+        self.write_topics([entry(study=self.STUDY)], {"shell": {"title": "整理檔案", "best": [{"id": "ghost", "why": "?"}]}})
+        self.assertIn("needs the id of an entry", "\n".join(ecosystem.check(self.root)["errors"]))
+        readme = self.root / "docs" / "ecosystem" / "README.md"
+        readme.write_text(readme.read_text(encoding="utf-8") + "\n<!-- ecosystem:topics -->\n<!-- /ecosystem -->\n", encoding="utf-8")
+        self.write_topics([entry(study=self.STUDY)], topics)
+        ecosystem.render(self.root)
+        self.assertEqual(ecosystem.check(self.root)["status"], "PASS")
+        self.assertIn("| 整理檔案 | [Demo](https://github.com/example/demo) | 最清楚。 | 可使用（MIT） | 2026-12-01（abc1234） | 2027-03-01 |", readme.read_text(encoding="utf-8"))
+        self.assertEqual(ecosystem.find(self.root, ["整理檔案"])["results"][0]["best_for"], ["整理檔案"])
+
+    def test_due_lists_topic_picks_first_and_leaves_out_what_nobody_plans_to_read(self):
+        self.write_topics([entry(), entry(id="low-tier", tier=4), entry(id="picked", study=self.STUDY), entry(id="soon", tier=4, study={**self.STUDY, "every": 20}),
+                           entry(id="much-later", study={**self.STUDY, "every": 900})], {"shell": {"title": "整理檔案", "best": [{"id": "picked", "why": "最清楚。"}]}})
+        ids = lambda day, **more: [row["id"] for row in ecosystem.due(self.root, today=day, **more)["results"]]
+        self.assertEqual(ids("2026-12-20"), [])
+        self.assertEqual(ecosystem.due(self.root, today="2026-12-20")["next_after_today"], "2026-12-21")
+        self.assertEqual(ids("2026-12-21"), ["soon"])
+        self.assertEqual(ids("2027-05-20"), ["picked", "soon", "demo-tool"], "180 days after checked for a Tier 2 entry without a study")
+        self.assertEqual(ids("2027-05-20", limit=1), ["picked"])
+
+    def test_due_news_asks_only_what_changed_since_the_version_that_was_read(self):
+        source = {"source": "https://github.com/example/demo"}
+        self.write([entry(study={**self.STUDY, "every": 1}), entry(id="gone", urls={"source": "https://github.com/example/gone"}, study={**self.STUDY, "every": 2}),
+                    entry(id="no-version", urls=source, study={**self.STUDY, "version": None, "every": 3})])
+        asked = []
+
+        def fake(arguments):
+            asked.append(arguments[1])
+            if "gone" in arguments[1]:
+                raise ecosystem.AgfError("HTTP 404")
+            if "/compare/" in arguments[1]:
+                return {"ahead": 7}
+            return [{"tag": "v2", "published": "2026-12-02T00:00:00Z"}, {"tag": "v1", "published": "2026-11-30T00:00:00Z"}]
+
+        rows = {row["id"]: row["news"] for row in ecosystem.due(self.root, news=True, today="2027-01-01", runner=fake)["results"]}
+        self.assertEqual(rows["demo-tool"], {"releases": ["v2"], "commits": 7, "read": "https://github.com/example/demo/compare/abc1234...HEAD"})
+        self.assertEqual(rows["gone"], {"error": "HTTP 404"})
+        self.assertEqual(rows["no-version"], {"releases": ["v2"]})
+        self.assertIn("repos/example/demo/compare/abc1234...HEAD", asked)
+
+    def test_a_project_that_was_read_before_is_recognised(self):
+        self.write([entry(study=self.STUDY)])
+        self.assertEqual(ecosystem.known(self.root, "Example/Demo")["took"], ["借了它的提交方式。"])
+        self.assertEqual(ecosystem.known(self.root, "example/demo")["version"], "abc1234")
+        self.assertIsNone(ecosystem.known(self.root, "example/other"))
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertIsNone(ecosystem.known(temp, "example/demo"))
+
     def test_find_is_bounded_and_requires_every_term(self):
         self.write([entry(), entry(id="pdf-tool", name="PDF Tool", summary="解析 PDF 表格。"), entry(id="pdf-other", name="Other", summary="PDF 轉 Markdown。")])
         result = ecosystem.find(self.root, ["pdf", "表格"], limit=5)

@@ -53,7 +53,7 @@
 - `agf draft`：新稿子和寫完的部分對照同一個名稱的說法；和核准的文字比較寫作習慣。
 - `agf diagram`：產生與檢查 Mermaid、draw.io；`agf run`、`check`：執行命令與檢查，保留退出碼與輸出。
 - `agf overview`：一次看完一個資料夾裡的所有專案，列出等人處理的事；`agf health`、`audit`、`doctor`：檢查專案、框架本身與環境。
-- [外部資源資料庫](ecosystem/README.md)：365 筆工具與專案的授權、資料流向與限制。
+- [外部資源資料庫](ecosystem/README.md)：390 筆工具與專案的授權、資料流向與限制，加上每個主題先看哪個、上次學到什麼、何時再看。
 
 ## 有什麼證據
 

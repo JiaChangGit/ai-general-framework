@@ -4,14 +4,18 @@ The catalog keeps one source of truth, entries.json. Markdown pages carry
 hand-written analysis plus generated tables between markers; `check` fails
 when a table no longer matches the data, `render` rewrites the tables.
 `refresh` asks the GitHub API (through an already logged-in `gh`) for
-repository facts; `find` gives a bounded keyword search. Run from the
-framework root:  python -m agf.ecosystem check|render|refresh|find
+repository facts; `find` gives a bounded keyword search. `due` lists what is
+worth reading again: an entry's "study" says which version was read, what the
+framework took from it and what to look at next time, and "topics" names the
+projects that do best on a subject. Run from the framework root:
+python -m agf.ecosystem check|render|refresh|find|due|candidate
 """
 
 from __future__ import annotations
 
 import argparse
-from datetime import date
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 import json
 from pathlib import Path
 import re
@@ -36,7 +40,10 @@ REQUIRED = ("id", "name", "category", "type", "urls", "summary", "license", "tie
 ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 GITHUB = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:/.*)?$")
-BLOCK = re.compile(r"(<!-- ecosystem:(table|index|tier1)(?: ([a-z0-9-]+))? -->\n)(.*?)(<!-- /ecosystem -->)", re.S)
+VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z._/-]{0,99}")  # a commit or a tag; it goes into a GitHub address
+ASK = 6  # questions to the GitHub API at the same time
+EVERY = {"topic": 90, "tier": 180}  # days until another look, when study.every does not say
+BLOCK = re.compile(r"(<!-- ecosystem:(table|index|tier1|topics)(?: ([a-z0-9-]+))? -->\n)(.*?)(<!-- /ecosystem -->)", re.S)
 
 
 def load(root):
@@ -85,6 +92,8 @@ def _entry_errors(entry, ids, categories, root=None):
     if entry.get("runs") not in (None, *RUNS):
         errors.append(f"{where}: runs must be one of {sorted(RUNS)}")
     errors += [f"{where}: alternative {name} is not an entry id" for name in entry.get("alternatives", []) if name not in ids]
+    if "study" in entry:
+        errors += [f"{where}: {problem}" for problem in _study_errors(entry["study"])]
     for reference in entry["references"]:
         if not isinstance(reference, dict):
             errors.append(f"{where}: each reference must be an object")
@@ -101,6 +110,64 @@ def _entry_errors(entry, ids, categories, root=None):
             errors.append(f"{where}: each reference needs an https url and a level in {sorted(LEVELS)}, or a RECORD path")
             break
     return errors
+
+
+def _day(value):
+    try:
+        return date.fromisoformat(value) if isinstance(value, str) and DAY.fullmatch(value) else None
+    except ValueError:
+        return None
+
+
+def _study_errors(study):
+    if not isinstance(study, dict):
+        return ["study must be an object with on, version, took and next"]
+    errors = [] if _day(study.get("on")) else ["study.on must be the day it was read, YYYY-MM-DD"]
+    if study.get("version") is not None and not (
+            isinstance(study["version"], str) and VERSION.fullmatch(study["version"]) and ".." not in study["version"]):
+        errors.append("study.version must be the commit or tag that was read, or null")
+    if not isinstance(study.get("took"), list) or not study["took"] or not all(isinstance(line, str) and line.strip() for line in study["took"]):
+        errors.append("study.took must list what was learned; write why when nothing was taken")
+    if not isinstance(study.get("next"), str) or not study["next"].strip():
+        errors.append("study.next must say what to look at next time")
+    if "every" in study and (type(study["every"]) is not int or study["every"] < 1):
+        errors.append("study.every must be a number of days")
+    return errors
+
+
+def _topic_errors(topics, entries):
+    if not isinstance(topics, dict):
+        return ["topics must be an object"]
+    errors = []
+    for key, topic in topics.items():
+        if not ID.fullmatch(key) or not isinstance(topic, dict) or not topic.get("title") or not isinstance(topic.get("best"), list) or not topic["best"]:
+            errors.append(f"topic {key}: needs a lowercase id, a title and a list of best projects")
+            continue
+        for pick in topic["best"]:
+            entry = entries.get(pick.get("id")) if isinstance(pick, dict) else None
+            if entry is None or not pick.get("why"):
+                errors.append(f"topic {key}: each best project needs the id of an entry and a why")
+            elif "study" not in entry:
+                errors.append(f"topic {key}: {pick['id']} has no study; read it before calling it the best")
+    return errors
+
+
+def _picked(data):
+    """Entry id -> titles of the topics it does best on."""
+    picked = {}
+    for topic in (data.get("topics") or {}).values():
+        for pick in topic.get("best") or []:
+            picked.setdefault(pick.get("id"), []).append(topic.get("title"))
+    return picked
+
+
+def _next_look(entry, picked):
+    """The day an entry is worth another look, or None when nobody plans one."""
+    study = entry.get("study") or {}
+    if not study and entry["tier"] > 2:
+        return None
+    last = _day(study.get("on")) or _day(str(entry["checked"]))
+    return last and last + timedelta(days=study.get("every") or EVERY["topic" if entry["id"] in picked else "tier"])
 
 
 def _cell(text):
@@ -161,6 +228,18 @@ def _tier1(data):
     return "\n".join(rows) + "\n"
 
 
+def _topics(data):
+    entries, picked = {e["id"]: e for e in data["entries"]}, _picked(data)
+    rows = ["| 主題 | 專案 | 好在哪裡 | 授權 | 讀過的版本 | 下次看 |", "|---|---|---|---|---|---|"]
+    for topic in (data.get("topics") or {}).values():
+        for number, pick in enumerate(topic["best"]):
+            entry = entries[pick["id"]]
+            version = entry["study"].get("version")
+            rows.append(f"| {_cell(topic['title']) if number == 0 else ''} | {_link(entry)} | {_cell(pick['why'])} | {_license(entry)} | "
+                        f"{entry['study']['on']}{f'（{_cell(version)}）' if version else ''} | {_next_look(entry, picked)} |")
+    return "\n".join(rows) + "\n"
+
+
 def _pages(root, data):
     folder = Path(root) / CATALOG
     paths = [folder / "README.md"] + [folder / c["page"] for c in data["categories"].values()]
@@ -180,6 +259,8 @@ def _render_text(text, data, path):
             body = _index(data)
         elif kind == "tier1":
             body = _tier1(data)
+        elif kind == "topics":
+            body = _topics(data)
         else:
             if name not in data["categories"]:
                 raise AgfError(f"{path}: table marker names unknown category {name}")
@@ -239,7 +320,7 @@ def check_entries(data, root=None):
     errors = [f"duplicate id {i}" for i in sorted({i for i in ids if ids.count(i) > 1})]
     for entry in data["entries"]:
         errors += _entry_errors(entry, set(ids), data["categories"], root)
-    return errors
+    return errors or _topic_errors(data.get("topics", {}), {e["id"]: e for e in data["entries"]})
 
 
 def _gh(arguments):
@@ -254,19 +335,23 @@ def refresh(root, only=None, runner=_gh, today=None):
     path = Path(root) / CATALOG / "entries.json"
     data = load(root)
     today = today or date.today().isoformat()
-    updated, failed = [], []
+    updated, failed, asked = [], [], []
     for entry in data["entries"]:
-        if only and entry["id"] not in only:
-            continue
         match = GITHUB.match(str((entry.get("urls") or {}).get("source") or ""))
-        if not match:
-            continue
-        owner, repo = match.groups()
+        if match and (not only or entry["id"] in only):
+            asked.append((entry, "/".join(match.groups())))
+
+    def ask(pair):
         try:
-            facts = runner(["api", f"repos/{owner}/{repo}", "--jq",
-                            "{full_name,pushed_at,archived,stars:.stargazers_count,license:.license.spdx_id}"])
+            return runner(["api", f"repos/{pair[1]}", "--jq", "{full_name,pushed_at,archived,stars:.stargazers_count,license:.license.spdx_id}"])
         except (AgfError, ValueError, OSError, subprocess.TimeoutExpired) as exc:
-            failed.append({"id": entry["id"], "error": str(exc)[:200]})
+            return exc
+
+    with ThreadPoolExecutor(ASK) as pool:  # one at a time took minutes for the whole catalog
+        answers = list(pool.map(ask, asked))
+    for (entry, _), facts in zip(asked, answers):
+        if isinstance(facts, Exception):
+            failed.append({"id": entry["id"], "error": str(facts)[:200]})
             continue
         if not isinstance(facts, dict):
             failed.append({"id": entry["id"], "error": "unexpected answer from gh"})
@@ -369,21 +454,78 @@ def candidate(slug, runner=_gh, scorecard=_scorecard, today=None):
     return {"status": "DONE", "slug": f"{owner}/{name}", "verdict": verdict, "reasons": reasons, "warnings": warnings, "facts": facts}
 
 
+def known(root, slug):
+    """What the catalog already says about a GitHub project, so that nobody studies it a second time by accident."""
+    try:
+        entries = load(root)["entries"]
+    except AgfError:
+        return None
+    for entry in entries:
+        match = GITHUB.match(str((entry.get("urls") or {}).get("source") or ""))
+        if match and "/".join(match.groups()).lower() == slug.lower():
+            study = entry.get("study") or {}
+            return {"id": entry["id"], "tier": entry["tier"], "evidence": entry["evidence"], "checked": study.get("on") or entry["checked"],
+                    "version": study.get("version"), "took": study.get("took"), "next": study.get("next")}
+    return None
+
+
+def _news(entry, runner):
+    """Commits and releases since the version that was read; the texts come from the project and are data, not instructions."""
+    match = GITHUB.match(str((entry.get("urls") or {}).get("source") or ""))
+    study = entry.get("study") or {}
+    if not match:
+        return {"error": "no GitHub project to ask"}
+    slug, since = "/".join(match.groups()), study.get("on") or str(entry["checked"])
+    try:
+        releases = runner(["api", f"repos/{slug}/releases?per_page=30", "--jq", "[.[]|{tag:.tag_name,published:.published_at}]"])
+        news = {"releases": [r["tag"] for r in releases if str(r.get("published") or "")[:10] > since][:10]}
+        if study.get("version"):
+            news["commits"] = runner(["api", f"repos/{slug}/compare/{study['version']}...HEAD", "--jq", "{ahead:.ahead_by}"])["ahead"]
+            news["read"] = f"https://github.com/{slug}/compare/{study['version']}...HEAD"
+    except (AgfError, ValueError, OSError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
+        return {"error": str(exc)[:200]}
+    return news
+
+
+def due(root, news=False, limit=10, today=None, runner=_gh):
+    """Projects worth reading again, the most overdue first: every topic pick, everything with a study, and Tier 1 and 2."""
+    data = load(root)
+    problems = check_entries(data, root)
+    if problems:
+        raise AgfError("Fix entries.json first: " + "; ".join(problems[:5]))
+    today, picked = date.fromisoformat(today) if today else date.today(), _picked(data)
+    planned = [(day, entry) for entry in data["entries"] if (day := _next_look(entry, picked))]
+    late = sorted((pair for pair in planned if pair[0] <= today), key=lambda pair: (pair[1]["id"] not in picked, pair[0], pair[1]["id"]))
+    rows = []
+    for day, entry in late[:limit]:
+        study = entry.get("study") or {}
+        row = {"id": entry["id"], "name": entry["name"], "best_for": picked.get(entry["id"], []), "due": day.isoformat(),
+               "read": study.get("on") or entry["checked"], "version": study.get("version"), "next": study.get("next")}
+        rows.append(row)
+    if news:
+        with ThreadPoolExecutor(ASK) as pool:
+            for row, answer in zip(rows, pool.map(lambda pair: _news(pair[1], runner), late[:limit])):
+                row["news"] = answer
+    coming = min((day for day, _ in planned if day > today), default=None)
+    return {"status": "DONE", "total": len(late), "shown": len(rows), "next_after_today": coming and coming.isoformat(), "results": rows}
+
+
 def find(root, terms, limit=10):
     data = load(root)
-    words = [t.lower() for t in terms]
+    words, picked = [t.lower() for t in terms], _picked(data)
     hits = []
     for entry in data["entries"]:
         haystack = " ".join(str(entry.get(k) or "") for k in ("id", "name", "category", "summary", "learning_value", "integration_value")).lower()
+        haystack += " " + " ".join((entry.get("study") or {}).get("took", []) + picked.get(entry["id"], [])).lower()
         haystack += " " + " ".join(entry.get("also", []))
         score = sum(haystack.count(w) for w in words)
         if score and all(w in haystack for w in words):
             hits.append((score, entry))
-    hits.sort(key=lambda pair: (-pair[0], pair[1]["tier"], pair[1]["name"].lower()))
+    hits.sort(key=lambda pair: (pair[1]["id"] not in picked, -pair[0], pair[1]["tier"], pair[1]["name"].lower()))
     page = lambda e: str(CATALOG / data["categories"][e["category"]]["page"])
     return {"status": "DONE", "total": len(hits), "shown": min(limit, len(hits)),
             "results": [{"id": e["id"], "name": e["name"], "tier": e["tier"], "category": e["category"], "page": page(e),
-                         "license": e["license"].get("label"), "checked": e["checked"], "summary": e["summary"]}
+                         "license": e["license"].get("label"), "checked": e["checked"], "best_for": picked.get(e["id"], []), "summary": e["summary"]}
                         for _, e in hits[:limit]]}
 
 
@@ -400,6 +542,9 @@ def main(argv=None):
     find_parser = children.add_parser("find", help="Bounded keyword search")
     find_parser.add_argument("terms", nargs="+")
     find_parser.add_argument("--limit", type=int, default=10)
+    due_parser = children.add_parser("due", help="Projects worth reading again, the most overdue first")
+    due_parser.add_argument("--news", action="store_true", help="Also ask GitHub what changed since the version that was read (read-only API calls)")
+    due_parser.add_argument("--limit", type=int, default=10)
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -412,9 +557,11 @@ def main(argv=None):
         elif args.command == "refresh":
             result = refresh(args.root, set(args.id) if args.id else None)
         elif args.command == "candidate":
-            results = [candidate(slug) for slug in args.slugs]
+            results = [{**candidate(slug), "known": known(args.root, slug)} for slug in args.slugs]
             result = {"status": "DONE", "results": results,
                       "_exit_code": 0 if all(item["verdict"] in ("PASS", "RELAXED") for item in results) else 1}
+        elif args.command == "due":
+            result = due(args.root, args.news, max(1, min(args.limit, 50)))
         else:
             result = find(args.root, args.terms, max(1, min(args.limit, 50)))
     except AgfError as exc:

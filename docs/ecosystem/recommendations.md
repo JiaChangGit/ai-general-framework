@@ -12,7 +12,7 @@
 | S20 研究文件 | [文件解析比較](comparisons/document-parsers.md)與試跑 | pymupdf4llm（外部命令）、Docling JSON、OCRmyPDF 的接法；用真實論文再測一次 |
 | S21 跨宿主 | Trail of Bits second-opinion、codex-plugin-cc | 同一份交接交給 Codex 或 Gemini CLI 接手或審查 |
 
-創作類等有真實作品時再用：Stickman Kino（全本機、旁白長度決定畫面，TTS 用 Kokoro）、Remotion（個人與三人以下公司免費）、music-composition-skills（純文字的編曲規格，不產生音訊）、Novel Studio（長篇小說的角色、伏筆與章節狀態機）、Open Notebook（NotebookLM 的自架替代，預設綁所有網路介面且沒有密碼，要改綁 127.0.0.1）。
+創作類 2026-12-23 又讀了一輪，影片和小說先看[各主題先看哪個](README.md#各主題先看哪個)。之前的結論：Stickman Kino（全本機、旁白長度決定畫面，TTS 用 Kokoro）、Remotion（個人與三人以下公司免費）、music-composition-skills（純文字的編曲規格，不產生音訊）、Novel Studio（長篇小說的角色、伏筆與章節狀態機）、Open Notebook（NotebookLM 的自架替代，預設綁所有網路介面且沒有密碼，要改綁 127.0.0.1）。
 
 ## 使用者要求的標示
 

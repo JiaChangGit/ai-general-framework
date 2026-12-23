@@ -820,6 +820,170 @@ def protected(path: str, cwd: Path, config: dict) -> Path | None:
 UNKNOWN = "$AGF_SUBSTITUTION"
 
 
+BARE_WORD = re.compile(r"[A-Za-z]+(?![^\s;&|()<>])")
+PLAIN_BRACE = re.compile(r"[!#]?(?:\w+|[@*?$!-])(?:\[[^]]*\])?:?[-=+?]")
+
+
+class Unclosed(Exception):
+    """A quote or a bracket that the text never closes."""
+
+
+def _backtick(text: str, at: int) -> int:
+    """The place of the backtick that ends what starts at `at`."""
+    while at < len(text) and text[at] != "`":
+        at += 2 if text[at] == "\\" else 1
+    if at >= len(text):
+        raise Unclosed
+    return at
+
+
+def _inner(text: str, at: int, bodies: list[str], quoted: bool) -> tuple[str, int]:
+    """(what to keep, the place after it) for the $(...), ${...} or `...` at `at`. Inside double quotes a body with a quote, a
+    backslash, a comment or a case in it goes to `bodies`, to be read on its own, and a variable that nobody knows takes its place."""
+    if text[at] == "`":
+        end = _backtick(text, at + 1)
+        body, start, close = text[at + 1:end], "`", "`"
+    elif text[at + 1] == "(":
+        kept, end = _command(text, at + 2, ")", nested := [])
+        body, start, close = text[at + 2:end], "$(", ")"
+        if not quoted:
+            bodies += nested
+            return start + kept + close, end + 1
+    else:
+        kept, end = _brace(text, at + 2, bodies, quoted)
+        return "${" + kept + "}", end + 1
+    if not re.search(r"[\"'\\#]|\bcase\b", body):
+        return start + body + close, end + 1
+    bodies.append(re.sub(r"\\([\\`$\"])" if quoted else r"\\([\\`$])", r"\1", body) if start == "`" else body)
+    return UNKNOWN, end + 1
+
+
+def _double(text: str, at: int, bodies: list[str]) -> tuple[str, int]:
+    """(the inside, the place of the closing quote) of the double quotes whose inside starts at `at`."""
+    kept = []
+    while at < len(text) and text[at] != '"':
+        if text[at] == "\\":
+            kept.append(text[at:at + 2])
+            at += 2
+        elif text[at] == "`" or text[at] == "$" and text[at + 1:at + 2] in ("(", "{"):
+            piece, at = _inner(text, at, bodies, True)
+            kept.append(piece)
+        else:
+            kept.append(text[at])
+            at += 1
+    if at >= len(text):
+        raise Unclosed
+    return "".join(kept), at
+
+
+def _brace(text: str, at: int, bodies: list[str], quoted: bool) -> tuple[str, int]:
+    """The same for ${...}. In double quotes an apostrophe in it is a letter after :- and the like, and a quote after # % / ^ and the comma."""
+    kept, letter = [], quoted and bool(PLAIN_BRACE.match(text, at))
+    while at < len(text) and text[at] != "}":
+        if text[at] == "\\":
+            kept.append(text[at:at + 2])
+            at += 2
+        elif text[at] == '"':
+            inside, end = _double(text, at + 1, bodies)
+            kept.append(inside if quoted else f'"{inside}"')
+            at = end + 1
+        elif text[at] == "'" and not letter:
+            end = text.find("'", at + 1)
+            if end < 0:
+                raise Unclosed
+            kept.append(" " * (end + 1 - at) if quoted else text[at:end + 1])
+            at = end + 1
+        elif text[at] == "`" or text[at] == "$" and text[at + 1:at + 2] in ("(", "{"):
+            piece, at = _inner(text, at, bodies, quoted)
+            kept.append(piece)
+        else:
+            kept.append(text[at])
+            at += 1
+    if at >= len(text):
+        raise Unclosed
+    return "".join(kept), at
+
+
+def _command(text: str, at: int, close: str, bodies: list[str]) -> tuple[str, int]:
+    """The same for commands up to `close`, or to the end of the text. At the top level what never closes is kept as it is."""
+    kept, depth, cases, fresh, name = [], 0, [], True, True  # fresh: a word can start here; name: that word would be a command
+    while at < len(text):
+        char, start = text[at], at
+        try:
+            if char == close and not depth and not cases:
+                return "".join(kept), at
+            if char == "\\":
+                kept.append(text[at:at + 2])
+                at += 2
+                fresh, name = (fresh, name) if text[start + 1:at] == "\n" else (False, False)
+                continue
+            if char == "#" and fresh:
+                end = text.find("\n", at)
+                at = len(text) if end < 0 else end
+                continue
+            if char == "'" or text.startswith("$'", at):
+                end = at + 1 + (char == "$")
+                while end < len(text) and text[end] != "'":
+                    end += 2 if char == "$" and text[end] == "\\" else 1
+                if end >= len(text):
+                    raise Unclosed
+                kept.append(re.sub(r"\\(.)", lambda match: "_" if match[1] == "'" else match[0], text[at:end + 1], flags=re.S) if char == "$" else text[at:end + 1])
+                at = end + 1
+            elif char == '"':
+                inside, end = _double(text, at + 1, bodies)
+                kept.append(f'"{inside}"')
+                at = end + 1
+            elif char == "`" or char == "$" and text[at + 1:at + 2] in ("(", "{"):
+                piece, at = _inner(text, at, bodies, False)
+                kept.append(piece)
+            else:
+                word = BARE_WORD.match(text, at) if fresh and name else None
+                if word and word[0] in ("case", "esac"):
+                    if word[0] == "case":
+                        cases.append(depth)
+                    elif cases:
+                        cases.pop()
+                if char == "(":
+                    depth += 1
+                elif char == ")" and not (cases and cases[-1] == depth):
+                    depth -= 1
+                kept.append(word[0] if word else char)
+                at += len(kept[-1])
+                if word:
+                    fresh, name = False, word[0] in BEFORE_COMMAND
+                elif char in " \t":
+                    fresh = True
+                else:
+                    fresh = name = char in ";&|()\n"
+                    if not fresh and word is None and char in "{!":
+                        name = True
+                continue
+            fresh = name = False
+        except Unclosed:
+            if close:
+                raise
+            return "".join(kept) + text[start:], len(text)
+    if close:
+        raise Unclosed
+    return "".join(kept), at
+
+
+def plain_quotes(command: str) -> tuple[str, list[str]]:
+    """(the command as a reader understands it who only knows '...', "..." and a backslash, the bodies taken out of it).
+
+    Without this, `"$(grep '"' f)"` ended the outer quotes at the inner one, and an apostrophe in a comment opened a quote: a
+    `git push` after either was read as quoted text and let through, and harmless text was read as a command (2026-12-23)."""
+    bodies: list[str] = []
+    text, _ = _command(command, 0, "", bodies)
+    return text, bodies
+
+
+def _all_plain(command: str) -> list[str]:
+    """The command and every command in a substitution of it, at any depth, each as plain_quotes gives it."""
+    text, taken = plain_quotes(command)
+    return [text, *(inner for body in [*substitutions(text), *taken] for inner in _all_plain(body))]
+
+
 def _argument(joined: str, piece: str) -> bool:
     """Whether `piece`, which runs up to the next $(, only continues an argument of the command in `joined`."""
     word = piece[:-1]
@@ -840,12 +1004,13 @@ def segments(command: str) -> list[str]:
     A command with a $(...) in it is also returned whole, with a variable that nobody knows in place of each
     substitution: cut at the brackets, `git -C $(pwd) push` showed no push. The text between two substitutions,
     as in `$(id -u):$(id -g)`, is left out when it is certainly part of an argument (2026-12-22)."""
-    whole, command = command, without_arithmetic(command)
+    whole, taken = plain_quotes(command)
+    command = without_arithmetic(whole)
     parts, current, quote, index = [], [], None, 0
     joined, outer = "", []  # this command so far, and the commands around it
     while index < len(command):
         char = command[index]
-        before = "".join(current).rstrip()[-1:]
+        before = "".join(current).rstrip()[-1:] if char in "|&" and not quote else ""
         after = command[index + 1:index + 2]
         if quote:
             if char == "\\" and quote == '"' and after:
@@ -883,7 +1048,7 @@ def segments(command: str) -> list[str]:
         index += 1
     parts.append("".join(current))
     parts += [text for text in [joined + "".join(current), *outer] if UNKNOWN in text]  # `outer`: the line ends inside its brackets
-    return [part for part in parts + [s for body in substitutions(whole) for s in segments(body)] if part.strip()]
+    return [part for part in parts + [s for body in [*substitutions(whole), *taken] for s in segments(body)] if part.strip()]
 
 
 def _wrapped(text: str) -> bool:
@@ -1242,7 +1407,8 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
     variables = {} if variables is None else dict(variables)
     if "*** Begin Patch" in command:  # Codex's apply_patch can also run through the shell (review 2026-12-05)
         check_patch(command, cwd, config)
-    if any(SHELL_INPUT.search(blank_quotes(form).replace("\\\n", "")) for form in (command, open_split_strings(command))):  # a backslash at the end of a line joins it to the next
+    read = [command, *_all_plain(strip_heredocs(command)[0])]
+    if any(SHELL_INPUT.search(blank_quotes(form).replace("\\\n", "")) for text in read for form in (text, open_split_strings(text))):  # a backslash at the end of a line joins it to the next
         raise Refuse("feeds commands to a shell through a pipe or a here-string; run the command directly so it can be checked")
     command, expanded = strip_heredocs(command)
     for body in expanded:

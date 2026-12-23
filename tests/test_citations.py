@@ -93,6 +93,30 @@ class CiteTests(unittest.TestCase):
             with self.subTest(name), mock.patch.object(citations.shutil, "which", side_effect=lambda tool: tool), mock.patch.object(citations.subprocess, "run", side_effect=run):
                 self.assertEqual(citations._from_ocr(Path("scan.pdf"), 47), expected)
 
+    def test_one_scanned_page_among_the_refused_quotes_is_enough_for_the_notice(self):  # Codex review, 2026-12-23
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        listed, pdf = Path(folder.name) / "quotes.json", Path(folder.name) / "spec.pdf"
+        pdf.touch()
+        listed.write_text(json.dumps([{"page": 1, "quote": "words that stand on no page of this file"}, {"page": 2, "quote": "other words that stand nowhere in it"}]), encoding="utf-8")
+        for scanned, expected in (({2}, True), ({1}, True), (set(), False), ({3}, False)):
+            with self.subTest(scanned=scanned), mock.patch.object(citations, "_from_ocr", lambda _, page=1: page in scanned), \
+                    mock.patch.object(citations, "_readings", pages):
+                result = citations.run(argparse.Namespace(input=str(pdf), list=str(listed), page=None, section=None, quote=None, printed=None, figure=None, field=None))
+                self.assertEqual((result["status"], "text_from_ocr" in result), ("MISMATCH", expected))
+
+    def test_the_only_scanned_page_may_come_late_in_a_long_list(self):  # Codex review, 2026-12-24
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        listed, pdf = Path(folder.name) / "quotes.json", Path(folder.name) / "spec.pdf"
+        pdf.touch()
+        listed.write_text(json.dumps([{"page": 1, "quote": f"words number {n} that stand on no page"} for n in range(60)] + [{"page": 2, "quote": "other words that stand nowhere in it"}]), encoding="utf-8")
+        asked = []
+        with mock.patch.object(citations, "_from_ocr", lambda _, page=1: asked.append(page) or page == 2), mock.patch.object(citations, "_readings", pages):
+            result = citations.run(argparse.Namespace(input=str(pdf), list=str(listed), page=None, section=None, quote=None, printed=None, figure=None, field=None))
+        self.assertIn("text_from_ocr", result)
+        self.assertEqual(asked, [1, 2])  # each page once
+
     def test_the_printed_label_is_compared_not_the_file_page(self):
         result = self.check(page=2, quote="shall not retry more than three times", printed="2")
         self.assertEqual((result["problems"][0]["kind"], result["problems"][0]["printed"]), ("printed-page", "1"))
