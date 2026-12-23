@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 /ABSOLUTE/PATH/TO/claude-guard-hook.py /ABSOLUTE/PATH/TO/guard.json",
+            "command": "python3 /ABSOLUTE/PATH/TO/claude-guard-hook.py",
             "timeout": 10
           }
         ]

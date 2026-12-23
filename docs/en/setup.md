@@ -4,7 +4,7 @@
 
 > Translated on 2026-12-22. When the two differ, the Chinese version is current.
 
-For a first try, the five minutes in the [README](../../README.en.md) are enough. This page has the other ways to install, what each option means, and how to connect the guard. Run the commands in the framework folder; on Linux the Python command may be `python3`.
+For a first try, the five minutes in the [README](../../README.en.md) are enough. This page has the other ways to install, what each option means, and how to connect the guard. Run the commands in the framework folder; on Windows, write `python` instead of `python3`.
 
 At a terminal, `agf` commands print short text. In a pipe, or with `--json` as the first or the last word, they print the full JSON.
 
@@ -15,31 +15,31 @@ By default the framework's tools are shared; a project receives only the rules, 
 For a first try, leave skills out. The example below is a project that touches a database, so it adds `review-sql`; replace the target folder with your own.
 
 ```console
-python scripts/agf.py project plan --target ../my-project --host opencode --skill review-sql
-python scripts/agf.py project install --target ../my-project --host opencode --skill review-sql --apply
+python3 scripts/agf.py project plan --target ../my-project --host opencode --skill review-sql
+python3 scripts/agf.py project install --target ../my-project --host opencode --skill review-sql --apply
 ```
 
 **Private projects and commercial products**: the commands above use the default `personal` mode, in which `agf ask` may send unpublished project content to the free models in `adapters/models.json`; the terms of some of those providers allow them to use it to improve their products. Without a gateway, `agf ask` has only its fallback, Claude Haiku through your own Claude Code account, at most 1 US dollar a day. When you run `agf review`, the commits under review go to Codex (OpenAI); the other two modes refuse. For a commercial product, or when you handle other people's data, add `--data-mode commercial` (the free models get only published files, and unpublished ones can go only to the fallback, Claude Haiku; the project rules also ask for every third-party licence and its obligations before it is used) or `--data-mode off` (nothing is sent):
 
 ```console
-python scripts/agf.py project install --target ../my-product --host opencode --data-mode commercial --apply
+python3 scripts/agf.py project install --target ../my-product --host opencode --data-mode commercial --apply
 ```
 
 The preview's `outside_managed_files` lists what will be written outside the managed files: the default "no AI traces" mode writes a block into `.git/info/exclude` and a commit-msg hook in Git projects; `--keep-ai-traces` writes neither. Your own working habits (reply language, operations that need a special grant) go into `rules` in your personal profile `~/.config/ai-general-framework/profile.json`; installs append them to the end of the project rules, and they never enter the public framework.
 
-Each skill is a module; `python scripts/agf.py module list` lists every module, its declared permissions and the size of its resident text. Modules written by others must pass `module vet` first (pinned commit, scans, sandboxed trial run, human review), and their hashes are checked again on every use; see "Security gate and third-party modules" in the [CLI guide](cli.md). `--host` and `--skill` can be repeated. The target folder must exist; the tool keeps existing rules, unmanaged files and local edits. Existing `CLAUDE.md` and `GEMINI.md` files are never rewritten, so they are not connected to the rules automatically; to load the rules in every session, add the line `@.agf/managed/project-rules.md` yourself. The tool entry point for the current environment is written to the project's `.agf/managed/agf-cli.md`, and the resident rules only point to it; you do not copy or hand-edit the tools.
+Each skill is a module; `python3 scripts/agf.py module list` lists every module, its declared permissions and the size of its resident text. Modules written by others must pass `module vet` first (pinned commit, scans, sandboxed trial run, human review), and their hashes are checked again on every use; see "Security gate and third-party modules" in the [CLI guide](cli.md). `--host` and `--skill` can be repeated. The target folder must exist; the tool keeps existing rules, unmanaged files and local edits. Existing `CLAUDE.md` and `GEMINI.md` files are never rewritten, so they are not connected to the rules automatically; to load the rules in every session, add the line `@.agf/managed/project-rules.md` yourself. The tool entry point for the current environment is written to the project's `.agf/managed/agf-cli.md`, and the resident rules only point to it; you do not copy or hand-edit the tools.
 
-After setup, run `python scripts/agf.py project status --target ../my-project`, then open a new conversation in the host from the target project and check that its skill list or discovery tool shows the chosen skills. `status` checks the managed files, the tool entry point and whether each host's entry file is connected to the rules (missing connections are listed under `warnings`); none of this proves the host actually loaded a skill. Then hand it a small task with real material, for example "trace this input to the returned result and show how the state changes along the way", and judge the behaviour from the host's load records and the actual result, not from the AI saying it is enabled. See [behaviour checks](../../evals/README.md) (Chinese).
+After setup, run `python3 scripts/agf.py project status --target ../my-project`, then open a new conversation in the host from the target project and check that its skill list or discovery tool shows the chosen skills. `status` checks the managed files, the tool entry point and whether each host's entry file is connected to the rules (missing connections are listed under `warnings`); none of this proves the host actually loaded a skill. Then hand it a small task with real material, for example "trace this input to the returned result and show how the state changes along the way", and judge the behaviour from the host's load records and the actual result, not from the AI saying it is enabled. See [behaviour checks](../../evals/README.md) (Chinese).
 
 Switching the main model makes the host re-read and re-bill the earlier context: switch after writing a hand-off at a milestone; when only one step needs another model (a review, say), use a subagent with that model. Before starting several subagents, a long-running command, or work that may run out of quota, write the hand-off first so the work survives a cut-off. See "Resuming, switching models and usage" in the [workflow guide](../workflow.md) (Chinese).
 
 When you need offline or self-contained delivery, add `--tools copy` to copy the current tools into a snapshot inside the project. The everyday default is `--tools shared`; after the shared source moves, update the entry point with `--source`. Windows and WSL paths are checked separately, and the tool never silently runs across environments.
 
 ```console
-python scripts/agf.py project update --target ../my-project
-python scripts/agf.py project update --target ../my-project --apply
-python scripts/agf.py project status --target ../my-project
-python scripts/agf.py project rollback --target ../my-project
+python3 scripts/agf.py project update --target ../my-project
+python3 scripts/agf.py project update --target ../my-project --apply
+python3 scripts/agf.py project status --target ../my-project
+python3 scripts/agf.py project rollback --target ../my-project
 ```
 
 The update preview lists changed and retired managed skills. Only `--apply` writes; when managed files were edited locally, resolve the differences first. Rollback reverts the last framework setup, including the skill choice and tool mode. Older projects keep their snapshot mode until you add `--tools shared` explicitly.
@@ -63,10 +63,14 @@ The guard is a separate plugin you choose on purpose: `/plugin install agf-guard
 For tools such as Codex, OpenCode, Cursor and Gemini CLI, Vercel's [`skills`](https://github.com/vercel-labs/skills) (MIT, needs Node.js and git) installs the skills only:
 
 ```console
-DISABLE_TELEMETRY=1 npx skills@1.11.0 add https://github.com/JiaChangGit/ai-general-framework/tree/main
+cd ../my-project
+DISABLE_TELEMETRY=1 npx -y skills@1.11.0 add https://github.com/JiaChangGit/ai-general-framework/tree/main --skill review-sql --agent codex -y
 ```
 
-In Windows PowerShell, run `$env:DISABLE_TELEMETRY = "1"` first, then the command above from `npx` on.
+Run it in your project's folder. For another tool, replace `codex` with `opencode`, `cursor`, `gemini-cli`, `antigravity` or `claude-code`. In Windows PowerShell, run `$env:DISABLE_TELEMETRY = "1"` first, then the command above from `npx` on.
+
+- The files go to `.agents/skills/review-sql/` (`.claude/skills/review-sql/` for Claude Code), and `skills-lock.json` is added. To take it out, run `npx -y skills@1.11.0 remove review-sql -y` and delete `skills-lock.json` yourself.
+- Without `--skill`, `--agent` and the last `-y` it shows a menu: press space to select, then Enter. With nothing selected, Enter does not go on.
 
 - By default `skills` reports installs to skills.sh (anonymous usage telemetry and security-audit lookups). `DISABLE_TELEMETRY=1` turns both off.
 - Give the full URL with `/tree/main`. With only `JiaChangGit/ai-general-framework`, the skill files still download through skills.sh even with telemetry off; the URL makes it fetch them from GitHub with git. On 2026-12-18 every connection was logged in a container: written as above, it reached GitHub only.
@@ -78,15 +82,18 @@ In Windows PowerShell, run `$env:DISABLE_TELEMETRY = "1"` first, then the comman
 The guard is a checking program that the AI tool asks before every command or file write. It stops a direct `git push`, `sudo`, `gh` and `glab` commands other than reads, MCP tools that change GitHub, writes into folders you list, and settings files edited from a shell. It is there for slips: it reads the text of a command, not what a program does once it runs, and a manipulated AI can get around it with a script.
 
 - **Claude Code**: the plugin is easiest: `/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`.
-- **Without the plugin**: the first command below prints what goes into `~/.claude/settings.json` (every conversation) or a project's `.claude/settings.json` (only when started from that folder), with the guard's place on this computer filled in.
+- **Codex CLI**: the first line below writes the settings to `~/.codex/hooks.json`. Then start `codex`: it says that a hook needs review. Look at it and press `t` to trust it; until then the guard does not run.
+- **OpenCode**: the second line below.
 
 ```console
-python scripts/agf.py integration template claude-guard-settings
-python scripts/agf.py integration template codex-guard-hooks
+python3 scripts/agf.py integration template codex-guard-hooks --output ~/.codex/hooks.json --apply
+python3 scripts/agf.py integration template opencode-guard-plugin --output ~/.config/opencode/plugin/agf-guard.js --apply
 ```
 
-- **Codex CLI, Antigravity, OpenCode**: the templates are `codex-guard-hooks`, `antigravity-guard-hooks` and `opencode-guard-plugin`; where they go and what each cannot do is in [Delivery](delivery.md).
-- **Folders to protect**: write a JSON file such as `{"protected_paths": ["/path/to/repo"]}` and put its absolute path in the second place of the setting; with the plugin, set the environment variable `AGF_GUARD_CONFIG` to it.
+- **Other cases**: Antigravity uses `antigravity-guard-hooks` in `~/.gemini/config/hooks.json`. Claude Code without the plugin uses `claude-guard-settings` in `~/.claude/settings.json` (every conversation) or a project's `.claude/settings.json` (only when started from that folder).
+- **The file exists already**: the command does not overwrite it. Run it again without `--output`, its path and `--apply` (keep `--guard-config`); it prints the settings, and you add them to your file.
+- **Folders to protect**: write a JSON file such as `{"protected_paths": ["/path/to/repo"]}` and add `--guard-config THAT_FILE` to the command; with the plugin, set the environment variable `AGF_GUARD_CONFIG` to its absolute path.
+- **What the guard cannot stop in each tool**: see [Delivery](delivery.md).
 - **Check that it works**: start a new conversation and ask the AI to run `git push --dry-run`. Only the message "agf guard refused this call" counts.
 
 When the matcher includes `mcp__.*`, MCP tools are checked too: commands it can recognise in the arguments follow the Bash rules, paths of files to write follow the rules for writing, and anything it cannot read is let through.
@@ -97,9 +104,9 @@ Skill projects by others (for example superpowers or mattpocock/skills) usually 
 
 ```console
 git clone https://github.com/OWNER/REPO ~/vendor/REPO
-python scripts/agf.py module vet ~/vendor/REPO --skill SKILL_NAME --apply
-python scripts/agf.py project update --target ../my-project --module REPO --apply
-python scripts/agf.py project remove --target ../my-project --skill SKILL_NAME --apply
+python3 scripts/agf.py module vet ~/vendor/REPO --skill SKILL_NAME --apply
+python3 scripts/agf.py project update --target ../my-project --module REPO --apply
+python3 scripts/agf.py project remove --target ../my-project --skill SKILL_NAME --apply
 ```
 
 - `module vet` pins the commit, checks that the licence is on the list, scans, lists what can run, and compares each skill's declared permissions with the scripts and commands it ships; `--skill` reviews only the ones you want.

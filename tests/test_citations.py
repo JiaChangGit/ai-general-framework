@@ -73,10 +73,25 @@ class CiteTests(unittest.TestCase):
             return mock.patch.object(citations.subprocess, "run", return_value=mock.Mock(stdout=line.encode()))
 
         with mock.patch.object(citations.shutil, "which", return_value="pdfinfo"):
-            for line, expected in (("Creator:         OCRmyPDF 17 / Tesseract OCR 5.5.0\n", True), ("Producer: Adobe Acrobat Paper Capture Plug-in\n", True),
+            for line, expected in (("Creator:         OCRmyPDF 17 / Tesseract OCR 5.5.0\n", True), ("Producer: Adobe Acrobat Paper Capture Plug-in\n", True), ("Creator: Acrobat Capture 3.0\n", True),
                                    ("Title: OCR in practice\nProducer: LaTeX\n", False)):
                 with self.subTest(line=line), facts(line):
                     self.assertEqual(citations._from_ocr(Path("scan.pdf")), expected)
+
+    def test_a_picture_over_the_whole_page_means_its_text_was_read_from_it(self):
+        page = "Producer: Office Scanner 7\nPage   47 size: 610 x 792 pts\n"
+        head = "page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio\n----\n"
+        rows = {"whole page": ("  47     0 image    2544  3300  gray    1   1  ccitt  no       322  0   300   300 78.5K 7.7%\n", True),
+                "turned scan": ("  47     0 image    3300  2544  gray    1   1  ccitt  no       322  0   300   300 78.5K 7.7%\n", True),
+                "small figure": ("  47     0 image     809   301  rgb     3   8  image  no        10  0   164   166 63.1K 8.8%\n", False),
+                "wide banner": ("  47     0 image    2544   600  rgb     3   8  image  no        10  0   300   300 63.1K 8.8%\n", False),
+                "no picture": ("", False), "inline picture without sizes": ("  47     0 image       -     -  -\n", False)}
+        for name, (row, expected) in rows.items():
+            def run(command, **_):
+                self.assertEqual(command[1:5], ["-f", "47", "-l", "47"])
+                return mock.Mock(stdout=(page if "pdfinfo" in command[0] else head + row).encode())
+            with self.subTest(name), mock.patch.object(citations.shutil, "which", side_effect=lambda tool: tool), mock.patch.object(citations.subprocess, "run", side_effect=run):
+                self.assertEqual(citations._from_ocr(Path("scan.pdf"), 47), expected)
 
     def test_the_printed_label_is_compared_not_the_file_page(self):
         result = self.check(page=2, quote="shall not retry more than three times", printed="2")

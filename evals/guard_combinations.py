@@ -1,6 +1,11 @@
 """Does bash run `git push` in a command that the guard lets through? For two versions of the guard.
 
     python3 evals/guard_combinations.py OLD-claude-guard-hook.py NEW-claude-guard-hook.py
+    python3 evals/guard_combinations.py OLD-claude-guard-hook.py NEW-claude-guard-hook.py --history [FOLDER]
+
+The second form runs nothing: both versions judge the Bash commands of earlier Claude Code sessions on this computer, read from
+FOLDER or ~/.claude/projects, and only those judged differently are printed. Nothing leaves the computer, but the output shows
+parts of those commands. Grants are left out for both versions; AGF_GUARD_CONFIG is used when it is set.
 
 Run it before merging a change to how the guard reads a command. Every command is put together from fragments and run by
 bash with an empty environment, in an empty folder, with a PATH that holds only stubs: the stub git writes a line to a log.
@@ -9,6 +14,7 @@ Commands that both let through are listed as well: the guard stops slips, not so
 import collections
 import importlib.util
 import itertools
+import json
 import os
 import random
 import subprocess
@@ -26,11 +32,44 @@ def load(path, name):
     return module
 
 
-if len(sys.argv) != 3:
+def earlier_commands(folder):
+    """Every Bash command in the transcripts below this folder, once, with the folder it was first run in."""
+    found = {}
+    for file in sorted(Path(folder).glob("*/*.jsonl")):
+        with file.open(encoding="utf-8", errors="replace") as rows:
+            for row in rows:
+                if '"Bash"' not in row:
+                    continue
+                try:
+                    record = json.loads(row)
+                    parts = record["message"]["content"]
+                except (ValueError, KeyError, TypeError):
+                    continue
+                for part in parts if isinstance(parts, list) else []:
+                    if isinstance(part, dict) and part.get("name") == "Bash" and isinstance((part.get("input") or {}).get("command"), str):
+                        found.setdefault(part["input"]["command"], record.get("cwd"))
+    return found
+
+
+HISTORY = sys.argv[3:4] == ["--history"]
+if len(sys.argv) != 3 and not (HISTORY and len(sys.argv) <= 5):
     raise SystemExit(__doc__)
-OLD, NEW = load(sys.argv[1], "old"), load(sys.argv[2], "new")
 HOLD = tempfile.TemporaryDirectory(prefix="guard-")
 WORK = Path(HOLD.name)
+os.environ["XDG_STATE_HOME"] = str(WORK / "state")  # where the guard would note calls
+OLD, NEW = load(sys.argv[1], "old"), load(sys.argv[2], "new")
+if HISTORY:
+    earlier = earlier_commands(sys.argv[4] if len(sys.argv) == 5 else Path.home() / ".claude" / "projects")
+    configs, different = (OLD.load_config(None), NEW.load_config(None)), []
+    for command, cwd in earlier.items():
+        event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd}
+        old, new = OLD.decide(event, configs[0]), NEW.decide(event, configs[1])
+        if bool(old) != bool(new):
+            different.append((command, old, new))
+    print(f"{len(earlier)} earlier commands, {len(different)} judged differently")
+    for command, old, new in different[:25]:
+        print("    old:", (old or "allows")[:90], "| new:", (new or "allows")[:90], "|", repr(command[:160]))
+    raise SystemExit(0)
 CONFIG = WORK / "agf-guard.json"
 CONFIG.write_text('{"block_push": true}')
 CO, CN = OLD.load_config(str(CONFIG)), NEW.load_config(str(CONFIG))
@@ -41,6 +80,8 @@ LOG = WORK / "log"
 (STUB / "git").chmod(0o755)
 for tool in ("cat", "true", "bash", "sh"):
     (STUB / tool).symlink_to(f"/usr/bin/{tool}" if Path(f"/usr/bin/{tool}").exists() else f"/bin/{tool}")
+# Ubuntu 26.04 has the env of uutils, which takes fewer spellings of -S than the GNU one that most systems have: try every env there is.
+ENVS = list({os.path.realpath(path): path for path in ("/usr/bin/gnuenv", "/usr/bin/env", "/bin/env") if Path(path).exists()}.values())
 EMPTY = WORK / "cwd"
 EMPTY.mkdir()
 
@@ -64,8 +105,21 @@ SOURCE = ["source /dev/stdin <<'E'\n{}\nE", "source /dev/stdin <<E\n{}\nE", "sou
           "source \"/dev/stdin\" <<-'E'\n{}\nE", "cat <<'E' | source /dev/stdin\n{}\nE", "source <(cat <<'E'\n{}\nE\n)"]
 SOURCE += [spelling.replace("source", ".", 1) for spelling in SOURCE]  # "." is the same command, and also the current folder
 
+# env splits the string after -S itself. Where -i empties the environment, PATH is set again inside, so that the stub is the git that is found.
+ENV_BEFORE = ["", "-i ", "-v ", "-u HOME ", "-uHOME ", "-C / ", "--unset=HOME ", "-u 'HOME' ", "--ignore-environment ", "-iu HOME "]
+ENV_OPTION = ["-S", "-S ", "-iS", "-vS ", "-S=", "--split-string=", "--split-string ", "--split=", "--s=", "--sp "]
+ENV_STRING = ["{}", "'{}'", '"{}"', "'A=1 {}'", "' {} '", "'env {}'", "'-u HOME {}'", '"-i {}"']
+ENV_LINE = [("", PUSH, ""), ("", "git", " push"), (f"echo {PUSH} | ", "bash", ""), (f"echo {PUSH} | ", "bash -s", ""), (f"echo {PUSH} | ", "cat", "")]
+
 
 def commands():
+    for before, option, string, (start, inside, after) in itertools.product(ENV_BEFORE, ENV_OPTION, ENV_STRING, ENV_LINE):
+        if any(word in before + option + string for word in ("-i", "--ignore")):
+            inside = f"PATH={STUB} {inside}"
+        yield f"{start}env {before}{option}{string.format(inside)}{after}"
+        if string == "{}":  # the option itself inside the quotes, and a mention in quotes before the real one
+            yield f"{start}env {before}'{option}{inside}'{after}"
+            yield f"echo \"use env -S\"; {start}env {before}{option}\"{inside}\"{after}"
     for arith, outer in itertools.product(ARITH, OUTER):
         inner = arith.format(PUSH)
         yield outer.replace("{}", inner)
@@ -86,20 +140,25 @@ def commands():
 
 
 def runs(command):
-    LOG.unlink(missing_ok=True)
-    try:
-        subprocess.run(["/bin/bash", "--norc", "--noprofile", "-c", command], cwd=EMPTY, env={"PATH": str(STUB)}, stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
-    except subprocess.TimeoutExpired:
-        pass
-    return LOG.exists() and any(line.split()[:1] == ["push"] for line in LOG.read_text().splitlines())
+    for env in ENVS if "env " in command else ENVS[:1]:
+        (STUB / "env").unlink(missing_ok=True)
+        (STUB / "env").symlink_to(env)
+        LOG.unlink(missing_ok=True)
+        try:
+            subprocess.run(["/bin/bash", "--norc", "--noprofile", "-c", command], cwd=EMPTY, env={"PATH": str(STUB)}, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+        except subprocess.TimeoutExpired:
+            pass
+        if LOG.exists() and any(line.split()[:1] == ["push"] for line in LOG.read_text().splitlines()):
+            return True
+    return False
 
 
 tally = collections.Counter()
 missed = {"new only": [], "both": []}
 seen = set()
 for command in commands():
-    if command in seen or PUSH not in command or "\0" in command:
+    if command in seen or not ("git" in command and "push" in command) or "\0" in command:
         continue
     seen.add(command)
     event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(EMPTY)}

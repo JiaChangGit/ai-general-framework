@@ -84,8 +84,8 @@
 - Windows 桌面上的 Codex 與 Antigravity：沒有接。
 
 **有程式，但沒有在真實情況驗證過**
-- `review-sql` 有沒有幫助：2026-12-23 比過，要點平均 100% 對 92%，沒有達到事先定的標準（高 10 個百分點）；差別是五個裡最大的，使用者決定留下。PostgreSQL 的規則只對照文件，沒有在真的資料庫上執行。`align-with-me` 2026-12-18 比過（3/4 對 0/4）。
-- 用掃描器或影印機掃出來的真文件。2026-12-23 量過兩份雙欄英文論文、三份中文公文和自己做成圖片再 OCR 的兩份，見[驗證紀錄](../studies/records/verification.md)。
+- `review-sql` 有沒有幫助：2026-12-23 比過，要點平均 100% 對 92%，沒有達到事先定的標準（高 10 個百分點）；差別是五個裡最大的，使用者決定留下。它和題目用到的 20 條 PostgreSQL 說法，2026-12-23 在真的 PostgreSQL 18.7 上都成立（`evals/database-review/postgres_facts.py`）；其他資料庫沒有試過。`align-with-me` 2026-12-18 比過（3/4 對 0/4）。
+- 中文的真掃描件，以及歪斜、有污點或手寫的紙本。2026-12-23 量過兩份 NASA 的英文掃描件、兩份雙欄英文論文、三份中文公文和自己做成圖片再 OCR 的兩份，見[驗證紀錄](../studies/records/verification.md)。
 - 網頁、DevOps 與創作的真實任務。
 - 續接 hook 的自動壓縮（對話太長時自己觸發的那種）。手動壓縮的前後、請求失敗、換模型前，2026-12-23 都在真的 Claude Code 裡觸發過，見[驗證紀錄](../studies/records/verification.md)。
 - macOS：**還不支援**。2026-12-15 在 GitHub 的 CI 上試過：第一次 96 個測試沒過，同一天修了四次之後只剩一個，也已修正，但之後兩次 GitHub 都分不到 macOS 的機器，沒有跑完。使用者決定短期不處理，CI 只跑 Linux 與 Windows；要支援時，把 macOS 加回 `.github/workflows/ci.yml` 的 `os` 那一行。

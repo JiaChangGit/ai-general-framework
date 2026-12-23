@@ -1,6 +1,6 @@
 # 安裝與設定的細節
 
-第一次用，照 [README](../README.md) 的五分鐘步驟就好。這一頁放其他裝法、每個選項的意思，以及怎麼接 guard。命令都在框架的資料夾裡執行；Linux 的 Python 命令可能是 `python3`。
+第一次用，照 [README](../README.md) 的五分鐘步驟就好。這一頁放其他裝法、每個選項的意思，以及怎麼接 guard。命令都在框架的資料夾裡執行；在 Windows 上，`python3` 換成 `python`。
 
 在終端機直接打 `agf` 的命令，看到的是短文字；接到管線，或在最前面、最後面加 `--json`，得到完整的 JSON。
 
@@ -11,31 +11,31 @@
 第一次可以先不加 skill。下例是會動到資料庫的專案，所以加了 `review-sql`；請換成自己的目標目錄。
 
 ```console
-python scripts/agf.py project plan --target ../my-project --host opencode --skill review-sql
-python scripts/agf.py project install --target ../my-project --host opencode --skill review-sql --apply
+python3 scripts/agf.py project plan --target ../my-project --host opencode --skill review-sql
+python3 scripts/agf.py project install --target ../my-project --host opencode --skill review-sql --apply
 ```
 
 **私人專案與商用產品**：上面的命令用預設的 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品；沒有架閘道時，`agf ask` 只剩備援的 Claude Haiku（用你自己的 Claude Code 登入，每天最多 1 美元）。你執行 `agf review` 時，要審的 commit 會交給 Codex（OpenAI），另外兩種模式不會送。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（免費模型只收已公開的檔，還沒公開的只可能送到備援的 Claude Haiku；專案規則也會要求用到任何第三方之前先列出它的授權與義務），或 `--data-mode off`（什麼都不送）：
 
 ```console
-python scripts/agf.py project install --target ../my-product --host opencode --data-mode commercial --apply
+python3 scripts/agf.py project install --target ../my-product --host opencode --data-mode commercial --apply
 ```
 
 預覽的 `outside_managed_files` 會列出管理檔案以外要寫的東西：預設的「不留 AI 痕跡」在 Git 專案寫 `.git/info/exclude` 的一段與 commit-msg hook，`--keep-ai-traces` 不寫。你自己的工作習慣（語言、要特別授權的操作）寫在個人設定檔 `~/.config/ai-general-framework/profile.json` 的 `rules`，安裝時附在專案規則最後，不放進公開的框架。
 
-每個 skill 是一個模組，`python scripts/agf.py module list` 列出全部模組、宣告的權限與常駐文字的大小。別人寫的模組要先 `module vet` 審過（固定 commit、掃描、隔離試跑、人工看過），每次使用都重新比對雜湊，見 [CLI 操作](cli.md)的「資安關卡與第三方模組」。`--host`、`--skill` 可重複指定。目標目錄須已存在；工具保留既有規則、未受管理檔案及本地修改。既有的 `CLAUDE.md`、`GEMINI.md` 不會被改寫，所以也不會自動接上規則；要每個 session 都載入，自己加一行 `@.agf/managed/project-rules.md`。目前環境可用的工具入口寫在專案的 `.agf/managed/agf-cli.md`，常駐規則只留一句指路；不必複製或手改整套程式。
+每個 skill 是一個模組，`python3 scripts/agf.py module list` 列出全部模組、宣告的權限與常駐文字的大小。別人寫的模組要先 `module vet` 審過（固定 commit、掃描、隔離試跑、人工看過），每次使用都重新比對雜湊，見 [CLI 操作](cli.md)的「資安關卡與第三方模組」。`--host`、`--skill` 可重複指定。目標目錄須已存在；工具保留既有規則、未受管理檔案及本地修改。既有的 `CLAUDE.md`、`GEMINI.md` 不會被改寫，所以也不會自動接上規則；要每個 session 都載入，自己加一行 `@.agf/managed/project-rules.md`。目前環境可用的工具入口寫在專案的 `.agf/managed/agf-cli.md`，常駐規則只留一句指路；不必複製或手改整套程式。
 
-配置後執行 `python scripts/agf.py project status --target ../my-project`，再從目標專案開啟宿主的新對話，確認它的技能清單或探索工具看得到所選 skill。`status` 驗證受管理檔案、工具入口，以及各宿主的入口有沒有接上規則（沒接上時列在 `warnings`）；這些都不代表宿主真的載入了技能。接著交付一個有原始材料的小任務，例如「請追這筆輸入到回傳結果，指出中途狀態怎麼變」；從宿主提供的載入紀錄與實際成果確認行為，不只採信 AI 自稱已啟用。詳細對照方式見[行為驗收](../evals/README.md)。
+配置後執行 `python3 scripts/agf.py project status --target ../my-project`，再從目標專案開啟宿主的新對話，確認它的技能清單或探索工具看得到所選 skill。`status` 驗證受管理檔案、工具入口，以及各宿主的入口有沒有接上規則（沒接上時列在 `warnings`）；這些都不代表宿主真的載入了技能。接著交付一個有原始材料的小任務，例如「請追這筆輸入到回傳結果，指出中途狀態怎麼變」；從宿主提供的載入紀錄與實際成果確認行為，不只採信 AI 自稱已啟用。詳細對照方式見[行為驗收](../evals/README.md)。
 
 換主模型會讓之前的內容重新讀一次、重新計費：在里程碑寫好交接檔之後再換；只有某一步需要別的模型（例如審查）時，改用指定模型的子代理。同時開多個子代理、跑長時間的命令，或用量可能不夠之前，也先寫交接檔，額度用完時才救得回來。做法見[工作指引](workflow.md)的「續接、換模型與用量」。
 
 需要離線或獨立交付時，加 `--tools copy`，把當時工具複製成專案內的快照。日常預設是 `--tools shared`；共享來源移動後用 `--source` 更新入口。Windows 與 WSL 的路徑各自核對，工具不默默跨環境執行。
 
 ```console
-python scripts/agf.py project update --target ../my-project
-python scripts/agf.py project update --target ../my-project --apply
-python scripts/agf.py project status --target ../my-project
-python scripts/agf.py project rollback --target ../my-project
+python3 scripts/agf.py project update --target ../my-project
+python3 scripts/agf.py project update --target ../my-project --apply
+python3 scripts/agf.py project status --target ../my-project
+python3 scripts/agf.py project rollback --target ../my-project
 ```
 
 更新預覽會列出變更和退役的受管理 skills。`--apply` 才套用；受管理檔案在本地被改過時，先處理差異再更新。回復處理上一筆框架配置，包含技能選擇與工具模式。舊版專案維持原快照模式；明確加 `--tools shared` 才切換。
@@ -59,10 +59,14 @@ guard 是另一個外掛，自己決定要不要裝：`/plugin install agf-guard
 Codex、OpenCode、Cursor、Gemini CLI 這類工具，可以用 Vercel 的 [`skills`](https://github.com/vercel-labs/skills)（MIT 授權，需要 Node.js 和 git）只裝 skill：
 
 ```console
-DISABLE_TELEMETRY=1 npx skills@1.11.0 add https://github.com/JiaChangGit/ai-general-framework/tree/main
+cd ../my-project
+DISABLE_TELEMETRY=1 npx -y skills@1.11.0 add https://github.com/JiaChangGit/ai-general-framework/tree/main --skill review-sql --agent codex -y
 ```
 
-Windows PowerShell 先執行 `$env:DISABLE_TELEMETRY = "1"`，再執行上面從 `npx` 開始的部分。
+在你的專案資料夾裡執行。用別的工具時，把 `codex` 換成 `opencode`、`cursor`、`gemini-cli`、`antigravity` 或 `claude-code`。Windows PowerShell 先執行 `$env:DISABLE_TELEMETRY = "1"`，再執行上面從 `npx` 開始的部分。
+
+- 裝好的檔在 `.agents/skills/review-sql/`（Claude Code 是 `.claude/skills/review-sql/`），另外多一個 `skills-lock.json`。不要了就執行 `npx -y skills@1.11.0 remove review-sql -y`，再自己刪掉 `skills-lock.json`。
+- 不寫 `--skill`、`--agent` 和最後的 `-y` 會出現選單：先按空白鍵選，再按 Enter；什麼都沒選就按 Enter，它會停在原地。
 
 - `skills` 預設會把安裝紀錄送到 skills.sh（匿名使用統計和安全稽核的查詢）。`DISABLE_TELEMETRY=1` 會關掉這兩種。
 - 網址要寫完整，帶 `/tree/main`。只寫 `JiaChangGit/ai-general-framework` 的話，就算關了統計，skill 的內容仍會從 skills.sh 下載；寫成網址才會用 git 直接從 GitHub 取得。2026-12-18 在容器裡記下每一次連線：照上面的寫法，只連到 GitHub。
@@ -74,15 +78,18 @@ Windows PowerShell 先執行 `$env:DISABLE_TELEMETRY = "1"`，再執行上面從
 guard 是一個檢查程式，AI 工具每次要執行命令或寫檔之前先問它。它擋下直接 `git push`、`sudo`、`gh`／`glab` 除了讀取以外的命令、會改 GitHub 的 MCP 工具、寫進你列出的資料夾，以及用 shell 改設定檔。它防的是 AI 手滑；它只看命令的文字，看不到程式執行之後做了什麼，被操控的 AI 寫個腳本就繞得過去。
 
 - **Claude Code**：裝外掛最簡單，輸入 `/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`。
-- **不用外掛**：下面第一個命令印出要放進 `~/.claude/settings.json`（每個對話都生效）或專案 `.claude/settings.json`（只在從那個資料夾啟動時生效）的設定，guard 程式的位置已經填好。
+- **Codex CLI**：下面第一行把設定寫進 `~/.codex/hooks.json`。接著啟動 `codex`，它會說有 hook 要你看過，看完按 `t` 信任；在那之前 guard 不會執行。
+- **OpenCode**：下面第二行。
 
 ```console
-python scripts/agf.py integration template claude-guard-settings
-python scripts/agf.py integration template codex-guard-hooks
+python3 scripts/agf.py integration template codex-guard-hooks --output ~/.codex/hooks.json --apply
+python3 scripts/agf.py integration template opencode-guard-plugin --output ~/.config/opencode/plugin/agf-guard.js --apply
 ```
 
-- **Codex CLI、Antigravity、OpenCode**：範本是 `codex-guard-hooks`、`antigravity-guard-hooks`、`opencode-guard-plugin`，放哪裡、各有什麼限制見[交付指引](delivery.md)。
-- **要保護的資料夾**：寫一個 JSON，例如 `{"protected_paths": ["/path/to/repo"]}`，把它的絕對路徑放在設定裡的第二個位置；用外掛時，把環境變數 `AGF_GUARD_CONFIG` 設成它。
+- **其他情況**：Antigravity 用 `antigravity-guard-hooks`，放在 `~/.gemini/config/hooks.json`。Claude Code 不用外掛時用 `claude-guard-settings`，放進 `~/.claude/settings.json`（每個對話都生效）或專案的 `.claude/settings.json`（只在從那個資料夾啟動時生效）。
+- **檔案已經存在**：命令不會覆蓋它。拿掉 `--output`、它後面的路徑和 `--apply` 再執行一次（`--guard-config` 要留著），它會印出設定，自己加進原本的檔裡。
+- **要保護的資料夾**：寫一個 JSON，例如 `{"protected_paths": ["/path/to/repo"]}`，在命令後面加 `--guard-config 那個檔`；用外掛時，把環境變數 `AGF_GUARD_CONFIG` 設成它的絕對路徑。
+- **每個工具擋不到什麼**：見[交付指引](delivery.md)。
 - **確認接上了**：開新的對話，請 AI 執行 `git push --dry-run`，要看到「agf guard refused this call」才算。
 
 設定的 matcher 含 `mcp__.*` 時，它也檢查 MCP 工具：參數裡看得懂的命令照 Bash 的規則檢查，寫檔的路徑照寫檔的規則檢查，看不懂的放行。
@@ -93,9 +100,9 @@ python scripts/agf.py integration template codex-guard-hooks
 
 ```console
 git clone https://github.com/OWNER/REPO ~/vendor/REPO
-python scripts/agf.py module vet ~/vendor/REPO --skill SKILL_NAME --apply
-python scripts/agf.py project update --target ../my-project --module REPO --apply
-python scripts/agf.py project remove --target ../my-project --skill SKILL_NAME --apply
+python3 scripts/agf.py module vet ~/vendor/REPO --skill SKILL_NAME --apply
+python3 scripts/agf.py project update --target ../my-project --module REPO --apply
+python3 scripts/agf.py project remove --target ../my-project --skill SKILL_NAME --apply
 ```
 
 - `module vet` 固定 commit、檢查授權在不在名單、掃描、列出會執行的東西，並比對 skill 宣告的權限和實際帶的腳本與命令；`--skill` 只審查要裝的那幾個。

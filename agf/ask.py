@@ -75,6 +75,7 @@ SECRETS = [re.compile(pattern) for pattern in (
 # from review. The user's rule (2026-12-06): pass a line only when all three hold - the name says a number of tokens,
 # it names nothing credential-like, and the value is 1 to 7 digits. Every other line it matches stays private.
 ASSIGNMENT = re.compile(r"^\s*(?:export\s+)?(?P<name>[A-Za-z0-9_.-]+)\s*[:=]\s*['\"]?(?P<value>[^'\"]*?)['\"]?\s*$")
+NO_KEY = re.compile(r"(?i)(?:true|false|null)[;,]?")  # a switch or nothing at all (`vf_token = true;`), the user's rule of 2026-12-23
 COUNT_BEFORE = {"max", "min", "num", "total", "input", "output", "prompt", "completion", "context", "reasoning"}
 COUNT_AFTER = {"limit", "count", "budget", "per", "max", "min", "total"}
 CREDENTIAL_WORDS = ("key", "secret", "passw", "pwd", "credential", "auth", "api", "bearer", "session", "access", "refresh",
@@ -205,11 +206,31 @@ def _token_count(line: str) -> bool:
     return False
 
 
+def _no_key(line: str) -> bool:
+    """A line whose whole value is true, false or null: the name may say key or token, the value cannot be one."""
+    found = ASSIGNMENT.match(line)
+    return bool(found and NO_KEY.fullmatch(found.group("value")))
+
+
+def _secrets(text: str):
+    for pattern in SECRETS:
+        yield from pattern.finditer(text)
+    yield from (match for match in SECRET_LINE.finditer(text) if not (_token_count(match.group(0)) or _no_key(match.group(0))))
+
+
 def looks_secret(text: str) -> bool:
-    """A key, token or password anywhere in the text; token-count lines alone do not count."""
-    if any(pattern.search(text) for pattern in SECRETS):
-        return True
-    return any(not _token_count(match.group(0)) for match in SECRET_LINE.finditer(text))
+    """A key, token or password anywhere in the text; lines with a token count, true, false or null alone do not count."""
+    return next(_secrets(text), None) is not None
+
+
+def secret_lines(text: str) -> list[int]:
+    """The lines looks_secret() means, by number, also where the name stands on one line and the key on the next."""
+    found: set[int] = set()
+    for match in _secrets(text):
+        start = match.end() - len(match.group(0).lstrip())
+        first = text.count("\n", 0, start) + 1
+        found.update(range(first, first + text.count("\n", start, match.start() + len(match.group(0).rstrip())) + 1))
+    return sorted(found)
 
 
 def _card(number: str) -> bool:

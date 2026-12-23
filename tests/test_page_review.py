@@ -20,9 +20,15 @@ for event in json.loads({events!r}):
     print(json.dumps(event), flush=True)
 sys.exit({code})
 """
-READ = {"type": "item.completed", "item": {"type": "command_execution", "command": "cat S.txt", "exit_code": 0}}
 DONE = {"type": "turn.completed", "usage": {"input_tokens": 5}}
 SOURCE = "The operating system must ask before it takes control of a feature.\nFirmware may refuse any request that it does not like.\n"
+
+
+def ran(command, output=""):
+    return {"type": "item.completed", "item": {"type": "command_execution", "command": command, "aggregated_output": output, "exit_code": 0}}
+
+
+READ = ran("cat S.txt", SOURCE)
 
 
 def answer(*items, wrap="{}"):
@@ -79,7 +85,8 @@ class PageReviewTests(unittest.TestCase):
         invented = item("the firmware shall always grant every request")
         cases = {"no list": (READ, {"type": "item.completed", "item": {"type": "agent_message", "text": "All pages are correct."}}, DONE),
                  "invented quotes only": (READ, answer(invented), DONE), "opened nothing": (answer(GOOD), DONE),
-                 "a command that opens no source": ({"type": "item.completed", "item": {"type": "command_execution", "command": "echo done", "exit_code": 0}}, answer(GOOD), DONE), "an empty list": (READ, answer(), DONE),
+                 "a command that opens no source": (ran("echo done", "done\n"), answer(GOOD), DONE),
+                 "a command that only names the source": (ran("echo S.txt", "S.txt\n"), ran("ls -l *", "-rw-r--r-- 1 a a 124 Dec 23 S.txt\n"), answer(GOOD), DONE), "an empty list": (READ, answer(), DONE),
                  "did not finish": (READ, answer(GOOD))}
         for name, events in cases.items():
             with self.subTest(name):
@@ -87,6 +94,18 @@ class PageReviewTests(unittest.TestCase):
                 self.assertEqual((result["status"], result["_exit_code"]), ("NOT_A_REVIEW", 1))
                 self.assertTrue(result["problems"])
         self.assertEqual(self.ask(READ, answer(GOOD), DONE, code=1)["status"], "NOT_A_REVIEW")
+
+    @unittest.skipIf(os.name == "nt", "the fake codex is a POSIX script")
+    def test_part_of_a_source_on_the_screen_is_enough_and_a_page_that_quotes_it_is_not(self):
+        for shown in ("2:Firmware may refuse any request that it does not like.\n", "Firmware may refuse any requ", "asks: must ask before it takes control of a feature."):
+            with self.subTest(shown):
+                self.assertEqual(self.ask(ran("rg -n x", shown), answer(GOOD), DONE)["status"], "REVIEWED")
+        quoted = self.page.read_text(encoding="utf-8") + SOURCE.splitlines()[0] + "\n"
+        self.page.write_text(quoted, encoding="utf-8")
+        self.assertEqual(self.ask(ran("cat chapter.md", quoted), answer(GOOD), DONE)["status"], "NOT_A_REVIEW")
+        self.assertEqual(self.ask(READ, answer(GOOD), DONE)["status"], "REVIEWED")
+        self.page.write_text(quoted + SOURCE, encoding="utf-8")  # it holds the whole source, so nothing tells the two apart
+        self.assertEqual(self.ask(READ, answer(GOOD), DONE)["status"], "REVIEWED")
 
     @unittest.skipIf(os.name == "nt", "the fake codex is a POSIX script")
     def test_a_page_nobody_looked_at_is_named(self):
@@ -108,9 +127,23 @@ class PageReviewTests(unittest.TestCase):
             with self.subTest(place.name):
                 before = place.read_text(encoding="utf-8")
                 place.write_text(before + key, encoding="utf-8")
-                self.assertEqual(self.ask()["status"], "BLOCKED")
+                result = self.ask()
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertNotIn("abcdefgh", json.dumps(result), "what the line holds is never repeated")
+                if place == self.source:
+                    self.assertEqual(result["blocked"], [{"file": place.name, "reason": "it holds something that looks like a key", "lines": [before.count("\n") + 1]}])
                 place.write_text(before, encoding="utf-8")
         self.assertFalse((self.base / "seen.json").exists())
+
+    def test_a_key_on_the_line_after_its_name_is_located(self):  # Codex review, 2026-12-23: the list was empty
+        self.source.write_text(SOURCE + "Bearer\n" + "abcde12345" + "678901234567890\n", encoding="utf-8")
+        self.assertEqual(self.ask()["blocked"], [{"file": "rules.txt", "reason": "it holds something that looks like a key", "lines": [3, 4]}])
+
+    def test_the_name_of_a_source_alone_can_stop_it(self):
+        named = self.base / "secret-rules.txt"
+        named.write_text(SOURCE, encoding="utf-8")
+        result = self.ask(source=[f"S={named}"])
+        self.assertEqual(result["blocked"], [{"file": named.name, "reason": "its name marks it as private"}])
 
     def test_a_source_from_a_project_that_allows_no_sending_stops_it(self):  # Codex review, 2026-12-23
         elsewhere = self.base / "client"

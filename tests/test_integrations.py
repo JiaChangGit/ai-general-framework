@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import shlex
 import shutil
 import sys
 import unittest
@@ -64,6 +65,77 @@ class IntegrationTests(unittest.TestCase):
         self.assertTrue(written["applied"])
         data = json.loads((self.root / "output.json").read_text(encoding="utf-8"))
         self.assertEqual(data["checks"][0]["argv"][0], "{python}")
+
+    def guard(self, name, **options):
+        return integrations.template(argparse.Namespace(**{"name": name, "output": None, "apply": False, "guard_config": None, **options}))
+
+    def test_a_guard_works_as_it_is_printed(self):  # a word left in it made the guard refuse every command (new container, 2026-12-23)
+        config = self.root / "my guard.json"
+        config.write_text(json.dumps({"protected_paths": [str(self.root / "kept")]}), encoding="utf-8")
+        environment = {**os.environ, "XDG_STATE_HOME": str(self.root / "state")}
+        environment.pop("AGF_GUARD_CONFIG", None)
+        for name in ("codex-guard-hooks", "claude-guard-settings"):
+            for given in (None, str(config)):
+                data = json.loads(self.guard(name, guard_config=given)["content"])
+                command = data["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+                argv = [sys.executable, *shlex.split(command)[1:]]
+                for line, code in (("git status", 0), ("git push origin main", 2), (f"touch {(self.root / 'kept' / 'x').as_posix()}", 2 if given else 0)):
+                    with self.subTest(name=name, given=bool(given), line=line[:12]):
+                        event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": line}, "cwd": str(self.root)}
+                        done = subprocess.run(argv, input=json.dumps(event), capture_output=True, text=True, encoding="utf-8", timeout=30, env=environment)
+                        self.assertEqual(done.returncode, code, done.stderr)
+
+    def test_a_folder_name_with_shell_characters_does_not_switch_the_guard_off(self):  # exit code 127 refuses nothing (review, 2026-12-23)
+        folder = self.root / "R&D (1);x"
+        folder.mkdir()
+        config = folder / "guard.json"
+        config.write_text("{}", encoding="utf-8")
+        for name in ("codex-guard-hooks", "claude-guard-settings", "antigravity-guard-hooks"):
+            data = json.loads(self.guard(name, guard_config=str(config))["content"])
+            command = (data.get("hooks") or data["agf-guard"])["PreToolUse"][0]["hooks"][0]["command"]
+            lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+            lexer.whitespace_split = True
+            self.assertEqual(list(lexer)[-1], config.as_posix(), name)
+        if os.name != "nt":
+            event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "git push origin main"}, "cwd": str(self.root)}
+            done = subprocess.run(["sh", "-c", json.loads(self.guard("codex-guard-hooks", guard_config=str(config))["content"])["hooks"]["PreToolUse"][0]["hooks"][0]["command"]],
+                                  input=json.dumps(event), capture_output=True, text=True, timeout=30, env={**os.environ, "XDG_STATE_HOME": str(self.root / "state")})
+            self.assertEqual(done.returncode, 2, done.stderr)
+            self.assertIn("agf guard refused this call", done.stderr)
+
+    def test_no_guard_has_a_word_left_to_replace_and_each_says_where_it_goes(self):
+        for name, (place, _) in integrations.GUARDS.items():
+            with self.subTest(name):
+                result = self.guard(name)
+                for word in ("GUARD_CONFIG", "ABSOLUTE", "FRAMEWORK/"):
+                    self.assertNotIn(word, result["content"])
+                self.assertIn(f"integration template {name} --output {place} --apply", result["next_steps"][0])
+        target = self.root / "deep" / "hooks.json"
+        written = self.guard("codex-guard-hooks", output=str(target), apply=True)
+        self.assertEqual(target.read_text(encoding="utf-8"), written["content"])
+        self.assertIn("press t", written["next_steps"][0])
+        with self.assertRaisesRegex(AgfError, "will not be overwritten"):
+            self.guard("codex-guard-hooks", output=str(target), apply=True)
+
+    def test_a_wrong_guard_configuration_is_told_at_once(self):
+        listed = self.root / "list.json"
+        listed.write_text("[]", encoding="utf-8")
+        for name, given in (("codex-guard-hooks", str(listed)), ("codex-guard-hooks", str(self.root / "none.json")), ("quality", str(listed))):
+            with self.subTest(name=name, given=Path(given).name), self.assertRaises(AgfError):
+                self.guard(name, guard_config=given)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is unavailable; the OpenCode guard is NOT_TESTED")
+    def test_the_opencode_guard_refuses_a_push_and_lets_a_read_through(self):
+        plugin = self.root / "agf-guard.mjs"
+        self.guard("opencode-guard-plugin", output=str(plugin), apply=True)
+        script = (f"import {{ AgfGuard }} from {json.dumps(plugin.as_uri())};"
+                  f"const hooks = await AgfGuard({{ directory: {json.dumps(str(self.root))} }});"
+                  "for (const command of ['git status', 'git push origin main']) {"
+                  "  try { await hooks['tool.execute.before']({ tool: 'bash', sessionID: 's' }, { args: { command } }); console.log('passed'); }"
+                  "  catch (error) { console.log(String(error.message).includes('agf guard refused') ? 'refused' : error.message); } }")
+        done = subprocess.run([shutil.which("node"), "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60,
+                              env={**os.environ, "XDG_STATE_HOME": str(self.root / "state"), "AGF_PYTHON": sys.executable})
+        self.assertEqual(done.stdout.split(), ["passed", "refused"], done.stderr)
 
     def test_template_never_overwrites_output(self):
         (self.root / "output.json").write_text("local content", encoding="utf-8")

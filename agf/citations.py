@@ -366,16 +366,32 @@ def _listed(path: Path, document: str) -> tuple[list[dict], int]:
     return wanted, others
 
 
-def _from_ocr(path: Path) -> bool:
-    """Whether the file says that a program read its text from pictures. A scan made by a machine that hides this is not noticed."""
-    tool = shutil.which("pdfinfo")
-    if not tool:
-        return False
+def _facts(name: str, *arguments: str) -> str:
+    tool = shutil.which(name)
     try:
-        facts = subprocess.run([tool, str(path)], capture_output=True, timeout=60).stdout.decode("utf-8", "replace")
+        return subprocess.run([tool, *arguments], capture_output=True, timeout=60).stdout.decode("utf-8", "replace") if tool else ""
     except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def _from_ocr(path: Path, page: int = 1) -> bool:
+    """Whether a program read the text of this page from a picture: the file names such a program, or one picture covers the page.
+    Scanners write many names (two NASA reports of 1969 and 1971: "Pdf.Capture", "Acrobat Capture"), so the picture counts as well."""
+    facts = _facts("pdfinfo", "-f", str(page), "-l", str(page), str(path))
+    if re.search(r"(?im)^(?:creator|producer):.*(?:ocr|tesseract|abbyy|capture)", facts):
+        return True
+    if not (size := re.search(r"(?m)^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)", facts)):
         return False
-    return bool(re.search(r"(?im)^(?:creator|producer):.*(?:ocr|tesseract|abbyy|paper capture)", facts))
+    short, long = sorted(map(float, size.groups()))
+    for row in _facts("pdfimages", "-f", str(page), "-l", str(page), "-list", str(path)).splitlines()[2:]:
+        cells = row.split()  # page num type width height color comp bpc enc interp object ID x-ppi y-ppi size ratio
+        try:
+            sides = sorted(72 * int(cells[at]) / int(cells[at + 9]) for at in (3, 4))
+        except (IndexError, ValueError, ZeroDivisionError):
+            continue
+        if sides[0] >= 0.9 * short and sides[1] >= 0.9 * long:
+            return True
+    return False
 
 
 def run(args) -> dict:
@@ -409,8 +425,10 @@ def run(args) -> dict:
     return {"status": "MISMATCH" if wrong else "MATCH", "source": str(path), "pages": found["pages"], "checked": len(wanted), "place_only": place_only, "other_documents": others,
             **({"sections_not_compared": found["sections_not_compared"]} if found["sections_not_compared"] else {}),
             "citations": wrong, **({"conditions": beside} if beside else {}), "_exit_code": 1 if wrong else 0,
-            **({"text_from_ocr": "A program read this text from pictures and misreads characters, Chinese ones often. Compare a refused quote with the page by eye "
-                                 "before you call it wrong."} if any(problem["kind"] == "quote" for item in wrong for problem in item["problems"]) and _from_ocr(path) else {}),
+            **({"text_from_ocr": "A program read this text from pictures and misreads characters, Chinese ones often, and 1 as l or I, 0 as O. Compare a refused quote "
+                                 "with the picture of the page by eye before you call it wrong."}
+               if (refused := [item["page"] for item in wrong if any(problem["kind"] == "quote" for problem in item["problems"])])
+               and _from_ocr(path, int(re.match(r"\d+", str(refused[0])).group())) else {}),
             "limitation": "Compares words and numbers with the PDF's text layer. It does not judge whether the source supports the claim; "
                           "for the place_only ones not even a quote was compared, "
                           "and a page label it cannot find is not reported."}

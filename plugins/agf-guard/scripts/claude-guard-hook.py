@@ -111,7 +111,10 @@ PATH_LISTS = ("protected_paths", "worktree_roots", "delete_protected_paths", "ma
 SAFE_COMMAND = re.compile(r"\bsafe-(?:delete|git|remote)\b")
 # `|` and `|&` feed the shell. After `||` it runs on its own: a script it names is checked like any command, a bare one could still read a pipe.
 # The word after an option such as `env -u NAME` can be read in one way only, so a long line cannot make the search slow.
-SHELL_INPUT = re.compile(r"(?<!\|)\|&?\s*(?:#[^\n]*\n\s*)*(?:(?:(?:\S*/)?(?:env|command|exec|nohup|nice|time)|-\S+(?:\s+\d+)?|(?:-[uCaf]|--unset|--chdir)\s+(?!(?:\S*/)?(?:env|command|exec|nohup|nice|time)\s)[^\s\d=-][^\s=]*|[A-Za-z_]\w*=\S*)\s+)*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|\|\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+(?:-c\b|[\w./~]))|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
+SHELL_INPUT = re.compile(r"(?<!\|)\|&?\s*(?:#[^\n]*\n\s*)*(?:(?:(?:\S*/)?(?:env|command|exec|nohup|nice|time)|-\S+(?:\s+\d+)?|(?:-[i0v]*[uCaf]|--unset|--chdir)\s+(?!(?:\S*/)?(?:env|command|exec|nohup|nice|time)\s)[^\s\d=-][^\s=]*|[A-Za-z_]\w*=\S*)\s+)*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|\|\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+(?:-c\b|[\w./~]))|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
+# env splits the string of -S into words itself, so its quotes hide nothing. The option may be joined to the string, follow -i or -v, be cut short (--split=),
+# or stand inside the quotes ('-Sbash').
+SPLIT_STRING = re.compile(r"""((?:^|[\s;&|(/])env\s(?:[^|;&\n'"]|'[^']*'|"[^"]*")*?(?<=\s))['"]?(?:-[i0v]*S|--s[a-z-]*)(?:=|\s*)('[^']*'|"[^"]*"|(?=[^\s=]))""")
 ELEVATE = {"sudo", "su", "doas", "pkexec", "run0", "sudoedit", "sudo-rs", "sg", "chroot", "nsenter", "setpriv", "systemd-run", "machinectl"}
 # Programs that run another command given among their arguments; sudo anywhere in them counts (review 2026-12-05).
 RUNNERS = {"setsid", "taskset", "flock", "watch", "chrt", "unshare", "parallel", "find", "script", "nice", "ionice", "stdbuf",
@@ -1032,6 +1035,23 @@ def blank_quotes(segment: str) -> str:
     return "".join(out)
 
 
+def open_split_strings(command: str) -> str:
+    """The command with the string of every `env -S` as plain words. Quotes and bars in it become spaces: none is left open, and env starts no pipe.
+    An `env -S` that is only mentioned inside quotes is left alone: read as a real one, it took the text up to the next quote with it."""
+    if "env" not in command:
+        return command
+    parts, at, bare = [], 0, blank_quotes(command)
+    while (match := SPLIT_STRING.search(command, at)):
+        name = command.index("env", match.start())
+        if bare[name] == " ":
+            parts.append(command[at:name + 3])
+            at = name + 3
+            continue
+        parts.append(command[at:match.start()] + match[1] + "-S " + re.sub(r"['\"|]", " ", match[2]) + " ")
+        at = match.end()
+    return "".join(parts) + command[at:]
+
+
 def words(segment: str) -> list[str]:
     try:
         return shlex.split(segment, posix=True)
@@ -1111,11 +1131,12 @@ def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
             argv = argv[1:]
             while argv and argv[0].startswith("-") and argv[0] != "-":
                 option = argv[0]
-                if name == "env" and option in {"-S", "--split-string"} and len(argv) > 1:
-                    return argv[2:], argv[1]
-                if name == "env" and option.startswith("--split-string="):
-                    return argv[1:], option.split("=", 1)[1]
-                argv = argv[2:] if option in WRAPPERS[name] else argv[1:]
+                split = re.fullmatch(r"(?:-[i0v]*S|--s[a-z-]*(?:[=\s]|$))(.*)", option, re.S) if name == "env" else None
+                if split and (split[1] or len(argv) > 1):  # env reads the string as its own arguments, options too, then the words that follow it
+                    string, rest = (split[1], argv[1:]) if split[1] else (argv[1], argv[2:])
+                    return [], " ".join(["env", string.lstrip("="), *(shlex.quote(word) for word in rest)])
+                takes_next = option in WRAPPERS[name] or name == "env" and re.fullmatch(r"-[i0v]+[uC]", option)
+                argv = argv[2:] if takes_next else argv[1:]
             if name == "timeout" and argv and re.fullmatch(r"[0-9.]+[smhd]?", argv[0]):
                 argv = argv[1:]
         elif name.lower() in WSL:
@@ -1221,7 +1242,7 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
     variables = {} if variables is None else dict(variables)
     if "*** Begin Patch" in command:  # Codex's apply_patch can also run through the shell (review 2026-12-05)
         check_patch(command, cwd, config)
-    if SHELL_INPUT.search(blank_quotes(command).replace("\\\n", "")):  # a backslash at the end of a line joins it to the next
+    if any(SHELL_INPUT.search(blank_quotes(form).replace("\\\n", "")) for form in (command, open_split_strings(command))):  # a backslash at the end of a line joins it to the next
         raise Refuse("feeds commands to a shell through a pipe or a here-string; run the command directly so it can be checked")
     command, expanded = strip_heredocs(command)
     for body in expanded:

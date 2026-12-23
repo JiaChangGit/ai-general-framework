@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 FRAMEWORK/templates/claude-guard-hook.py --host antigravity GUARD_CONFIG",
+            "command": "python3 FRAMEWORK/templates/claude-guard-hook.py --host antigravity",
             "timeout": 30
           }
         ]

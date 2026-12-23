@@ -104,7 +104,7 @@ def _inspect(copy: Path, commits: list[str], looked_at: list[str], unchanged_too
     for blob, text in _blobs(copy, list(changed | before)):
         why = ask.scan_text(text)
         for name, commit in changed.get(blob) or before[blob] if why else []:
-            lines = [number for number, line in enumerate(text.splitlines(), 1) if ask.scan_text(line)]
+            lines = sorted({number for number, line in enumerate(text.splitlines(), 1) if ask.scan_text(line)} | set(ask.secret_lines(text)))
             found.setdefault(name, {"file": name, "commit": commit[:12], "lines": lines[:20], "reason": f"{why}; when you looked and it is not real, add "
                                     + (f"--looked-at {name}" if blob in changed else "--looked-at-unchanged, which covers every file these commits did not change")})
     return list(found.values()), sorted(submodules)
@@ -126,7 +126,7 @@ def _without_authors(copy: Path, commits: list[str]) -> dict[str, str]:
 
 def _events(raw: str) -> dict:
     """What the JSON lines of `codex exec --json` say: the last message, the commands, the tokens, the problems."""
-    found: dict = {"text": "", "commands": [], "tokens": {}, "problems": [], "completed": False}
+    found: dict = {"text": "", "commands": [], "outputs": [], "tokens": {}, "problems": [], "completed": False}
     for line in raw.splitlines():
         try:
             event = json.loads(line)
@@ -144,6 +144,7 @@ def _events(raw: str) -> dict:
             found["text"] = (item.get("text") or "").strip() or found["text"]
         elif kind == "item.completed" and item.get("type") == "command_execution":
             found["commands"].append(str(item.get("command") or ""))
+            found["outputs"].append(str(item.get("aggregated_output") or ""))
     return found
 
 

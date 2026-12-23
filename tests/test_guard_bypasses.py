@@ -68,9 +68,27 @@ class ShellInputTests(Base):
                       "cat x | env -u PATH bash", "cat x | env -C /tmp bash", "cat x | env --unset HOME -i A=1 sh -s", "cat x | exec -a name bash"])
         self.passes(["cat x | env | sort", "cat x | grep -c bash", "env A=1 python3 x.py", "cat x | time wc -l", "true || A=1 bash run.sh", "cat x | env -u PATH sort"])
 
+    def test_env_splits_its_string_into_words(self):  # Codex review, 2026-12-23, and the forms close to what it found
+        self.refused(["cat x | env -Sbash", "cat x | env --split-string=bash", "cat x | env -S 'bash -s'", 'cat x | env -S "bash -s"', "cat x | env --split-string='bash -s'",
+                      "cat x | env -iSbash", "cat x | env -S'A=1 bash'", "cat x | /usr/bin/env -S'/bin/sh -s'", "cat x | env -u PATH -Sbash", "cat x | env -u 'PATH' -S 'bash'",
+                      "cat x | env -S 'env bash'", "cat x | env --split='bash -s'"])
+        self.refused(["env -S 'git push'", "env -S'git push'", "env -iS 'git push'", "env -vS'git push'", "env --split-string='git push'", "env --split='git push'",
+                      "env -S git push", "env -Sgit push", "env -u HOME -S'git push'", "env -S 'A=1 git push'", "env -S 'git' push origin 'main'",
+                      "env -S '-u HOME git push'", "env -S'-i A=1 git' push", "env -S='A=1 git push'"])
+        self.refused(["env -S 'echo \"' ; cat x | bash"])  # a quote inside the string hides nothing that comes later
+        self.refused(["cat x | env '-Sbash'", 'cat x | env "--split-string=bash"', "cat x | env -i '-S bash -s'", "env '-Sgit push'", "env '--split-string git push'"])  # Sonnet review, 2026-12-23, to the end
+        self.refused(["env -iu FOO -S 'git push'", "env -vC /tmp git push", "cat x | env -iu FOO bash", "cat x | env -iu FOO -S bash"])
+        self.refused(["grep \"use env -S\" f; cat x | env -S \"bash\"", "echo 'an env -S'; cat x | env -S 'bash -s'"])  # a mention in quotes hides no real one
+        self.passes(["grep \"use env -S\" f; echo \"a | bash\"", "git commit -m \"guard reads env -S\" -m \"cat x | bash is refused\"", "env -iu FOO -S 'git status'",
+                     "cat x | env '-Ssort'", "cat x | env -iu FOO sort", "env '-Sgit status'"])
+        self.passes(["cat x | env -S sort", "cat x | env -Ssort", "cat x | env -S 'sort -u'", "cat x | env -S 'grep bash'", "cat x | env -S 'grep \"a | bash\"'",
+                     "env -S 'git status'", "env -S'git status'", "env -Sgit status", "env -S git log --format='%h %s'",
+                     "git log -S'x' --oneline", "git log -S 'cat x | bash'", "git log -S'env -S x' --oneline"])
+
     def test_many_options_do_not_make_the_search_slow(self):
         for word in ("-u ", "-u 5 ", "-u a ", "-u env ", "-u A=1 ", "-u -5 "):  # the hook has 20 s, and answers in one
             self.passes(["cat x | env " + word * 300 + "sort"])
+        self.passes(["cat x | " + "env -u a " * 300 + "sort", "cat x | env " + "-u 'a' " * 300 + "sort", "echo " + "env -S x " * 300, "echo \"" + "env -S x " * 300 + "\"", "cat x | env " + "-iu a " * 300 + "sort"])
 
     def test_what_the_script_after_or_does_is_still_checked(self):
         self.refused(["true || bash -c 'git push'", "true || git push"])

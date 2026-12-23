@@ -196,7 +196,7 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 
 `source excerpt` 讀文件的一部分：`--pages 686-689`（或 `2,4-6`）讀 PDF 的那幾頁，`--query "timer expires"` 列出每個出現的地方和前後文，`matching_pages` 是有出現的頁，頁面上印的頁碼不同時另外列在 `printed`；加 `--regex` 就把它當成正規表示式。在 PDF 裡，詞被換行切開也找得到，不分大小寫。讀 PDF 用 poppler 的 `pdftotext` 和 `pdfinfo`，沒有才用選用的 pypdf，都沒有就回報 `UNAVAILABLE`。`inspect` 只查頁數與雜湊，不抽文字。網頁用宿主自己的網頁工具：2026-12-15 起框架不再提供 `source fetch`，每個宿主都有自己的，框架的版本也沒有人用（[對照表](../studies/records/inventory-2026-12-15.md)第 18 項）。
 
-引文至少 20 個字元；中文 10 個字以上也可以，但整份文件只能有這一頁有這段字，公文常常每頁重複同樣的句子。PDF 的文字若是 OCR 讀出來的，結果會有 `text_from_ocr`：先拿那一頁用眼睛對過，再說引文錯。
+引文至少 20 個字元；中文 10 個字以上也可以，但整份文件只能有這一頁有這段字，公文常常每頁重複同樣的句子。PDF 的文字若是 OCR 讀出來的（檔案寫了 OCR 程式的名稱，或那一頁是一整張圖），結果會有 `text_from_ocr`：先拿那一頁的圖用眼睛對過，再說引文錯。
 
 `source cite` 拿引用對照 PDF：引文有沒有逐字出現在那一頁、印刷頁碼對不對、圖或表的標題在不在那一頁，不對時說出實際在哪一頁。`--page` 是檔案的第幾頁（第一頁是 1），和印在頁面上的頁碼常常不同。`--page` 也可以是範圍，例如 `147-149`。`--section 7.5.1` 用 PDF 的書籤核對那幾頁屬於這一節；沒給 `--page` 時，就在這一節的頁裡找（需要選用的 pdfminer.six）。沒有引文的出處，給 `--figure` 或 `--field` 就能查位置；`--field` 的名稱不在那幾頁時，會說出定義在哪一頁，回傳的 `place_only` 是只查了位置的筆數。`--list` 一次檢查一份 JSON 清單，每項有 `page`（或 `pdf_page`）、`quote`，可加 `printed`（或 `printed_page`）、`figure`、`fields`、`document`；只列出有問題的，`document` 指到別的檔的項目跳過、另外計數。狀態是 `MATCH`（退出碼 0）、`MISMATCH`（1）或 `UNAVAILABLE`（3，沒有 `pdftotext` 也沒有 pypdf；不會自動安裝）。空白、斷行、行尾拆字的連字號與引號形狀的差異不算錯；接到下一頁的句子算對；`...` 表示中間略過，前後要照原文的順序、在同一頁。圖表標題認得 `Figure 3:`、`Fig. 3`、`Table A-1`、`圖 3`、`表 2` 這幾類寫法；長表格中間一兩頁沒重複標題，仍算在同一張表裡，但最後一次出現標題之後的接續頁會回報成不在那一頁。870 頁的規格，一次約 5 秒。它不判斷引文支不支持說法；找不到印刷頁碼時不回報；沒有文字層的頁（掃描件）會說要用眼睛核對。加 `--conditions` 會另外列出每段引文前三句到後四句裡帶條件的句子，拿來和自己寫的比有沒有漏掉條件；引文的句子以冒號結尾時（「the following conditions are met:」），後面的清單也會列出來。它只列句子，不判斷有沒有漏。
 
@@ -215,7 +215,7 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 
 `page build` 把一份文字檔變成單一 HTML 教學頁：情境、編號圖、各節與出處、容易搞混、自我檢查；明暗主題與手機寬度都處理好，不載入外部檔案。`--edition en` 改輸出短版，`--fragment` 只輸出內文，給有自己版型的網站用。`page check` 不開瀏覽器就檢查：字比方塊寬、字疊在一起、線穿過字、方塊互相壓到、圖號不連續、`series.json` 訂的限制（每節粗體數、出處數、不該出現的寫法），給了 `--pdf 代號=檔案` 就逐條核對出處；有問題時狀態是 `PROBLEMS`（退出碼 1）。字寬是估計值；它看不出圖或文字的意思對不對。`page example` 產生一章範例。格式見 [teaching-page.md](teaching-page.md)。
 
-`page review` 請另一家的模型（Codex CLI）拿來源核對教學頁，可以一次給好幾頁、好幾份來源（`--source 代號=檔案`，PDF、HTML、純文字或程式碼）。它在暫存資料夾裡只放這幾個檔，對方只能讀、不能連網路，並且每比對一句就要附頁碼和原文；程式再把每段原文找一次：在那一頁（`on-the-page`；沒有頁碼的來源另外列出行號 `line`）、在別頁（`on-another-page`）、找不到（`not-found`，放進 `not_counted`，不算數）。`to_decide` 是對方認為有問題的，`pages_without_a_statement` 是沒有人看過的頁。沒有任何一句對得上、沒有打開檔案、或沒跑完，都回 `NOT_A_REVIEW`（退出碼 1）。**來源的全文會送出去**，很多規格和論文不允許，所以沒加 `--sources-may-be-sent` 就只回 `BLOCKED`（5），不會送；`--dry-run` 只顯示要送的提示。頁面裡有像金鑰或個人資料的內容、或專案不是 `personal` 模式時也不送。`--focus "先看哪裡、哪些已經談定"` 會附在提示後面。它核對的是「原文有沒有這句話」，頁面對不對還是要你讀。
+`page review` 請另一家的模型（Codex CLI）拿來源核對教學頁，可以一次給好幾頁、好幾份來源（`--source 代號=檔案`，PDF、HTML、純文字或程式碼）。它在暫存資料夾裡只放這幾個檔，對方只能讀、不能連網路，並且每比對一句就要附頁碼和原文；程式再把每段原文找一次：在那一頁（`on-the-page`；沒有頁碼的來源另外列出行號 `line`）、在別頁（`on-another-page`）、找不到（`not-found`，放進 `not_counted`，不算數）。`to_decide` 是對方認為有問題的，`pages_without_a_statement` 是沒有人看過的頁。沒有任何一句對得上、沒有一個命令印出來源的文字、或沒跑完，都回 `NOT_A_REVIEW`（退出碼 1）。**來源的全文會送出去**，很多規格和論文不允許，所以沒加 `--sources-may-be-sent` 就只回 `BLOCKED`（5），不會送；`--dry-run` 只顯示要送的提示。頁面裡有像金鑰或個人資料的內容、或專案不是 `personal` 模式時也不送；來源被擋下時，`blocked` 會說是檔名還是內容，內容列出行號（`lines`），不印出那一行寫了什麼。`--focus "先看哪裡、哪些已經談定"` 會附在提示後面。它核對的是「原文有沒有這句話」，頁面對不對還是要你讀。
 
 `diagram create` 將 flowchart／sequence／state 的 JSON 模型轉成圖源；`--format mermaid` 預設採 `look: neo`。模型需有 1–15 個節點、每個標籤 1–12 個顯示字元（不計 `<br/>` 換行），超過就拆圖或明確映射短別名，不自動截斷。流程圖節點可加 `"shape": "decision"` 畫菱形，所有出線都需非空條件標籤；draw.io 也保留菱形。其他圖型直接改[圖解樣板](../templates/diagrams/README.md)，不另外包 JSON 語法。
 
@@ -343,6 +343,8 @@ python scripts/agf.py project update --target ../my-project --data-mode commerci
   - 名稱是 token 數量的說法（token 或 tokens 的前一個字是 max、min、num、total、input、output、prompt、completion、context、reasoning 之一，或後一個字是 limit、count、budget、per、max、min、total 之一）。
   - 名稱裡沒有 key、secret、passw、pwd、credential、auth、api、bearer、session、access、refresh、private、cookie。
   - 值是 1 到 7 位的純數字。
+
+  值只有 `true`、`false` 或 `null`（不分大小寫，後面可以有分號或逗號）的行也不算，例如 `vf_token = true;`：這是開關或空值，不會是金鑰。
 
   其他符合「名稱＝值」規則的行照樣當成密碼，同一個檔只要有一行是，整個檔就不送。
 - **分段初審**（`--split`，只用在 review）：改動太大、可能送不進某些模型時用。

@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 FRAMEWORK/templates/claude-guard-hook.py --host codex GUARD_CONFIG",
+            "command": "python3 FRAMEWORK/templates/claude-guard-hook.py --host codex",
             "timeout": 30,
             "onFailure": "block",
             "statusMessage": "agf guard"

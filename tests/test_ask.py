@@ -789,6 +789,22 @@ class AskTests(unittest.TestCase):
         self.assertEqual(ask.classify(root / "settings.py", root)[0], "private")  # one real match stops the whole file
         self.assertNotEqual(ask.classify(ROOT / "agf" / "ask.py", ROOT)[0], "private")  # the module itself can be reviewed
 
+    # A switch is not a key: `vf_token = true;` kept a published kernel file from review (the user's rule, 2026-12-23)
+    def test_a_line_whose_value_is_true_false_or_null_passes_and_nothing_else_does(self):
+        for line in ("vf_token = true;", "\t\t\t\tvf_token = true;", "use_api_key: false", "token = NULL;", '"password": null,', "KEEP_SECRET=True", 'export USE_TOKEN="false"'):
+            with self.subTest(passes=line):
+                self.assertIsNone(ask.scan_text(line))
+        for line in ("PASSWORD=true1", "TOKEN=trueblue", "SECRET=nullable", "api_key = none1234", "PASSWORD=true;false", "token = true;\nDB_PASSWORD=hunter22",
+                     "DB_PASSWORD=hunter22\ntoken = true;", "PASSWORD=12345678", "PASSWORD=None"):
+            with self.subTest(stops=line):
+                self.assertIsNotNone(ask.scan_text(line))
+
+    def test_the_lines_of_a_key_are_named_wherever_it_stands(self):
+        for text, lines in (("a\n\n\nDB_PASSWORD=hunter22\nb\n", [4]), ("a\npassword:\n  hunter22\n", [2, 3]), ("TOKEN=true\nMAX_TOKENS=4096\n", []),
+                            ("API_TOKEN=123456\nx\nDB_PASSWORD=hunter22", [1, 3])):
+            with self.subTest(text):
+                self.assertEqual((ask.secret_lines(text), ask.looks_secret(text)), (lines, bool(lines)))
+
     # The total deadline (2026-12-06): stalled models used to wait 300 s each. Eight of them would take 8 s here, so a busy
     # computer cannot be mistaken for a missing deadline.
     def test_the_total_deadline_stops_trying_further_models(self):

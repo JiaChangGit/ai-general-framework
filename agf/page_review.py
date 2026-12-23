@@ -68,9 +68,27 @@ def _private(pages: dict[str, Path], sources: dict[str, dict], focus: str) -> li
     """What must not go out. A published document may hold an address of its publisher, so there only keys count."""
     found = [{"file": name, "reason": why} for name, path in pages.items()
              if (why := "its name marks it as private" if ask.PRIVATE_NAME.search("/" + name) else ask.scan_text(path.read_text(encoding="utf-8", errors="replace")))]
-    found += [{"file": item["path"].name, "reason": "its name marks it as private or it holds something that looks like a key"}
-              for item in sources.values() if ask.PRIVATE_NAME.search("/" + item["path"].name) or ask.looks_secret(item["text"])]
+    for item in sources.values():
+        if ask.PRIVATE_NAME.search("/" + item["path"].name):
+            found.append({"file": item["path"].name, "reason": "its name marks it as private"})
+        elif ask.looks_secret(item["text"]):  # the lines, never what they hold: a false alarm is then seen in one step
+            lines = [] if item["pdf"] else ask.secret_lines(item["text"])
+            found.append({"file": item["path"].name, "reason": "it holds something that looks like a key", "lines": lines[:20]})
     return found + ([{"file": "--focus", "reason": why}] if (why := ask.scan_text(focus)) else [])
+
+
+def _opened(outputs: list[str], pages: dict[str, Path], sources: dict[str, dict]) -> bool:
+    """Whether a command printed text of a source that no page holds. A name in a command proves nothing: `echo S.txt` opens no file (Codex review, 2026-12-23)."""
+    lines = {line.strip() for item in sources.values() for line in item["text"].splitlines()}
+    size = min(20, max(map(len, lines)))
+
+    def windows(text: str) -> set[str]:
+        return {text[at:at + size] for at in range(len(text) - size + 1)}
+
+    pieces = {line[at:at + size] for line in lines for at in range(0, len(line) - size + 1, size)}
+    for path in pages.values():
+        pieces = pieces - windows(path.read_text(encoding="utf-8", errors="replace")) or pieces
+    return any(not pieces.isdisjoint(windows(output)) for output in outputs)
 
 
 def prompt_for(pages: dict[str, Path], sources: dict[str, dict], focus: str) -> str:
@@ -174,9 +192,9 @@ def page_review(args) -> dict:
     if args.out and seen["text"]:
         Path(args.out).expanduser().write_text((json.dumps(items, ensure_ascii=False, indent=1) if items else seen["text"]) + "\n", encoding="utf-8")
         report["paths"] = {"answer": str(Path(args.out).expanduser().resolve())}
-    opened = [command for command in seen["commands"] if any(f"{name}.txt" in command for name in sources) or "*" in command]
+    opened = _opened(seen["outputs"], pages, sources)
     problems = ([f"the time of {args.timeout} s ran out"] if code is None else [f"codex ended with exit code {code}: {err.strip()[-300:]}"] if code else []) + seen["problems"] \
-        + ([] if seen["completed"] else ["its turn did not complete"]) + ([] if opened else ["none of its commands names a source, so it opened none"]) \
+        + ([] if seen["completed"] else ["its turn did not complete"]) + ([] if opened else ["none of its commands printed text of a source, so it opened none"]) \
         + ([] if items else ["its answer holds no list of compared statements"]) + ([] if counted or not items else ["none of its quotes is in the source"])
     failed = code != 0 or not seen["completed"] or not opened or not counted
     return {"status": "NOT_A_REVIEW" if failed else "REVIEWED", **report, "tokens": seen["tokens"], "compared": len(counted),

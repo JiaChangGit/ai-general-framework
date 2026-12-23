@@ -124,6 +124,10 @@ class ReviewTests(unittest.TestCase):
         self.assertIn(str(self.base / "intent.md"), [item["file"] for item in self.ask()["blocked"]])
         self.assertFalse((self.base / "seen.json").exists(), "Codex was never started")
 
+    def test_an_address_does_not_hide_the_lines_of_a_key(self):  # the person looks at the lines that are named, and may then let the file go
+        self.commit("third", **{"notes.yaml": "owner: someone.real@mail.example.tw\nx: 1\napi_key:\n  " + "a1B2" * 9 + "\n"})
+        self.assertEqual([(item["file"], item["lines"]) for item in self.ask()["blocked"]], [("notes.yaml", [1, 3, 4])])
+
     def test_what_a_later_commit_deleted_is_still_found(self):
         base = self.git("rev-parse", "HEAD").strip()
         self.commit("oops", **{"id_rsa": "x\n", "notes.md": "call +886912345678\n"})

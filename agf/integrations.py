@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -14,6 +15,7 @@ import sys
 from .common import AgfError, digest, json_text, read_json, write_text
 from .execution import validate_checks
 from .manage import HOSTS, SOURCE, _manifest, _path
+from .show import launcher
 
 
 TEMPLATES = {
@@ -52,7 +54,11 @@ TEMPLATES = {
     "claude-continuity-settings": "claude-continuity-settings.example.json",
 }
 
-GUARDS = {"claude-guard-hook", "claude-guard-settings", "codex-guard-hooks", "antigravity-guard-hooks", "opencode-guard-plugin"}
+# Where each tool reads its guard, and what the user has to do there before it runs.
+GUARDS = {"claude-guard-settings": ("~/.claude/settings.json", ""),
+          "codex-guard-hooks": ("~/.codex/hooks.json", "Start codex: it says that a hook needs review. Look at it and press t to trust it; until then Codex skips it."),
+          "antigravity-guard-hooks": ("~/.gemini/config/hooks.json", ""),
+          "opencode-guard-plugin": ("~/.config/opencode/plugin/agf-guard.js", "")}
 
 
 def _adapters() -> list[dict]:
@@ -65,31 +71,60 @@ def list_integrations(args: argparse.Namespace) -> dict:
             "scope": "Template availability is not native host execution or authentication evidence."}
 
 
+def _guard(name: str, content: str, config: str | None) -> tuple[str, list[str]]:
+    """The settings of a guard, ready to use, and how they get into place. A new user pasted them with a word left in
+    that they should have replaced, and the guard then refused every command (tried in a new container, 2026-12-23)."""
+    program = (SOURCE / "templates/claude-guard-hook.py").as_posix()
+    paths, python = [program], "python" if os.name == "nt" else "python3"
+    if config:
+        path = Path(config).expanduser().absolute()
+        if not isinstance(read_json(path), dict):
+            raise AgfError(f"A guard configuration is one JSON object, such as {{\"protected_paths\": [\"/path/to/a/folder\"]}}: {path}")
+        paths.append(path.as_posix())
+    if any(re.search(r"[\"'$`\\\n]", path) for path in paths):
+        raise AgfError(f"A path with a quote, $, ` or \\ in it does not fit into the settings: {', '.join(paths)}")
+    if name.endswith("plugin"):
+        content = content.replace("FRAMEWORK/templates/claude-guard-hook.py", program)
+        content = content.replace('const CONFIG = "";', f'const CONFIG = "{paths[1]}";') if config else content
+    else:
+        data = json.loads(content)
+        for entry in (data.get("hooks") or data["agf-guard"])["PreToolUse"]:
+            for hook in entry["hooks"]:
+                words = [program if word.endswith("/claude-guard-hook.py") else word for word in [python, *hook["command"].split()[1:]]] + paths[1:]
+                hook["command"] = " ".join(f'"{word}"' if re.search(r"[^\w@%+=:,./-]", word) else word for word in words)  # a folder can be called R&D
+        content = json_text(data)
+    place, then = GUARDS[name]
+    command = f"{launcher()} integration template {name}"
+    return content, [f"If {place} does not exist yet, this puts it there: {command}" + (f" --guard-config {shlex.quote(paths[1])}" if config else "") + f" --output {place} --apply",
+                     f"If {place} exists, it is not overwritten: add the block above to what is there.",
+                     *([then] if then else []),
+                     "Try it in a new conversation: ask for `git push --dry-run`. Only the message `agf guard refused this call` counts.",
+                     *([] if config else ['To protect folders too, write a JSON file such as {"protected_paths": ["/path/to/a/folder"]} and add --guard-config FILE.'])]
+
+
 def template(args: argparse.Namespace) -> dict:
     file = SOURCE / "templates" / TEMPLATES[args.name]
     content = file.read_text(encoding="utf-8")
     steps = []
+    config = getattr(args, "guard_config", None)
     if args.name in GUARDS:
-        # The program is already on this machine: a new user should not have to copy it and then edit two paths by hand.
-        program = (SOURCE / "templates/claude-guard-hook.py").as_posix()
-        if args.name != "claude-guard-hook" and re.fullmatch(r"[\w/.:+-]+", program):
-            for old in ("/ABSOLUTE/PATH/TO/claude-guard-hook.py", "FRAMEWORK/templates/claude-guard-hook.py"):
-                content = content.replace(old, program)
-        steps = [f"The guard program is {program}; settings can name it where it is, it does not need a copy.",
-                 'Write a small JSON file such as {"protected_paths": ["/path/to/a/folder"]} and put its absolute path in the place of '
-                 "/ABSOLUTE/PATH/TO/guard.json or GUARD_CONFIG; without folders to protect, take that word out.",
-                 "Where the settings go for each tool: docs/delivery.md in the framework folder."]
+        content, steps = _guard(args.name, content, config)
+    elif args.name == "claude-guard-hook" and not config:
+        steps = [f"This is the guard program itself. Settings can name it where it is ({file.as_posix()}); print those with one of: {', '.join(GUARDS)}"]
+    elif config:
+        raise AgfError(f"--guard-config belongs to a guard: {', '.join(GUARDS)}")
     result = {"command": "integration template", "name": args.name, "source": str(file),
               "content": content, "applied": False, "validation": "source template; destination-specific execution required",
               "next_steps": steps}
     if args.output:
-        output = Path(args.output).absolute()
+        output = Path(args.output).expanduser().absolute()
         if output.exists() or output.is_symlink():
             raise AgfError(f"Output already exists; it will not be overwritten: {output}")
         result["output"] = str(output)
         if args.apply:
             write_text(output, content)
             result["applied"] = True
+            result["next_steps"] = [step for step in steps if not step.startswith("If ")]
     elif args.apply:
         raise AgfError("--apply requires --output; inspect the returned template before writing it.")
     return result
@@ -215,6 +250,7 @@ def register(subparsers) -> None:
     copy = actions.add_parser("template")
     copy.add_argument("name", choices=tuple(TEMPLATES))
     copy.add_argument("--output")
+    copy.add_argument("--guard-config", metavar="FILE", help="For a guard: the JSON file with the folders to protect")
     copy.add_argument("--apply", action="store_true")
     copy.set_defaults(func=template, terminal_view=("content", "output"))
     hooks = actions.add_parser("hook")
