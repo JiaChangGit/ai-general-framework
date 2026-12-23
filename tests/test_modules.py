@@ -228,7 +228,8 @@ class ComponentTests(unittest.TestCase):
 
 class TriggerCaseTests(unittest.TestCase):
     RETIRED = ("write-plan", "receive-review", "isolate-work", "delegate-work", "debug-root-cause",  # 2026-12-18
-               "test-first", "finish-branch", "write-skill", "design-ui", "humanize-text")  # 2026-12-23: no better than no skill
+               "test-first", "finish-branch", "write-skill", "design-ui", "humanize-text",  # 2026-12-23: no better than no skill
+               "trace-code", "review-change", "read-research", "guide-learning")  # 2026-12-23, measured the same day
 
     def test_every_skill_has_a_case_where_it_should_be_used(self):
         scenarios = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]

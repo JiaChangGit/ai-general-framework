@@ -507,11 +507,12 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
                 "同一件事再發生時加 `--same-as 舊的 id`。紀錄只留在本機的 `.agf/lessons/`，不寫路徑、帳號、金鑰或對話原文。\n")
     if data_mode in DATA_MODES and catalog.by_option(registry, "--data-mode"):
         # Not in the resident rules since 2026-12-04 (Z6 P6): that sentence cost every session about 3.9k tokens
-        # and no small chore was handed over; review-change keeps its explicit first-pass step.
+        # and no small chore was handed over.
         level = ("公開資料與專案資料（還沒 push 的改動、交接檔、筆記）可以送 `adapters/models.json` 裡量過的模型" if data_mode == "personal"
                  else "外部模型只收公開資料（已 push 到公開 repo 的檔、公開網頁）；專案資料只給 Claude")
         cli_note += ("\n## agf ask\n\n機械性的工作（公開 repo 的快查、較長文件的摘要、大量連結與格式核對、改動的第二意見初審）"
-                     "可以用 `agf ask --task 類別` 交給量過的免費模型；review-change 的初審步驟會用到。"
+                     "可以用 `agf ask --task 類別` 交給量過的免費模型。審查改動的便宜初審：把 diff 存成檔，"
+                     "`agf ask --task review --deadline 900 --file 那個檔 --prompt \"列出真正的缺陷，每項附行號與後果\"`；意見逐條驗證，不能取代正式審查。"
                      f"這個專案的資料模式是「{'個人' if data_mode == 'personal' else '商用'}」：{level}；"
                      "私人資料（金鑰、`.env`、個人資料、對話紀錄、記憶檔）一律不送。"
                      "這台電腦沒有架模型閘道時它不能用：略過這一段，工作照常自己做。\n")
@@ -1097,11 +1098,7 @@ def project(args: argparse.Namespace) -> dict:
 
 
 # One request for each skill, so that a first try does not start from an empty prompt.
-FIRST_TASKS = {"trace-code": "Follow one real input through this project, from where it enters to the result.",
-               "review-change": "Review my last commit.",
-               "guide-learning": "Teach me how this project is put together, starting from one example.",
-               "read-research": "Read this paper with me; the file is in this folder.",
-               "review-sql": "This query is slow; here are the query and its plan."}
+FIRST_TASKS = {"review-sql": "This query is slow; here are the query and its plan."}
 HOST_COMMANDS = {"claude": "claude", "codex": "codex", "gemini": "agy", "opencode": "opencode"}
 
 

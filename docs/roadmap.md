@@ -14,7 +14,7 @@
 | 拿掉一個 skill 或整個框架；你改過的檔留著並列出 | `agf project remove --skill`、`agf project uninstall` |
 | 審查、核准、安裝別人的 skill，沒有 `module.json` 也可以；核准要使用者的授權 | `agf module vet／approve`、`--module` |
 | 檢查裝好的檔案有沒有被改、入口有沒有接上 | `agf project status` |
-| 13 個模組、6 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
+| 9 個模組、2 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
 | 支援 Claude Code、Codex CLI、Antigravity（`agy`）與 OpenCode | `--host`（`agy` 用 `gemini`） |
 | 只用 Claude Code 的人用外掛裝 skill；guard 是另一個外掛 | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | 你自己的工作習慣放在個人設定，安裝時附在專案規則最後 | 使用者設定的 `rules` |
@@ -26,8 +26,8 @@
 ### 幫 AI 把事情做對
 
 - **先問再動**：會改變結果的問題在開始時一次問完，附上建議。想在動手前把所有決定一題一題談完時，叫用 `align-with-me`。
-- **工程**：追程式（`trace-code`）、審查（`review-change`）。
-- **研究與學習**：讀論文與規格（`read-research`）、教學（`guide-learning`），教學會請沒看過的讀者照著走一次。
+- **審查**：`agf review` 請另一家的模型自己讀 commit、跑測試，沒審到會說沒審到。
+- **研究與教學**：`agf source` 照章節與表格讀規格、核對引用；`agf page` 把一份文字檔變成教學頁；`agf fresh` 在全新的容器裡照 README 走一次。
 - **資料庫**：`review-sql`。
 
 ### 擋住危險的操作
@@ -84,7 +84,7 @@
 - Windows 桌面上的 Codex 與 Antigravity：沒有接。
 
 **有程式，但沒有在真實情況驗證過**
-- `trace-code`、`review-change`、`read-research`、`guide-learning`、`review-sql` 對成果有沒有幫助：只量過會不會被叫用，沒有和不裝比過成果。`align-with-me` 比過（3/4 對 0/4）。
+- `review-sql` 有沒有幫助：2026-12-23 比過，要點平均 100% 對 92%，沒有達到事先定的標準（高 10 個百分點）；差別是五個裡最大的，使用者決定留下。PostgreSQL 的規則只對照文件，沒有在真的資料庫上執行。`align-with-me` 2026-12-18 比過（3/4 對 0/4）。
 - 用掃描器或影印機掃出來的真文件。2026-12-23 量過兩份雙欄英文論文、三份中文公文和自己做成圖片再 OCR 的兩份，見[驗證紀錄](../studies/records/verification.md)。
 - 網頁、DevOps 與創作的真實任務。
 - 續接 hook 的自動壓縮（對話太長時自己觸發的那種）。手動壓縮的前後、請求失敗、換模型前，2026-12-23 都在真的 Claude Code 裡觸發過，見[驗證紀錄](../studies/records/verification.md)。

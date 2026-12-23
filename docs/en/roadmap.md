@@ -16,7 +16,7 @@ The framework is made of three things: rules and skills for the AI to read, hook
 | Take out one skill or the whole framework; files you changed stay and are listed | `agf project remove --skill`, `agf project uninstall` |
 | Vet, approve and install skills by others, also without `module.json`; approval needs the user's grant | `agf module vet / approve`, `--module` |
 | Check whether installed files were changed and entry files are connected | `agf project status` |
-| 13 modules and 6 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
+| 9 modules and 2 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
 | Claude Code, Codex CLI, Antigravity (`agy`) and OpenCode | `--host` (`gemini` for `agy`) |
 | People who use only Claude Code can install the skills as a plugin; the guard is a second plugin | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | Your own working habits live in your personal profile and are appended to the project rules at install time | `rules` in the user profile |
@@ -28,8 +28,8 @@ The `app-web`, `creative` and `devops` modules hold only reference lists and not
 ### Helping the AI get things right
 
 - **Ask before acting**: questions that change the result are asked together at the start, each with a recommendation. To go through every decision one by one before work starts, invoke `align-with-me`.
-- **Engineering**: trace code (`trace-code`), review (`review-change`).
-- **Research and learning**: read papers and specs (`read-research`), teach (`guide-learning`); teaching material is walked through by a reader who has not seen it.
+- **Review**: `agf review` has another vendor's model read the commits and run the tests itself, and says so when nothing was reviewed.
+- **Research and teaching**: `agf source` reads a specification by section and table and checks citations; `agf page` turns one text file into a teaching page; `agf fresh` follows a README in a new container.
 - **Databases**: `review-sql`.
 
 ### Stopping dangerous operations
@@ -86,7 +86,7 @@ Outside research points the same way: the more rule files and skills are added, 
 - Codex and Antigravity on the Windows desktop: not connected.
 
 **Code exists but has not been verified in real use**
-- Whether `trace-code`, `review-change`, `read-research`, `guide-learning` and `review-sql` help results: only whether they get used was measured, never their results against no skill. `align-with-me` was compared (3/4 against 0/4).
+- Whether `review-sql` helps: compared on 2026-12-23, 100% of the points against 92% without it, which missed the bar set beforehand (10 points). It was the largest difference of the five, and the user decided to keep it. The PostgreSQL rules were checked against the documentation only, not on a real database. `align-with-me` was compared on 2026-12-18 (3/4 against 0/4).
 - Citation checks on real documents from a scanner or copier. On 2026-12-23 two two-column English papers, three Chinese official documents, and two files turned into pictures and read back with OCR were measured; see the [verification record](../../studies/records/verification.md) (Chinese).
 - Real tasks in web, DevOps and creative work.
 - The continuity hook when compaction starts by itself, in a conversation that got too long. Before and after a manual compaction, a failed request, and a model switch were all seen in the real Claude Code on 2026-12-23; see the [verification record](../../studies/records/verification.md) (Chinese).

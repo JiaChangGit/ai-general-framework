@@ -2,12 +2,12 @@
 
 繁體中文 · [English](README.en.md)
 
-ai-general-framework（簡稱 AGF）是裝進專案裡的一組規則、skill 和小工具，給 Claude Code、Codex CLI、OpenCode、Antigravity 這類 AI 工具用。skill 是一份寫好的做事方法，AI 碰到對應的工作才會讀。
+ai-general-framework（簡稱 AGF）是裝進專案裡的一組規則和小工具，給 Claude Code、Codex CLI、OpenCode、Antigravity 這類 AI 工具用。
 
 裝了以後多了什麼：
 
 - **做事的規則**：會改變結果的事先問你，改完要真的執行過，沒驗證的要說沒驗證。
-- **特定工作的 skill**：追程式、審查改動、讀論文與規格、教學等等，要用的才裝。
+- **小工具**：請另一家的模型審查、在乾淨的容器裡照 README 走一次、核對引用規格的頁碼等等，你和 AI 都可以執行。
 - **一道檢查**（guard，另外接）：AI 執行命令之前先看一次，擋下 `git push`、`sudo`、改動受保護的資料夾這類操作。
 
 它不是模型，也不提供帳號，你原本用哪個 AI 工具就繼續用。程式只用 Python 標準函式庫，Linux、WSL 和 Windows 都能執行。
@@ -27,16 +27,16 @@ ai-general-framework（簡稱 AGF）是裝進專案裡的一組規則、skill �
 2. 預覽會寫哪些檔案，這一步什麼都不改。`../my-project` 換成你的專案資料夾，它要已經存在：
 
    ```console
-   python3 scripts/agf.py project plan --target ../my-project --host claude --skill review-change
+   python3 scripts/agf.py project plan --target ../my-project --host claude
    ```
 
 3. 看過沒問題再裝：
 
    ```console
-   python3 scripts/agf.py project install --target ../my-project --host claude --skill review-change --apply
+   python3 scripts/agf.py project install --target ../my-project --host claude --apply
    ```
 
-4. 到專案資料夾開一個新對話，給它一件小事，例如「審查我最後一個 commit」。想知道 AI 有沒有真的用到 skill，看工具自己的載入紀錄，不要只聽它說。
+4. 到專案資料夾開一個新對話，給它一件小事，例如「審查我最後一個 commit」。想知道規則有沒有載入，看工具自己的紀錄，不要只聽 AI 說。
 
 5. 不想要了就移除。你改過的檔案會留下來，並列出是哪些：
 
@@ -48,18 +48,16 @@ ai-general-framework（簡稱 AGF）是裝進專案裡的一組規則、skill �
 
 哪一步卡住了，[告訴我們](https://github.com/JiaChangGit/ai-general-framework/issues/new?template=stuck.yml)：寫下你輸入了什麼、看到了什麼就好，不用找原因。
 
-## 先選一兩個 skill
+## 要不要加 skill
+
+skill 是一份寫好的做事方法，AI 碰到對應的工作才會讀。先不加就好：AGF 曾經有十幾個，和不裝比過成果，看不出幫助的都拿掉了，剩兩個：
 
 | 你想做的事 | skill |
 |---|---|
-| 弄懂一筆輸入怎麼走過整個程式 | `trace-code` |
-| 審查一段改動 | `review-change` |
-| 學一個陌生的專案、工具或觀念 | `guide-learning` |
-| 讀論文或規格 | `read-research` |
 | 查慢的 SQL、審資料庫變更 | `review-sql` |
 | 動手前把所有決定談清楚（只有你能叫它） | `align-with-me` |
 
-一般的功能開發不加 skill 也可以。`python3 scripts/agf.py module list` 列出全部模組。
+要加的話，在上面的安裝命令後面寫 `--skill review-sql`。怎麼比的、有什麼限制，見[紀錄](studies/records/default-on-skills-2026-12-23.md)。
 
 只想要 skill、不要規則和工具：Claude Code 用外掛，其他工具用 `npx skills`，做法在[安裝說明](docs/setup.md)。
 

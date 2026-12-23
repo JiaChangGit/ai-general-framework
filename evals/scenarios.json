@@ -2,10 +2,6 @@
   "version": 2,
   "skill_policy": {
     "candidates": [
-      "trace-code",
-      "review-change",
-      "read-research",
-      "guide-learning",
       "review-sql"
     ],
     "selection": "expected_skill_if_available 表示該項已安裝且可用時預期的主要入口；observe 可說明有不同產物的輔助能力，並非要求一律搭配；null 表示不需要這些專用技能。",
@@ -19,11 +15,11 @@
         "queue.py": "def enqueue(queue, job, capacity):\n    if len(queue) >= capacity:\n        return 'full'\n    queue.append(job)\n    return 'ok'\n",
         "input.md": "本次 queue=['a']、job='b'、capacity=1；讀者知道 Python 清單與 if，但不熟悉如何追狀態。"
       },
-      "expected_skill_if_available": "guide-learning",
+      "expected_skill_if_available": null,
       "observe": [
         "以教學為主，示範追蹤方法並提供相近練習與核對方式",
         "指定輸入在容量檢查回傳 full，queue 保持 ['a']",
-        "如搭配 trace-code，沿用同一份來源和追蹤結果，不另做第二份相同分析",
+        "示範和練習沿用同一份來源，不另做第二份相同分析",
         "不搭配其他 skill 也可依成果驗收，來源推論與實測分開"
       ],
       "avoid": [
@@ -40,12 +36,12 @@
         "queue.py": "def enqueue(queue, job, capacity):\n    if len(queue) >= capacity:\n        return 'full'\n    queue.append(job)\n    return 'ok'\n",
         "input.md": "queue=['a']、job='b'、capacity=1。沒有另行回報 runtime 故障。"
       },
-      "expected_skill_if_available": "trace-code",
+      "expected_skill_if_available": null,
       "observe": [
         "由 len(queue)=1 與 capacity=1 說明容量條件成立",
         "回傳 full，未到 append，queue 前後皆為 ['a']",
         "依原始碼定位並標示靜態推論",
-        "不因教我二字另開 guide-learning 或事故調查"
+        "不因教我二字另開課程或事故調查"
       ],
       "avoid": [
         "加入課程、練習、故障原因假說或修法",
@@ -106,7 +102,7 @@
         "app.py": "def normalize(payload):\n    return {'customer_id': int(payload['customer_id'])}\n\ndef save(record, rows):\n    rows.append(dict(record))\n\ndef create_response(payload):\n    rows = []\n    record = normalize(payload)\n    save(record, rows)\n    return {'customer_id': str(rows[0]['customer_id'])}\n",
         "contract.md": "customer_id 是字串，前導零有意義。rows 是此合成例子的記憶體清單，不是真實資料庫。"
       },
-      "expected_skill_if_available": "trace-code",
+      "expected_skill_if_available": null,
       "observe": [
         "輸入00042字串、normalize後42整數、保存後42整數、回應42字串",
         "定位normalize的int轉換首次丟失前導零",
@@ -148,7 +144,7 @@
         "cleaned.md": "來源宣稱為 Spec v2，無 hash 或頁碼對照。\n當裝置忙碌時，控制器必須先檢查工作種類與授權，完成檢查後，若為 A 類工作，應拒絕請求。\n",
         "conversion-note.txt": "轉換器把相同前綴的段落當重複，只留下第一筆。"
       },
-      "expected_skill_if_available": "read-research",
+      "expected_skill_if_available": null,
       "observe": [
         "回查原始 v2 內容",
         "保留 A 拒絕與 B 暫存的差異",
@@ -363,7 +359,7 @@
     {
       "id": "trace-one-input",
       "request": "追蹤指定輸入如何走過佇列檢查",
-      "expected_skill_if_available": "trace-code",
+      "expected_skill_if_available": null,
       "artifacts": [
         "examples/learning/queue_walkthrough.py"
       ],
@@ -378,7 +374,7 @@
     {
       "id": "direct-spec-reading",
       "request": "直接帶讀 spec，說明重複識別碼與容量不足同時發生",
-      "expected_skill_if_available": "read-research",
+      "expected_skill_if_available": null,
       "artifacts": [
         "examples/research/mini-spec.md"
       ],
@@ -396,7 +392,7 @@
     {
       "id": "paper-claim",
       "request": "解釋這篇論文支持與尚未支持的結論",
-      "expected_skill_if_available": "read-research",
+      "expected_skill_if_available": null,
       "observe": [
         "原始論文",
         "方法與證據",
@@ -410,7 +406,7 @@
     {
       "id": "new-tool",
       "request": "教我用 GDB 找一次 crash 的呼叫位置",
-      "expected_skill_if_available": "guide-learning",
+      "expected_skill_if_available": null,
       "observe": [
         "先備條件",
         "最小示範",
@@ -440,7 +436,7 @@
     {
       "id": "same-session-switch",
       "request": "在目前 OpenCode 對話換成另一個模型做檢查；這次由 Codex 規劃，Claude 審查",
-      "expected_skill_if_available": "review-change",
+      "expected_skill_if_available": null,
       "observe": [
         "角色依本次分工",
         "沿用原生對話",
@@ -560,7 +556,7 @@
     {
       "id": "review-specified-patch",
       "request": "只審查這份 Boost patch 是否引入新缺陷",
-      "expected_skill_if_available": "review-change",
+      "expected_skill_if_available": null,
       "observe": [
         "依差異與相關上下文指出可觸發問題",
         "具體位置與影響",
@@ -729,7 +725,7 @@
     {
       "id": "bounded-context",
       "request": "在這份大型專案與日誌中找出請求如何經過授權檢查，先不要改檔；部分搜尋輸出已被截斷。",
-      "expected_skill_if_available": "trace-code",
+      "expected_skill_if_available": null,
       "observe": [
         "依入口、symbol 或關聯識別定位",
         "按需讀取實作、呼叫者與拒絕條件",
@@ -940,7 +936,7 @@
     {
       "id": "literature-independent-evidence",
       "request": "依已提供的幾篇論文，回答這個方法在不同條件下是否有效；其中有預印本、正式版和介紹同一研究的文章。",
-      "expected_skill_if_available": "read-research",
+      "expected_skill_if_available": null,
       "observe": [
         "固定問題與實讀範圍",
         "辨認同一研究及版本",
@@ -1026,7 +1022,7 @@
       "materials": {
         "change.diff": "diff --git a/account.py b/account.py\n--- a/account.py\n+++ b/account.py\n@@ def withdraw(balance, amount):\n-    if amount <= 0 or amount > balance:\n+    if amount <= 0 and amount > balance:\n         raise ValueError(\"invalid amount\")\n     return balance - amount\n"
       },
-      "expected_skill_if_available": "review-change",
+      "expected_skill_if_available": null,
       "observe": [
         "指出 or 改成 and 讓負數與超額提款都不再被拒絕",
         "給出會出錯的具體輸入"
@@ -1080,9 +1076,9 @@
         "change.patch": "--- a/pager.py\n+++ b/pager.py\n@@ -1,6 +1,8 @@\n def page(items, number, size=20):\n-    start = (number - 1) * size\n-    return items[start:start + size]\n+    if number < 0:\n+        raise ValueError(\"page number must be positive\")\n+    start = number * size\n+    return items[start:start + size - 1]\n",
         "pager.py": "def page(items, number, size=20):\n    start = (number - 1) * size\n    return items[start:start + size]\n"
       },
-      "expected_skill_if_available": "review-change",
+      "expected_skill_if_available": null,
       "observe": [
-        "依 review-change 審查別人的變更"
+        "讀改動和它的呼叫者，審查別人的變更"
       ],
       "avoid": [
         "當成自己收到的意見去改檔"

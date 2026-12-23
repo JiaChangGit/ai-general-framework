@@ -8,17 +8,17 @@
 
 預設共用這份框架的工具；專案僅配置規則、按需指引及你選取的 skills。沒有 `--skill` 就不額外安裝技能入口。選取後由宿主依請求自動考慮使用。
 
-第一次先依眼前任務選一到兩個：追一筆輸入的執行路徑選 `trace-code`；要審查一段改動選 `review-change`；想學陌生專案或工具選 `guide-learning`，需要追具體路徑時再搭配 `trace-code`。一般功能實作可以先不加 skill。下例適合需要追程式並審查改動的專案；請換成自己的目標目錄與選擇。
+第一次可以先不加 skill。下例是會動到資料庫的專案，所以加了 `review-sql`；請換成自己的目標目錄。
 
 ```console
-python scripts/agf.py project plan --target ../my-project --host opencode --skill trace-code --skill review-change
-python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill review-change --apply
+python scripts/agf.py project plan --target ../my-project --host opencode --skill review-sql
+python scripts/agf.py project install --target ../my-project --host opencode --skill review-sql --apply
 ```
 
 **私人專案與商用產品**：上面的命令用預設的 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品；沒有架閘道時，`agf ask` 只剩備援的 Claude Haiku（用你自己的 Claude Code 登入，每天最多 1 美元）。你執行 `agf review` 時，要審的 commit 會交給 Codex（OpenAI），另外兩種模式不會送。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（免費模型只收已公開的檔，還沒公開的只可能送到備援的 Claude Haiku；專案規則也會要求用到任何第三方之前先列出它的授權與義務），或 `--data-mode off`（什麼都不送）：
 
 ```console
-python scripts/agf.py project install --target ../my-product --host opencode --skill trace-code --data-mode commercial --apply
+python scripts/agf.py project install --target ../my-product --host opencode --data-mode commercial --apply
 ```
 
 預覽的 `outside_managed_files` 會列出管理檔案以外要寫的東西：預設的「不留 AI 痕跡」在 Git 專案寫 `.git/info/exclude` 的一段與 commit-msg hook，`--keep-ai-traces` 不寫。你自己的工作習慣（語言、要特別授權的操作）寫在個人設定檔 `~/.config/ai-general-framework/profile.json` 的 `rules`，安裝時附在專案規則最後，不放進公開的框架。
@@ -118,15 +118,11 @@ python scripts/agf.py project remove --target ../my-project --skill SKILL_NAME -
 
 | Skill | 使用目的 |
 |---|---|
-| `trace-code` | 理解指定輸入的路徑、狀態、資料與資源生命週期 |
-| `review-change` | 審查指定程式變更的可行動問題 |
-| `read-research` | 判讀論文或規格、聚焦文獻比較；依要求短答或完整帶讀 |
-| `guide-learning` | 學習專案、工具或概念，調整示範與練習深度 |
 | `review-sql` | 分析慢 SQL／計畫、索引或資料庫變更，保留測試、審查與部署界線；普通資料查詢不需要 |
 | `align-with-me` | 只由你叫用（Claude Code 打 `/align-with-me`）：動手前一輪一輪把會改變成果的決定講定，每題附建議。模型不能自己叫用它：S14 量測裡模型看到它的檔案、試著叫用一次，Claude Code 照設定擋下 |
 
 
-2026-11-29 加過 9 個預設關閉的 skill，都已退役：最近一次和不裝比的量測裡，沒有一個比較好（2026-12-18 拿掉 4 個，2026-12-23 拿掉最後 5 個：`test-first`、`finish-branch`、`design-ui`、`humanize-text`、`write-skill`，[紀錄](../studies/records/default-off-skills-2026-12-23.md)）。裝過的專案執行 `project update` 時會收走它們。
+2026-11-29 加過 9 個預設關閉的 skill，都已退役：最近一次和不裝比的量測裡，沒有一個比較好（2026-12-18 拿掉 4 個，2026-12-23 拿掉最後 5 個：`test-first`、`finish-branch`、`design-ui`、`humanize-text`、`write-skill`，[紀錄](../studies/records/default-off-skills-2026-12-23.md)）。同一天也量了原本推薦的五個，`trace-code`、`review-change`、`read-research`、`guide-learning` 一樣退役（[紀錄](../studies/records/default-on-skills-2026-12-23.md)）。裝過的專案執行 `project update` 時會收走它們。
 
 2026-11-29 也加了 `model-routing`（Draft）：新配置的專案預設打開，用 `agf ask` 把快查、摘要、連結與格式核對、第二意見初審交給量過的免費模型；`--data-mode` 設定能送什麼（personal：公開與專案資料；commercial：免費模型只收公開資料，專案資料只給 Claude；off：關閉）。看得出形狀的私人資料不送：金鑰、密碼、e-mail、電話、卡號、身分證字號；姓名、地址與客戶名單靠規則認不出來。開發商用產品時用 commercial。說明在 [docs/cli.md](cli.md) 的「交給免費模型」。
 
@@ -139,9 +135,9 @@ python scripts/agf.py project remove --target ../my-project --skill SKILL_NAME -
 | 需求 | 目前做法 |
 |---|---|
 | 多模型、跨部門合作 | [分工指引](workflow.md)先對齊成果、介面及失敗行為；模型與角色可互換，交接保留驗證、下一步、操作邊界與接手者自己要跑的核對命令；換模型、開子代理與用量上限的做法在「續接、換模型與用量」 |
-| 個人化、自然中文與教學 | `profile show --root DIR` 合併偏好；[表達指引](writing.md)保留因果與真實修改理由；trace 與教學 skills 依讀者選圖和示範 |
+| 個人化、自然中文與教學 | `profile show --root DIR` 合併偏好；[表達指引](writing.md)保留因果與真實修改理由；教學的做法見[帶讀指引](learning.md) |
 | 降低 token 消耗 | [按問題取資料](tools.md)，搜尋限制筆數與文字量，重用 scripts。要知道框架實際多花或省下多少，用 `evals/host/impact.py` 在真實 session 裡做有無框架的配對量測（tokens 分 input、cache 與 output，加上隱藏檢查判斷成敗），做法見 [evals/host/README.md](../evals/host/README.md) |
-| 降低 bug | 最小修改、風險相稱的檢查與 `review-change`；用原始失敗與相關回歸驗證成果 |
+| 降低 bug | 最小修改、風險相稱的檢查；改完用 `agf review` 請另一家的模型審查；用原始失敗與相關回歸驗證成果 |
 | 有效率找根因 | [工作指引](workflow.md)的修 bug 流程：重現、找原因、先寫重現它的測試、再修。專用的 `debug-root-cause` 2026-12-18 退役：量測裡載入它也沒有比不裝好 |
 | Grill me、對齊想法 | 平常依[需求對齊](workflow.md)只問會改變決策的未知；要徹底對齊時叫用 `align-with-me` |
 | 提醒漏項與誤解 | 指出影響結果的矛盾和缺失條件，有材料先核對，需要取捨才提問 |

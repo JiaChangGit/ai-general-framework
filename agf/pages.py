@@ -4,7 +4,7 @@ Drawings stay text (boxes and lines on a small grid), so a chapter can be review
 every mistake in such a drawing is geometric: a text wider than its box, a line through a word, two labels on top of each
 other. `layout` finds those by arithmetic, before anyone looks at a screenshot.
 
-The format is described in skills/guide-learning/references/teaching-page.md. Standard library only."""
+The format is described in docs/teaching-page.md. Standard library only."""
 
 from __future__ import annotations
 

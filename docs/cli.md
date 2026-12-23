@@ -14,11 +14,11 @@
 
 ```console
 python scripts/agf.py doctor --root ../my-project
-python scripts/agf.py project plan --target ../my-project --skill trace-code
-python scripts/agf.py project install --target ../my-project --skill trace-code --apply
+python scripts/agf.py project plan --target ../my-project --skill review-sql
+python scripts/agf.py project install --target ../my-project --skill review-sql --apply
 python scripts/agf.py project update --target ../my-project --tools copy
 python scripts/agf.py project status --target ../my-project
-python scripts/agf.py project remove --target ../my-project --skill trace-code --apply
+python scripts/agf.py project remove --target ../my-project --skill review-sql --apply
 python scripts/agf.py project uninstall --target ../my-project --apply
 python scripts/agf.py profile show --no-user
 ```
@@ -46,7 +46,7 @@ Manifest 是記錄受管理檔案、來源和模式的清單。`status` 分別�
 
 ```console
 python scripts/agf.py module list
-python scripts/agf.py module show trace-code
+python scripts/agf.py module show review-sql
 ```
 
 框架的內容分成模組，定義在 `modules/<名稱>/module.json`：`basic`（常駐規則、`agf-cli.md`、6 份指引與 tools，每個專案都裝）、`no-ai-traces`（由 `--exclude-ai-traces` 開啟）、每個 skill 各一個模組（名稱和 skill 相同，`--skill` 選了才裝）。`module list` 列出每個模組的內容、宣告的權限、成熟度與常駐文字的大小（`resident_bytes`：宿主每個 session 都會載入的來源文字，也就是規則樣板加上 skill 描述）。copy 模式的工具副本也帶 `modules/` 與 `profiles/`，在專案裡看得到這些定義；副本沒有 skill 與指引的來源，不能拿來配置別的專案。
@@ -212,7 +212,7 @@ python scripts/agf.py diagram create examples/diagrams/files-transaction.json --
 為降低大型或重複資料耗盡資源的風險，文字來源限 50 MB、50,000 行，HTML 另限 50,000 個文字單位；PDF 單次選取不超過 50,000 頁、抽取文字總計不超過 2,000 萬字元。超限明確報錯，不把未讀內容當成完整結果；可縮小檔案或 PDF 選頁，已知行號可用 `context extract`。不同來源的 `source diff` 另限兩側單位合計 10,000 且數量乘積不超過 400 萬，相同的正規化內容可直接比較；超過時先縮小本地比對範圍。輸出 `--limit` 不等於運算時間或記憶體上限。PDF 解析器仍可能在抽取單頁前消耗大量資源，這些限制不是隔離機制。
 
 
-`page build` 把一份文字檔變成單一 HTML 教學頁：情境、編號圖、各節與出處、容易搞混、自我檢查；明暗主題與手機寬度都處理好，不載入外部檔案。`--edition en` 改輸出短版，`--fragment` 只輸出內文，給有自己版型的網站用。`page check` 不開瀏覽器就檢查：字比方塊寬、字疊在一起、線穿過字、方塊互相壓到、圖號不連續、`series.json` 訂的限制（每節粗體數、出處數、不該出現的寫法），給了 `--pdf 代號=檔案` 就逐條核對出處；有問題時狀態是 `PROBLEMS`（退出碼 1）。字寬是估計值；它看不出圖或文字的意思對不對。`page example` 產生一章範例。格式見 [teaching-page.md](../skills/guide-learning/references/teaching-page.md)。
+`page build` 把一份文字檔變成單一 HTML 教學頁：情境、編號圖、各節與出處、容易搞混、自我檢查；明暗主題與手機寬度都處理好，不載入外部檔案。`--edition en` 改輸出短版，`--fragment` 只輸出內文，給有自己版型的網站用。`page check` 不開瀏覽器就檢查：字比方塊寬、字疊在一起、線穿過字、方塊互相壓到、圖號不連續、`series.json` 訂的限制（每節粗體數、出處數、不該出現的寫法），給了 `--pdf 代號=檔案` 就逐條核對出處；有問題時狀態是 `PROBLEMS`（退出碼 1）。字寬是估計值；它看不出圖或文字的意思對不對。`page example` 產生一章範例。格式見 [teaching-page.md](teaching-page.md)。
 
 `diagram create` 將 flowchart／sequence／state 的 JSON 模型轉成圖源；`--format mermaid` 預設採 `look: neo`。模型需有 1–15 個節點、每個標籤 1–12 個顯示字元（不計 `<br/>` 換行），超過就拆圖或明確映射短別名，不自動截斷。流程圖節點可加 `"shape": "decision"` 畫菱形，所有出線都需非空條件標籤；draw.io 也保留菱形。其他圖型直接改[圖解樣板](../templates/diagrams/README.md)，不另外包 JSON 語法。
 
@@ -302,7 +302,7 @@ Git 狀態無法可靠解碼為 UTF-8 時，交接紀錄會報錯，不將替代
 python scripts/agf.py lessons add --input lesson.json --root .
 python scripts/agf.py lessons list --target .
 python scripts/agf.py lessons collect --target . --apply
-python scripts/agf.py lessons status L-20261222-1257-40cc adopted --reason "寫進 review-change"
+python scripts/agf.py lessons status L-20261222-1257-40cc adopted --reason "寫進 practices"
 ```
 
 `add` 把一次經驗記在專案的 `.agf/lessons/`；`collect` 收到只在這台電腦的共用資料夾；`status` 記下採用或不採用和理由，只改共用資料夾那一份。`list` 列出還沒決定的，重複發生的排前面，讀不懂的紀錄列在 `damaged`；`collected` 是 `false` 的要先 `collect` 才能記決定。改框架之前先看一次 `list`，才不會漏掉。

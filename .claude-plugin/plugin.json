@@ -1,6 +1,6 @@
 {
   "name": "agf-skills",
-  "description": "Narrow skills for tracing code, reviewing changes, reading papers and specs, teaching, checking SQL, and settling decisions before work starts. Rules and tools come with agf project install.",
+  "description": "Two skills: one for slow SQL and database changes, one that settles every decision with you before work starts. Rules and tools come with agf project install.",
   "license": "MIT",
   "author": {
     "name": "JiaChangGit"

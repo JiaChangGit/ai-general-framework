@@ -73,17 +73,17 @@ agf project status --target "$TARGET"
 若這個目標使用 Git，配置之前也先參照下方情況 B 的 `.agf/` 忽略檢查，避免未來把本機紀錄加入版本庫。
 
 ```console
-agf project plan --target "$TARGET" --host opencode --skill trace-code --skill guide-learning
+agf project plan --target "$TARGET" --host opencode --skill review-sql
 ```
 
 檢查 JSON 的 `operations`、`conflicts`、`notices` 和 `applied`。`applied: false` 表示這是預覽；注意目標位置、將建立的檔案及是否衝突。若沒有阻擋問題，才執行：
 
 ```console
-agf project install --target "$TARGET" --host opencode --skill trace-code --skill guide-learning --apply
+agf project install --target "$TARGET" --host opencode --skill review-sql --apply
 agf project status --target "$TARGET"
 ```
 
-這選了兩個技能：`trace-code` 用於追指定執行路徑，`guide-learning` 用於學專案。`--host` 和 `--skill` 可以重複；不指定 skill 時預設沒有額外技能。全新、沒有同名規則的目標可能產生 `AGENTS.md` 入口，請看實際計畫及檔案內容；`--host codex` 可用於選擇 Codex 對應配置。
+這裡選了 `review-sql` 示範怎麼加技能；micro-os 用不到資料庫，實際使用時不寫 `--skill` 也可以。`--host` 和 `--skill` 可以重複；不指定 skill 時預設沒有額外技能。全新、沒有同名規則的目標可能產生 `AGENTS.md` 入口，請看實際計畫及檔案內容；`--host codex` 可用於選擇 Codex 對應配置。
 
 ### 情況 B：目標已經有 skills、scripts 或 MCP
 
@@ -98,17 +98,17 @@ agf project status --target "$TARGET"
 3. 對 Git 工作目錄執行 `git -C "$TARGET" check-ignore -v .agf/`，確認輸出指出正確規則。安裝後再執行 `git -C "$TARGET" status --short --untracked-files=all`，逐項確認。已經被 Git 追蹤的檔案和歷史內容，不會因新增忽略規則自動移除；不要使用一鍵加入所有檔案的命令。
 4. `.agents/skills/` 的技能檔是否要分享，依你的專案和隱私需求逐項決定；不要因為排除 `.agf/` 就假設所有技能或既有設定也被排除。
 
-1. 將 `TARGET` 設回 micro-os 實際目錄，確認已有變更和專案規則。若已安裝同名 `trace-code` 或 `guide-learning`，先看計畫中是否有衝突；不要自行覆寫。
+1. 將 `TARGET` 設回 micro-os 實際目錄，確認已有變更和專案規則。若已安裝同名的 `review-sql`，先看計畫中是否有衝突；不要自行覆寫。
 2. 執行相同的預覽，檢查 `operations`、`conflicts`、`notices`：
 
    ```console
-   agf project plan --target "$TARGET" --host opencode --skill trace-code --skill guide-learning
+   agf project plan --target "$TARGET" --host opencode --skill review-sql
    ```
 
 3. 確認目標正確且沒有未處理衝突後套用，再檢查狀態：
 
    ```console
-   agf project install --target "$TARGET" --host opencode --skill trace-code --skill guide-learning --apply
+   agf project install --target "$TARGET" --host opencode --skill review-sql --apply
    agf project status --target "$TARGET"
    git -C "$TARGET" status --short
    ```
@@ -238,10 +238,10 @@ Rollback 處理框架記錄的配置，不是回退整個 micro-os、Git commit 
 
 ## 6. 按需使用其他技能與腳本
 
-其他可明確選用的技能包括 `review-change`（指定變更）、`read-research`（論文或規格），以及 `review-sql`（慢 SQL 或資料庫變更審查）。若需要在現有目標增加技能，先用下列命令看預覽；確認計畫後再於同一命令最後加 `--apply`：
+可明確選用的技能有 `review-sql`（慢 SQL 或資料庫變更審查）和 `align-with-me`（動手前把所有決定談清楚，只由你叫用）。若需要在現有目標增加技能，先用下列命令看預覽；確認計畫後再於同一命令最後加 `--apply`：
 
 ```console
-agf project update --target "$TARGET" --skill review-change
+agf project update --target "$TARGET" --skill align-with-me
 ```
 
 只指定特定 skill 的 update 會更新所選項目；請以預覽和之後的 `status` 核對保留與新增的內容。使用 AI 時直接描述任務，例如：「請唯讀調查這份 QEMU log 的異常，區分已觀察的現象、可能原因和能區分假設的下一步。」需要真實 QEMU log 時提供實際檔案，不讓 AI 把範例當執行結果。

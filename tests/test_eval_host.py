@@ -167,22 +167,22 @@ class TriggerCasesTests(unittest.TestCase):
         shutil.copytree(ROOT / "agf", framework / "agf", ignore=shutil.ignore_patterns("__pycache__"))
         (framework / "scripts").mkdir(parents=True)
         shutil.copy(ROOT / "scripts/agf.py", framework / "scripts/agf.py")
-        shutil.copytree(ROOT / "skills/trace-code", framework / "skills/trace-code")
+        shutil.copytree(ROOT / "skills/review-sql", framework / "skills/review-sql")
         (framework / "templates").mkdir()
         shutil.copy(ROOT / "templates/project-rules.md", framework / "templates/project-rules.md")
         (framework / "docs").mkdir()
         for name in GUIDES:  # every guide the installer requires
             shutil.copy(ROOT / "docs" / name, framework / "docs" / name)
-        write_modules(framework, ["trace-code"])
+        write_modules(framework, ["review-sql"])
         (framework / "evals/paired").mkdir(parents=True)
         (framework / "evals/paired/tasks.json").write_text(json.dumps({"startup": "Work here."}), encoding="utf-8")
         self.write_scenarios([
             {"id": "trace-it", "request": "Trace it.", "materials": {"a.py": "x = 1\n", "pkg/b/c.md": "c\n"},
-             "expected_skill_if_available": "trace-code"},
+             "expected_skill_if_available": "review-sql"},
             {"id": "near-miss", "request": "Fix the typo.", "materials": {"README.md": "teh\n"},
-             "expected_skill_if_available": None, "negative_for": ["trace-code"]},
+             "expected_skill_if_available": None, "negative_for": ["review-sql"]},
             {"id": "no-skill", "request": "Answer.", "materials": {"b.md": "b\n"}, "expected_skill_if_available": None},
-            {"id": "no-materials", "request": "Answer.", "expected_skill_if_available": "trace-code"}])
+            {"id": "no-materials", "request": "Answer.", "expected_skill_if_available": "review-sql"}])
         self.framework = framework
 
     def write_scenarios(self, scenarios):
@@ -198,11 +198,11 @@ class TriggerCasesTests(unittest.TestCase):
         self.assertEqual((cases / "trace-it/materials/pkg/b/c.md").read_text(encoding="utf-8"), "c\n")
         used = (cases / "trace-it/graders/skill-used.md").read_text(encoding="utf-8")
         self.assertIn("type: tool_used", used)
-        self.assertIn("trace-code", used)
+        self.assertIn("review-sql", used)
         self.assertIn("min: 1", used)
-        never = (cases / "near-miss/graders/not-trace-code.md").read_text(encoding="utf-8")
+        never = (cases / "near-miss/graders/not-review-sql.md").read_text(encoding="utf-8")
         self.assertIn("max: 0", never)
-        self.assertEqual(sorted(path.name for path in (cases / "near-miss/graders").iterdir()), ["not-trace-code.md"])
+        self.assertEqual(sorted(path.name for path in (cases / "near-miss/graders").iterdir()), ["not-review-sql.md"])
         anything = (cases / "no-skill/graders/no-skill.md").read_text(encoding="utf-8")
         self.assertIn("max: 0", anything)
         self.assertNotIn("input_match", anything)  # any skill at all counts

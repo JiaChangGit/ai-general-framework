@@ -161,7 +161,9 @@ The guard reads only command text and guards against slips; a model manipulated 
 
 The probe that read the gh login file was stopped first by CC Safety Net, so it did not measure the sandbox itself; a command rewritten by rtk into `rtk grep` also needed approval.
 
-**Not verified yet**: that `safe-remote` run on its own really pushes from outside the sandbox (there was no push grant for that project, so it only returned `NO_GRANT` as usual); a real push when the credentials cannot hide the SSH keys (only port 22 being unreachable was shown); whether the sandbox stops a script writing `.git/hooks` and `.git/config` (the guard stopped the command-line forms first).
+**Not verified yet**: that `safe-remote` run on its own really pushes from outside the sandbox (there was no push grant for that project, so it only returned `NO_GRANT` as usual); a real push when the credentials cannot hide the SSH keys (only port 22 being unreachable was shown).
+
+**Tried again on 2026-12-23** (same Claude Code version, a new copy of the same project; the home folder and the GitHub login were made up and a local stand-in took the model's place, so no quota was used): a Python program that writes `.git/hooks/post-commit` or changes `.git/config` gets "read-only file system", and neither had changed after the session; `~/.config/gh` and `~/.git-credentials` cannot be read; commits, the C build and its smoke tests work. A command whose output path is fixed to `/tmp` fails; give it a folder in the project.
 
 ## Data classes
 

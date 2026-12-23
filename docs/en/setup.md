@@ -12,17 +12,17 @@ At a terminal, `agf` commands print short text. In a pipe, or with `--json` as t
 
 By default the framework's tools are shared; a project receives only the rules, on-demand guides and the skills you pick. Without `--skill`, no skill entry points are installed. Once picked, the host considers them automatically when a request fits.
 
-Start with one or two that match the task in front of you: `trace-code` to follow one input through the code; `review-change` to review a change; `guide-learning` to learn an unfamiliar project or tool, with `trace-code` added when you need to follow a concrete path. Ordinary feature work can start without any skill. The example below suits a project where you need to trace code and review changes; replace the target folder and choices with your own.
+For a first try, leave skills out. The example below is a project that touches a database, so it adds `review-sql`; replace the target folder with your own.
 
 ```console
-python scripts/agf.py project plan --target ../my-project --host opencode --skill trace-code --skill review-change
-python scripts/agf.py project install --target ../my-project --host opencode --skill trace-code --skill review-change --apply
+python scripts/agf.py project plan --target ../my-project --host opencode --skill review-sql
+python scripts/agf.py project install --target ../my-project --host opencode --skill review-sql --apply
 ```
 
 **Private projects and commercial products**: the commands above use the default `personal` mode, in which `agf ask` may send unpublished project content to the free models in `adapters/models.json`; the terms of some of those providers allow them to use it to improve their products. Without a gateway, `agf ask` has only its fallback, Claude Haiku through your own Claude Code account, at most 1 US dollar a day. When you run `agf review`, the commits under review go to Codex (OpenAI); the other two modes refuse. For a commercial product, or when you handle other people's data, add `--data-mode commercial` (the free models get only published files, and unpublished ones can go only to the fallback, Claude Haiku; the project rules also ask for every third-party licence and its obligations before it is used) or `--data-mode off` (nothing is sent):
 
 ```console
-python scripts/agf.py project install --target ../my-product --host opencode --skill trace-code --data-mode commercial --apply
+python scripts/agf.py project install --target ../my-product --host opencode --data-mode commercial --apply
 ```
 
 The preview's `outside_managed_files` lists what will be written outside the managed files: the default "no AI traces" mode writes a block into `.git/info/exclude` and a commit-msg hook in Git projects; `--keep-ai-traces` writes neither. Your own working habits (reply language, operations that need a special grant) go into `rules` in your personal profile `~/.config/ai-general-framework/profile.json`; installs append them to the end of the project rules, and they never enter the public framework.
@@ -122,14 +122,10 @@ Most free providers keep what they receive, and some use it to improve their pro
 
 | Skill | Purpose |
 |---|---|
-| `trace-code` | Understand the path, state, data and resource lifetimes for a given input |
-| `review-change` | Review a given code change for problems worth fixing |
-| `read-research` | Read papers or specs and compare literature; a short answer or a full guided reading, as asked |
-| `guide-learning` | Learn a project, tool or concept, with demos and exercises at the right depth |
 | `review-sql` | Analyse slow SQL and plans, indexes or schema changes, keeping test, review and deployment boundaries; not needed for ordinary queries |
 | `align-with-me` | Invoked only by you (in Claude Code, type `/align-with-me`): settle every decision that would change the result, round by round, each with a recommendation, before work starts. The model cannot invoke it: in measurement S14 the model saw its file and tried once, and Claude Code blocked it as configured |
 
-Nine skills added on 2026-11-29, off by default, have all been retired: in their latest measurement against no skill, none did better (four went on 2026-12-18, the last five on 2026-12-23: `test-first`, `finish-branch`, `design-ui`, `humanize-text`, `write-skill`; [record](../../studies/records/default-off-skills-2026-12-23.md), in Chinese). `project update` removes them from projects that have them.
+Nine skills added on 2026-11-29, off by default, have all been retired: in their latest measurement against no skill, none did better (four went on 2026-12-18, the last five on 2026-12-23: `test-first`, `finish-branch`, `design-ui`, `humanize-text`, `write-skill`; [record](../../studies/records/default-off-skills-2026-12-23.md), in Chinese). The five recommended ones were measured the same day, and `trace-code`, `review-change`, `read-research` and `guide-learning` were retired too ([record](../../studies/records/default-on-skills-2026-12-23.md), in Chinese). `project update` removes them from projects that have them.
 
 `model-routing` (Draft) was also added on 2026-11-29. It is on by default for new setups and uses `agf ask` to hand quick lookups, summaries, link and format checks and first-pass reviews to measured free models; `--data-mode` sets what may be sent (personal: public and project data; commercial: public data only for the free models, project data only for Claude; off: nothing). Private data with a recognisable shape is never sent: keys, passwords, e-mail addresses, phone numbers, card numbers, Taiwanese ID numbers. Names, addresses and customer lists cannot be recognised by rules. Use commercial for commercial products. Details are under "Handing work to free models" in the [CLI guide](cli.md).
 
@@ -142,9 +138,9 @@ By default the AI aligns with you using the material at hand, asks only about un
 | Need | Current approach |
 |---|---|
 | Several models, cross-team work | The [workflow guide](../workflow.md) aligns the result, interfaces and failure behaviour first; models and roles are interchangeable, and hand-offs keep verification, next steps, boundaries and the check commands the next person runs; switching models, subagents and usage limits are covered under "Resuming, switching models and usage" |
-| Personalisation, natural prose, teaching | `profile show --root DIR` merges preferences; the [writing guide](../writing.md) keeps cause and effect and the real reasons for changes; the tracing and teaching skills pick diagrams and demos for the reader |
+| Personalisation, natural prose, teaching | `profile show --root DIR` merges preferences; the [writing guide](../writing.md) keeps cause and effect and the real reasons for changes; how to teach is in the [learning guide](../learning.md) |
 | Lower token use | [Fetch data per question](../tools.md), with limits on hits and text, and reuse scripts. To learn how much the framework actually adds or saves, `evals/host/impact.py` runs paired sessions with and without it (tokens split into input, cache and output, plus hidden checks for success); see [evals/host/README.md](../../evals/host/README.md) |
-| Fewer bugs | Smallest change, checks in proportion to risk, and `review-change`; verify with the original failure and related regressions |
+| Fewer bugs | Smallest change, checks in proportion to risk, and `agf review` for a second opinion from another vendor's model; verify with the original failure and related regressions |
 | Efficient root-cause work | The bug-fix flow in the [workflow guide](../workflow.md): reproduce, find the cause, write a test that reproduces it, then fix. The dedicated `debug-root-cause` skill was retired on 2026-12-18: in a measurement it did no better than no skill, even when loaded |
 | "Grill me", aligning ideas | Normally [alignment](../workflow.md) asks only about unknowns that change a decision; invoke `align-with-me` for a thorough pass |
 | Catching omissions and misunderstandings | Point out contradictions and missing conditions that affect the result; check the material first and ask only when a trade-off is needed |

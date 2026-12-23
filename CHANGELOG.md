@@ -2,6 +2,19 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-23：原本推薦的五個 skill 也量了，四個退役
+
+`trace-code`、`review-change`、`read-research`、`guide-learning` 和不裝比成果，看不出幫助，全部拿掉；`review-sql` 的差別最大（要點 100% 對 92%），沒有達到標準，使用者看過結果後決定留下。現在有兩個 skill：`review-sql` 和 `align-with-me`。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 刪掉四個 skill 和它們的模組 | Sonnet 5.6，10 題共 40 次，每題 11 到 17 個要點：前三個兩組同分，`guide-learning` 高 3.9 個百分點而且課文兩兩比沒有贏過；標準在開跑前寫定 | [紀錄](studies/records/default-on-skills-2026-12-23.md)；裝著五個 skill 的專案實際執行 `project update`，四個被收走，`review-sql` 還在 |
+| README 的五分鐘步驟不再選 skill，「先選一兩個 skill」改成「要不要加 skill」；安裝說明、逐步教學、總覽、外掛的說明一起改 | 新手第一步就要選的東西，量起來沒有幫助 | `agf audit`；測試不准退役的名字出現在 README、常駐規則、情境檔與模組 |
+| 有用的句子搬進指引：審查與收到意見、教學交出去之前、讀規格與論文（practices）；`agf source` 的順序、C 的呼叫關係工具看不到什麼（tools）；請沒看過的讀者照著做（learning）；教學頁的格式（`docs/teaching-page.md`） | 內容來自真的出過的問題，不必為了它們裝一個 skill | `agf audit`；沒有另外量效果 |
+| 守衛：`||` 不再被當成管線；`|&` 接到 shell、管線接到下一行的 shell 現在會擋；`command -v 名稱` 只是查程式在哪裡，放行 | 第一個和第三個都是同一天真的碰到的：`./run.sh || bash run.sh` 和 `command -v "$t"` 被擋；查第一個時發現 `|&` 漏掉了；Codex 審查再找到一種：管線符號後面換行，下一行才寫 `bash`；順著查到 `curl … \| NAME=值 sh`（安裝說明常見的寫法）也漏掉 | 新測試在舊版失敗、新版通過；`evals/guard_combinations.py` 比對舊版，沒有多放行任何推送；12,000 個真的用過的命令，只有 4 個判斷改變，都是原本誤擋的 |
+| `docs/delivery.md`：Claude Code 沙箱補試一次，記下擋得住腳本寫 Git hook 和設定、寫死 `/tmp` 的命令會失敗 | 2026-12-15 的試驗沒有量到這兩項 | 在一個真實專案的複本裡，用真的 Claude Code 執行 12 個命令 |
+| `docs/maintenance.md`：付錢比較前先跑一次沒有 skill 的那組，滿分的題目換掉；評審先拿寫錯的作答試過；評分程式說某一組錯很多時，先看它有沒有照作答的方式執行 | 十題有六題兩組都滿分；評分程式沒照課文把程式存成檔，差點冤枉沒有 skill 的那一組 | 改好後四份課文重跑 |
+
 ## 2026-12-23：最後五個預設關閉的 skill 退役
 
 `test-first`、`finish-branch`、`design-ui`、`humanize-text`、`write-skill` 加進來之後，一直只量過會不會被叫用。這次用真的 Claude Code 做同樣的小任務，和不裝比成果，沒有一個比較好，所以全部拿掉。

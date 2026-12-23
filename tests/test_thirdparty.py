@@ -53,8 +53,8 @@ class VetTests(unittest.TestCase):
     def test_what_makes_a_module_fail(self):
         cases = {
             "no license file": dict(license_file=False),
-            "built-in name": dict(name="trace-code"),
-            "built-in skill": dict(skill="trace-code"),
+            "built-in name": dict(name="review-sql"),
+            "built-in skill": dict(skill="review-sql"),
         }
         for label, fields in cases.items():
             with self.subTest(label):

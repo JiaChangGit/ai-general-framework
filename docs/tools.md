@@ -52,11 +52,19 @@ AGF 提供原生工具欠缺的預覽、範圍、證據或還原能力時才選�
 | 少量測試很難涵蓋輸入組合 | 依不變條件產生案例，例如 Hypothesis；解析器可按需 fuzzing | 先定義合法輸入及性質，保存縮小後的失敗案例；對照實作相同也可能一起錯 |
 | 獨立開發的服務常在介面交接時失敗 | 既有消費端／提供端測試；需要持續跨版本協作時再評估 Pact | 契約測試不代替完整業務流程、資料副作用與效能驗證 |
 | APP 看起來正常但使用流程走不完 | 真實瀏覽器流程；專案已有 Playwright 時可搭配 axe 做部分無障礙檢查 | 先到達 dialog、錯誤等相關狀態；鍵盤、焦點與人工檢查仍需要，不能以掃描通過宣稱全面合規 |
-| C 或 kernel 的呼叫關係、符號定義與引用 | `ctags`、`cscope`、`cflow --cpp`；有 `compile_commands.json` 時用 `clangd` | function pointer、ops table 與巨集展開後的呼叫，這些工具也常常看不到；結論要回到原始碼核對 |
+| C 或 kernel 的呼叫關係、符號定義與引用 | `ctags`、`cscope`、`cflow --cpp`；有 `compile_commands.json` 時用 `clangd` | 經由 function pointer 與巨集參數的呼叫，`cscope` 和 `cflow` 都列不出來（2026-11-29 在答案已知的小程式上試過）。用 `cscope -d -L0 名稱` 找到 ops table 的初始化，再找誰呼叫那個成員；巨集用 `cflow --cpp` 展開。結果隨 `CONFIG_*` 改變，寫明是哪一份設定；結論回到原始碼核對 |
 | PDF 抽字、掃描檔 OCR、兩版 PDF 的差異 | `pdftotext`、`ocrmypdf`＋`tesseract`、`diff-pdf`；頁碼與內文要對照原檔 | 抽字會丟版面與表格；OCR 的數字要抽查；視覺差異不代表內容差異。規格裡「表中有表」的 bit 欄位，轉成 Markdown 後可能黏在一起或接到隔壁列（[S24](../studies/research-2026-11/W-s24-result.md)）；有畫格線的用 `agf source table` 照格線讀，沒有的看原頁；寫好的引用用 `agf source cite` 對照 |
 | YAML、二進位與檔案型別 | `yq`、`xxd`、`file`；固定格式的 byte 與 bit 用 `agf binary` | 先確認編碼與 endian；hex dump 不等於結構解析 |
 | 程式卡住、變慢或系統呼叫失敗 | `gdb`、`strace`；量效能用 `perf` 或專案 benchmark | 先能重現；追蹤工具會改變時序，不能單獨證明 race 不存在 |
 | 準備公開的內容可能夾帶秘密 | 專案已有且可信的 secret scanner，限定 diff、目錄或歷史範圍 | 核對掃描範圍與報告遮罩；掃描通過不保證沒有秘密或個資，不自製通用 regex 掃描器 |
+
+PDF 規格不用整章讀，沿著它自己的結構找：
+
+1. `agf source outline 檔案.pdf --find 關鍵字` 從書籤找章節，`--section 8.1.27.4` 只取那一節；不知道在哪一節時用 `agf source excerpt 檔案.pdf --query "words"`。
+2. `agf source table 檔案.pdf --figure 338 --field SES,PI` 照格線讀欄位。整張表的適用條件常常只寫在表格前面的段落，看結果的 `before`。
+3. 交出前用 `agf source cite 檔案.pdf --list 清單.json --conditions` 對照引文、頁碼與圖號，並列出每個出處旁邊帶條件的句子。請別的模型對照來源審查時，要求每一項都附頁碼與原文，再用同一個命令核對；沒附或對不上就不算審過（`templates/pages/review-prompt.md` 是現成的提示）。
+
+要做成有圖、有出處的網頁教材，用 `agf page example 資料夾` 產生一章範例照著改。
 
 `agf doctor` 會列出本機有哪些工具（`optional_tools`）。缺的工具先用一次性的容器跑，不裝到主機；要裝到主機時先問使用者。
 

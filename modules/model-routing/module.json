@@ -24,7 +24,7 @@
         "agf/ask.py"
       ],
       "purpose": "依 models.json 的順序呼叫模型，送出前把資料分成公開、專案、私人，依專案的資料模式決定能不能送",
-      "trigger": "agent 或使用者執行 agf ask --task 類別；review-change 的初審步驟，以及 agf-cli.md 說明資料模式與適合的工作",
+      "trigger": "agent 或使用者執行 agf ask --task 類別；agf-cli.md 說明資料模式、適合的工作與改動的初審",
       "io": "讀要送的檔與提示文字、專案的 .agf/manifest.json、使用者的閘道 key 檔；輸出 JSON；專案的事件紀錄只記 metadata；備援的花費記在使用者設定目錄的 ask-ledger.jsonl",
       "dependencies": [
         "本機的 LiteLLM 閘道（studies/research-2026-11/Z4-phase4-gateway.md）",

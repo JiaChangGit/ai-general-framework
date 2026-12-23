@@ -2,14 +2,14 @@
 
 [繁體中文](README.md) · English
 
-> Translated from the Traditional Chinese README on 2026-12-22. When the two differ, the Chinese version is current. Most other documents are only in Chinese; the translated ones are [Setup](docs/en/setup.md), [CLI](docs/en/cli.md), [Delivery](docs/en/delivery.md) and [Overview](docs/en/roadmap.md).
+> Translated from the Traditional Chinese README on 2026-12-23. When the two differ, the Chinese version is current. Most other documents are only in Chinese; the translated ones are [Setup](docs/en/setup.md), [CLI](docs/en/cli.md), [Delivery](docs/en/delivery.md) and [Overview](docs/en/roadmap.md).
 
-ai-general-framework (AGF) is a set of rules, skills and small tools that you install into a project, for AI tools such as Claude Code, Codex CLI, OpenCode and Antigravity. A skill is a written way of doing one kind of work; the AI reads it only when that work comes up.
+ai-general-framework (AGF) is a set of rules and small tools that you install into a project, for AI tools such as Claude Code, Codex CLI, OpenCode and Antigravity.
 
 What a project gets:
 
 - **Working rules**: ask you first about anything that changes the result, run a change before calling it done, and say what was not checked.
-- **Skills for particular work**: tracing code, reviewing changes, reading papers and specifications, teaching and others. You install only the ones you want.
+- **Small tools**: have another vendor's model review your commits, follow a README in a clean container, check citations against the pages of a specification, and more. You and the AI can both run them.
 - **A check** (the guard, connected separately): it looks at each command before the AI runs it and stops things like `git push`, `sudo` and changes in protected folders.
 
 It is not a model and comes with no account; keep using the AI tool you already have. The programs need only the Python standard library and run on Linux, WSL and Windows.
@@ -29,16 +29,16 @@ You need Python 3.11 or later, Git and an AI tool. The example uses Claude Code;
 2. Preview the files it would write. This step changes nothing. Replace `../my-project` with your project's folder, which must exist:
 
    ```console
-   python3 scripts/agf.py project plan --target ../my-project --host claude --skill review-change
+   python3 scripts/agf.py project plan --target ../my-project --host claude
    ```
 
 3. Install when the preview looks right:
 
    ```console
-   python3 scripts/agf.py project install --target ../my-project --host claude --skill review-change --apply
+   python3 scripts/agf.py project install --target ../my-project --host claude --apply
    ```
 
-4. Start a new conversation in the project folder and give it something small, such as "Review my last commit". To know whether the AI really used the skill, look at the tool's own record of what it loaded, not only at what it says.
+4. Start a new conversation in the project folder and give it something small, such as "Review my last commit". To know whether the rules were loaded, look at the tool's own record, not only at what the AI says.
 
 5. Remove it when you no longer want it. Files you changed stay, and are listed:
 
@@ -50,18 +50,16 @@ The [step-by-step guide](docs/micro-os-guide.md) (Chinese) explains each step, u
 
 Stuck at some step? [Tell us](https://github.com/JiaChangGit/ai-general-framework/issues/new?template=stuck.yml): what you typed and what you saw is enough; you do not need to find the cause.
 
-## Start with one or two skills
+## Do you need a skill?
+
+A skill is a written way of working that the AI reads only when a matching task comes up. Start without one: AGF once had more than a dozen, and those that showed no benefit over no skill are gone. Two are left:
 
 | What you want to do | Skill |
 |---|---|
-| Understand how one input travels through a program | `trace-code` |
-| Review a change | `review-change` |
-| Learn an unfamiliar project, tool or idea | `guide-learning` |
-| Read a paper or a specification | `read-research` |
 | Look into slow SQL or a schema change | `review-sql` |
 | Settle every decision before work starts (only you can call it) | `align-with-me` |
 
-Ordinary feature work needs no skill. `python3 scripts/agf.py module list` lists every module.
+To add one, put `--skill review-sql` after the install command above. How they were compared, and the limits of that, are in the [record](studies/records/default-on-skills-2026-12-23.md) (Chinese).
 
 If you want only the skills, without rules and tools, use the plugin in Claude Code or `npx skills` for other tools; see [Setup](docs/en/setup.md).
 

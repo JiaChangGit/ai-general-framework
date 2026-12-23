@@ -11,7 +11,7 @@ body:
     id: wanted
     attributes:
       label: 你想做什麼 / What you wanted to do
-      placeholder: 例：把 review-change 裝進我的專案 / For example, install review-change into my project
+      placeholder: 例：把 AGF 裝進我的專案 / For example, install AGF into my project
     validations:
       required: true
   - type: textarea

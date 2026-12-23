@@ -96,6 +96,7 @@ does not silently remove the protection.
 from __future__ import annotations
 
 import fnmatch
+import itertools
 import json
 import os
 import re
@@ -108,7 +109,8 @@ DEFAULTS = {"protected_paths": [], "block_push": True, "block_pull_requests": Tr
             "main_protected_paths": [], "protect_home_startup": True}
 PATH_LISTS = ("protected_paths", "worktree_roots", "delete_protected_paths", "main_protected_paths")
 SAFE_COMMAND = re.compile(r"\bsafe-(?:delete|git|remote)\b")
-SHELL_INPUT = re.compile(r"\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
+# `|` and `|&` feed the shell. After `||` it runs on its own: a script it names is checked like any command, a bare one could still read a pipe.
+SHELL_INPUT = re.compile(r"(?<!\|)\|&?\s*(?:#[^\n]*\n\s*)*(?:(?:(?:\S*/)?(?:env|command|exec|nohup|nice|time)|-\S+(?:\s+\d+)?|[A-Za-z_]\w*=\S*)\s+)*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|\|\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+(?:-c\b|[\w./~]))|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
 ELEVATE = {"sudo", "su", "doas", "pkexec", "run0", "sudoedit", "sudo-rs", "sg", "chroot", "nsenter", "setpriv", "systemd-run", "machinectl"}
 # Programs that run another command given among their arguments; sudo anywhere in them counts (review 2026-12-05).
 RUNNERS = {"setsid", "taskset", "flock", "watch", "chrt", "unshare", "parallel", "find", "script", "nice", "ionice", "stdbuf",
@@ -1103,6 +1105,8 @@ def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
                 git_env.append(("--git-dir=" if assignment.group(1) == "GIT_DIR" else "--work-tree=") + assignment.group(2))
             argv = argv[1:]
         elif name in WRAPPERS:
+            if name == "command" and any(re.fullmatch(r"-p*[vV][pvV]*", word) for word in itertools.takewhile(lambda word: word.startswith("-") and word != "--", argv[1:])):
+                break  # `command -v NAME` only says where NAME is; it runs nothing (2026-12-23)
             argv = argv[1:]
             while argv and argv[0].startswith("-") and argv[0] != "-":
                 option = argv[0]
@@ -1216,7 +1220,7 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
     variables = {} if variables is None else dict(variables)
     if "*** Begin Patch" in command:  # Codex's apply_patch can also run through the shell (review 2026-12-05)
         check_patch(command, cwd, config)
-    if SHELL_INPUT.search(blank_quotes(command)):
+    if SHELL_INPUT.search(blank_quotes(command).replace("\\\n", "")):  # a backslash at the end of a line joins it to the next
         raise Refuse("feeds commands to a shell through a pipe or a here-string; run the command directly so it can be checked")
     command, expanded = strip_heredocs(command)
     for body in expanded:

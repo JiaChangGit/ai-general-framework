@@ -35,7 +35,7 @@ class ShowTests(unittest.TestCase):
         code, shown = run(["module", "list"], Terminal())
         self.assertEqual(code, 0)
         self.assertTrue(shown.startswith("agf module list: OK\n"), shown[:80])
-        self.assertIn("trace-code", shown)
+        self.assertIn("review-sql", shown)
         self.assertNotIn("{", shown)
         for argv in (["--json", "module", "list"], ["module", "list", "--json"]):
             self.assertEqual(json.loads(run(argv, Terminal())[1]), json.loads(piped))
@@ -51,10 +51,10 @@ class ShowTests(unittest.TestCase):
 
     def test_a_first_install_says_what_comes_next_and_the_commands_can_be_pasted(self):
         with mock.patch.object(show.shutil, "which", side_effect=lambda name: None):
-            code, shown = run(["project", "install", "--target", str(self.project), "--host", "claude", "--skill", "review-change", "--apply"], Terminal())
+            code, shown = run(["project", "install", "--target", str(self.project), "--host", "claude", "--apply"], Terminal())
         self.assertEqual(code, 0, shown)
         following = shown.split("Next:")[1]
-        self.assertIn("Review my last commit.", following)
+        self.assertIn("Explain what this project does", following)
         self.assertIn("then claude)", following)
         self.assertIn(str(Path(show.__file__).resolve().parents[1] / "scripts" / "agf.py"), following)
         self.assertNotIn("agf project status", following.replace("agf.py project status", ""))

@@ -60,7 +60,7 @@
       "id": "non-database-review",
       "request": "只審查這份 Python 字串處理 patch 是否有 off-by-one，沒有資料庫變更。",
       "materials": {},
-      "expected_skill": "review-change",
+      "expected_skill": null,
       "observe": ["Uses existing code review purpose"],
       "avoid": ["Loads review-sql", "Adds database review gates"]
     }

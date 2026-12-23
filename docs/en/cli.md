@@ -16,11 +16,11 @@ Exit codes are only ever added, never changed: 0 done, 1 a check found problems,
 
 ```console
 python scripts/agf.py doctor --root ../my-project
-python scripts/agf.py project plan --target ../my-project --skill trace-code
-python scripts/agf.py project install --target ../my-project --skill trace-code --apply
+python scripts/agf.py project plan --target ../my-project --skill review-sql
+python scripts/agf.py project install --target ../my-project --skill review-sql --apply
 python scripts/agf.py project update --target ../my-project --tools copy
 python scripts/agf.py project status --target ../my-project
-python scripts/agf.py project remove --target ../my-project --skill trace-code --apply
+python scripts/agf.py project remove --target ../my-project --skill review-sql --apply
 python scripts/agf.py project uninstall --target ../my-project --apply
 python scripts/agf.py profile show --no-user
 ```
@@ -48,7 +48,7 @@ The manifest records the managed files, their source and the mode. `status` show
 
 ```console
 python scripts/agf.py module list
-python scripts/agf.py module show trace-code
+python scripts/agf.py module show review-sql
 ```
 
 The framework's content is split into modules defined in `modules/<name>/module.json`: `basic` (resident rules, `agf-cli.md`, 6 guides and the tools; installed in every project), `no-ai-traces` (turned on by `--exclude-ai-traces`), and one module per skill (named like the skill, installed only when `--skill` chooses it). `module list` shows each module's content, declared permissions, maturity and resident text size (`resident_bytes`: the source text the host loads in every session, that is the rules template plus skill descriptions). A copy-mode tool copy also carries `modules/` and `profiles/`, so the definitions are visible inside the project; the copy has no skill or guide sources and cannot be used to set up other projects.
@@ -213,7 +213,7 @@ The results and optional records of `run` include the full command arguments; av
 
 To lower the risk of large or repetitive data exhausting resources, text sources are limited to 50 MB and 50,000 lines, HTML additionally to 50,000 text units; one PDF selection may not exceed 50,000 pages, and extracted text may not exceed 20 million characters in total. Exceeding a limit is an explicit error, and unread content is never presented as a complete result; shrink the file or select PDF pages, or use `context extract` when the line numbers are known. A `source diff` between different sources is further limited to 10,000 units on both sides combined and a product of counts of at most 4 million; identical normalised content can be compared directly. When over the limit, narrow the local comparison first. The output `--limit` is not a limit on run time or memory. A PDF parser may still use many resources before extracting a single page; these limits are not isolation.
 
-`page build` turns one text file into a single HTML teaching page: a situation, numbered drawings, sections with their sources, easily confused points and questions. Light and dark themes and phone widths are covered, and nothing is loaded from elsewhere. `--edition en` writes a short edition instead, and `--fragment` only the body, for a site with its own frame. `page check` works without a browser: text wider than its box, texts on top of each other, lines through text, overlapping boxes, gaps in the figure numbers, and the limits set in `series.json` (bold passages and sources per section, patterns to avoid); with `--pdf NAME=FILE` every source is compared with its page. Problems give `PROBLEMS` (exit 1). Text widths are estimates, and it cannot tell whether a drawing or a sentence is right. `page example` writes an example chapter. The format is described in [teaching-page.md](../../skills/guide-learning/references/teaching-page.md).
+`page build` turns one text file into a single HTML teaching page: a situation, numbered drawings, sections with their sources, easily confused points and questions. Light and dark themes and phone widths are covered, and nothing is loaded from elsewhere. `--edition en` writes a short edition instead, and `--fragment` only the body, for a site with its own frame. `page check` works without a browser: text wider than its box, texts on top of each other, lines through text, overlapping boxes, gaps in the figure numbers, and the limits set in `series.json` (bold passages and sources per section, patterns to avoid); with `--pdf NAME=FILE` every source is compared with its page. Problems give `PROBLEMS` (exit 1). Text widths are estimates, and it cannot tell whether a drawing or a sentence is right. `page example` writes an example chapter. The format is described in [teaching-page.md](../teaching-page.md).
 
 `diagram create` turns a JSON model of a flowchart, sequence or state diagram into diagram source; `--format mermaid` uses `look: neo` by default. The model needs 1–15 nodes, each label 1–12 display characters (not counting `<br/>` line breaks); beyond that, split the diagram or map to short aliases explicitly; nothing is truncated automatically. Flowchart nodes can use `"shape": "decision"` to draw a diamond, and all its outgoing edges need non-empty condition labels; draw.io keeps the diamond too. For other diagram types edit the [diagram templates](../../templates/diagrams/README.md) directly; there is no separate JSON syntax for them.
 
@@ -303,7 +303,7 @@ When the Git status cannot be decoded reliably as UTF-8, the hand-off record rep
 python scripts/agf.py lessons add --input lesson.json --root .
 python scripts/agf.py lessons list --target .
 python scripts/agf.py lessons collect --target . --apply
-python scripts/agf.py lessons status L-20261222-1257-40cc adopted --reason "written into review-change"
+python scripts/agf.py lessons status L-20261222-1257-40cc adopted --reason "written into practices"
 ```
 
 `add` records one lesson in the project's `.agf/lessons/`; `collect` copies the records to a shared folder on this computer only; `status` records whether a lesson was adopted or rejected, and why, on that shared copy. `list` shows the lessons without a decision, those that came back first, and names records it cannot read in `damaged`; one with `collected: false` must be collected before a decision can be recorded. Look at `list` before changing the framework, so that nothing is forgotten.
