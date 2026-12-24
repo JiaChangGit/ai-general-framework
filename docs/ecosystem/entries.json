@@ -2377,31 +2377,31 @@
       "runs": "local",
       "privacy": null,
       "security": null,
-      "resources": "README 的顯示記憶體表：6 GB 以下可跑 2B turbo（INT8 加 CPU offload，不啟用 LM）；XL（4B）至少 12 GB。8 GB 的顯示卡用 2B 的版本。模型自 Hugging Face 下載。",
+      "resources": "README 的顯示記憶體表：6 GB 以下可跑 2B turbo（INT8 加 CPU offload，不啟用 LM）；XL（4B）至少 12 GB。8 GB 的顯示卡用 2B 的版本。模型自 Hugging Face 下載。實際用過（2026-12-24，8 GB 顯示卡）：經過 Hugging Face 的 diffusers 跑 2B turbo，一段 28 秒約 5 秒，顯示卡用到 6.7 GB，電腦要空出約 5.5 GB 記憶體；作曲模型 1.7B 一段約 9 秒。",
       "license": {
         "spdx": "MIT",
         "basis": "LICENSE 與 README",
         "label": "conditional",
         "notes": "README 說模型和程式都是 MIT，產生的音樂可以商用；仍可能和既有作品近似，公開前自己聽過。"
       },
-      "weaknesses": "沒有試過；README 警告有假網域冒充官方；品質比較為作者自報；支援 50 多種語言，沒有寫台語；訓練資料來源沒有查。",
+      "weaknesses": "只跑主模型時，歌詞多半聽不出來（17 段只有 3 段）；先用作曲模型 acestep-5Hz-lm-1.7B 排旋律再唱，中文、英文、日文 21 段有 18 段聽得出歌詞，但整首都清楚的只有幾段。描述裡樂器寫太多會沒有人聲。台語 10 段只有 1 段聽寫起來像。README 警告有假網域冒充官方；訓練資料來源沒有查。",
       "alternatives": [
         "yue",
         "audiocraft-musicgen"
       ],
       "learning_value": "按 VRAM 分級的建議配置表（DiT 與 LM 大小、offload、量化）是本機模型文件的好範例。",
-      "integration_value": "自己寫詞、自己的角色唱新歌，用它在本機做；不拿它翻唱別人的歌。",
-      "tier": 2,
+      "integration_value": "自己寫詞、自己的角色唱新歌，用它在本機做：一次做八段以上，用聽寫程式挑出歌詞清楚的。不拿它翻唱別人的歌。",
+      "tier": 1,
       "use": [
         "direct"
       ],
-      "evidence": "docs",
+      "evidence": "ran",
       "confidence": "medium",
       "references": [
         {
           "url": "https://github.com/ace-step/ACE-Step-1.5",
           "level": "READ",
-          "note": "2e59c9d：README（顯示記憶體表、授權段）"
+          "note": "2e59c9d：README（顯示記憶體表、授權段）；2026-12-24 在沒有網路的容器裡實際跑過"
         }
       ],
       "checked": "2026-12-24",
@@ -2417,9 +2417,9 @@
         "on": "2026-12-24",
         "version": "2e59c9d",
         "took": [
-          "按顯示記憶體大小列出該用哪個模型。"
+          "唱歌分兩步：先讓語言模型排好整首的旋律，再讓主模型唱。"
         ],
-        "next": "看台語和中文咬字有沒有改善。",
+        "next": "看有沒有支援台語，和更省記憶體的載入方法。",
         "every": 90
       }
     },
@@ -13398,6 +13398,69 @@
       }
     },
     {
+      "id": "earlyoom",
+      "name": "earlyoom",
+      "category": "shell-utilities",
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/rfjakob/earlyoom",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "0a5559d（2026-12-24）",
+      "summary": "常駐的小程式，每秒最多看十次可用的記憶體和置換空間，兩個都低於一成時，先結束最占記憶體的程式。",
+      "hosts": {
+        "claude_code": "yes",
+        "others": null
+      },
+      "runs": "local",
+      "privacy": "不連網路。",
+      "security": "2026-12-24 由使用者用 Ubuntu 套件庫裝了 1.9.0，服務在跑，還沒看過它真的動作。要用 root 裝成系統服務；會結束程式，沒存檔的內容會不見，重要的程式要寫進 --avoid。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "gh api 授權欄位",
+        "label": "usable",
+        "notes": null
+      },
+      "weaknesses": "只在快用完時才動作，不會在開始前說放不放得下；置換空間還很多時，會先慢下來才結束程式。同類還有 nohang 和 systemd-oomd，沒有比較過。",
+      "alternatives": [],
+      "learning_value": "看的是 available，不是 free；結束誰由核心算好的 oom_score 決定，所以重的工作可以先把自己的分數調高。",
+      "integration_value": "不包進 AGF；`agf limits` 會看它在不在，說明裡請使用者自己決定裝不裝。`agf limits run` 啟動的工作會調高 oom_score_adj，它會先選中那個工作。",
+      "tier": 2,
+      "use": [
+        "borrow",
+        "needs-review"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "checked": "2026-12-24",
+      "references": [
+        {
+          "url": "https://github.com/rfjakob/earlyoom",
+          "level": "READ",
+          "note": "0a5559d：README"
+        }
+      ],
+      "study": {
+        "on": "2026-12-24",
+        "version": "0a5559d",
+        "took": [
+          "看 available，不看 free；兩個門檻都到才動作。",
+          "結束誰由 oom_score 決定，重的工作可以自己先把分數調高。"
+        ],
+        "next": "看它有沒有用核心的等待時間比例（PSI）。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "rfjakob/earlyoom",
+        "license": "MIT",
+        "pushed_at": "2026-12-21T19:13:46Z",
+        "stars": 4466,
+        "fetched": "2026-12-24"
+      }
+    },
+    {
       "id": "ripgrep",
       "name": "ripgrep（rg）",
       "category": "shell-utilities",
@@ -22543,7 +22606,7 @@
         "label": "usable",
         "notes": "程式和模型檔都是 Apache-2.0。"
       },
-      "weaknesses": "會念錯字，要再聽一次核對（templates/voice/listen.py）；中文方言的品質沒有試過。",
+      "weaknesses": "會念錯字，要再聽一次核對（templates/voice/listen.py）。描述裡寫「小聲」就真的用氣音說。台語用漢字寫，念得出來，腔調自不自然要台灣人聽過才知道。",
       "alternatives": [
         "bluemagpie-tts-openformosa",
         "kokoro-tts",
@@ -22601,8 +22664,8 @@
       },
       "runs": "local",
       "privacy": "本機執行，不需要帳號。",
-      "security": "沒有執行。模型檔要自己下載，只拿 safetensors 或 GGUF，並核對來源。",
-      "resources": "說明文件寫 Z-Image 在 4 GB 顯示記憶體也能跑；影片模型要量過才知道。",
+      "security": "只在沒有網路的容器裡跑。模型檔要自己下載，只拿 safetensors 或 GGUF，並核對來源。",
+      "resources": "實際用過（2026-12-24，8 GB 顯示卡）：Z-Image-Turbo Q6_K 畫一張 1536x864 約 45 秒，電腦要空出約 4.5 GB 記憶體；Wan 2.2 TI2V 5B 做五秒 1120x640 約 11 分半，電腦要空出約 5 GB（studies/records/film-video-model-2026-12-24.md）。",
       "license": {
         "spdx": "MIT",
         "basis": "gh api 授權欄位",
@@ -22619,14 +22682,14 @@
       "use": [
         "direct"
       ],
-      "evidence": "docs",
+      "evidence": "ran",
       "confidence": "medium",
       "checked": "2026-12-24",
       "references": [
         {
           "url": "https://github.com/leejet/stable-diffusion.cpp",
           "level": "READ",
-          "note": "56bf821：README、docs/models/z_image.md、docs/models/wan.md；沒有執行"
+          "note": "56bf821：README、docs/models/z_image.md、docs/models/wan.md；2026-12-24 用它畫了幾十張圖"
         }
       ],
       "study": {

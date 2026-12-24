@@ -26,6 +26,15 @@ SKIPPED = "skipped"
 SPLIT = {"test_ask": 8, "test_eval_impact": 6, "test_guard_hook": 4, "test_guard_bypasses": 3, "test_manage": 4}
 
 
+def side_by_side(most: int) -> int:
+    """How many processes: one took about 50 MB (2026-12-24), counted as 150, and 1 GB stays free. Without a number to read, the processors decide."""
+    try:
+        free = re.search(r"^MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text(encoding="utf-8"), re.M)
+    except OSError:
+        free = None
+    return max(2, min(most, (int(free[1]) // 1024 - 1024) // 150)) if free else max(2, most)
+
+
 def names(suite) -> list[str]:
     return [name for item in suite for name in (names(item) if isinstance(item, unittest.TestSuite) else [item.id()])]
 
@@ -97,7 +106,7 @@ def prove(root: Path, base: str) -> int:
         git(old, "checkout", "--quiet", "--detach", base)
         shutil.rmtree(old / "tests", ignore_errors=True)
         shutil.copytree(root / "tests", old / "tests", ignore=shutil.ignore_patterns("__pycache__"))
-        with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as pool:
+        with ThreadPoolExecutor(side_by_side((os.cpu_count() or 4) // 2)) as pool:
             after, before = list(pool.map(lambda test: one(root, test), tests)), list(pool.map(lambda test: one(old, test), tests))
     count = dict.fromkeys(("proves", "same", "skip", "BROKEN"), 0)
     for test, now, then in zip(tests, after, before):
@@ -135,7 +144,7 @@ def main(arguments: list[str]) -> int:
                                     encoding="utf-8", errors="replace"), time.time() - start
 
     start, total, skipped, bad = time.time(), 0, 0, 0
-    with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) * 3 // 4)) as pool:
+    with ThreadPoolExecutor(side_by_side((os.cpu_count() or 4) * 3 // 4)) as pool:
         for name, _, done, seconds in pool.map(run, chosen):
             ran = re.search(r"^Ran (\d+) test", done.stderr, re.M)
             count, left_out = int(ran[1]) if ran else 0, sum(map(int, re.findall(r"skipped=(\d+)", done.stderr)))

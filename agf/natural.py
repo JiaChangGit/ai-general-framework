@@ -190,7 +190,7 @@ def page(args) -> dict:
     target = Path(args.file).resolve()
     if not target.is_file():
         raise AgfError(f"No such page: {target}")
-    command = ["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+    command = ["docker", "run", "--rm", "--pull", "never", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                "-v", f"{target.parent}:/work:ro", IMAGE, "detect", "--json", "--no-config", target.name]
     try:
         run = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=120)

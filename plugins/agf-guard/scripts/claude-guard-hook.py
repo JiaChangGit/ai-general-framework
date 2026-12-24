@@ -135,6 +135,7 @@ GIT_BUILTINS = {"add", "am", "apply", "archive", "bisect", "blame", "branch", "b
 COUNTING = False  # main() turns it on: a sudo line judged by a test or a script is no attempt
 SESSION: str | None = None  # the host's session id of the call being judged (sudo attempts and grants are per session)
 HOST = "claude"
+HEAVY: list[str] = []  # why the call being judged is heavy work (a reminder, never a refusal)
 
 
 def _grants():
@@ -373,6 +374,10 @@ WRAPPERS = {
               "--max-lines", "--delimiter", "--arg-file", "--eof", "--max-chars"},
     "command": set(), "nohup": set(), "exec": {"-a"}, "builtin": set(), "nocorrect": set(),
 }
+# `agf run -- COMMAND` and `agf limits run --need 2g -- COMMAND` start the command that follows; these options take a value.
+AGF_RUNNERS = {"run": ("--cwd", "--timeout", "--max-chars", "--max-output-bytes", "--encoding", "--output-dir"),
+               "limits": ("--need", "--keep", "--log", "--timeout")}
+JOB_MB = 1500  # one compiler of a large C++ program
 # wsl.exe starts a command in another Linux on the same computer, and `-u root` needs no password there (2026-12-22: a
 # sudo inside `wsl.exe -d NAME -- sh -c ...` went past this hook). These options take a value.
 WSL = {"wsl", "wsl.exe"}
@@ -1273,6 +1278,54 @@ def inside_wsl(argv: list[str]) -> str | None:
     return " ".join(shlex.quote(word) if re.search(r"\s", word) or not word else word for word in argv) or None
 
 
+def agf_starts(argv: list[str]) -> list[str] | None:
+    """The command that agf starts for the caller, or None. Without this, `agf run -- git push` was not seen (2026-12-24)."""
+    at = next((index for index, word in enumerate(argv[:8]) if word.endswith("agf.py") or os.path.basename(word) == "agf"), None)
+    if at is None or at and not re.fullmatch(r"py(?:thon[\d.]*)?(?:\.exe)?", os.path.basename(argv[0])) \
+            or any(not word.startswith("-") and before not in ("-X", "-W") for before, word in zip(argv, argv[1:at])):
+        return None
+    rest = list(itertools.dropwhile(lambda word: word.startswith("-"), argv[at + 1:]))
+    kind = rest[0] if rest else ""
+    if kind == "limits":
+        rest = list(itertools.dropwhile(lambda word: word.startswith("-"), rest[1:]))
+    if kind not in AGF_RUNNERS or rest[:1] != ["run"]:
+        return None
+    rest = rest[1:]
+    while rest and rest[0].startswith("-"):
+        if rest[0] == "--":
+            return rest[1:]
+        rest = rest[2:] if len(rest[0]) > 2 and any(option.startswith(rest[0]) for option in AGF_RUNNERS[kind]) else rest[1:]
+    return rest
+
+
+def heavy(name: str, argv: list[str]) -> str | None:
+    """Why this command can use up the memory of the computer, or None. Only a reminder: it never refuses."""
+    name, given = name.lower().removesuffix(".exe"), argv[1:]
+    if name in ("docker", "podman"):
+        if given[:1] == ["build"] or given[:1] in (["buildx"], ["image"], ["compose"]) and "build" in given[1:3]:
+            return "an image build has no memory limit of its own, and a compile inside it uses as many jobs as it asks for"
+        if (given[1:2] if given[:1] == ["container"] else given[:1]) in (["run"], ["create"]) and not any(word in ("-m", "--memory") or word.startswith(("--memory=", "-m=")) for word in given):
+            return "this container has no memory limit (--memory, --memory-swap, --cpus)"
+        return None
+    if name not in ("make", "gmake", "ninja", "cargo", "cmake") or name == "cargo" and given[:1] not in (["build"], ["test"], ["b"], ["t"]) or name == "cmake" and "--build" not in given:
+        return None
+    everything, jobs = os.cpu_count() or 1, None
+    for index, word in enumerate(given):
+        if match := re.fullmatch(r"(?:-j|--jobs|--parallel)(=?)(.*)", word):
+            value = match[2] or (given[index + 1] if index + 1 < len(given) and not match[1] else "")
+            jobs = int(value) if value.isdigit() else everything
+    if jobs is None:
+        jobs = everything if name in ("ninja", "cargo") else 1
+    try:
+        found = re.search(r"^MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text(encoding="ascii"), re.M)
+    except (OSError, ValueError):  # Windows, macOS
+        return None
+    room = int(found[1]) // 1024 if found else None
+    if room is None or jobs <= max(1, room // JOB_MB):
+        return None
+    return f"{jobs} compile jobs can need {jobs * JOB_MB} MB in a large project, and {room} MB are available"
+
+
 def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
     """Remove keywords, assignments and wrappers; (argv, shell string to check) for
     `env -S` and `rtk run`, whose argument is itself a command line."""
@@ -1314,6 +1367,8 @@ def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
                 return [], " ".join(argv[1:])
             if argv and argv[0] in RTK_WRAPPING:
                 argv = argv[1:]
+        elif (started := agf_starts(argv)) is not None:
+            argv = started
         else:
             break
     while argv and argv[-1] in {"}", "fi", "done"}:
@@ -1487,6 +1542,8 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
                     check_bash(argv[index + 1] if index + 1 < len(argv) else "", cwd, config, depth + 1, variables)
                     break
             continue
+        if reason := heavy(name, argv):
+            HEAVY.append(reason)
         check_simple(name, argv, cwd, config, variables)
 
 
@@ -1884,6 +1941,7 @@ def decide(event: dict, config: dict, host: str = "claude") -> str | None:
     session = event.get("conversationId") if host == "antigravity" else event.get("session_id")
     SESSION = session if isinstance(session, str) and session else None
     HOST = host
+    HEAVY.clear()
     tool, data, patch = normalize(event, host)
     cwd_value = event.get("cwd")
     cwd = Path(cwd_value) if isinstance(cwd_value, str) and cwd_value else Path(os.getcwd())
@@ -1923,6 +1981,16 @@ def utf8_stdio() -> None:
             pass
 
 
+def remind(host: str, event: dict) -> None:
+    """Say once per call that heavy work should be watched. Only Claude Code: how other hosts read this is not verified."""
+    command = event.get("tool_input", {}).get("command") if isinstance(event.get("tool_input"), dict) else None
+    if host != "claude" or not HEAVY or not isinstance(command, str) or re.search(r"\bagf(?:\.py)?[\"']?\s+limits\s+run\b", command):
+        return
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext":
+        f"agf guard, a reminder and not a refusal: {HEAVY[0]}. Too much heavy work has hung computers. Before going on, look at `agf limits`; "
+        "start heavy work with `agf limits run --need SIZE -- COMMAND`, one at a time. A small build can go on."}}))
+
+
 def answer(host: str, refusal: str | None) -> int:
     """Claude Code, Codex, Gemini CLI and OpenCode read exit code 2 and stderr. Antigravity reads a JSON decision on
     stdout ({"decision": "deny", "reason": ...}, antigravity.google/docs/hooks), so it gets that as well (2026-12-06)."""
@@ -1958,6 +2026,8 @@ def main() -> int:
         reason = decide(event, config, host)
     except Exception as error:  # a parsing bug must not let the call through unchecked
         return answer(host, f"agf guard could not check this call ({type(error).__name__}: {error}); refusing it")
+    if not reason:
+        remind(host, event)
     return answer(host, f"agf guard refused this call: it {reason}. Ask the user if this is really needed." if reason else None)
 
 

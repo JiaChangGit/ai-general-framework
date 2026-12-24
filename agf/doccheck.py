@@ -65,7 +65,7 @@ def _check_command(words: str, rest: str, parsers: dict) -> str | None:
     elif len(parts) > 1:
         rest = " " + parts[1] + rest
     options = parsers[key][0]
-    for option in OPTION.findall(rest):
+    for option in OPTION.findall(rest.partition(" -- ")[0]):  # what stands after -- belongs to another program
         if option not in options:
             return f"`agf {' '.join(key)}` has no option `{option}`"
     return None

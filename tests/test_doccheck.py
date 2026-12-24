@@ -42,6 +42,12 @@ class DocCheckTests(unittest.TestCase):
         self.assertIn("path `docs/old-name.md`", problems)
         self.assertIn("has no option `--nonexistent`", problems)
 
+    def test_options_of_the_command_after_two_dashes_are_not_agfs(self):
+        self.write("guide.md", "```bash\npython scripts/agf.py limits run --need 2g -- cmake --build build\npython scripts/agf.py limits run --speed 2 -- make\n```\n")
+        problems = "\n".join(doccheck.check(self.root))
+        self.assertNotIn("--build", problems)
+        self.assertIn("has no option `--speed`", problems)
+
     def test_stale_paths_in_folders_that_projects_also_have_are_reported(self):
         stale = ("skills/renamed/SKILL.md", "examples/gone.py", "tests/test_gone.py", "docs/gone/guide.md", "skills/its-own-skill/")
         self.write("guide.md", "".join(f"`{path}`\n\n" for path in stale))

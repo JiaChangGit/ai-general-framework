@@ -14,7 +14,7 @@ SCHEMA_VERSION = 1
 # operation error, 3 an optional capability is missing, 5 a policy blocked it.
 STATUS = {0: "OK", 1: "FAIL", 2: "ERROR", 3: "UNAVAILABLE", 5: "POLICY_BLOCKED"}
 ACTIONS = ("operation", "profile_action", "module_action", "gate_action", "context_action", "task_action", "git_action",
-           "source_operation", "draft_operation", "natural_operation", "binary_operation", "diagram_operation", "page_operation", "integration_action")
+           "source_operation", "draft_operation", "natural_operation", "film_operation", "binary_operation", "diagram_operation", "page_operation", "integration_action")
 
 
 def _command(args) -> str:
@@ -36,8 +36,8 @@ def parser():
                                      epilog="At a terminal the result is short text; add --json (first or last) for the full JSON. A pipe always gets JSON.")
     result.add_argument("--version", action="version", version=__version__)
     children = result.add_subparsers(dest="command", required=True)
-    from . import ask, audit, backup, binary, context, diagrams, drafts, evidence, execution, fresh, gate, health, lessons, integrations, manage, modules, natural, overview, pages, profiles, review, sources, traces
-    for module in (manage, modules, gate, health, overview, fresh, ask, review, profiles, integrations, context, execution, evidence, backup, lessons, diagrams, pages, sources, drafts, natural, binary, traces, audit):
+    from . import ask, audit, backup, binary, context, diagrams, drafts, evidence, execution, film, fresh, gate, health, lessons, limits, integrations, manage, modules, natural, network, overview, pages, profiles, review, sources, traces
+    for module in (manage, modules, gate, health, overview, limits, network, fresh, ask, review, profiles, integrations, context, execution, evidence, backup, lessons, diagrams, pages, sources, drafts, natural, film, binary, traces, audit):
         module.register(children)
     return result
 

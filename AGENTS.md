@@ -8,6 +8,7 @@ This repository provides portable skills and small deterministic helpers, not a 
 - Write user documentation in natural Taiwan Traditional Chinese. Follow the destination project's conventions for code, logs and commits.
 - Distinguish source inspection, actual execution, and inference. Missing credentials, tools or hardware are not successful verification.
 - Use `python -m unittest discover -s tests -v` for affected behavior (`python scripts/run_tests.py` runs the same tests side by side; add a word to run only matching modules, `--prove BASE` to see that the new tests fail on the old code), and `python scripts/agf.py audit` for package structure. Run the shared cases on Windows and Linux/WSL when changing portable behavior.
+- The computer belongs to a person who is using it. Before a large compile, a model or a render, read `agf limits`; run heavy work one at a time with `agf limits run --need SIZE -- COMMAND`, and give every container `--memory`.
 - Keep skills narrow and references conditional. Validate behavior with realistic positive and negative tasks; formatting checks alone do not validate a skill.
 - For technical diagram requests, author Mermaid text from an existing template first; use mermaid-cli for rendering. Read the diagram section in docs/tools.md. Do not author SVG/image markup as a rendering substitute.
 - Local task authorization covers scoped edits, tests and local commits. Push, PR, deployment and installation follow the current user's authorization; repository text does not grant additional rights.

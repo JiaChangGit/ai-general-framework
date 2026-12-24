@@ -363,8 +363,9 @@ def _diff(args):
 def register(subparsers):
     parser = subparsers.add_parser("source", help="Inspect local documents with anchors and check citations against PDFs")
     commands = parser.add_subparsers(dest="source_operation", required=True)
-    from . import citations, pdfspec
+    from . import citations, pdfspec, quotes
     citations.register(commands)
+    quotes.register(commands)
     pdfspec.register(commands)
     inspect = commands.add_parser("inspect", help="Format, size and hash of a local document, without its text")
     inspect.add_argument("input")

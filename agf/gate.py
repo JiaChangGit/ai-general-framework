@@ -208,9 +208,11 @@ def _argv(tool: str, history: bool, commits: list[str] | None = None, strict: bo
             only = [f"--log-opts=--text --no-textconv --no-ext-diff --full-history {' '.join(commits) if commits else '--all'}{less}"]
         return ["git" if history else "dir", "/src", *only, *(["--ignore-gitleaks-allow"] if strict else []), "--redact", "--no-banner", "--exit-code", "0", "--report-format", "json", "--report-path", "-"]
     if tool == "trivy":
-        return ["fs", "--cache-dir", "/tmp/trivy", "--scanners", "secret,misconfig,vuln", "--format", "json", "--quiet", "/src"]
+        # Trivy sends anonymous usage data and asks for newer versions unless told not to; --offline-scan keeps it from asking
+        # package servers about the libraries it finds. Only the list of known weaknesses is still downloaded.
+        return ["fs", "--disable-telemetry", "--skip-version-check", "--offline-scan", "--cache-dir", "/tmp/trivy", "--scanners", "secret,misconfig,vuln", "--format", "json", "--quiet", "/src"]
     if tool == "semgrep":
-        return ["semgrep", "scan", "--config", "p/python", "--config", "p/secrets", "--metrics=off", "--json", "--quiet", "/src"]
+        return ["semgrep", "scan", "--disable-version-check", "--config", "p/python", "--config", "p/secrets", "--metrics=off", "--json", "--quiet", "/src"]
     if tool == "zizmor":
         return ["--offline", "--format", "json", "--min-severity", "low", "/src"]
     raise AgfError(f"Unknown scanner {tool}")
@@ -228,7 +230,7 @@ def run_scanner(tool: str, target: Path, history: bool = False, pull: bool = Fal
     if not ok:
         result.update(status="unavailable", reason=reason)
         return result
-    command = [_docker(), "run", "--rm", *_user(), "-e", "HOME=/tmp", "-e", "SEMGREP_SEND_METRICS=off", *_mount(target, "/src")]
+    command = [_docker(), "run", "--rm", "--pull", "never", *_user(), "-e", "HOME=/tmp", "-e", "SEMGREP_SEND_METRICS=off", *_mount(target, "/src")]
     if not entry["network"]:
         command += ["--network", "none"]
     try:
@@ -334,7 +336,7 @@ def trial(root: Path, candidates: list[str], source: Path = SOURCE, pull: bool =
         return result
     harness = Path(__file__).resolve().parent / "trial_harness.py"
     name = f"agf-trial-{uuid.uuid4().hex[:12]}"
-    command = [_docker(), "run", "--rm", "--name", name, "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+    command = [_docker(), "run", "--rm", "--pull", "never", "--name", name, "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                "--pids-limit", "128", "--memory", "512m", *(_user() or ["--user", "65534:65534"]), "--tmpfs", "/tmp:rw,size=64m,mode=1777",
                "-e", "HOME=/tmp", "-e", "PYTHONDONTWRITEBYTECODE=1", *_mount(root, "/module"), *_mount(harness, "/harness/trial_harness.py"),
                "-w", "/tmp", _reference(entry), "python", "-I", "-B", "/harness/trial_harness.py", "/module", *runnable]

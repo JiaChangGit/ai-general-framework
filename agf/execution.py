@@ -50,8 +50,8 @@ def _validate_options(timeout, max_chars, encoding, max_output_bytes=None):
 
 
 def _validate_argv(argv):
-    if not isinstance(argv, (list, tuple)) or not argv or not all(isinstance(item, str) and item and "\x00" not in item for item in argv):
-        raise AgfError("Command must be a nonempty argument list, without NUL characters.")
+    if not isinstance(argv, (list, tuple)) or not argv or not argv[0] or not all(isinstance(item, str) and "\x00" not in item for item in argv):
+        raise AgfError("Command must be a list of words that starts with a program and has no NUL characters.")
 
 
 def _terminate(process):
@@ -294,6 +294,8 @@ def validate_checks(root, config, profile="quick"):
         if not isinstance(argv, list):
             raise AgfError(f"Invalid argv for {check['name']}")
         _validate_argv(argv)
+        if "" in argv:  # in a settings file it is a word somebody forgot; on a command line it can be meant
+            raise AgfError(f"Empty argument in argv for {check['name']}")
         argv = [sys.executable if item == "{python}" else item for item in argv]
         cwd = check.get("cwd", ".")
         if not isinstance(cwd, str) or not cwd or "\x00" in cwd:

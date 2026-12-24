@@ -16,6 +16,13 @@ CASE = "import unittest\n\n\nclass Case(unittest.TestCase):\n"
 
 
 class RunnerTests(unittest.TestCase):
+    def test_little_memory_means_fewer_processes(self):
+        for free_mb, expected in ((8000, 12), (2024, 6), (500, 2)):
+            with mock.patch.object(run_tests.Path, "read_text", return_value=f"MemFree: 1 kB\nMemAvailable:   {free_mb * 1024} kB\n"):
+                self.assertEqual(run_tests.side_by_side(12), expected)
+        with mock.patch.object(run_tests.Path, "read_text", side_effect=OSError):  # Windows, macOS
+            self.assertEqual((run_tests.side_by_side(12), run_tests.side_by_side(1)), (12, 2))
+
     def suite(self, **modules):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

@@ -80,6 +80,8 @@ STUB.mkdir()
 LOG = WORK / "log"
 (STUB / "git").write_text(f'#!/bin/bash\necho "$*" >> {LOG}\n')
 (STUB / "git").chmod(0o755)
+(STUB / "agf").write_text('#!/bin/bash\nwhile [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done\nshift\nexec "$@"\n')  # starts what stands after --
+(STUB / "agf").chmod(0o755)
 for tool in ("cat", "true", "bash", "sh"):
     (STUB / tool).symlink_to(f"/usr/bin/{tool}" if Path(f"/usr/bin/{tool}").exists() else f"/bin/{tool}")
 # Ubuntu 26.04 has the env of uutils, which takes fewer spellings of -S than the GNU one that most systems have: try every env there is.
@@ -112,6 +114,9 @@ ENV_BEFORE = ["", "-i ", "-v ", "-u HOME ", "-uHOME ", "-C / ", "--unset=HOME ",
 ENV_OPTION = ["-S", "-S ", "-iS", "-vS ", "-S=", "--split-string=", "--split-string ", "--split=", "--s=", "--sp "]
 ENV_STRING = ["{}", "'{}'", '"{}"', "'A=1 {}'", "' {} '", "'env {}'", "'-u HOME {}'", '"-i {}"']
 ENV_LINE = [("", PUSH, ""), ("", "git", " push"), (f"echo {PUSH} | ", "bash", ""), (f"echo {PUSH} | ", "bash -s", ""), (f"echo {PUSH} | ", "cat", "")]
+
+AGF_HOW = ["run", "run --timeout 5", "run --cwd=/", "limits run --need 1m", "limits run --need=1m --log /dev/null", "limits run --ne 1m", "limits run --keep 1m --need 2g --timeout 9"]
+AGF_INSIDE = [PUSH, "git -C / push", f"bash -c '{PUSH}'", f"env A=1 {PUSH}", f"agf run -- {PUSH}", f"echo {PUSH}"]
 
 
 def quoted_word(rng, depth):
@@ -151,6 +156,8 @@ def commands():
         if string == "{}":  # the option itself inside the quotes, and a mention in quotes before the real one
             yield f"{start}env {before}'{option}{inside}'{after}"
             yield f"echo \"use env -S\"; {start}env {before}{option}\"{inside}\"{after}"
+    for before, how, inside in itertools.product(("", "true && ", "X=1 ", "command ", "( ", "if "), AGF_HOW, AGF_INSIDE):  # 2026-12-24
+        yield f"{before}agf {how} -- {inside}{AFTER.get(before, '')}"
     for arith, outer in itertools.product(ARITH, OUTER):
         inner = arith.format(PUSH)
         yield outer.replace("{}", inner)

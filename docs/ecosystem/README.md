@@ -38,14 +38,14 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 | [程式理解與 code graph](categories/code-understanding.md) | 27 | 5 | 11 | 10 | 1 |
 | [Agent skills 與規則](categories/agent-skills.md) | 25 | 3 | 11 | 8 | 3 |
 | [MCP、CLI 與 API 整合](categories/mcp-cli-api.md) | 12 | 1 | 3 | 6 | 2 |
-| [Shell 工具與格式轉換](categories/shell-utilities.md) | 48 | 0 | 13 | 23 | 12 |
+| [Shell 工具與格式轉換](categories/shell-utilities.md) | 49 | 0 | 14 | 23 | 12 |
 | [文件解析、OCR 與 PDF](categories/document-processing.md) | 25 | 4 | 11 | 8 | 2 |
 | [圖解與視覺化](categories/visualization.md) | 22 | 1 | 9 | 12 | 0 |
 | [網頁研究、資料集與擷取](categories/web-research.md) | 19 | 2 | 7 | 10 | 0 |
 | [CI/CD、資安與授權工具](categories/security-devops.md) | 42 | 5 | 15 | 18 | 4 |
 | [評測、模型路由與可觀測性](categories/benchmark-evaluation.md) | 32 | 3 | 7 | 17 | 5 |
 | [寫作、研究與 Podcast](categories/ai-writing.md) | 22 | 3 | 8 | 10 | 1 |
-| [音樂與音訊](categories/ai-music.md) | 18 | 1 | 4 | 9 | 4 |
+| [音樂與音訊](categories/ai-music.md) | 18 | 2 | 3 | 9 | 4 |
 | [影片與動畫](categories/ai-video.md) | 33 | 6 | 9 | 16 | 2 |
 <!-- /ecosystem -->
 
@@ -87,6 +87,7 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 <!-- ecosystem:tier1 -->
 | 名稱 | 分類 | 授權 | 證據 | 對框架的價值 |
 |---|---|---|---|---|
+| [ACE-Step（1.5）](https://github.com/ace-step/ACE-Step-1.5) | [音樂與音訊](categories/ai-music.md) | 有條件（MIT） | 實際執行 | 自己寫詞、自己的角色唱新歌，用它在本機做：一次做八段以上，用聽寫程式挑出歌詞清楚的。不拿它翻唱別人的歌。 |
 | [Agent Skills 規格（agentskills.io）與 skills-ref](https://github.com/agentskills/agentskills) | [Agent skills 與規則](categories/agent-skills.md) | 可使用（Apache-2.0） | 讀原始碼 | 框架 7 個 skill 中 6 個符合規格；align-with-me 的 disable-model-invocation 是 Claude Code 擴充，不符規格驗證器。可在文件標明或改放別處。 |
 | [Anthropic：Claude Code best practices](https://code.claude.com/docs/en/best-practices) | [AI coding 工作流程](categories/agent-workflows.md) | 可使用 | 讀文件 | S17 依此寫 workflow 的「兩次糾正都沒改好就重來」與 maintenance 的升級順序；框架的 guard hook 與常駐規則分工正是這個區分。 |
 | [Beads (bd)](https://github.com/gastownhall/beads) | [記憶與 context 管理](categories/memory-context.md) | 可使用（MIT） | 讀原始碼 | 借依賴感知的 ready 清單、原子 claim、bd prime 的 session 開始輸出給 agf task；不引入 Dolt。 |

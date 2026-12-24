@@ -692,6 +692,13 @@ def register(subparsers) -> None:
         command.add_argument("--series", help="The series file (default: series.json beside the input)")
     from . import page_review
     page_review.register(commands)
+    from . import web
+    item = commands.add_parser("site", help="Follow every link of a finished site: broken links, missing anchors, pages that nobody links to")
+    item.add_argument("base", help="Its address, such as https://name.github.io, or the folder it was built into")
+    item.add_argument("--public", metavar="ADDRESS", help="With a folder: links that start with this address belong to the site")
+    item.add_argument("--most", type=int, default=5000, help="Stop after this many files (default 5000)")
+    item.add_argument("--show", type=int, default=40, help="Show at most this many of each kind (default 40)")
+    item.set_defaults(func=web.site)
     item = commands.add_parser("example", help="Write a small example page and its series file into a folder")
     item.add_argument("folder")
     item.set_defaults(func=example)

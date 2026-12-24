@@ -26,7 +26,7 @@
 
 保留有用的原始失敗與修正後結果，少量可續接的紀錄即可。評估案例見 [evals](../evals/README.md)；來源採納與未照搬處見 [research.md](../studies/records/research.md)。
 
-更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。第一次推送新的 workflow 之前，在乾淨的容器裡只用已 commit 的檔案，照順序跑一次它的步驟：作者的電腦什麼都有，看不出哪一步在別處過不了。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
+更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。第一次推送新的 workflow 之前，在乾淨的容器裡只用已 commit 的檔案，照順序跑一次它的步驟：作者的電腦什麼都有，看不出哪一步在別處過不了。`agf fresh --workflow .github/workflows/檔名.yml` 就是做這件事；它做不到的（matrix、services、`${{ }}`）會直說，那種用開源的 act。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
 
 改守衛的規則時，優先列出「可以放行的」，不列「不行的」；合併前跑 `python3 evals/guard_combinations.py 舊版 新版 --history`：它拿這台電腦上以前對話裡的 Bash 命令，讓新舊兩版各判斷一次，只列出判斷不同的（約 45 秒，不執行命令，也不送出去；輸出會有命令的片段，不要整份貼到公開的地方）。改到引號、註解或 `$(...)` 的讀法時，再跑 `--quotes`：它把這些寫法隨機套在一起，約九千種，後面加一個數字就換一批（約一分鐘）。改的是解析命令的方式時，再跑不加 `--history` 的：它組合一萬多種寫法，用假的 git 讓 bash 真的執行，列出新版多放行的（約一分鐘；2026-12-20 找到 55 種，另一個模型的審查一種都沒看出來）。守衛新看懂一種寫法時，把那種寫法也加進去。同一個命令在不同系統上可能是不同的程式，有幾種就都試：Ubuntu 26.04 的 `env` 是 uutils 版，不接受 GNU 版會執行的一些 `-S` 寫法，只試它會少算將近一半。
 

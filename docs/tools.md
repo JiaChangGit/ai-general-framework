@@ -62,9 +62,10 @@ PDF 規格不用整章讀，沿著它自己的結構找：
 
 1. `agf source outline 檔案.pdf --find 關鍵字` 從書籤找章節，`--section 8.1.27.4` 只取那一節；不知道在哪一節時用 `agf source excerpt 檔案.pdf --query "words"`。
 2. `agf source table 檔案.pdf --figure 338 --field SES,PI` 照格線讀欄位。整張表的適用條件常常只寫在表格前面的段落，看結果的 `before`。
-3. 交出前用 `agf source cite 檔案.pdf --list 清單.json --conditions` 對照引文、頁碼與圖號，並列出每個出處旁邊帶條件的句子。請別的模型對照來源審查時，要求每一項都附頁碼與原文，再逐項核對；沒附或對不上就不算審過。`agf page review` 一次做完送審和核對。
+3. 交出前用 `agf source cite 檔案.pdf --list 清單.json --conditions` 對照引文、頁碼與圖號，並列出每個出處旁邊帶條件的句子。請別的模型對照來源審查時，要求每一項都附頁碼與原文，再逐項核對；沒附或對不上就不算審過。`agf page review` 一次做完送審和核對；意見是別的模型或子代理給的，就請它回成 JSON（每一項有 `file` 和 `quote`），用 `agf source quotes 答案*.json --root 資料夾` 核對，它也會列出哪幾份還沒有答案，額度恢復後只補那幾份。
+4. 規格裡同一個縮寫常有兩個全名，逐句審查看不出頁面用錯了哪一個：`agf source names 規格.pdf --page 頁面.html` 會列出來。
 
-要做成有圖、有出處的網頁教材，用 `agf page example 資料夾` 產生一章範例照著改。
+要做成有圖、有出處的網頁教材，用 `agf page example 資料夾` 產生一章範例照著改。整個網站組好以後，`agf page site 資料夾` 走過每一個連結，列出斷掉的、錨點不見的、沒有別頁連到的；上線後改給網址再走一次。
 
 `agf doctor` 會列出本機有哪些工具（`optional_tools`）。缺的工具先用一次性的容器跑，不裝到主機；要裝到主機時先問使用者。
 

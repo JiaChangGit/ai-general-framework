@@ -210,6 +210,57 @@ class FreshTests(unittest.TestCase):
             git(self.root, "commit", "-q", "-am", "harmless")
             self.assertEqual(self.run_with(Docker(b"\x1eagf-step WORD 1 0 1 \n\x1eagf-step WORD 2 0 1 \n"))["status"], "PASS", harmless)
 
+    WORKFLOW = """
+env: {A: 1, B: true}
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+      - {name: 測試, run: "make test\\nmake more", env: {A: "two words"}, working-directory: sub}
+      - {name: 失敗才傳, if: failure(), run: x}
+"""
+
+    def test_a_workflow_runs_step_by_step_in_its_own_shells(self):  # 2026-12-23: four projects were checked this way with a hand-written script before a push
+        with self.need_yaml():
+            (self.root / "ci.yml").write_text(self.WORKFLOW, encoding="utf-8")
+            git(self.root, "add", "ci.yml")
+            git(self.root, "commit", "-q", "-m", "ci")
+            docker = Docker(b"\x1eagf-step WORD 1 0 0 \n\x1eagf-step WORD 2 0 0 \n\x1eagf-step WORD 3 2 4 cd ~/thing\nboom\n")
+            with mock.patch.object(fresh, "_docker", docker), mock.patch.object(fresh, "_client", return_value="docker"):
+                result = fresh.fresh(self.root, workflow="ci.yml")
+            self.assertEqual((result["summary"], result["steps"][-1]["output"]), ("ci.yml, job check, stops at: 測試 (exit 2)", ["boom"]))
+            self.assertEqual(result["not_run_here"], ["actions/setup-python@v6", "失敗才傳 (if: failure())"])
+            self.assertEqual(docker.files["step-3.sh"].decode(), "export A='two words'\nexport B=true\nmake test\nmake more\n")
+            self.assertIn("cd ~/thing/sub && bash --noprofile --norc -e /agf/step-3.sh", docker.files["3.sh"].decode())  # GitHub adds pipefail only when the step says shell: bash
+            chosen = fresh.workflow_steps(self.WORKFLOW.replace("name: 測試,", "name: 測試, shell: bash,"), "thing")[0]
+            self.assertIn("bash --noprofile --norc -eo pipefail /agf/step-3.sh", chosen[0]["lines"][0])
+            self.assertIn("RUNNER_OS=Linux", docker.files["2.sh"].decode())
+
+    def test_a_workflow_that_needs_github_is_refused(self):
+        with self.need_yaml():
+            for change in (("make more", "echo ${{ matrix.os }}"), ("make more", "echo a=b >> $GITHUB_ENV"), ("make more", "test $GITHUB_EVENT_NAME = push || exit 0"), ("ubuntu-26.04", "windows-latest"), ("    steps:", "    strategy: {matrix: {os: [a, b]}}\n    steps:"), ("env: {A: \"", "shell: pwsh, env: {A: \"")):
+                with self.subTest(change[1]), self.assertRaisesRegex(AgfError, "act"):
+                    fresh.workflow_steps(self.WORKFLOW.replace(*change), "thing")
+            for label in ("[ubuntu-latest]", "{group: a, labels: ubuntu-24.04}"):
+                self.assertEqual(len(fresh.workflow_steps(self.WORKFLOW.replace("ubuntu-26.04", label), "thing")[0]), 1)
+            with self.assertRaisesRegex(AgfError, "runs-on"):
+                fresh.workflow_steps(self.WORKFLOW.replace("ubuntu-26.04", "[self-hosted, ubuntu]"), "thing")
+            with self.assertRaisesRegex(AgfError, "--job"):
+                fresh.workflow_steps(self.WORKFLOW + "  other: {steps: [{run: x}]}\n", "thing")
+            for text in ("a: [", "- x", "jobs: {check: {uses: ./other.yml}}", "jobs: {check: {steps: [abc]}}", "jobs: {check: {steps: [{run: x, env: [1]}]}}", "jobs: {check: {defaults: x, steps: [{run: x}]}}"):
+                with self.subTest(text), self.assertRaisesRegex(AgfError, "not a workflow"):
+                    fresh.workflow_steps(text, "thing")
+
+    @contextlib.contextmanager
+    def need_yaml(self):
+        try:
+            import yaml  # noqa: F401
+        except ImportError:
+            self.skipTest("PyYAML is not installed")
+        yield
+
     def test_listing_runs_nothing_and_committed_text_counts(self):
         (self.root / "README.md").write_text("# Changed\n", encoding="utf-8")
         docker = Docker()

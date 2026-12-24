@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 from pathlib import Path
 import re
 
@@ -25,6 +26,7 @@ HANDOFF = {"task_id": "task_id", "goal": "goal", "status": "task_status", "done"
            "verification": "verification", "open_problems": "unknowns", "risks": "risks", "next_steps": "next_steps",
            "branch_commit_worktree": "repository"}
 STALE_DAYS = 120
+START_KB = 24  # about 8,000 tokens of Chinese, read again in every conversation
 
 
 def finding(check: str, level: str, rule: str, message: str, path: str | None = None, **extra) -> dict:
@@ -114,9 +116,38 @@ def check_memory(root: Path) -> list[dict]:
         if notes > evidence.MANY:
             found.append(finding("memory", "WARNING", "long-handoff", f"{name} holds {notes} checkpoints ({len(text.encode('utf-8')) // 1024} KB) and every "
                                  f"session that takes over reads them; agf task tidy {name} --apply moves the old ones to an archive", name))
+    if message := long_start(root):
+        found.append(finding("memory", "WARNING", "long-start", message))
     if len(handoffs) > 1:
         found.append(finding("memory", "WARNING", "several-handoffs", f"more than one hand-off file: {', '.join(handoffs)}; the next session may read the stale one"))
     return found
+
+
+def start_text(root: Path) -> list[tuple[str, int]]:
+    """The files a model reads before its first word in this folder, with their size: the rule files and whatever they pull in with @."""
+    found: dict[Path, int] = {}
+
+    def read(path: Path, depth: int) -> None:
+        path = path.resolve()
+        if path in found or depth > 5 or not path.is_file():
+            return
+        text = path.read_text(encoding="utf-8", errors="replace")
+        found[path] = len(text.encode("utf-8"))
+        for name in re.findall(r"(?:^|\s)@([\w~./-]+\.md)\b", re.sub(r"```.*?```|`[^`\n]*`", "", text, flags=re.S)):
+            read(path.parent / os.path.expanduser(name), depth + 1)
+    for name in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"):
+        read(root / name, 0)
+    return [(path.relative_to(root.resolve()).as_posix() if path.is_relative_to(root.resolve()) else str(path), size) for path, size in found.items()]
+
+
+def long_start(root: Path) -> str | None:
+    """A sentence when that is a lot: every conversation pays for it, also the ones about something else."""
+    files = start_text(root)
+    total = sum(size for _, size in files) // 1024
+    if total <= START_KB:
+        return None
+    name, size = max(files, key=lambda row: row[1])
+    return f"every conversation here starts by reading {total} KB of rules and notes, most of it {name} ({size // 1024} KB); keep what is still needed and move the rest to a file that is only opened when somebody looks for it"
 
 
 def check_research(root: Path) -> list[dict]:

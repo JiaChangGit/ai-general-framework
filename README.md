@@ -76,7 +76,7 @@ skill 是一份寫好的做事方法，AI 碰到對應的工作才會讀。先�
 - 安裝只寫你指定的專案資料夾。Git 專案另外會寫 `.git/info/exclude` 和一個 commit-msg hook，讓 AI 工具的檔案和署名不進版本庫；不要的話加 `--keep-ai-traces`。
 - 會把專案內容送到外部模型的命令有三個：`agf ask`（你自己架的閘道接到的免費模型；都不能用時，退到你的 Claude Code 帳號裡的 Haiku，每天最多 1 美元）、`agf review`（你的 Codex 帳號），以及 `agf page review`（也是你的 Codex 帳號；它會送出教學頁所根據的文件，你加了 `--sources-may-be-sent` 才會送）。
 - 商用專案安裝時加 `--data-mode commercial`：免費模型只收已經公開的檔案，還沒公開的只可能送到你的 Claude 帳號（備援的 Haiku）。加 `--data-mode off` 就都不送。這兩種模式都不會執行 `agf review`。
-- 紀錄留在你的電腦，沒有使用統計。
+- 紀錄留在你的電腦，沒有使用統計。會連網的命令一共就那幾個，連到哪裡、送出什麼，執行 `agf network` 或看[這份清單](docs/network.md)。
 
 ## 再看下去
 
@@ -87,6 +87,7 @@ skill 是一份寫好的做事方法，AI 碰到對應的工作才會讀。先�
 | 現在能做什麼、還缺什麼 | [總覽](docs/roadmap.md) |
 | 哪些實際執行過、哪些還沒驗證 | [驗證紀錄](studies/records/verification.md) |
 | 哪些操作要先問你、怎麼給臨時授權 | [交付指引](docs/delivery.md) |
+| 哪些命令會連網、送出什麼 | [連網清單](docs/network.md) |
 | 為什麼這樣設計 | [設計說明](docs/design.md) |
 | 資安審查找到什麼 | [安全稽核紀錄](studies/records/security-review.md) |
 

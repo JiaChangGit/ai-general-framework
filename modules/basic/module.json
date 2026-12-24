@@ -326,6 +326,7 @@
       "kind": "cli",
       "paths": [
         "agf/citations.py",
+        "agf/quotes.py",
         "agf/pdfspec.py",
         "agf/sources.py"
       ],
@@ -339,7 +340,7 @@
         "project_files"
       ],
       "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
-      "validation": "tests/test_sources.py；tests/test_citations.py；tests/test_pdfspec.py",
+      "validation": "tests/test_sources.py；tests/test_citations.py；tests/test_pdfspec.py；tests/test_quotes.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
@@ -714,6 +715,64 @@
       ],
       "failure": "資料夾不存在時退出碼 2；讀不到的項目略過",
       "validation": "tests/test_overview.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "film",
+      "kind": "cli",
+      "paths": [
+        "agf/film.py",
+        "agf/web.py"
+      ],
+      "purpose": "做影片之前要問使用者的題目，和做完之後的檢查：長度、比例、聲音、字幕、事實的出處、素材的授權",
+      "trigger": "要做一支影片，或影片做好要交出去之前",
+      "io": "start 寫一份 film.json；check 只讀，用 ffmpeg 量影片，沒有安裝時可以指定沒有網路的容器；加 --open-sources 才會打開出處的網頁（agf/web.py，agf page site 檢查整個網站也用它）",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files",
+        "run_commands"
+      ],
+      "failure": "有要改的問題退出碼 1；沒有 ffmpeg 退出碼 3，其他項目照查；檔案讀不了退出碼 2",
+      "validation": "tests/test_film.py；tests/test_web.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "network",
+      "kind": "cli",
+      "paths": [
+        "agf/network.py",
+        "docs/network.md"
+      ],
+      "purpose": "列出哪些命令會連到別的電腦、連到哪裡、送出什麼，以及不想連的話怎麼做",
+      "trigger": "安裝前想知道 AGF 會送出什麼，或要在沒有網路的地方使用時",
+      "io": "只印出寫在程式裡的清單，不連網路；tests/test_network.py 核對清單和程式相符",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [],
+      "failure": "沒有會失敗的外部步驟；參數錯誤時退出碼 2",
+      "validation": "tests/test_network.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
+      "name": "limits",
+      "kind": "cli",
+      "paths": [
+        "agf/limits.py"
+      ],
+      "purpose": "讀出這台電腦現在的限制（記憶體、放在記憶體裡的資料夾、處理器、顯示卡、磁碟、上次記憶體用完的時間），並在有餘裕時才執行很吃資源的命令，快不夠時先結束它",
+      "trigger": "編譯大型程式、跑模型、算圖、轉影片之前，或使用者說電腦變慢、當掉時",
+      "io": "limits 只讀系統狀態，不連網路；limits run 執行指定的命令，輸出照命令自己的方式，或寫進 --log；WSL 上會把 Linux 的檔案快取還給 Windows；鎖定檔在使用者的 state 資料夾",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "run_commands"
+      ],
+      "failure": "放不下、已經有另一個在跑、或途中被停下時退出碼 1；讀不到可用的記憶體時退出碼 2，不開始",
+      "validation": "tests/test_limits.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {

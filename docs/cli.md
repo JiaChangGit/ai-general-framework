@@ -92,6 +92,76 @@ python scripts/agf.py fresh --root ../my-project --section "Run it" --pull
 
 全部走完是 `PASS`，只表示這些命令在那個映像檔裡沒有失敗。文字好不好懂、別的系統行不行，它不知道。
 
+### 哪些命令會連網
+
+```console
+python scripts/agf.py network
+```
+
+列出會連到別的電腦的命令、連到哪裡、送出什麼，以及不想連的話怎麼做；這個命令自己不連網。說明和這份清單怎麼保持正確，見 [network.md](network.md)。
+
+### 這台電腦還能承受多少
+
+```console
+python scripts/agf.py limits
+python scripts/agf.py limits run --need 4g -- cmake --build build -j2
+python scripts/agf.py limits give-back
+```
+
+`limits` 只讀不改，約 4 秒，列出：
+
+| 項目 | 怎麼知道的 |
+|---|---|
+| 記憶體與置換空間 | Linux 的 `/proc/meminfo`；在容器裡以容器的上限為準；Windows 問系統 |
+| WSL 時，Windows 自己還剩多少 | `powershell.exe`。Linux 用的記憶體是跟 Windows 拿的，兩邊都要夠 |
+| 放在記憶體裡的資料夾 | 掛載表裡的 `tmpfs`，常見的是 `/tmp`：大檔放進去，等於占掉記憶體 |
+| 有沒有插電、電池剩多少 | Linux 與 WSL 的 `/sys/class/power_supply`；Windows 問系統；macOS 用 `pmset` |
+| 處理器、顯示卡、磁碟 | 系統與 `nvidia-smi` |
+| 沒有設上限的容器、很大的程式、忘了關的瀏覽器 | `docker inspect` 與 `/proc`；只列名稱，不列參數 |
+| 上次記憶體用完的時間 | 這次與上次開機的核心紀錄 |
+
+`advice` 是換算好的建議：要留多少給系統（15%，最多 4 GB）、一個工作最多用多少、編譯開幾個程序（每個以 1.5 GB 估）、容器的參數。
+
+`limits run` 執行一個很吃資源的命令：
+
+- 放不下 `--need` 就不開始，並列出原本就占著記憶體的大程式（只有名稱）；中途停掉時也一樣，原因常常在那裡。同一時間只准一個。WSL 上只差 Windows 的記憶體時，先等最多 30 秒：前一個工作剛結束，Windows 要一下才收得回來。
+- 每 0.25 秒看一次，剩下的記憶體低於要保留的量，或整個系統有四分之一的時間都在等記憶體，就把命令和它開的程式全部結束，回報 `STOPPED`。
+- 命令結束後還留著的程式也會結束掉，並列出來。
+- `docker run` 沒有 `--memory` 會被拒絕：容器不是這個命令的子程式，只能靠自己的上限。`docker build` 會跟著停。腳本裡的 `docker run` 也要自己加上 `--memory` 和 `--init`（沒有 `--init`，容器常常不理會結束的要求）；命令被停掉後還在跑的容器會列出來。
+- WSL 上每 20 秒也看一次 Windows：剩不到 2 GB，先把 Linux 的檔案快取還回去；連兩次剩不到 600 MB，就結束命令。
+- 執行的是 shell 腳本、有好幾步又沒有 `set -e`：結束碼 0 只代表最後一步成功，結果裡會提醒。
+- 沒有插電、電池不到 25% 就不開始（`--battery 15` 可以放寬，給很短的工作）；跑到一半剩 10% 就結束。2026-12-24 在一台筆電上，模型跑約兩分鐘用掉 4%。
+- `--log 檔案` 把輸出寫進檔案；`--timeout 秒` 限制時間。不需要 root。macOS 讀不到可用的記憶體，會直接說明，不會開始。
+
+`limits give-back` 只在 WSL 有用：Linux 會把讀過的檔案留在記憶體裡，這些都算在 Windows 頭上，而 WSL 只有閒置時才會還。這個命令先借一下記憶體把快取擠掉，再放開，Windows 就拿得回來。快取是檔案的複本，不會少掉任何東西。2026-12-24 在一台 15.5 GB 的電腦上，Windows 可用的從 1.5 GB 變成 4.6 GB，約 20 秒。
+
+它只看著用它開始的工作。要整台電腦都有保護，可以另外裝 [earlyoom](https://github.com/rfjakob/earlyoom)（MIT，Ubuntu 套件庫就有）：記憶體快用完時，先結束最大的程式。
+
+### 做影片：先問清楚，做完再檢查
+
+```console
+python scripts/agf.py film start my-film --title 讓路
+python scripts/agf.py film check my-film
+python scripts/agf.py film check my-film --image 有ffmpeg的映像
+```
+
+`film start` 寫一份 `film.json`，列出要問使用者的九題（看完會知道什麼、給誰看、放在哪裡、多長、比例、樣子、誰講話、字幕、不做什麼）。再執行一次，只列還沒回答的。畫圖、錄音、剪接用別的開源工具，做的順序在[創作指引](../templates/domains/creative.md)。
+
+`film.json` 裡的 `beats` 是故事：至少三段，每段寫誰做了什麼、因此有什麼不一樣、畫面裡什麼東西自己在動。
+
+`film check` 拿成品和 `film.json` 比，不改任何檔案：
+
+| 看什麼 | 擋下（退出碼 1） | 只提醒 |
+|---|---|---|
+| 計畫 | 還有題目沒回答；`beats` 少於三段，或有一段沒寫因此有什麼不一樣 | 整段只有鏡頭在動 |
+| 影片檔 | 長度或比例和計畫不同；手機放不出來的格式；說明欄裡有本機路徑或電子郵件 | 音量離網路影片的習慣太遠、太大聲；中間有黑畫面、不動的畫面、沒聲音的地方；要整個下載完才能放 |
+| 字幕（.srt） | 時間重疊；超過片長；播放器讀不懂的段落 | 讀不完、一行太長、混進簡體字 |
+| 事實 | 沒有出處 | 字幕說到的數字，計畫裡沒有；標成編的，卻像真的數字 |
+| 素材 | 沒有授權或出處；不准營利或修改；CC BY 沒有寫出作者；`materials/` 裡有沒登記的檔 | 相同方式分享；不認得的授權 |
+| 真人 | 在世的人沒有本人同意 | |
+
+畫圖之前就可以先查一次：影片檔還沒有，計畫、字幕和素材照樣檢查。影片檔用 ffmpeg 量。沒有安裝時，用 `--image` 指定容器映像：不連網、只能讀、不會下載。兩個都沒有，其他項目照查，退出碼 3。它看不出好不好看，也不知道出處寫的是不是真的；結果的 `not_checked` 會列出來。
+
 ### 框架體檢
 
 ```console

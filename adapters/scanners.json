@@ -22,7 +22,7 @@
       "digest": "sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb",
       "license": "Apache-2.0",
       "network": true,
-      "covers": "secrets, misconfiguration and known vulnerabilities in dependencies (since 2026-12-15); downloads its check bundle and vulnerability database, never sends the files"
+      "covers": "secrets, misconfiguration and known vulnerabilities in dependencies (since 2026-12-15); downloads its check bundle and vulnerability database, never sends the files; usage data, version check and package servers off (since 2026-12-24)"
     },
     "semgrep": {
       "image": "semgrep/semgrep",
@@ -30,7 +30,7 @@
       "digest": "sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1",
       "license": "LGPL-2.1",
       "network": true,
-      "covers": "code patterns (rules p/python and p/secrets, downloaded); metrics off; lists files it cannot parse"
+      "covers": "code patterns (rules p/python and p/secrets, downloaded); metrics and version check off; lists files it cannot parse"
     },
     "zizmor": {
       "image": "ghcr.io/zizmorcore/zizmor",

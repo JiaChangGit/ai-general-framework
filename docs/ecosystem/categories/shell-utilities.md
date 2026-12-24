@@ -10,6 +10,7 @@
 | [Base64、進制轉換、endianness 與 bit 操作（base64／printf／bc／xxd／od／python3）](https://www.gnu.org/software/coreutils/manual/html_node/base64-invocation.html) | CLI | 2 | 可使用（GPL-3.0-or-later（coreutils／bc）） | — | 只有搜尋摘要 | base64 -d 解碼；printf '%d' 0xff 與 bc（obase／ibase）做進制轉換；xxd -r／od -t 處理位元組；python3 -c 的 int.from_bytes(...,'little') 解 endianness；位元運算用 shell $(( )) 或 Python。 |
 | [difftastic（difft）](https://github.com/Wilfred/difftastic) | CLI | 2 | 可使用（MIT） | 2026-11-19 | 讀文件 | 依語法樹（tree-sitter）比對的結構化 diff，超過 30 種語言；重新排版或換行不會被當成變更。 |
 | [diff／cmp／git diff（文字與位元組比對）](https://git-scm.com/docs/git-diff) | CLI | 2 | 可使用（GPL-2.0-or-later） | — | 只有搜尋摘要 | diff -u 是統一 diff；cmp 逐位元組比；git diff 另有 --stat、--word-diff、--color-moved、--ignore-all-space 等模式。 |
+| [earlyoom](https://github.com/rfjakob/earlyoom) | CLI | 2 | 可使用（MIT） | 2026-12-21 | 讀文件 | 常駐的小程式，每秒最多看十次可用的記憶體和置換空間，兩個都低於一成時，先結束最占記憶體的程式。 |
 | [file（libmagic）](https://www.darwinsys.com/file/) | CLI | 2 | 可使用（BSD-2-Clause（官方頁）） | — | 只有搜尋摘要 | 依內容魔術數字辨識檔案型別與編碼。 |
 | [GDB](https://sourceware.org/gdb/) | CLI | 2 | 可使用（GPL-3.0-or-later） | — | 只有搜尋摘要 | GNU 除錯器，支援 C／C++／Rust、遠端除錯（gdbserver）、core dump、批次模式（-batch -ex）。 |
 | [jq](https://github.com/jqlang/jq) | CLI | 2 | 可使用（MIT（GitHub 回報 NOASSERTION，需核對）） | 2026-11-02 | 只有搜尋摘要 | JSON 的命令列查詢與轉換語言，可篩欄位、改形狀、聚合。 |

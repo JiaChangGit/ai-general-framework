@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 import shlex
 
-from . import grants, manage
+from . import grants, health, manage
 from .common import AgfError
 from .gittools import git
 
@@ -112,6 +112,8 @@ def look(repo: Path) -> dict:
         wait("licence", "it has a remote but no licence file; if it is public, others may read it and nothing more")
     if behind := _rules_behind(repo):
         wait("rules", f"files of the installed framework that differ from this checkout: {behind}; look at `agf project plan --target` first")
+    if message := health.long_start(repo):
+        wait("long-start", message)
     open_grants = {}
     for kind in grants.ACTIONS:
         ends = [float(grant["expires_at"]) for grant in grants.matching(repo, kind)]
@@ -133,14 +135,15 @@ def _view(value: dict) -> list[str]:
             rows.append(f"    {item['kind']}: {item['what']}")
             if "command" in item:
                 rows.append(f"        {item['command']}")
-    return rows
+    return rows + [f"{folder}: {message}" for folder, message in value.get("long_start", {}).items()]
 
 
 def overview(folders) -> dict:
     projects = [look(repo) for repo in repositories(folders)]
     waiting = sum(len(project["waiting"]) for project in projects)
     off = grants.why_off()
-    return {"projects": projects, **({"grants_off": off} if off else {}),
+    around = {str(folder): message for folder in map(Path, folders) if not (folder / ".git").exists() and (message := health.long_start(folder))}
+    return {"projects": projects, **({"long_start": around} if around else {}), **({"grants_off": off} if off else {}),
             "summary": f"{len(projects)} repositories, {waiting} things wait for a person." + (f" {off}" if off else ""),
             "meaning": "Read from this machine only: nothing was fetched or changed, so the numbers about the remote are those of the last fetch. "
                        "A branch counts as waiting for a merge when a linked worktree has it checked out and it goes straight on from the main checkout's branch."}

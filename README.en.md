@@ -78,7 +78,7 @@ It is there for slips and does not hold against an AI manipulated by hostile con
 - Installing writes only in the project folder you name. In a Git project it also writes `.git/info/exclude` and a commit-msg hook, which keep AI tool files and AI attribution out of the repository; `--keep-ai-traces` leaves these out.
 - Three commands send project content to models elsewhere: `agf ask` (free models behind a gateway you run yourself; when none answers, Haiku through your own Claude Code account, at most 1 US dollar a day), `agf review` (your Codex account) and `agf page review` (your Codex account too; it sends the documents a teaching page was written from, and only after you say `--sources-may-be-sent`).
 - For commercial projects, install with `--data-mode commercial`: the free models then get only files that are already public, and unpublished ones can go only to your own Claude account (the Haiku fallback). With `--data-mode off` nothing is sent. Neither mode runs `agf review`.
-- Records stay on your computer. There are no usage statistics.
+- Records stay on your computer. There are no usage statistics. Only a few commands contact another computer; `agf network` lists them, whom they contact and what they send ([list](docs/network.md), Chinese).
 
 ## Read on
 

@@ -75,7 +75,7 @@ DISABLE_TELEMETRY=1 npx -y skills@1.11.0 add https://github.com/JiaChangGit/ai-g
 
 ## 接上 guard
 
-guard 是一個檢查程式，AI 工具每次要執行命令或寫檔之前先問它。它擋下直接 `git push`、`sudo`、`gh`／`glab` 除了讀取以外的命令、會改 GitHub 的 MCP 工具、寫進你列出的資料夾，以及用 shell 改設定檔。它防的是 AI 手滑；它只看命令的文字，看不到程式執行之後做了什麼，被操控的 AI 寫個腳本就繞得過去。
+guard 是一個檢查程式，AI 工具每次要執行命令或寫檔之前先問它。它擋下直接 `git push`、`sudo`、`gh`／`glab` 除了讀取以外的命令、會改 GitHub 的 MCP 工具、寫進你列出的資料夾，以及用 shell 改設定檔。它防的是 AI 手滑；它只看命令的文字，看不到程式執行之後做了什麼，被操控的 AI 寫個腳本就繞得過去。在 Claude Code 裡，它還會提醒一件事但不擋：沒有設上限的容器、映像建置，或同時開的編譯程序多到記憶體放不下，請 AI 先看 `agf limits`。
 
 - **Claude Code**：裝外掛最簡單，輸入 `/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`。
 - **Codex CLI**：下面第一行把設定寫進 `~/.codex/hooks.json`。接著啟動 `codex`，它會說有 hook 要你看過，看完按 `t` 信任；在那之前 guard 不會執行。

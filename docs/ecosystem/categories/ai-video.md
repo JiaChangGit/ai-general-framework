@@ -25,7 +25,7 @@
 | [HyperFrames（HeyGen）](https://github.com/heygen-com/hyperframes) | 函式庫 | 2 | 可使用（Apache-2.0） | 2026-11-28 | 讀文件 | 把 HTML＋GSAP 暫停時間軸在 headless Chrome 逐格 seek 渲染成影片的框架（Stickman Kino 的渲染底層）。 |
 | [Manim（Community Edition）](https://github.com/ManimCommunity/manim) | 函式庫 | 2 | 可使用（MIT） | 2026-12-22 | 只有搜尋摘要 | 3Blue1Brown 風格的數學與演算法動畫，Python 場景類別，輸出 MP4／GIF。 |
 | [ReelMimic](https://github.com/edenfunf/reelmimic) | 應用 | 2 | 有條件（MIT） | 2026-11-21 | 讀文件 | 給它一支參考影片，量出鏡頭長度、節拍、轉場和顏色，再用程式做一支同樣風格、內容全新的 2D 動畫。 |
-| [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | CLI | 2 | 有條件（MIT） | 2026-12-23 | 讀文件 | 一個 C++ 程式就能在本機跑畫圖和影片模型（Z-Image、Qwen-Image、Wan 2.2、LTX），不用裝 PyTorch。 |
+| [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | CLI | 2 | 有條件（MIT） | 2026-12-23 | 實際執行 | 一個 C++ 程式就能在本機跑畫圖和影片模型（Z-Image、Qwen-Image、Wan 2.2、LTX），不用裝 PyTorch。 |
 | [autoclip（zhouxiaoka）](https://github.com/zhouxiaoka/autoclip) | 應用 | 3 | 可使用（MIT） | — | 讀文件 | AutoClip 是一個開源、本機優先（local-first）的 AI 視訊剪輯桌面工具，可將播客、訪談、遊戲直播等長視頻自動剪成短視頻，並生成字幕、封面與標題，同時內建 MCP 供 AI agents 使用。 |
 | [Claude animation skills](https://github.com/artemnovitckii/claude-animation-skills) | skill 集 | 3 | 可使用（MIT） | 2026-12-14 | 讀文件 | 15 種直式短動畫，一個命令一種樣式，在本機輸出。 |
 | [ComfyUI（Comfy-Org）](https://github.com/Comfy-Org/ComfyUI) | 應用 | 3 | 有條件（GPL-3.0） | — | 讀文件 | ComfyUI 是一個以 graph/nodes 介面運作的模組化 diffusion model GUI、API 與 backend，用於本地端與雲端的圖像、影片、3D、音訊等 AI 內容生成。 |

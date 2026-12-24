@@ -12,6 +12,6 @@ elif command -v nvidia-ctk >/dev/null 2>&1; then
 else
     set -- agf-voice:1 "$@"
 fi
-exec docker run --rm --network none --read-only --tmpfs /tmp --tmpfs /home/agf --cap-drop ALL --security-opt no-new-privileges \
+exec docker run --rm --pull never --network none --read-only --tmpfs /tmp --tmpfs /home/agf --cap-drop ALL --security-opt no-new-privileges \
     --user "$(id -u):$(id -g)" -e HOME=/home/agf -e NUMBA_CACHE_DIR=/tmp -e HF_HUB_OFFLINE=1 \
     -v "${AGF_VOICE_MODELS:?the folder with VoxCPM2 and whisper}:/models:ro" -v "$here:/tools:ro" -v "$work:/work" "$@"

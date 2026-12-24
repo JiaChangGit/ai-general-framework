@@ -101,6 +101,13 @@ class ExecutionTests(unittest.TestCase):
             self.assertIn("simulated close failure", result["capture_error"])
             self.assertEqual(json.loads((root / "run" / "result.json").read_text(encoding="utf-8")), result)
 
+    def test_an_empty_argument_reaches_the_program_and_an_empty_program_is_refused(self):
+        result = run_command([sys.executable, "-c", "import sys; print(sys.argv[1:])", "a", ""])
+        self.assertEqual((result["status"], result["stdout"].strip()), ("PASS", "['a', '']"))
+        for argv in ([], [""], ["", "a"], [sys.executable, "a\x00b"], [sys.executable, 3], "ls"):
+            with self.subTest(argv=argv), self.assertRaisesRegex(AgfError, "starts with a program"):
+                run_command(argv)
+
     def test_unlimited_capture_waits_for_inherited_output_before_success(self):
         child = "import sys,time; time.sleep(0.5); print('late output', flush=True); print('late error', file=sys.stderr, flush=True)"
         parent = "import subprocess,sys; subprocess.Popen([sys.executable,'-c',sys.argv[1]])"
