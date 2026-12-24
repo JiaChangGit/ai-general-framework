@@ -24,7 +24,7 @@ from .common import AgfError, within
 from .quotes import words
 
 AGENT, MOST = "agf-check/1.0", 20_000_000
-NOT_OPENED, ELSEWHERE = "an address inside this network is not opened", "it leads to another site:"
+NOT_OPENED, ELSEWHERE, NOT_WEB = "an address inside this network is not opened", "it leads to another site:", "not a web address"
 HERE = "http://folder.invalid"  # the address that a site in a folder gets
 LINKING = {"a", "area", "link", "img", "script", "source", "iframe", "video", "audio"}
 
@@ -37,8 +37,9 @@ def _written(address: str) -> str:
         host = host.encode("idna").decode()
     except UnicodeError:
         pass  # nobody answers there; the connection says so
+    path = "%2F".join(quote(unquote_to_bytes(part), safe="/:@!$&'()*+,;=~-._") for part in re.split("%2f", split.path, flags=re.I))  # %2F is not a /
     port = "" if split.port in (None, {"http": 80, "https": 443}.get(split.scheme)) else f":{split.port}"
-    return urlunsplit((split.scheme, (f"[{host}]" if ":" in host else host) + port, quote(unquote_to_bytes(split.path), safe="/:@!$&'()*+,;=~-._"),
+    return urlunsplit((split.scheme, (f"[{host}]" if ":" in host else host) + port, path,
                        quote(split.query, safe="/%:@!$&'()*+,;=~-._?"), split.fragment))
 
 
@@ -64,8 +65,19 @@ def inside(address: str) -> bool:
 def _outer(kind):
     """A connection that looks at whom it really reached before it sends anything: a host can be spelled in many ways, and a name can change its address.
     A request through a proxy does not use it, because the proxy may well be inside; then only the look at the address is left."""
+    def checked(*where, **how):  # before TLS says hello
+        reached = socket.create_connection(*where, **how)
+        if not _global(reached.getpeername()[0]):
+            reached.close()
+            raise OSError(NOT_OPENED)
+        return reached
+
     class Outer(kind):
-        def connect(self):
+        def __init__(self, *where, **how):
+            super().__init__(*where, **how)
+            self._create_connection = checked
+
+        def connect(self):  # again, in case a later Python no longer asks _create_connection
             super().connect()
             if not _global(self.sock.getpeername()[0]):
                 self.close()
@@ -88,6 +100,8 @@ class _Redirects(HTTPRedirectHandler):
         self.stay, self.outer = stay, outer
 
     def redirect_request(self, request, answer, code, message, headers, address):
+        if urlsplit(address).scheme not in ("http", "https"):
+            raise URLError(NOT_WEB)
         if self.stay and not _belongs(_written(address), self.stay):
             raise URLError(f"{ELSEWHERE} {address}")
         if self.outer and inside(address):
@@ -101,17 +115,17 @@ def fetch(address: str, stay: str | None = None, outer: bool = False, tries: int
     try:
         split = urlsplit(address)
         if split.scheme not in ("http", "https") or not split.hostname:
-            return "not a web address", "", b"", address
+            return NOT_WEB, "", b"", address
         plain = urldefrag(_written(address))[0]
     except ValueError:
-        return "not a web address", "", b"", address
+        return NOT_WEB, "", b"", address
     if outer and inside(address):
         return NOT_OPENED, "", b"", address
     opener = build_opener(_Redirects(stay, outer), *((_Http, _Https) if outer else ()))
     for left in range(tries - 1, -1, -1):
         try:
             with opener.open(Request(plain, headers={"User-Agent": AGENT}), timeout=timeout) as answer:
-                return answer.status, answer.headers.get("content-type", ""), answer.read(MOST), answer.geturl()
+                return answer.status, answer.headers.get("content-type", "").lower(), answer.read(MOST + 1), answer.geturl()
         except HTTPError as exc:
             exc.close()
             if exc.code not in (429, 503) or not left:
@@ -119,7 +133,7 @@ def fetch(address: str, stay: str | None = None, outer: bool = False, tries: int
             time.sleep(2 * (tries - left))
         except (URLError, OSError, ValueError, HTTPException) as exc:
             why = str(getattr(exc, "reason", exc))[:200] or type(exc).__name__
-            if not left or NOT_OPENED in why or ELSEWHERE in why:
+            if not left or any(end in why for end in (NOT_OPENED, ELSEWHERE, NOT_WEB)):
                 return why, "", b"", address
             time.sleep(1)
     return "no answer", "", b"", address
@@ -134,6 +148,8 @@ def text_at(source: str, folder: Path) -> tuple[str | None, str]:
         status, kind, body, _ = fetch(source, outer=True)
         if status != 200:
             return None, str(status)
+        if len(body) > MOST:
+            return None, f"longer than {MOST // 1_000_000} MB, not read"
         with tempfile.TemporaryDirectory() as place:
             path = Path(place) / ("page.pdf" if "pdf" in kind or body[:5] == b"%PDF-" else "page.html" if "html" in kind else "page.txt")
             named = re.search(rb"charset\s*=\s*[\"']?\s*([\w-]+)", kind.encode() + b" " + body[:3000], re.I)
@@ -149,7 +165,10 @@ def text_at(source: str, folder: Path) -> tuple[str | None, str]:
 def _from_folder(folder: Path):
     """What a plain web server such as GitHub Pages would answer from this folder."""
     def get(address: str) -> tuple[int | str, str, bytes, str]:
-        name = unquote(urlsplit(address).path).strip("/")
+        path = urlsplit(address).path
+        if "%2F" in path:
+            return 404, "", b"", address
+        name = unquote(path).strip("/")
         index = folder / name / "index.html"
         for path in (folder / name, folder / f"{name}.html", index):
             if path.is_file() and path.resolve().is_relative_to(folder):
@@ -196,8 +215,16 @@ def site(args) -> dict:
     links: dict[str, set[tuple[str, str]]] = defaultdict(set)
     outside: set[str] = set()
     names = re.findall(r"<loc>\s*([^<]+?)\s*</loc>", get(base + "/sitemap.xml")[2].decode("utf-8", "replace"))
-    todo = list(dict.fromkeys([base + "/", *(place for name in names if _belongs(place := own(html.unescape(name)), base))]))
-    seen, cut = set(todo), False
+    listed: dict[str, None] = {}
+    for name in names:
+        try:
+            listed[own(html.unescape(name))] = None
+        except ValueError:
+            listed[place := f"{base}/{name[:80]}"] = None
+            status[place] = NOT_WEB
+    listed = [place for place in listed if _belongs(place, base)]
+    todo = list(dict.fromkeys([base + "/", *(place for place in listed if place not in status)]))
+    seen, cut, unread = set(todo) | set(status), False, []
     with ThreadPoolExecutor(1 if folder else 6) as pool:
         while todo:
             answers, todo = list(zip(todo, pool.map(get, todo))), []
@@ -206,8 +233,10 @@ def site(args) -> dict:
                     outside.add(str(code)[len(ELSEWHERE) + 1:])
                     code = 200
                 status[address] = code
-                if code != 200 or "html" not in kind:
+                if code != 200 or "html" not in kind and (kind or not re.match(rb"\s*<(!doctype html|html)", body, re.I)):
                     continue
+                if len(body) > MOST:
+                    unread.append(address)
                 here = answered[address] = own(final)
                 page = _Page(body.decode("utf-8", "replace"))
                 anchors[here] = page.names
@@ -218,7 +247,7 @@ def site(args) -> dict:
                         target, part = urldefrag(own(urljoin(urljoin(here, page.base), raw)))
                     except ValueError:
                         target, part = f"{base}/{raw[:80]}", ""
-                        status[target] = "not a web address"
+                        status[target] = NOT_WEB
                         seen.add(target)
                     if not _belongs(target, base):
                         outside.add(target)
@@ -233,15 +262,18 @@ def site(args) -> dict:
 
     def shown(address: str) -> str:
         return unquote(address[len(base):]) or "/"
-    broken = sorted({(shown(target), str(status[target]), shown(page)) for page, rows in links.items() for target, _ in rows if status.get(target, 200) != 200})
+    broken = sorted({(shown(target), str(status[target]), shown(page)) for page, rows in links.items() for target, _ in rows if status.get(target, 200) != 200}
+                    | {(shown(place), str(status[place]), "/sitemap.xml") for place in listed if status.get(place, 200) != 200})
     missing = sorted({(f"{shown(target)}#{part}", shown(page)) for page, rows in links.items() for target, part in rows
                       if part and part != "top" and answered.get(target) in anchors and not {part, unquote(part)} & anchors[answered[target]]})
     reached = {answered.get(target, target) for page, rows in links.items() for target, _ in rows if answered.get(target, target) != page}
     alone = sorted({shown(page) for page in anchors} - {shown(page) for page in reached} - {"/"})
     start = status[base + "/"]
     wrong = bool(broken or missing or start != 200)
-    return {"status": "PROBLEMS" if wrong else "INCOMPLETE" if cut else "CLEAN", "pages": len(anchors), "files": len(status), "links_to_other_sites_not_opened": len(outside),
+    rest = [why for why, true in ((f"It stopped after {args.most} files, so the rest was not looked at (--most).", cut), ("No page was read: the start page did not come as HTML.", not anchors and start == 200),
+                                  (f"Only the first {MOST // 1_000_000} MB were read of: {', '.join(map(shown, unread[:5]))}.", unread)) if true]
+    return {"status": "PROBLEMS" if wrong else "INCOMPLETE" if rest else "CLEAN", "pages": len(anchors), "files": len(status), "links_to_other_sites_not_opened": len(outside),
             "broken": [{"to": to, "answer": answer, "on": page} for to, answer, page in broken[:args.show]], "anchors_missing": [{"to": to, "on": page} for to, page in missing[:args.show]],
-            "nobody_links_to": alone[:args.show], **({"stopped_at": args.most} if cut else {}), "_exit_code": 1 if wrong or cut else 0,
-            "summary": f"{len(anchors)} pages: {len(broken)} broken links, {len(missing)} missing anchors, {len(alone)} pages that no other page links to." + ("" if start == 200 else f" The start page answered: {start}.") + (f" It stopped after {args.most} files, so the rest was not looked at (--most)." if cut else ""),
+            "nobody_links_to": alone[:args.show], **({"stopped_at": args.most} if cut else {}), "_exit_code": 1 if wrong or rest else 0,
+            "summary": f"{len(anchors)} pages: {len(broken)} broken links, {len(missing)} missing anchors, {len(alone)} pages that no other page links to." + ("" if start == 200 else f" The start page answered: {start}.") + "".join(" " + why for why in rest),
             "meaning": "Links that a script writes are not seen. A link that works says nothing about what is on the page: look at some of them."}

@@ -2,6 +2,7 @@ from argparse import Namespace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 from pathlib import Path
+import socket
 import tempfile
 import threading
 import unittest
@@ -13,13 +14,13 @@ from agf.common import AgfError
 PAGE = "<html><body><p>The leopard cat weighs <b>3 to 6</b>\nkilograms &amp; sleeps by day.</p></body></html>"
 
 
-def served(test, answers: dict) -> int:
+def served(test, answers: dict, kind: str = "text/html") -> int:
     """The port of a small server on this computer: bytes are a page, a string is an address to go on to."""
     class Pages(BaseHTTPRequestHandler):
         def do_GET(self):
             body = answers.get(self.path)
             self.send_response(302 if isinstance(body, str) else 200 if body else 404)
-            self.send_header("Location", body) if isinstance(body, str) else self.send_header("Content-Type", "text/html")
+            self.send_header("Location", body) if isinstance(body, str) else self.send_header("Content-Type", kind)
             self.end_headers()
             self.wfile.write(body if isinstance(body, bytes) else b"")
 
@@ -80,6 +81,31 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(web.fetch(here + "/a", stay=here)[0], f"{web.ELSEWHERE} http://127.0.0.1:1/")
         self.assertEqual(web.fetch(here + "/b", stay=here)[2:], (b"here", here + "/c"))
 
+    def test_a_redirect_to_something_else_than_a_web_page_is_not_followed(self):  # Sonnet review, 2026-12-25: ftp has no look at whom it reached
+        port = served(self, {"/a": "ftp://127.0.0.1:1/x"})
+        for how in ({"stay": f"http://127.0.0.1:{port}"}, {}):
+            self.assertEqual(web.fetch(f"http://127.0.0.1:{port}/a", **how)[0], web.NOT_WEB)
+
+    def test_nothing_is_said_to_a_computer_inside_not_even_the_tls_hello(self):
+        heard, door = [], socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(door.close)
+
+        def listen():
+            caller = door.accept()[0]
+            caller.settimeout(5)
+            heard.append(caller.recv(100))
+            caller.close()
+        listener = threading.Thread(target=listen, daemon=True)
+        listener.start()
+        with mock.patch.object(web, "inside", return_value=False), mock.patch.dict(os.environ, {"NO_PROXY": "*", "no_proxy": "*"}):
+            self.assertEqual(web.fetch(f"https://127.0.0.1:{door.getsockname()[1]}/", outer=True, tries=1)[0], web.NOT_OPENED)
+        listener.join(6)
+        self.assertEqual(heard, [b""])
+
+    def test_a_source_too_long_to_read_is_not_said_to_lack_the_words(self):
+        with mock.patch.object(web, "MOST", 10), mock.patch.object(web, "fetch", return_value=(200, "text/html", b"x" * 11, "")):
+            self.assertIn("not read", web.text_at("https://example.org/", Path("."))[1])
+
     def test_a_broken_address_or_server_is_an_answer(self):
         self.assertEqual(web.fetch("http://[x")[0], "not a web address")
         self.assertEqual(web.text_at("http://[x", Path(".")), (None, "not a web address"))
@@ -110,6 +136,8 @@ class SiteTest(unittest.TestCase):
         (self.root / "sitemap.xml").write_text("<loc>http://folder.invalid/lost</loc>", encoding="utf-8")
         result = self.look(index='<a href="a#gone">x</a><a href="nowhere">y</a>', a='<h2 id="two">t</h2>', lost="<p>")
         self.assertEqual(result["broken"], [{"to": "/nowhere", "answer": "404", "on": "/"}])
+        (self.root / "sitemap.xml").write_text("<loc>http://folder.invalid/lost</loc><loc>https://a:abc/</loc><loc>http://folder.invalid/away</loc>", encoding="utf-8")
+        self.assertEqual([(row["answer"], row["on"]) for row in self.look(index="<p>")["broken"]], [("404", "/sitemap.xml"), ("not a web address", "/sitemap.xml")])
         self.assertEqual((result["anchors_missing"], result["nobody_links_to"], result["_exit_code"]), ([{"to": "/a#gone", "on": "/"}], ["/lost"], 1))
 
     def test_a_folder_without_a_site_is_refused_and_a_limit_is_told(self):
@@ -136,6 +164,18 @@ class SiteTest(unittest.TestCase):
         result = self.look(index='<a href="a#x">1</a><a href="a#y">2</a><a href="a#z">3</a><a href="a#w">4</a><a href="http://[x">5</a><a href="a#v">6</a>', a='<p data-id="x">id="w"</p><meta name="y"><a name="z"></a><p title="a > b" id="v">')
         self.assertEqual([row["to"] for row in result["anchors_missing"]], ["/a#w", "/a#x", "/a#y"])
         self.assertEqual(result["broken"], [{"to": "/http://[x", "answer": "not a web address", "on": "/"}])
+
+    def test_a_slash_written_as_2f_is_not_a_folder(self):
+        self.assertEqual(web._written("https://example.org/AC%2fDC/%7Ex"), "https://example.org/AC%2FDC/~x")
+        self.assertEqual(self.look(index='<a href="a%2Fb">x</a>', a__b="<p>")["broken"], [{"to": "/a/b", "answer": "404", "on": "/"}])
+
+    def test_a_site_that_was_not_read_is_not_clean(self):  # Sonnet review, 2026-12-25
+        for kind, status in (("TEXT/HTML", "PROBLEMS"), ("", "PROBLEMS"), ("application/octet-stream", "INCOMPLETE")):
+            port = served(self, {"/": b'<!DOCTYPE html><a href="/no">x</a>'}, kind)
+            self.assertEqual(self.look(base=f"http://127.0.0.1:{port}")["status"], status, kind)
+        port = served(self, {"/": b"<p>" + b" " * 20})
+        with mock.patch.object(web, "MOST", 10):
+            self.assertEqual(self.look(base=f"http://127.0.0.1:{port}")["status"], "INCOMPLETE")
 
     def test_over_http(self):
         port = served(self, {"/": b'<a href="/ok">x</a><a href="/no">y</a><a href="/away">z</a>', "/ok": b"<p>", "/away": "https://other.example/"})

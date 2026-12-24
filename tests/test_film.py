@@ -133,6 +133,11 @@ class FilmTest(unittest.TestCase):
         (self.folder / "a.srt").write_text(ROWS.replace("05,500", "40,000"), encoding="utf-8")
         self.assertEqual(self.check()[1], ["film-not-there", "caption-after-the-end"])
 
+    def test_a_caption_file_that_is_not_there_is_one_finding(self):
+        # 2026-12-25: the English file was not written yet; the check stopped with an error and said nothing about the rest.
+        (self.folder / "a.srt").unlink()
+        self.assertIn("caption-not-there", self.check()[1])
+
     def test_numbers_need_a_fact_and_facts_a_source(self):
         self.assertEqual(self.check(facts=[{"say": "石虎很小", "source": ""}])[1], ["fact-without-source", "number-without-fact"])
         # 2026-12-24: a model labelled a rumour from the user as invented and kept it in the narration.

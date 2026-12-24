@@ -89,6 +89,12 @@ class TextTests(unittest.TestCase):
         self.assertIsNone(found["score"])
         self.assertEqual(found["places"][0]["habit"], "不是…而是…")
 
+    def test_half_width_marks_between_chinese_characters(self):
+        result, found = self.run_on("他站起來,走到窗邊。「誰?」她問。版本 1,024 和 a,b 不算,時間 10:30 也不算。她說,“好”,就讀《山海經》,一直讀。")
+        self.assertEqual((result["status"], found["half_width_marks"]["count"]), ("WARN", 6))
+        self.assertIn("起來,走到", found["half_width_marks"]["places"][0])
+        self.assertNotIn("half_width_marks", self.run_on("他站起來，走到窗邊。")[1])
+
     def test_an_unknown_kind_names_the_known_ones(self):
         with self.assertRaisesRegex(AgfError, "news"):
             self.run_on(EVEN * 10, kind="poem")

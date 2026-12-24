@@ -85,6 +85,11 @@ def measure(text: str) -> list[dict[str, float]]:
     return [features(piece) for piece in pieces(clean(text))]
 
 
+def half_width(text: str) -> list[str]:
+    """English punctuation between two Chinese characters. A model does this through a whole story and no other number shows it (2026-12-25)."""
+    return [text[max(0, hit.start() - 6):hit.end() + 6].replace("\n", " ") for hit in re.finditer(r"(?<=[\u4e00-\u9fff」』）》”’])[,;:?!](?=\s*[\u4e00-\u9fff「『（《“‘」』）》”’])", text)]
+
+
 def places(text: str, names) -> list[dict]:
     """The sentences in which the named habits stand."""
     return [{"habit": name, "sentence": sentence[:80]} for sentence in sentences(text) for name in names if name in PLACES and re.search(PLACES[name], sentence)]

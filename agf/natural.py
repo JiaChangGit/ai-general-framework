@@ -139,8 +139,11 @@ def text(args) -> dict:
     learned, results, warned = reference("text", args.kind, args.reference), {}, 0
     for name in args.files:
         body = natural_text.clean(Path(name).read_text(encoding="utf-8-sig"))
+        marks = natural_text.half_width(body)
+        wrong = {"half_width_marks": {"count": len(marks), "what": "半形標點夾在中文字中間，要改成全形（，；：？！）", "places": marks[:args.limit]}} if marks else {}
+        warned += bool(marks)
         if natural_text.size(body) < natural_text.LEAST:
-            results[name] = {"score": None, "why": f"Less than {natural_text.LEAST} Chinese characters: too short for a score", "places": natural_text.places(body, natural_text.PLACES)[:args.limit]}
+            results[name] = {"score": None, "why": f"Less than {natural_text.LEAST} Chinese characters: too short for a score", "places": natural_text.places(body, natural_text.PLACES)[:args.limit], **wrong}
             continue
         parts = natural_text.pieces(body)
         work = [natural_text.features(part) for part in parts]
@@ -151,7 +154,7 @@ def text(args) -> dict:
         found["places"] = natural_text.places(body, habits)[:args.limit]
         found["characters"] = natural_text.size(body)
         warned += _status(found["score"]) == "WARN"
-        results[name] = found
+        results[name] = {**found, **wrong}
     return {"status": "WARN" if warned else "OK", "kind": args.kind, "files": results, "checked": learned["checked"], "meaning": MEANING}
 
 

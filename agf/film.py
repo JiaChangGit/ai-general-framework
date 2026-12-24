@@ -320,7 +320,11 @@ def check(args) -> dict:
             found += _film(data, plan, name, path)
             films.append({"film": name, **{key: value for key, value in data.items() if key != "tags"}})
         for file in row.get("captions", []):
-            rows, broken = captions(within(folder, folder / file).read_text(encoding="utf-8"))
+            place = within(folder, folder / file)
+            if not place.is_file():
+                found.append(_finding("BLOCK", "caption-not-there", "還沒有這個字幕檔，或檔名不對。其他的照樣檢查。", file))
+                continue
+            rows, broken = captions(place.read_text(encoding="utf-8"))
             if broken:
                 found.append(_finding("BLOCK", "caption-unreadable", f"播放器讀不懂這幾段，時間要寫成 00:00:01,000 --> 00:00:03,000：{'；'.join(broken[:3])}", file))
             words += " ".join(line for item in rows for line in item["lines"]) + " "
