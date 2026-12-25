@@ -49,7 +49,7 @@ def make(args) -> dict:
         sides = [item["people"], item["people"]]
         sides[machine] = item["machine"]
         shown.append({"ask": item.get("ask", ASK), "hint": item.get("hint", ""), "sides": [_side(side, source.parent) for side in sides]})
-        key.append({"id": item["id"], "kind": item["kind"], "machine": machine + 1, "scores": [side.get("score") for side in sides]})
+        key.append({"id": item["id"], "kind": item["kind"], "machine": machine + 1})
     name = hashlib.sha256(json.dumps(shown, ensure_ascii=False).encode()).hexdigest()[:4]
     data = json.dumps({"name": name, "questions": shown}, ensure_ascii=False).replace("<", "\\u003c")
     write_text(output, PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", data), overwrite=args.overwrite)
@@ -70,7 +70,7 @@ def _against(key: list[dict], picks: list[int], names=None) -> dict:
 
 
 def tally(args) -> dict:
-    """How often each voter found the machine, whether voters agree, and whether the score agrees with them."""
+    """How often each voter found the machine, and whether voters agree."""
     data = read_json(args.key)
     key, voters = data["questions"], {}
     for given in args.answers:
@@ -87,7 +87,5 @@ def tally(args) -> dict:
         both = [(one, two) for one, two in zip(lead, picks) if one and two]
         same = sum(one == two for one, two in both)
         result[name][f"agrees_with_{first}"] = {"same": same, "of": len(both), "counts": len(both) >= LEAST and same / len(both) >= AGREE}
-    scored = [(item["scores"], pick) for item, pick in zip(key, lead) if pick and None not in item["scores"] and item["scores"][0] != item["scores"][1]]
-    same = sum((scores[pick - 1] > scores[2 - pick]) for scores, pick in scored)
-    return {"status": "DONE", "voters": result, "score_agrees_with": {first: {"same": same, "of": len(scored), "by_guessing": _chance(same, len(scored))}},
+    return {"status": "DONE", "voters": result,
             "meaning": f"counts: another voter may stand in for {first} only with at least {LEAST} common answers and {AGREE:.0%} the same. by_guessing: how likely so many hits are by chance."}

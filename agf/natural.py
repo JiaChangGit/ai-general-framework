@@ -1,191 +1,155 @@
-"""How machine-made does a text, an animation, a narration or a page look, next to works people made?
+"""Where does a text, an animation, a narration or a page look made by a machine? It points at places; it gives no marks.
 
-The numbers come from adapters/natural.json, which "agf make natural learn" measures. A high number is a reason to look again,
-not proof of anything: it warns and never blocks. A misread word in a narration is a mistake and does block."""
+Until 2026-12-25 it gave a score from 0 to 100. In a blind vote the score did not agree with what the user felt, and texts rewritten
+to lower it did not read better to them (studies/records/natural-2026-12-22.md). A mistake (a misread word) blocks, a habit never does."""
 from __future__ import annotations
 
-from collections import Counter
+from collections import defaultdict
+import html
 import json
 from pathlib import Path
-import random
+import re
 import subprocess
 
-from . import natural_motion, natural_score, natural_text, natural_voice, natural_vote
-from .common import AgfError, json_text, read_json, write_text
+from . import natural_voice, natural_vote
+from .common import AgfError, read_json
+from .drafts import HABITS, own_language, sentences
 
 ROOT = Path(__file__).resolve().parent.parent
-REFERENCE = ROOT / "adapters/natural.json"
-WARN = 90
-LEAST = 10
-TRUST = 0.75  # a reference that tells unseen works apart less often than this gives no score
-MEANING = ("score: of 100 works of this kind made by people, how many show these habits less. 90 and more is worth a second look; "
-           "it does not tell who made the work, and works of people reach it too (checked.people_at_90).")
 IMAGE = "agf-impeccable:4.13.16"
+LINEAR = (0.0, 0.0, 1.0, 1.0)
+LEAST_MOVES = 8
+# The habits that models showed more often than people in at least two of five kinds of Chinese text, among those that stand in one sentence.
+PLACES = {"不是…而是…": HABITS["不是…而是…"], "三項以上並列": HABITS["三項以上並列"], "引號強調": r"「[^」\n]{1,8}」"}
+MEANING = "Places to look at again, not proof of who made it: people write and animate like this too. Change a place only when it reads badly."
 
 
-def reference(what: str, kind: str, own: str | None = None) -> dict:
-    """The numbers for one kind of work: from the framework, or from a file the user wrote with agf make natural learn."""
-    kinds = read_json(Path(own)) if own else read_json(REFERENCE).get(what, {})
-    if not isinstance(kinds, dict) or not all(isinstance(item, dict) and {"features", "usual", "checked"} <= set(item) for item in kinds.values()):
-        raise AgfError(f"{own or REFERENCE.name} was not written by agf make natural learn")
-    if kind not in kinds:
-        raise AgfError(f"No kind {kind}; there are: {', '.join(kinds) or 'none'}")
-    return kinds[kind]
+def clean(text: str) -> str:
+    """Running text of a plain, Markdown or HTML file: no front matter, code, tables, headings, menus and signs."""
+    text = re.sub(r"(?s)\A---\n.*?\n---\n", "", text.replace("\r\n", "\n"))
+    text = re.sub(r"(?ms)^(```|~~~).*?^\1\s*$", "", text)
+    text = re.sub(r"(?is)<!--.*?-->|<(script|style|svg|title|nav|header|footer|table|pre|code|figcaption|button|h[1-6])\b.*?</\1\s*>", "", text)
+    text = re.sub(r"(?i)</?(?:p|li|ul|ol|dl|dt|dd|div|section|article|main|aside|details|summary|blockquote|figure|br|hr)\b[^>]*>", "\n", text)
+    text = html.unescape(re.sub(r"<[^>\n]+>", "", text))
+    lines = [re.sub(r"\*\*|__|`|^\s*(?:[-*>]|\d+\.)\s+", "", line).strip() for line in text.split("\n") if not re.match(r"\s*(?:\||#|===|---)", line)]
+    return "\n".join(own_language([line for line in lines if line])).strip()
 
 
-def _measure(row: dict, base: Path) -> list[dict[str, float]]:
-    if "text" in row:
-        return natural_text.measure(row["text"])
-    if "moves" in row:
-        return [natural_motion.features(natural_motion.checked(row["moves"], row["pair"]))]
-    path = base / row["file"]
-    if path.suffix == ".wav":
-        return natural_voice.pieces(natural_voice.read(path))
-    return [natural_motion.features(natural_motion.read(path))]
-
-
-def _learn(rows: list[dict], old: list[str]) -> dict:
-    """One reference for every kind: only habits that separate the two there and are not contradicted elsewhere."""
-    large, sides = natural_score.COUNTS, {}
-    for kind in dict.fromkeys(row["kind"] for row in rows):
-        both = [[row["found"] for row in rows if row["kind"] == kind and (row["by"] == "people") == own] for own in (True, False)]
-        if min(map(len, both)) >= LEAST // 2:
-            sides[kind] = both
-    apart = {kind: {name: natural_score.delta([piece[name] for work in models for piece in work], [piece[name] for work in people for piece in work]) for name in people[0][0]}
-             for kind, (people, models) in sides.items()}
-    result = {}
-    for kind, (people, models) in sides.items():
-        # The works of people of one kind mostly come from one source and one time. A difference that turns round in another
-        # kind, or that no second kind shows, may come from there; so may one that only kinds with old works show (--old).
-        kept = []
-        for name, value in apart[kind].items():
-            same = [other for other in sides if abs(apart[other][name]) >= large and apart[other][name] * value > 0]
-            turned = any(abs(apart[other][name]) >= large and apart[other][name] * value < 0 for other in sides)
-            if (name not in natural_motion.TOOL + natural_voice.TOOL and (value if name in natural_text.ONLY_MORE else abs(value)) >= large and not turned
-                    and len(same) >= min(2, len(sides)) and not set(same) <= set(old)):
-                kept.append(name)
-        result[kind] = natural_score.learn(people, models, kept)
-        result[kind]["not_counted"] = {name: round(value, 2) for name, value in apart[kind].items() if name not in kept}
-    return result
-
-
-def _check(rows: list[dict], old: list[str]) -> dict:
-    """Score works nothing was learned from: the other half of the subjects, and every model in turn.
-
-    The habits are chosen anew each time. A person's work and the models' works on one subject stay on the same side."""
-    subjects = sorted({row["pair"] for row in rows})
-    random.Random(1).shuffle(subjects)
-    half, marks, result = set(subjects[::2]), [], {}
-    for side in (True, False):
-        learned = _learn([row for row in rows if (row["pair"] in half) == side], old)
-        marks += [(row["kind"], row["by"] == "people", natural_score.score(row["found"], learned[row["kind"]])) for row in rows if (row["pair"] in half) != side and row["kind"] in learned]
-    for kind in dict.fromkeys(row["kind"] for row in rows):
-        ours, theirs = [[mark for name, own, mark in marks if name == kind and own == people] for people in (True, False)]
-        result[kind] = {"unseen_subjects": natural_score.separation(theirs, ours), "unseen_models": {},
-                        **{key: round(sum(mark >= WARN for mark in side) / max(1, len(side)), 2) for key, side in (("people_at_90", ours), ("models_at_90", theirs))}}
-    for name in sorted({row["by"] for row in rows} - {"people"}):
-        learned = _learn([row for row in rows if row["by"] != name], old)
-        for kind in learned:
-            tested, people = [[natural_score.whole(row["found"], learned[kind]) for row in rows if row["kind"] == kind and row["by"] == by] for by in (name, "people")]
-            if len(tested) >= 3:
-                result[kind]["unseen_models"][name.split("/")[-1]] = natural_score.separation(tested, people)
-    return result
-
-
-def learn(args) -> dict:
-    """Measure, kind by kind, which habits separate the works of people from those of models."""
-    source, skipped = Path(args.works), Counter()
-    try:
-        rows = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines() if line.strip()]
-    except (OSError, ValueError) as exc:
-        raise AgfError(f"{source}: one JSON object a line is needed: {exc}") from exc
-    if any(not isinstance(row, dict) or not {"kind", "by", "pair"} <= set(row) or not {"text", "moves", "file"} & set(row) for row in rows):
-        raise AgfError('Every row needs "kind", "by" ("people" or the name of a model), "pair" (the subject) and one of "text", "moves", "file"')
-    for row in rows:
-        try:
-            row["found"] = _measure(row, source.parent)
-        except AgfError as exc:
-            skipped[str(exc).split(": ", 1)[-1]] += 1
-    rows = [row for row in rows if "found" in row]
-    count = Counter((row["kind"], row["by"] == "people") for row in rows)
-    few = {kind: [count[kind, True], count[kind, False]] for kind in dict.fromkeys(row["kind"] for row in rows) if min(count[kind, True], count[kind, False]) < LEAST}
-    if few or not rows:
-        raise AgfError(f"At least {LEAST} works of people and {LEAST} of models are needed for every kind; found {few or 'none'}; skipped {dict(skipped)}")
-    result, tested = _learn(rows, args.old), _check(rows, args.old)
-    for kind, item in result.items():
-        item["checked"] = tested[kind]
-        item["by"] = dict(Counter(row["by"].split("/")[-1] for row in rows if row["kind"] == kind and row["by"] != "people"))
-    if args.output:
-        write_text(args.output, json_text(result), overwrite=args.overwrite)
-    alone = {"note": "Only one kind of work: no second kind shows whether a difference comes from people and models or from where the works were collected."} if len(result) == 1 else {}
-    return {"status": "DONE", "skipped": dict(skipped), "output": args.output, **alone,
-            "kinds": {kind: {"people": item["people"], "models": item["models"], "gives_a_score": item["checked"]["unseen_subjects"] >= TRUST, "checked": item["checked"],
-                             "habits": {name: kept["delta"] for name, kept in item["features"].items()}} for kind, item in result.items()}}
-
-
-def _judge(work: list[dict], learned: dict) -> dict:
-    """The score and its reasons; no score where the reference itself could not tell unseen works apart."""
-    apart = learned["checked"]["unseen_subjects"]
-    if apart < TRUST:
-        return {"score": None, "why": f"No score: this reference tells works it has not seen apart in {apart:.0%} of cases (50% is guessing, {TRUST:.0%} is needed). Compare the numbers under measured."}
-    return {"score": natural_score.score(work, learned), "why": natural_score.reasons(work, learned)}
-
-
-def _status(score: int | None) -> str:
-    return "WARN" if score is not None and score >= WARN else "OK"
+def half_width(text: str) -> list[str]:
+    """English punctuation between two Chinese characters. A model does this through a whole story and no other number shows it (2026-12-25)."""
+    return [text[max(0, hit.start() - 6):hit.end() + 6].replace("\n", " ") for hit in re.finditer(r"(?<=[\u4e00-\u9fff」』）》”’])[,;:?!](?=\s*[\u4e00-\u9fff「『（《“‘」』）》”’])", text)]
 
 
 def text(args) -> dict:
-    learned, results, warned = reference("text", args.kind, args.reference), {}, 0
+    results, wrong = {}, 0
     for name in args.files:
-        body = natural_text.clean(Path(name).read_text(encoding="utf-8-sig"))
-        marks = natural_text.half_width(body)
-        wrong = {"half_width_marks": {"count": len(marks), "what": "半形標點夾在中文字中間，要改成全形（，；：？！）", "places": marks[:args.limit]}} if marks else {}
-        warned += bool(marks)
-        if natural_text.size(body) < natural_text.LEAST:
-            results[name] = {"score": None, "why": f"Less than {natural_text.LEAST} Chinese characters: too short for a score", "places": natural_text.places(body, natural_text.PLACES)[:args.limit], **wrong}
-            continue
-        parts = natural_text.pieces(body)
-        work = [natural_text.features(part) for part in parts]
-        found = _judge(work, learned)
-        habits = [name for name, kept in learned["features"].items() if name in natural_text.PLACES]
-        ranked = sorted(((natural_score.score([piece], learned), part) for piece, part in zip(work, parts)), key=lambda entry: -entry[0])
-        found["most_machine_like"] = [{"score": mark, "begins": " ".join(part.split())[:40]} for mark, part in ranked[:3] if len(parts) > 1 and mark >= WARN]
-        found["places"] = natural_text.places(body, habits)[:args.limit]
-        found["characters"] = natural_text.size(body)
-        warned += _status(found["score"]) == "WARN"
-        results[name] = {**found, **wrong}
-    return {"status": "WARN" if warned else "OK", "kind": args.kind, "files": results, "checked": learned["checked"], "meaning": MEANING}
+        body = clean(Path(name).read_text(encoding="utf-8-sig"))
+        marks = half_width(body)
+        places = {habit: [sentence[:80] for sentence in sentences(body) if re.search(pattern, sentence)] for habit, pattern in PLACES.items()}
+        results[name] = {"habits": {habit: {"count": len(found), "places": found[:args.limit]} for habit, found in places.items() if found}}
+        if marks:
+            wrong += 1
+            results[name]["half_width_marks"] = {"count": len(marks), "what": "半形標點夾在中文字中間，要改成全形（，；：？！）", "places": marks[:args.limit]}
+    return {"status": "WARN" if wrong else "OK", "files": results, "meaning": MEANING}
+
+
+def _number(value) -> float:
+    while isinstance(value, list):
+        value = value[0] if value else 0
+    return float(value or 0)
+
+
+def from_lottie(data: dict) -> list[dict]:
+    """Every change between two keyframes of a Lottie file. Holds and unchanged values are not moves."""
+    rate, moves = float(data.get("fr") or 30), []
+
+    def walk(node, element: str, name: str) -> None:
+        if isinstance(node, list):
+            for index, item in enumerate(node):
+                walk(item, f"{element}.{index}" if isinstance(item, dict) and "ty" in item else element, name)
+        elif isinstance(node, dict):
+            keys = node.get("k")
+            if isinstance(keys, list) and len(keys) > 1 and all(isinstance(key, dict) and "t" in key for key in keys):
+                for one, two in zip(keys, keys[1:]):
+                    start, end = one.get("s"), one.get("e", two.get("s"))
+                    if one.get("h") or start is None or end is None or start == end or two["t"] <= one["t"]:
+                        continue
+                    out, into = one.get("o") or {}, one.get("i") or {}
+                    easing = (_number(out.get("x")), _number(out.get("y")), _number(into.get("x", 1)), _number(into.get("y", 1))) if out and into else LINEAR
+                    moves.append({"element": element, "property": name, "start": one["t"] / rate, "duration": (two["t"] - one["t"]) / rate, "easing": easing,
+                                  "from": start, "to": end})
+            else:
+                for key, item in node.items():
+                    if isinstance(item, (dict, list)):
+                        walk(item, element, key if len(str(key)) < 4 or name == "" else name)
+
+    walk(data.get("layers", []), "layer", "")
+    for asset in data.get("assets", []):
+        walk(asset.get("layers", []), "asset", "")
+    return moves
+
+
+def checked(moves, name) -> list[dict]:
+    try:
+        moves = [{**move, "start": float(move["start"]), "duration": float(move["duration"]), "easing": [float(part) for part in move.get("easing") or LINEAR]} for move in moves or []]
+        if any(len(move["easing"]) != 4 for move in moves):
+            raise ValueError("an easing has four numbers")
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise AgfError(f"{name}: every move needs start and duration in seconds, and easing as the four numbers of a cubic Bezier curve ({exc})") from exc
+    moves = [move for move in moves if move["duration"] > 0]
+    if len(moves) < LEAST_MOVES:
+        raise AgfError(f"{name}: fewer than {LEAST_MOVES} moves say nothing about habits")
+    return moves
+
+
+def read(path: str | Path) -> list[dict]:
+    """A Lottie file, or {"moves": [...]} written by whoever made the animation."""
+    data = read_json(path)
+    if isinstance(data, dict):
+        data = from_lottie(data) if "layers" in data else data.get("moves")
+    return checked(data, Path(path).name)
+
+
+def repeated(moves: list[dict]) -> dict:
+    """The length and the gap used most, and when."""
+    lengths, gaps, starts = defaultdict(list), defaultdict(list), sorted({round(move["start"], 2) for move in moves})
+    for move in moves:
+        lengths[round(move["duration"], 2)].append(round(move["start"], 2))
+    for one, two in zip(starts, starts[1:]):
+        gaps[round(two - one, 2)].append(one)
+    result = {}
+    for name, group in (("length", lengths), ("gap", gaps)):
+        if group:
+            value, at = max(group.items(), key=lambda entry: len(entry[1]))
+            result[name] = {"seconds": value, "times": len(at), "of": sum(map(len, group.values())), "at": sorted(at)[:12]}
+    return result
 
 
 def motion(args) -> dict:
-    learned, moves = reference("motion", args.kind, args.reference), natural_motion.read(args.file)
-    found = natural_motion.features(moves)
-    result = _judge([found], learned)
-    return {"status": _status(result["score"]), "moves": len(moves), **result, "repeated": natural_motion.repeated(moves),
-            "shown_only": {name: round(found[name], 2) for name in natural_motion.TOOL}, "checked": learned["checked"], "meaning": MEANING}
+    moves = read(args.file)
+    together = defaultdict(int)
+    for move in moves:
+        together[round(move["start"], 2)] += 1
+    return {"status": "OK", "moves": len(moves), "repeated": repeated(moves), "starts_together": [{"at": at, "moves": count} for at, count in sorted(together.items()) if count > 1][:12],
+            "meaning": "repeated: the length and the pause used most, and when. When nearly every move has the same, vary them. " + MEANING}
 
 
 def voice(args) -> dict:
-    learned, samples = reference("voice", args.kind, args.reference), natural_voice.read(args.file)
+    samples = natural_voice.read(args.file)
     script = Path(args.script).read_text(encoding="utf-8-sig") if args.script else ""
     heard = read_json(args.heard) if args.heard else {}
     wrong = natural_voice.misread(heard) if args.heard else []
     numbers = {"listen_yourself": heard["digits"], "listen_yourself_why": "Speech recognition writes these numbers the same way however they were read."} if heard.get("digits") else {}
+    result = {"status": "MISREAD" if wrong else "OK", "misread": wrong, "words_checked": bool(args.heard), **numbers, "_exit_code": 1 if wrong else 0}
     try:
         measured = natural_voice.measure(samples)
     except AgfError as exc:  # one short sentence, recorded again: too little to measure, but its words can be checked
         if not args.heard:
             raise
-        return {"status": "MISREAD" if wrong else "OK", "misread": wrong, "words_checked": True, **numbers, "score": None, "note": str(exc), "_exit_code": 1 if wrong else 0}
-    result = _judge(natural_voice.pieces(samples), learned)
+        return {**result, "note": str(exc)}
     if script:
-        result["characters_a_second"] = round(natural_text.size(script) / measured["talking"], 1)
-    return {"status": "MISREAD" if wrong else _status(result["score"]), "misread": wrong, "words_checked": bool(args.heard), **numbers, **result,
-            "seconds": measured["seconds"], "pauses": measured["pauses"][:args.limit], "measured": {
-                name: {"value": round(value, 2), "people_usually": [round(end, 2) for end in learned["usual"][name][:2]], "models_usually": round(learned["usual"][name][2], 2)}
-                for name, value in measured["features"].items() if name not in natural_voice.TOOL},
-            "checked": learned["checked"], "meaning": MEANING, "_exit_code": 1 if wrong else 0}
+        result["characters_a_second"] = round(len(re.findall(r"[\u3400-\u9fff]", script)) / measured["talking"], 1)
+    return {**result, "seconds": measured["seconds"], "pauses": measured["pauses"][:args.limit]}
 
 
 def page(args) -> dict:
@@ -210,31 +174,26 @@ def page(args) -> dict:
 
 
 def register(subparsers) -> None:
-    group = subparsers.add_parser("natural", help="Compare a text, an animation, a narration or a page with works people made")
+    group = subparsers.add_parser("natural", help="Point at the places in a text, an animation, a narration or a page that look made by a machine")
     commands = group.add_subparsers(dest="natural_operation", required=True)
-    item = commands.add_parser("text", help="Traditional Chinese text: a score from 0 to 100 and the sentences behind it")
+    item = commands.add_parser("text", help="Traditional Chinese text: sentences with three habits of models, and half-width punctuation")
     item.add_argument("files", nargs="+")
-    item.add_argument("--kind", default="explain", help="news, explain, speech, essay or story (default: explain)")
     item.add_argument("--limit", type=int, default=12, help="How many sentences to show")
     item.set_defaults(func=text)
     item = commands.add_parser("motion", help="Timing of an animation: a Lottie file, or a JSON list of moves")
     item.add_argument("file")
     item.set_defaults(func=motion)
-    item = commands.add_parser("voice", help="A narration as 16-bit WAV: pauses, speed, pitch and loudness")
+    item = commands.add_parser("voice", help="A narration as 16-bit WAV: misread words, pauses and speed")
     item.add_argument("file")
     item.add_argument("--script", help="The text that should be read, for the speed")
     item.add_argument("--heard", help="What speech recognition heard, from templates/voice/listen.py; a misread word exits with 1")
     item.add_argument("--limit", type=int, default=40, help="How many pauses to show")
     item.set_defaults(func=voice)
-    for kind, name in (("motion", "vector"), ("voice", "narration")):
-        commands.choices[kind].add_argument("--kind", default=name, help=f"A kind of your own --reference (default: {name})")
-    for kind in ("text", "motion", "voice"):
-        commands.choices[kind].add_argument("--reference", metavar="FILE", help="Compare with your own works instead: the --output of agf make natural learn")
     item = commands.add_parser("page", help="An HTML page, with Impeccable in a container without network")
     item.add_argument("file")
     item.set_defaults(func=page)
     item = commands.add_parser("vote", help="Write a blind vote as one HTML page that works offline, and its key")
-    item.add_argument("pairs", help='JSON list of questions with "id", "kind", "people" and "machine"; a side holds text, html, audio or image, and may hold its score')
+    item.add_argument("pairs", help='JSON list of questions with "id", "kind", "people" and "machine"; a side holds text, html, audio or image')
     item.add_argument("--output", required=True)
     item.add_argument("--seed", type=int, default=1, help="Another number shuffles the questions and sides another way")
     item.add_argument("--overwrite", action="store_true")
@@ -243,9 +202,3 @@ def register(subparsers) -> None:
     item.add_argument("key")
     item.add_argument("--answers", nargs="+", required=True, metavar="NAME=CODE", help="The first voter is the one the others are compared with")
     item.set_defaults(func=natural_vote.tally)
-    item = commands.add_parser("learn", help="Measure the reference from your own collection of works by people and by models")
-    item.add_argument("works", help='JSON lines with "kind", "by", "pair" and "text", "moves" or "file"')
-    item.add_argument("--old", nargs="*", default=[], metavar="KIND", help="Kinds whose works of people are all old: a habit counts there only when another kind shows it too")
-    item.add_argument("--output")
-    item.add_argument("--overwrite", action="store_true")
-    item.set_defaults(func=learn)

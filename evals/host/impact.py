@@ -116,6 +116,16 @@ def _stop_requested(signum, frame):
     raise Stopped()
 
 
+def _install_like_a_user(framework: Path, work: Path, packs: list[str]) -> None:
+    """`agf install FOLDER`, then the packs of the task's "packs": a session here has no shell to add them, as its rules would ask it to.
+    A framework from before the packs (2026-12-25) always brings every guide."""
+    command = [sys.executable, "-B", str(framework / "scripts/agf.py")]
+    if not (framework / "modules/firmware").is_dir():
+        return _install(framework, work, [])
+    subprocess.run([*command, "install", str(work), "--yes", "--host", "claude", *[part for pack in packs for part in ("--product", pack)]],
+                   cwd=work.parent, check=True, stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+
+
 def _install(framework: Path, work: Path, skills: list[str], hosts: tuple[str, ...] = ("claude",)) -> None:
     argv = [sys.executable, "-B", str(framework / "scripts/agf.py"), "project", "install", "--target", str(work),
             *[part for host in hosts for part in ("--host", host)], *[part for skill in skills for part in ("--skill", skill)], "--apply"]
@@ -871,7 +881,10 @@ def run_one(args, framework, base, out, cli, env, startup, task, task_dir, group
                 installed.append(folder.name)
         elif group != "control":
             receiving = (RECEIVERS[args.receiver.split(":", 1)[0]][1],) if args.receiver else ()
-            _install(framework, work, installed, ("claude", *receiving))
+            if args.like_a_user:
+                _install_like_a_user(framework, work, task.get("packs", []))
+            else:
+                _install(framework, work, installed, ("claude", *receiving))
             if group == "skills-only":
                 for entry in ("CLAUDE.md", "AGENTS.md"):
                     (work / entry).unlink(missing_ok=True)
@@ -1131,6 +1144,7 @@ def main() -> int:
     one.add_argument("--runs", type=int, default=2, help="repeats per task and group")
     one.add_argument("--group", action="append", choices=GROUPS)
     one.add_argument("--skill", action="append", help="skills installed in the framework group (default: all)")
+    one.add_argument("--like-a-user", action="store_true", help="install with `agf install FOLDER` and the packs that the task names; use it with --group rules-only")
     one.add_argument("--outside-skill", action="append", help="a vetted skill folder of someone else's, installed alone in the outside group")
     one.add_argument("--hooks", type=Path, help="JSON merged into the framework group's .claude/settings.json")
     one.add_argument("--budget", type=float, default=0.5, help="per-session --max-budget-usd")

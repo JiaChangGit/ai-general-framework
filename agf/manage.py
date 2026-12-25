@@ -422,6 +422,16 @@ def doctor(args: argparse.Namespace) -> dict:
         project_info = {"root": str(root), "markers": markers, "hosting_platform": "not_determined",
                         "meaning": "Local markers only; use native tools to verify the working copy. No remote configuration or credentials were read."}
     count = sum(1 for host in hosts.values() if host["found"])
+    missing = []
+    if hosts.get("claude", {}).get("found"):
+        start = project_info["root"] if project_info else None
+        guards = {"agf": grants.claude_has_guard(start), "cc_safety_net": grants.claude_has_guard(start, name="cc-safety-net")}
+        hosts["claude"]["guards"] = guards
+        if not guards["cc_safety_net"]:
+            missing.append("claude: CC Safety Net is not in its settings. The agf guard leaves to it: erasing a disk, reading keys and password files, and part of "
+                           "deleting outside the project and of running scripts from the internet (docs/delivery.md).")
+        if not guards["agf"]:
+            missing.append("claude: the agf guard is not in its settings, so nothing stops a push, a pull request or a change to main (docs/delivery.md).")
     return {
         "command": "doctor", "platform": sys.platform, "status": "OK",
         "summary": f"{count} of {len(hosts)} hosts found on PATH or in known per-user install locations; none was run.",
@@ -432,8 +442,8 @@ def doctor(args: argparse.Namespace) -> dict:
                                                            "xxd", "pdftotext", "ocrmypdf", "tesseract", "diff-pdf", "pandoc", "mmdc", "drawio", "dot",
                                                            "shellcheck", "hyperfine")},
         "project": project_info,
-        "scope": "Executable discovery and optional local project markers only; no CLI execution, sign-in check, installation, or network requests.",
-        "next_steps": [f"{name}: not found; install it or put it on PATH if this project needs it." for name, host in hosts.items() if not host["found"]],
+        "scope": "Executable discovery, the guards named in Claude Code's settings and optional local project markers only; no CLI execution, sign-in check, installation, or network requests.",
+        "next_steps": [f"{name}: not found; install it or put it on PATH if this project needs it." for name, host in hosts.items() if not host["found"]] + missing,
     }
 
 
@@ -555,7 +565,7 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
                          "AGPL 連提供網路服務都算；CC0 不授予專利權；沒有授權或寫著非商用的不能用。"
                          "加入或換版本之後、交付之前，執行 `agf check alerts --target .` 查資安消息，有中毒或重大漏洞的版本不能用。\n")
     instructions += f"執行 `agf` 前先讀 `{CLI_NOTE}`。\n"
-    instructions += "其他指引在 `.agf/managed/guides/`（workflow、writing-short、writing、tools、delivery），需要時才讀。\n"
+    instructions += "其他指引在 `.agf/managed/guides/`（writing、workflow、tools、delivery、practices），需要時才讀。\n"
     if ai_traces == "exclude":
         excluded = ("AI 工具檔已由 `.git/info/exclude` 排除，不要加進版本庫" if traces.is_toplevel(root) else
                     "AI 工具檔不要加進版本庫（成為 Git 專案後執行 `agf check traces exclude --apply` 與 `agf check traces hook --apply`）")
@@ -631,14 +641,20 @@ def _interpreter(source: Path) -> str:
 
 
 def _pack_section(registry: dict, packs, command: str) -> str:
-    """One row for each pack, here or not, so that the model notices when the work turns into something else."""
+    """One row for each pack that is not here, so that the model notices when the work turns into something else, and for each guide that is."""
     known = catalog.packs(registry)
     if not known:
         return ""
     rows = []
     for name, module in sorted(known.items(), key=lambda item: (item[0] not in packs, item[0])):
-        first = "、".join(f"`{PurePosixPath(guide).name}`" for guide in module["guides"]) if name in packs else f"還沒裝：加裝 `{name}`"
-        rows.append(f"| {module['pack']['when']} | {first} |")
+        files = [f"`{PurePosixPath(guide).name}`" for guide in module["guides"]]
+        if name not in packs:
+            rows.append(f"| {module['pack']['when']} | 還沒裝：加裝 `{name}` |")
+        elif module["pack"]["read"]:
+            rows += [f"| {module['pack']['read'][guide]} | {file} |" for guide, file in zip(module["guides"], files)]
+        else:
+            rows.append(f"| {module['pack']['when']} | {'、'.join(files)} |")
+    rows = list(dict.fromkeys(rows))  # two packs can bring the same guide
     # One table with one action in each row. As two lists, "installed" and "not installed", Claude Sonnet 5.6 went straight to work
     # on a small web page in a firmware project, while Codex and agy added the pack. The command is spelled out because Opus 5.6 typed
     # a bare `agf`, which this computer does not have (2026-12-25).

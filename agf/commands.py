@@ -111,11 +111,10 @@ make text compare | draft compare | 新的一段和寫好的部分有沒有前�
 make text tone | draft tone | 和使用者認可的文字比，哪裡像 AI 寫的 | Compare the tone with a text the user approved
 make natural text | natural text | 中文裡像 AI 寫的句子 | Sentences in a Chinese text that read as machine-written
 make natural motion | natural motion | 動畫的節奏 | The timing of an animation
-make natural voice | natural voice | 旁白的停頓、速度、音高 | Pauses, speed and pitch of a narration
+make natural voice | natural voice | 旁白念錯的字、停頓、速度 | Misread words, pauses and speed of a narration
 make natural page | natural page | 網頁有哪些 AI 常見的樣子 | Habits of machine-made web pages
 make natural vote | natural vote | 做一份盲選問卷 | Write a blind vote
 make natural tally | natural tally | 統計盲選的結果 | Count the answers of a blind vote
-make natural learn | natural learn | 用你自己的作品當比較的基準 | Measure a reference from your own works
 make film | film start | 寫下影片計畫，列出還要決定的事 | Write the plan of a film and list what is still open
 make film check | film check | 對照計畫檢查做好的影片 | Compare the finished film with its plan
 limits | limits | 現在還有多少記憶體、磁碟、電力 | Memory, disk and power left now

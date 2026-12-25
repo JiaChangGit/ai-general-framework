@@ -4,6 +4,7 @@
     python3 evals/guard_combinations.py OLD-claude-guard-hook.py NEW-claude-guard-hook.py --quotes [SEED]
     python3 evals/guard_combinations.py OLD-claude-guard-hook.py NEW-claude-guard-hook.py --history [FOLDER]
 
+Add `--part 2/6` at the end of the first two forms to judge every sixth command from the second on: the parts can run side by side.
 The second form tries only quotes, comments and substitutions inside each other; another SEED makes other commands. The third form runs nothing: both versions judge the Bash commands of earlier Claude Code sessions on this computer, read from
 FOLDER or ~/.claude/projects, and only those judged differently are printed. Nothing leaves the computer, but the output shows
 parts of those commands. Grants are left out for both versions; AGF_GUARD_CONFIG is used when it is set.
@@ -22,6 +23,12 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+
+PART, PARTS = 1, 1
+if len(sys.argv) > 2 and sys.argv[-2] == "--part":
+    PART, PARTS = (int(number) for number in sys.argv.pop().split("/"))
+    sys.argv.pop()
 
 
 def load(path, name):
@@ -195,8 +202,8 @@ def runs(command):
 tally = collections.Counter()
 missed = {"new only": [], "both": []}
 seen = set()
-for command in commands():
-    if command in seen or not ("git" in command and "push" in command) or "\0" in command:
+for number, command in enumerate(commands(), 1):
+    if number % PARTS != PART % PARTS or command in seen or not ("git" in command and "push" in command) or "\0" in command:
         continue
     seen.add(command)
     event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(EMPTY)}

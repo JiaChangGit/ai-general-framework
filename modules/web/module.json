@@ -22,7 +22,11 @@
       "Dockerfile",
       "docker-compose.yml",
       "*.tf"
-    ]
+    ],
+    "read": {
+      "docs/packs/web.md": "做網頁的畫面、部署、自動測試、資料庫變更",
+      "docs/packs/support-chatbot.md": "做情緒支持、陪伴或教練類的聊天機器人"
+    }
   },
   "guides": [
     "docs/packs/web.md",
@@ -50,5 +54,8 @@
       "validation": "tests/test_install.py；agf check package（連結與命令）",
       "removal": "agf install --remove web"
     }
+  ],
+  "evidence": [
+    "studies/records/three-kinds-2026-12-25.md"
   ]
 }

@@ -21,7 +21,7 @@ def _sockets() -> bool:
 needs_owners = unittest.skipIf(os.name == "posix" and os.stat("/").st_uid != 0, "a sandbox hides who owns the files; run this outside it")
 needs_sockets = unittest.skipUnless(_sockets(), "a sandbox refuses sockets; run this outside it")
 
-GUIDES = ("workflow.md", "writing.md", "writing-short.md", "tools.md", "delivery.md", "practices.md")
+GUIDES = ("workflow.md", "writing.md", "tools.md", "delivery.md", "practices.md")
 RUNTIME = ("agf", "scripts", "templates", "adapters", "modules", "profiles")
 
 

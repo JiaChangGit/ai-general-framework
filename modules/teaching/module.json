@@ -15,10 +15,17 @@
       "*courses/",
       "*教學/",
       "講義/",
-      "*課程/", "*question-bank/", "*題庫/",
+      "*課程/",
+      "*question-bank/",
+      "*題庫/",
       "mkdocs.yml",
       "book.toml"
-    ]
+    ],
+    "read": {
+      "docs/learning.md": "寫教學，或帶人讀程式、規格",
+      "docs/teaching-page.md": "寫教學，或帶人讀程式、規格",
+      "docs/packs/spec-reading.md": "從 PDF 規格或論文找答案、寫引用"
+    }
   },
   "guides": [
     "docs/learning.md",
@@ -31,7 +38,8 @@
   "permissions": [],
   "maturity": "Draft",
   "evidence": [
-    "studies/records/default-on-skills-2026-12-23.md"
+    "studies/records/default-on-skills-2026-12-23.md",
+    "studies/records/three-kinds-2026-12-25.md"
   ],
   "components": [
     {

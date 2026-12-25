@@ -18,7 +18,7 @@ import subprocess
 import urllib.error
 import urllib.request
 
-from . import gate
+from . import gate, grants
 from .common import AgfError
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -64,7 +64,7 @@ def order(version: str) -> tuple | None:
     while numbers and numbers[-1] == 0:
         numbers.pop()
     early = re.match(r"[-._]?(dev|nightly|canary|alpha|beta|preview|pre|rc|a|b|c)(?![a-z])[-._]?(\d*)", found[2].lower())
-    later = re.match(r"[-._]?post[-._]?(\d*)", found[2].lower())
+    later = re.match(r"(?:[-._]?post|-(?:patch|hotfix|sp|p|rev|r))[-._]?(\d*)(?![a-z])", found[2].lower())
     # -next.1, -insiders, -M1: any other word after a hyphen is a trial version too, except the ones that say it is finished.
     trial = re.match(r"-(?!(?:stable|final|ga|release|lts|jre|android)\b)[a-z]+[-._]?(\d*)", found[2].lower())
     rank = (PRE[early[1]], int(early[2] or 0)) if early else (1, int(later[1] or 0)) if later else (-5, int(trial[1] or 0)) if trial else (0, 0)
@@ -73,7 +73,7 @@ def order(version: str) -> tuple | None:
 
 def _limits(text: str) -> list[list[tuple]] | None:
     """A range as people write it on GitHub, as alternatives of (sign, version): ">= 1.109.0, < 1.111.1", also without the
-    comma, "1.0 - 1.4", "all versions". None when it cannot be read: then nobody may say that a version is not affected."""
+    comma, "1.0 - 1.4", "all versions". A version without a sign, or with =, stands for itself: "1.82.7, 1.82.8" is either. None when it cannot be read: then nobody may say that a version is not affected."""
     if re.fullmatch(r"\s*(?:all(?:\s+versions)?|\*|any)\s*", str(text or ""), re.I):
         return [[(">=", order("0"))]]
     answer = []
@@ -83,7 +83,10 @@ def _limits(text: str) -> list[list[tuple]] | None:
         found = [re.fullmatch(r"(<=|>=|<|>|={0,2})\s*([vV]?\d\S*)", part) for part in parts]
         if not found or not all(match and order(match[2]) for match in found):
             return None
-        answer.append([(match[1], order(match[2])) for match in found])
+        limits = [(match[1], order(match[2])) for match in found]
+        answer += [[limit] for limit in limits if limit[0].strip("=") == ""]
+        if between := [limit for limit in limits if limit[0].strip("=")]:
+            answer.append(between)
     return answer
 
 
@@ -277,7 +280,8 @@ def judge(item: dict, version: str, notices: list[dict], failed: list[str], find
         needed = [min((name for name in hit.get("fixed") or [] if order(name) and order(name) > order(version)), key=order, default=None) for hit in hits]
         if all(needed):
             advice = {"update_to": max(needed, key=order)}
-            do = f"Update to {advice['update_to']} or later: the notices name it as fixed. When it came out was not looked up."
+            advice["note"] = "nobody looked up when that version came out"
+            do = f"Update to {advice['update_to']} or later: the notices name it as fixed."
         else:
             do = "The notices name no fixed version, and the list of versions was not looked up. Look for one; until then keep it off or away from the network."
     else:
@@ -332,7 +336,7 @@ def project(root: Path, commercial: bool, pull: bool = False, source: Path = SOU
             for notice in notices:  # osv-scanner has already said that this version is affected
                 notice["hits"] = lambda version, here=about["version"], ask=notice["hits"]: version == here or ask(version)
             if found := judge(item, about["version"], notices, failed, (lambda watch: {}) if commercial else releases):
-                findings.append({**found, "pinned_in": [part["source"]["path"].removeprefix("/src/")]})
+                findings.append({**found, "pinned_in": [part["source"]["path"].removeprefix("/src/")], "project": str(root)})
     return {"findings": findings, "failed": failed}
 
 
@@ -410,6 +414,26 @@ def before_use(name: str, version: str | None, commercial: bool, source: Path = 
 
 # --- the command -------------------------------------------------------------------------------------------------------------
 
+def next_step(findings: list[dict], source: Path = SOURCE) -> list[str]:
+    """What a model may do by itself about the serious ones (user, 2026-12-25): with an install grant for the folder in question change them at once
+    and tell the user afterwards. Never to a version that is a few days old, or that nobody named (review 2026-12-25)."""
+    now, ask = [], []
+    for item in findings:
+        if item["kind"] != "malicious" and LEVELS.get(item["level"], 0) < LEVELS["HIGH"]:
+            continue
+        young = "note" in item
+        named = item.get("go_back_to") if young and item["kind"] == "malicious" else not young and (item.get("update_to") or item.get("go_back_to"))
+        (now if named and grants.active(Path(item.get("project") or source), "install") else ask).append(item["tool"])
+    steps = []
+    if now:
+        steps.append(f"{', '.join(dict.fromkeys(now))}: an install grant is open, so change it now. Read the notice, take the version named above, check its signature or checksum, "
+                     "keep the old settings beside the new ones, start it once, correct the places under \"Written in\", and tell the user afterwards what changed and how to go back.")
+    if ask:
+        steps.append(f"{', '.join(dict.fromkeys(ask))}: no install grant is open for it, or no version that has been out for a week is known. Stop using it, "
+                     "prepare the change (version, signature or checksum, a copy of the old settings), then ask the user.")
+    return steps
+
+
 def _view(value: dict) -> list[str]:
     rows = []
     for item in value["findings"]:
@@ -420,7 +444,7 @@ def _view(value: dict) -> list[str]:
         rows += [f"    {notice['published']}  {notice['level'].lower() or 'no level'}  {notice['summary'][:90]}  {notice['url']}" for notice in item["notices"][:4]]
         if len(item["notices"]) > 4:
             rows.append(f"    and {len(item['notices']) - 4} more (--json)")
-    return rows + [f"Not answered: {problem}" for problem in value["failed"]] + value["unclear"]
+    return rows + value["next_steps"] + [f"Not answered: {problem}" for problem in value["failed"]] + value["unclear"]
 
 
 def alerts(target: str | None = None, only_target: bool = False, pull: bool = False, source: Path = SOURCE) -> dict:
@@ -446,7 +470,7 @@ def alerts(target: str | None = None, only_target: bool = False, pull: bool = Fa
     if value["unclear"]:
         summary += f"; {len(value['unclear'])} notice(s) to read yourself"
     incomplete = value["failed"] or value["unclear"]
-    return {**value, "status": "FAIL" if count else "INCOMPLETE" if incomplete else "PASS", "summary": summary + ".",
+    return {**value, "status": "FAIL" if count else "INCOMPLETE" if incomplete else "PASS", "summary": summary + ".", "next_steps": next_step(value["findings"], source),
             "meaning": "Known notices only: a problem that nobody has published is not seen. An update is advised only after a version has been out for a week.",
             "_exit_code": 1 if count else 3 if incomplete else 0}
 

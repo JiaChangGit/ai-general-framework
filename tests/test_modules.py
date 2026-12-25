@@ -49,9 +49,9 @@ class RegistryTests(unittest.TestCase):
     def test_basic_keeps_every_guide_the_resident_rules_point_to(self):
         basic = modules.load(SOURCE)["basic"]
         names = [Path(guide).name for guide in basic["guides"]]
-        self.assertEqual(sorted(names), sorted(["workflow.md", "writing.md", "writing-short.md", "tools.md", "delivery.md", "practices.md"]))
+        self.assertEqual(sorted(names), sorted(["workflow.md", "writing.md", "tools.md", "delivery.md", "practices.md"]))
         rules = (SOURCE / basic["rules"]).read_text(encoding="utf-8")
-        self.assertIn("writing-short", rules)
+        self.assertIn("writing 指引", rules)
         for directory in ("agf", "scripts", "templates", "adapters", "modules", "profiles"):
             self.assertIn(directory, basic["runtime"])
 
@@ -99,6 +99,18 @@ class RegistryTests(unittest.TestCase):
                 with self.assertRaises(AgfError) as caught:
                     modules.load(self.source)
                 self.assertIn("modules/extra/module.json", str(caught.exception).replace("\\", "/"))
+
+    def test_the_reading_lines_of_a_pack_name_each_of_its_guides(self):
+        module = {"pack": {"title": "T", "when": "W"}, "guides": ["docs/a.md", "docs/b.md"], "default": False, "scope": "project"}
+        for read, right in ((None, True), ({"docs/a.md": "x", "docs/b.md": "y"}, True), ({"docs/a.md": "x"}, False), ({"docs/a.md": "x", "docs/c.md": "y"}, False),
+                            ({"docs/a.md": "x", "docs/b.md": "two\nlines"}, False), (["x"], False)):
+            with self.subTest(read=read):
+                given = {**module, "pack": {**module["pack"], **({} if read is None else {"read": read})}}
+                if right:
+                    modules._pack(given, "here")
+                else:
+                    with self.assertRaisesRegex(AgfError, "each of its guides"):
+                        modules._pack(given, "here")
 
     def test_folder_and_name_must_match(self):
         path = write_module(self.source, "other", summary="x")

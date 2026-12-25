@@ -26,7 +26,7 @@ AGF 提供原生工具欠缺的預覽、範圍、證據或還原能力時才選�
 
 ### 簡報：先分清帳號作品、內容稿與匯出檔
 
-製作、修改或匯出簡報時，按 writing 指引定位 `templates/presentations/README.md`。先探索宿主已有的簡報能力或沿用專案排版工具；YAML／JSON／Markdown 必須符合實際工具的輸入格式，不能只寫一份自創 YAML 就聲稱有 PPTX。帳號內保存、可編輯物件、講稿、配音、動畫、PDF／離線 HTML／MP4 及分享權限分別確認；缺能力時交付已有成果與具體缺項，不新增整套平台或預設上傳私人資料。
+製作、修改或匯出簡報時，讀框架根目錄的 `templates/presentations/README.md`（根目錄是 `.agf/managed/agf-cli.md` 所列 CLI 路徑中 `scripts/` 的上一層）；資料要做成 PDF、HTML、圖片、聲音或影片時讀同一處的 `templates/outputs/README.md`。先探索宿主已有的簡報能力或沿用專案排版工具；YAML／JSON／Markdown 必須符合實際工具的輸入格式，不能只寫一份自創 YAML 就聲稱有 PPTX。帳號內保存、可編輯物件、講稿、配音、動畫、PDF／離線 HTML／MP4 及分享權限分別確認；缺能力時交付已有成果與具體缺項，不新增整套平台或預設上傳私人資料。
 
 ### 依問題選用，不預裝整套工具
 

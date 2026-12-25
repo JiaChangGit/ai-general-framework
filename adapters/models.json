@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "updated": "2026-12-12",
+  "updated": "2026-12-25",
   "meaning": "Which model does which mechanical task, for agf ask. A model enters a task's order only after a known-answer measurement (evals/models/). Claude keeps this file and reports each change. A model's limit (tokens per request or per minute) is recorded only when seen; agf ask skips the model for a larger input.",
   "gateway": {
     "url": "http://127.0.0.1:4000/v1/chat/completions",
     "key_file": "~/.config/agf/litellm.key",
     "tool": "LiteLLM",
-    "note": "The local LiteLLM container, v1.111.0 since 2026-12-04 (studies/research-2026-11/Z4-phase4-gateway.md); only :free models on OpenRouter."
+    "note": "The local LiteLLM container, v1.112.9 since 2026-12-25 (studies/research-2026-11/Z4-phase4-gateway.md); only :free models on OpenRouter."
   },
   "fallback": {
     "model": "claude-haiku-5-5",
@@ -52,7 +52,8 @@
         "readme_quotes": "11/12",
         "planted_bugs": "5/5, no extra",
         "seconds": "15-20"
-      }
+      },
+      "unavailable": "2026-12-25: answers 404, no longer served; taken out of every order"
     },
     "openrouter/particle-ai/particle-1:free": {
       "backend": "gateway",
@@ -219,7 +220,8 @@
         "readme_quotes": "11/12",
         "planted_bugs": "5/5, no extra",
         "seconds": "8-27"
-      }
+      },
+      "unavailable": "2026-12-25: answers 404, no longer served; taken out of every order"
     },
     "nvidia_nim/minimaxai/minimax-m3.1-flash": {
       "backend": "gateway",
@@ -229,7 +231,8 @@
         "readme_quotes": "11/12",
         "planted_bugs": "5/5, no extra",
         "seconds": "6-33"
-      }
+      },
+      "note": "No answer within 90 seconds on 2026-12-25; moved to the end of every order"
     },
     "nvidia_nim/z-ai/glm-5.3-flash": {
       "backend": "gateway",
@@ -271,12 +274,10 @@
       "order": [
         "cloudflare/@cf/openai/gpt-oss-120b",
         "groq/openai/gpt-oss-120b",
-        "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-        "nvidia_nim/minimaxai/minimax-m3.1-flash",
         "nvidia_nim/z-ai/glm-5.3-flash",
-        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
         "openrouter/nvidia/nemotron-3.5-super-vl:free",
-        "gemini/gemini-3.5-flash"
+        "gemini/gemini-3.5-flash",
+        "nvidia_nim/minimaxai/minimax-m3.1-flash"
       ]
     },
     "summary": {
@@ -284,12 +285,10 @@
       "bar": "README quotes: at least 10 of 12",
       "order": [
         "cloudflare/@cf/openai/gpt-oss-120b",
-        "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-        "nvidia_nim/minimaxai/minimax-m3.1-flash",
         "nvidia_nim/z-ai/glm-5.3-flash",
-        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
         "openrouter/nvidia/nemotron-3.5-super-vl:free",
-        "gemini/gemini-3.5-flash"
+        "gemini/gemini-3.5-flash",
+        "nvidia_nim/minimaxai/minimax-m3.1-flash"
       ]
     },
     "quick-check": {
@@ -297,12 +296,10 @@
       "bar": "README quotes: at least 10 of 12",
       "order": [
         "cloudflare/@cf/openai/gpt-oss-120b",
-        "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-        "nvidia_nim/minimaxai/minimax-m3.1-flash",
         "nvidia_nim/z-ai/glm-5.3-flash",
-        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
         "openrouter/nvidia/nemotron-3.5-super-vl:free",
-        "gemini/gemini-3.5-flash"
+        "gemini/gemini-3.5-flash",
+        "nvidia_nim/minimaxai/minimax-m3.1-flash"
       ]
     },
     "check": {
@@ -310,12 +307,10 @@
       "bar": "README quotes: at least 10 of 12",
       "order": [
         "cloudflare/@cf/openai/gpt-oss-120b",
-        "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-        "nvidia_nim/minimaxai/minimax-m3.1-flash",
         "nvidia_nim/z-ai/glm-5.3-flash",
         "openrouter/nvidia/nemotron-3.5-super-vl:free",
-        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
-        "gemini/gemini-3.5-flash"
+        "gemini/gemini-3.5-flash",
+        "nvidia_nim/minimaxai/minimax-m3.1-flash"
       ]
     }
   }

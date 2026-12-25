@@ -102,13 +102,15 @@ import os
 import re
 import shlex
 import sys
+import threading
 from pathlib import Path
 
 DEFAULTS = {"protected_paths": [], "block_push": True, "block_pull_requests": True, "block_pkill": True,
             "worktree_roots": [], "protected_branches": ["main", "master"], "delete_protected_paths": [],
             "main_protected_paths": [], "protect_home_startup": True}
 PATH_LISTS = ("protected_paths", "worktree_roots", "delete_protected_paths", "main_protected_paths")
-SAFE_COMMAND = re.compile(r"""\bsafe-(?:delete|git|remote)\b|agf[^\n;|&]*?\bsafe["'\\\s]+(?:delete|git|push)\b""", re.I)  # agf safe push; until 2026-12-25 agf safe-remote
+# Any spelling counts: a search for "agf" in front of it missed a line continuation, a quoted ";" and $A (review 2026-12-25).
+SAFE_COMMAND = re.compile(r"""\bsafe(?:-|["'\\\s]+)(?:delete|git|remote|push)\b""")  # agf safe push; until 2026-12-25 agf safe-remote
 # `|` and `|&` feed the shell. After `||` it runs on its own: a script it names is checked like any command, a bare one could still read a pipe.
 # The word after an option such as `env -u NAME` can be read in one way only, so a long line cannot make the search slow.
 SHELL_INPUT = re.compile(r"(?<!\|)\|&?\s*(?:#[^\n]*\n\s*)*(?:(?:(?:\S*/)?(?:env|command|exec|nohup|nice|time)|-\S+(?:\s+\d+)?|(?:-[i0v]*[uCaf]|--unset|--chdir)\s+(?!(?:\S*/)?(?:env|command|exec|nohup|nice|time)\s)[^\s\d=-][^\s=]*|[A-Za-z_]\w*=\S*)\s+)*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|\|\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+(?:-c\b|[\w./~]))|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
@@ -998,11 +1000,10 @@ def _argument(joined: str, piece: str) -> bool:
     word = piece[:-1]
     if not joined or not re.fullmatch(r"[ \t]*[\w.:/,=@%+-]*", word):
         return False
-    before = joined.split()
-    if word == word.lstrip() and ASSIGNMENT.fullmatch(before[-1]):
+    if word == word.lstrip() and ASSIGNMENT.fullmatch(joined.rsplit(None, 1)[-1]):
         return True  # NAME=$(a):$(b)
-    names = [token for token in before if not ASSIGNMENT.fullmatch(token)]
-    return bool(names) and names[0] not in BEFORE_COMMAND and bool(re.fullmatch(r"[\w./-]+", names[0]))
+    name = next((token[0] for token in re.finditer(r"\S+", joined) if not ASSIGNMENT.fullmatch(token[0])), "")  # only the first: the line may be long
+    return bool(name) and name not in BEFORE_COMMAND and bool(re.fullmatch(r"[\w./-]+", name))
 
 
 def segments(command: str) -> list[str]:
@@ -1075,7 +1076,7 @@ def _arithmetic(inner: str) -> bool:
     Two words side by side are not arithmetic, and neither is $((a); (b)): those stay commands. So does anything with a quote,
     a backslash, a comment or a second line, which can hide where the parentheses really close."""
     bare = re.sub(r"\$\([^()]*\)|`[^`]*`", "0", inner)
-    return _wrapped(inner) and bool(re.fullmatch(r"[\w \t+*/%<>=!&|^~?:,()$\[\]{}-]*", bare)) and not re.search(r"[A-Za-z_]\w*[ \t]+[A-Za-z_/-]", bare)
+    return _wrapped(inner) and bool(re.fullmatch(r"[\w \t+*/%<>=!&|^~?:,()$\[\]{}-]*", bare)) and not re.search(r"(?<!\w)[^\WA-Za-z_]*[A-Za-z_]\w*[ \t]+[A-Za-z_/-]", bare)
 
 
 def without_arithmetic(text: str) -> str:
@@ -1172,7 +1173,7 @@ def strip_heredocs(command: str) -> tuple[str, list[str]]:
         index += 1
         # Hide quoted text and arithmetic, except a quoted delimiter right after <<.
         visible = re.sub(r"(['\"])(source|\.)\1", r" \2 ", line)
-        visible = re.sub(r"'[^']*'|\"[^\"]*\"", lambda m: m.group() if re.search(r"(?<!<)<<-?[ \t]*$", line[:m.start()]) else " " * len(m.group()), visible)
+        visible = re.sub(r"'[^']*'|\"[^\"]*\"", lambda m: m.group() if re.search(r"(?<!<)<<-?$", line[:m.start()].rstrip(" \t")[-4:]) else " " * len(m.group()), visible)
         visible = re.sub(r"\$\(\([^)]*\)\)", lambda m: " " * len(m.group()), visible)
         readers = {os.path.basename(word).lstrip("\\") for word in re.findall(r"[^\s;&|()<>`]+", visible)} & SHELL_READERS
         readers -= {name for name in ("source", ".") if name in readers and not _sources(visible, name)}
@@ -1358,8 +1359,7 @@ def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
             elevate()
         if argv[0] in KEYWORDS or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", argv[0]):
             skipper = re.fullmatch(r"(HUSKY|LEFTHOOK|PRE_COMMIT_ALLOW_NO_CONFIG|SKIP)=.*", argv[0])
-            later = [os.path.basename(word) for word in argv[1:] if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", word)][:1]
-            if skipper and (skipper.group(1) != "SKIP" or later in (["git"], ["pre-commit"])):
+            if skipper and (skipper.group(1) != "SKIP" or next((os.path.basename(word) for word in argv[1:] if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", word)), "") in ("git", "pre-commit")):
                 raise Refuse(f"turns git hooks off with {skipper.group(1)}={NEVER}")
             assignment = re.fullmatch(r"(GIT_DIR|GIT_WORK_TREE)=(.*)", argv[0])
             if assignment:  # a literal GIT_DIR= in front of git points it at another repository (Phase 4 review, M6)
@@ -1519,7 +1519,8 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
             remember([token for token in tokens[1:] if not token.startswith("-")], variables, cwd)
         if any(re.match(r"GIT_CONFIG\w*=", token) for token in tokens):
             raise Refuse("sets git configuration through GIT_CONFIG_* variables; the hook cannot check what git then runs")
-        if SAFE_COMMAND.search(command) and any(re.match(r"(?:AGF_SESSION|XDG_STATE_HOME|XDG_DATA_HOME|HOME)=", token) for token in tokens):
+        # The whole command is searched last: done for every segment, a long command took seconds (2026-12-25).
+        if any(re.match(r"(?:AGF_SESSION|XDG_STATE_HOME|XDG_DATA_HOME|HOME)=", token) for token in tokens) and SAFE_COMMAND.search(command):
             raise Refuse("sets a variable that moves where the safe commands keep the sudo count, the grant use log and the backups")
         argv, nested = unwrap(tokens)
         if nested is not None:
@@ -1566,9 +1567,38 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
                     check_bash(argv[index + 1] if index + 1 < len(argv) else "", cwd, config, depth + 1, variables)
                     break
             continue
+        if WINDOWS_SHELL.fullmatch(name):
+            check_windows_shell(name, argv, cwd, config, depth, variables)
         if reason := heavy(name, argv):
             HEAVY.append(reason)
         check_simple(name, argv, cwd, config, variables)
+
+
+WINDOWS_SHELL = re.compile(r"(?:pwsh|powershell|cmd)(?:\.exe)?", re.I)
+
+
+def check_windows_shell(name: str, argv: list[str], cwd: Path, config: dict, depth: int, variables: dict) -> None:
+    """PowerShell and cmd run every word after -Command or /c. Their syntax is not that of bash: each piece that starts like a program
+    is checked as a command, and the cmdlets (Remove-Item and so on) are not looked at (review 2026-12-25)."""
+    start = None
+    for index, token in enumerate(argv[1:], 1):
+        if name.lower().startswith("cmd"):
+            if re.fullmatch(r"/[ck]", token, re.I):
+                start = index + 1
+                break
+        elif re.fullmatch(r"[-/]e(?:c|n[a-z]*)?", token, re.I):
+            raise Refuse("runs an encoded PowerShell command, which the hook cannot read")
+        elif re.fullmatch(r"[-/]c(?:om[a-z]*)?", token, re.I):
+            start = index + 1
+            break
+        elif re.fullmatch(r"[-/]f(?:i[a-z]*)?", token, re.I):
+            return
+        elif name.lower().startswith("powershell") and not token.startswith(("-", "/")) and not re.fullmatch(r"-(?:ex|ep)[a-z]*|-v[a-z]*|-w[a-z]*|-o[a-z]*|-i[a-z]*|-ps[a-z]*|-config[a-z]*", argv[index - 1], re.I):
+            start = index  # Windows PowerShell takes its first plain word as the start of a command
+            break
+    for piece in re.findall(r"""(?:"[^"]*"|'[^']*'|[^;|&\n(){}"'])+""", " ".join(argv[start:]) if start else ""):
+        if re.match(r"\s*(?:git|gh|glab|agf|py|bash|sh|env|sudo|gsudo|wsl|rm|curl|npm|npx|node|docker|pwsh|powershell|cmd)(?![\w-]*-\w)|\s*[^\s$=]*[/\\][^\s$=]+\s", piece, re.I):
+            check_bash(re.sub(r"^\s*(\w+)\.exe\b", r"\1", piece.strip()), cwd, config, depth + 1, variables)
 
 
 def find_paths(argv: list[str]) -> list[str]:
@@ -1668,7 +1698,7 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
         elevate()
     if name == "ssh" and any(re.match(r"root@", token) for token in argv[1:]) or (name == "ssh" and "root" in option_values(argv, {"-l"})):
         elevate()
-    if agf_started(argv) is not None and ({"safe-delete", "safe-git", "safe-remote"} & set(argv[1:])
+    if agf_at(argv) is not None and ({"safe-delete", "safe-git", "safe-remote"} & set(argv[1:])
                                      or any(first == "safe" and second in ("delete", "git", "push") for first, second in zip(argv, argv[1:]))):
         module = _grants()
         if module is None or module.locked(SESSION) or (SESSION is None and module.any_locked()):
@@ -2030,11 +2060,43 @@ def answer(host: str, refusal: str | None) -> int:
     return 2 if refusal else 0
 
 
+TIME_LIMIT = 8.0  # seconds; the settings give the hook 10, and a hook that is stopped for being late refuses nothing
+LONG = 4000  # characters; what is shorter is judged in this process, where no single search takes long and a timer is enough
+LATE = "agf guard refused this call: it could not be checked within {:g} seconds. Put long text into a file with the Write tool and keep the command short."
+
+
+def too_late(host: str) -> None:
+    status = answer(host, LATE.format(TIME_LIMIT))
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(status)
+
+
+def judge_apart(host: str, raw: str) -> int:
+    """Judge a long call in a second process, because only a process can be stopped in the middle of a search: a timer in this one
+    waited until the search was over, 13 seconds for a line of 60 KB (review 2026-12-25)."""
+    import subprocess
+    try:
+        done = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--apart", *sys.argv[1:]], input=raw.encode("utf-8", "surrogateescape"),
+                              capture_output=True, timeout=TIME_LIMIT)
+    except subprocess.TimeoutExpired:
+        return answer(host, LATE.format(TIME_LIMIT))
+    except OSError as error:
+        return answer(host, f"agf guard could not check this long call ({type(error).__name__}); refusing it")
+    if done.returncode not in (0, 2):
+        return answer(host, f"agf guard could not check this long call (exit code {done.returncode}); refusing it")
+    for stream, told in ((sys.stdout, done.stdout), (sys.stderr, done.stderr)):
+        stream.write(told.decode("utf-8", "replace"))
+    return done.returncode
+
+
 def main() -> int:
     global COUNTING
     COUNTING = True
     utf8_stdio()
     arguments = sys.argv[1:]
+    apart = arguments[:1] == ["--apart"]
+    arguments = arguments[1:] if apart else arguments
     host = "claude"
     if arguments[:1] == ["--host"] and len(arguments) > 1:
         host, arguments = arguments[1], arguments[2:]
@@ -2043,17 +2105,26 @@ def main() -> int:
     except (OSError, ValueError, TypeError) as error:
         return answer(host, f"agf guard: cannot read the configuration ({error}); refusing every tool call until it is fixed")
     try:
-        event = json.load(sys.stdin)
+        raw = sys.stdin.read()
+        event = json.loads(raw)
     except ValueError:  # every host sends JSON; anything else means the check did not happen
         return answer(host, "agf guard could not read this call (not JSON); refusing it")
     except Exception as error:  # e.g. RecursionError: exit code 1 would let the call through
         return answer(host, f"agf guard could not read this call ({type(error).__name__}); refusing it")
     if not isinstance(event, dict):
         return answer(host, "agf guard could not read this call (not an object); refusing it")
+    if len(raw) > LONG and not apart:
+        return judge_apart(host, raw)
+    watch = threading.Timer(TIME_LIMIT, too_late, [host])
+    watch.daemon = True
+    if not apart:
+        watch.start()
     try:
         reason = decide(event, config, host)
     except Exception as error:  # a parsing bug must not let the call through unchecked
         return answer(host, f"agf guard could not check this call ({type(error).__name__}: {error}); refusing it")
+    finally:
+        watch.cancel()
     if not reason:
         remind(host, event)
     return answer(host, f"agf guard refused this call: it {reason}. Ask the user if this is really needed." if reason else None)

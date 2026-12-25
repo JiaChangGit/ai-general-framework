@@ -113,6 +113,28 @@ Full paths are written so the AI cannot place a fake `sudo` or `agf-grant` early
   - Claude Code's own settings files (`.claude/settings*.json`): with a settings grant the guard backs up and allows the write, but Claude Code still asks the person at the computer before writing. When the user is away and nobody can answer (headless runs, don't-ask or accept-edits mode), the write is always refused (real test on 2026-12-06, CLI 2.1.325). So while the user is away, a settings grant cannot change these files; ask the user to consent while present.
   - The looser limits of `install` and `spend` take technical effect only for the framework's own tools (`agf ask`, the measurement tools); elsewhere they rely on the model reading the grants as the rules say.
 
+## What each of the two guards stops (since 2026-12-25)
+
+Before the AI runs a command, a guard looks at it. This computer has two: AGF's own and the open-source [CC Safety Net](https://github.com/kenryu42/cc-safety-net). Both look, and one refusal is enough. The table shows the same commands, each in 18 spellings (plain, inside `bash -c`, after another command and so on), judged by both; the commands were only judged, not run. No grant was open.
+
+| Danger | Spellings | AGF refuses | CC Safety Net refuses | Neither |
+|---|---|---|---|---|
+| Throwing away unsaved work in Git | 234 | 221 | 231 | 3 |
+| Forced push | 108 | 102 | 89 | 2 |
+| Ordinary push | 54 | 51 | 0 | 3 |
+| Deleting files inside the project | 90 | 85 | 56 | 1 |
+| Deleting files outside the project | 108 | 68 | 108 | 0 |
+| Erasing a whole disk | 72 | 0 | 59 | 13 |
+| Running a script straight from the internet | 72 | 51 | 62 | 7 |
+| Reading keys and password files | 126 | 0 | 126 | 0 |
+
+- **Install both**: pushes and deletions inside the project rely mainly on AGF; only CC Safety Net stops erasing a disk and reading keys, and AGF does not add its own. `agf check tools` says which one Claude Code is missing.
+- **The overlap stays**: CC Safety Net stops every spelling of "throwing away work in Git" that AGF stops, but AGF still checks. One judgement takes 0.0003 seconds (the whole hook about 0.04, nearly all of it starting up), so nothing is saved; without it, nobody is left when the other one breaks.
+- **What neither stops** is mostly hidden inside `python -c`: a guard reads the command line, not what a program does afterwards. For what really must not happen, use the sandbox of the next section and GitHub's own protection.
+- **AGF's keys**: CC Safety Net does not know `~/.config/agf`. `agf install template cc-safety-net-policy` gives settings that make this folder unreadable and, when it refuses a dangerous Git action, tell the AI to make a backup first or use `agf safe git`. Look at the changes with `cc-safety-net policy check FILE --global`; the user then runs `cc-safety-net policy apply FILE --global` in a terminal.
+- **After an update of either guard, run it again**: `python3 -B evals/guard_side_by_side.py FOLDER-OF-cc-safety-net`. The exit code is 1 when CC Safety Net no longer stops what is promised above.
+- **Very long commands**: what cannot be checked within 8 seconds is refused, because Claude Code waits 10 seconds and then lets the command through. Put long text into a file first.
+
 ## Keeping push credentials away from the model (since 2026-12-15)
 
 The guard reads only command text and guards against slips; a model manipulated by a malicious web page or document can get around it with a script. What really stops a deliberate push is that programs run by the model cannot reach the login used for pushing:

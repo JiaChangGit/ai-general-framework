@@ -141,7 +141,7 @@ python3 scripts/agf.py install remove --target ../my-project --skill SKILL_NAME 
 
 `other-models` 這一包裝了以後（Draft），用 `agf ask` 把快查、摘要、連結與格式核對、第二意見初審交給量過的免費模型；`--data-mode` 設定能送什麼（personal：公開與專案資料；commercial：免費模型只收公開資料，專案資料只給 Claude；off：關閉）。看得出形狀的私人資料不送：金鑰、密碼、e-mail、電話、卡號、身分證字號；姓名、地址與客戶名單靠規則認不出來。開發商用產品時用 commercial。說明在 [agf ask](cli/ask.md)。
 
-一般開發、需求對齊、寫作、多模型合作與工具選擇使用精簡的[工作指引](workflow.md)、[寫作短版](writing-short.md)與完整的[表達與創作指引](writing.md)、[工具指引](tools.md)及[交付指引](delivery.md)；從常駐規則移出的改程式、工具、續接、文字四段在很短的 [practices](practices.md)。不為 APP、股市程式、kernel、Boost、STM32、小說、作曲或影片各建一套重複技能；領域條件等具體任務出現再查。
+一般開發、需求對齊、寫作、多模型合作與工具選擇使用精簡的[工作指引](workflow.md)、[寫作指引](writing.md)、[工具指引](tools.md)及[交付指引](delivery.md)；從常駐規則移出的改程式、工具、續接、文字四段在很短的 [practices](practices.md)。不為 APP、股市程式、kernel、Boost、STM32、小說、作曲或影片各建一套重複技能；領域條件等具體任務出現再查。
 
 預設先利用已有資料對齊想法，只追問會影響結果的未知；理解後直接做。問題中的專有名詞要用白話解釋。你已定的創作設定與工程限制都要尊重，驗收方式則依任務目的選擇。
 
@@ -150,7 +150,7 @@ python3 scripts/agf.py install remove --target ../my-project --skill SKILL_NAME 
 | 需求 | 目前做法 |
 |---|---|
 | 多模型、跨部門合作 | [分工指引](workflow.md)先對齊成果、介面及失敗行為；模型與角色可互換，交接保留驗證、下一步、操作邊界與接手者自己要跑的核對命令；換模型、開子代理與用量上限的做法在「續接、換模型與用量」 |
-| 個人化、自然中文與教學 | `agf install profile show --root DIR` 合併偏好；[表達指引](writing.md)保留因果與真實修改理由；教學的做法見[帶讀指引](learning.md) |
+| 個人化、自然中文與教學 | `agf install profile show --root DIR` 合併偏好；[寫作指引](writing.md)只管兩件事：不亂加內容、從情境開始用白話；教學的做法見[帶讀指引](learning.md) |
 | 降低 token 消耗 | [按問題取資料](tools.md)，搜尋限制筆數與文字量，重用 scripts。要知道框架實際多花或省下多少，用 `evals/host/impact.py` 在真實 session 裡做有無框架的配對量測（tokens 分 input、cache 與 output，加上隱藏檢查判斷成敗），做法見 [evals/host/README.md](../evals/host/README.md) |
 | 降低 bug | 最小修改、風險相稱的檢查；改完用 `agf ask review` 請另一家的模型審查；用原始失敗與相關回歸驗證成果 |
 | 有效率找根因 | [工作指引](workflow.md)的修 bug 流程：重現、找原因、先寫重現它的測試、再修。專用的 `debug-root-cause` 2026-12-18 退役：量測裡載入它也沒有比不裝好 |

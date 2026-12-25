@@ -51,8 +51,9 @@ COVERED = ("skills/*/SKILL.md", "docs/*.md", "docs/packs/*.md", "agf/*.py", "ada
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 # A pack is a module with guides that only some projects need. "when" finishes the sentence "read these when you ...";
 # "signs" are file or folder names that show a project is of this kind (agf install looks for them); a pack without signs
-# is only added when the work needs it.
-PACK_FIELDS = {"title", "when", "signs"}
+# is only added when the work needs it. "read" says for each guide of an installed pack when to open it: with one line for the whole
+# pack, a model opened a guide about GDB and PDF tables to write one C file, paid for it, and did no better (measured 2026-12-25).
+PACK_FIELDS = {"title", "when", "signs", "read"}
 
 
 def _relative(value, where: str, field: str) -> str:
@@ -180,7 +181,10 @@ def _pack(module: dict, where: str) -> None:
     pack = module["pack"]
     if not isinstance(pack, dict) or set(pack) - PACK_FIELDS or not all(isinstance(pack.get(key), str) and pack[key].strip() and len(pack[key].splitlines()) == 1
                                                                         for key in ("title", "when")):
-        raise AgfError(f"{where}: pack needs one-line texts title and when, and may have signs; allowed: {sorted(PACK_FIELDS)}")
+        raise AgfError(f"{where}: pack needs one-line texts title and when, and may have signs and read; allowed: {sorted(PACK_FIELDS)}")
+    read = pack.setdefault("read", {})
+    if not isinstance(read, dict) or read and set(read) != set(module["guides"]) or not all(isinstance(text, str) and text.strip() and len(text.splitlines()) == 1 for text in read.values()):
+        raise AgfError(f"{where}: pack read needs one line for each of its guides")
     signs = pack.setdefault("signs", [])
     if not isinstance(signs, list) or not all(isinstance(item, str) and item.strip("/") for item in signs):
         raise AgfError(f"{where}: pack signs must be a list of file names or, with a slash at the end, folder names")

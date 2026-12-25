@@ -33,6 +33,7 @@ KNOWN = {
     "agf/natural.py:page": LOCAL, "agf/thirdparty.py:_git": LOCAL, "agf/thirdparty.py:skillspector": LOCAL, "agf/traces.py:_git": LOCAL,
     "agf/trial_harness.py:run_python": LOCAL, "agf/trial_harness.py:run_shell": LOCAL,
     "scripts/run_tests.py:git": LOCAL, "scripts/run_tests.py:one": LOCAL, "scripts/run_tests.py:main.run": LOCAL, "templates/claude-continuity-hook.py:git": LOCAL,
+    "templates/claude-guard-hook.py:judge_apart": LOCAL,  # itself, for a long command
 }
 NETWORK_WORDS = {"push", "pull", "fetch", "clone", "ls-remote", "submodule"}
 # Words of git and docker that reach another computer, by file. review.py fetches from a folder on this computer, run_tests.py clones one;

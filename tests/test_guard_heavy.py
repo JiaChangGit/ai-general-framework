@@ -63,8 +63,21 @@ class StartedByAgf(Base):
                 self.refused([f"agf {name} {word} 1 -- git push", f"agf {name} {word}=1 git push"])
         self.refused(["agf run --ro . -- git push", "agf check run --targ . git push", "agf check run --root . -- sudo ls"])
 
-    def test_words_about_safe_commands_in_another_command_are_only_words(self):
-        self.passes(["HOME=/tmp python3 -m unittest -k 'safe push'", "XDG_STATE_HOME=/tmp/x echo 'docs: safe delete'"])
+    def test_everything_after_command_is_what_powershell_runs(self):
+        """Review 2026-12-25: the words after -c were nobody's; before that day only `agf` among them was seen."""
+        self.refused(["pwsh -c agf run -- git push", "powershell.exe -Command agf.ps1 run -- git push origin main",
+                      "pwsh -c 'git push'", "pwsh -NoProfile -Command \"cd x; git push origin main\"", "powershell -NoProfile git push", "pwsh -c \"& git push\"",
+                      "pwsh -c 'if ($x) { git push }'", "powershell.exe -EncodedCommand ZwBpAHQA", "pwsh -enc ZwBpAHQA", "cmd.exe /c git push", "cmd /c \"dir & git push\"",
+                      "pwsh -c \"bash -c 'git push'\""])
+        self.passes(["pwsh -c 'git status'", "powershell.exe -Command \"Get-Process | Where-Object { $_.Name -like 'x*' }\"", "powershell.exe -NoProfile -Command \"Write-Host 'git push'\"",
+                     "pwsh -File build.ps1 -Name x", "powershell.exe -ExecutionPolicy Bypass -File x.ps1", "cmd.exe /c dir", "powershell.exe -Command \"\\$o=Get-CimInstance Win32_OperatingSystem; \\$o.LastBootUpTime\"", "cmd.exe /c \"echo it's fine\"",
+                     "powershell.exe -Command \"[Environment]::OSVersion.Version; (Get-Item C:\\Users).FullName\"", "pwsh -c \"git log --format='%h; %s'\""])
+
+    def test_the_place_of_the_records_is_not_moved_for_any_spelling_of_a_safe_command(self):
+        """Review 2026-12-25: a narrower search let these through. Words such as 'safe push' in another command are refused with them."""
+        self.refused(["HOME=/tmp/x agf \\\nsafe delete a", "XDG_STATE_HOME=/tmp/x agf --root '/a;b' safe delete a", "HOME=/tmp/x python3 scripts/agf.py --root 'R&D' safe push",
+                      "export HOME=/tmp/x; A=agf; $A safe delete a", "HOME=/tmp/x ./wrapper.sh safe delete a", "HOME=/tmp/x bash -c 'agf safe delete a'"])
+        self.passes(["HOME=/tmp python3 -m unittest -k push", "python3 -m unittest -k 'safe push'"])
         self.refused(["HOME=/tmp python3 -B /x/agf.py safe push --repo . -- git status", "HOME=/tmp \"$AGF\" safe git --repo . -- status",
                       "XDG_STATE_HOME=/tmp/x agf safe-delete --repo . a"])
 

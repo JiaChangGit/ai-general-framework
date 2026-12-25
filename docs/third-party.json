@@ -146,7 +146,7 @@
     {
       "name": "LiteLLM",
       "url": "https://github.com/BerriAI/litellm",
-      "version": "1.111.0",
+      "version": "1.112.9",
       "pin": "cosign-verified image digest, recorded in the gateway start script",
       "license": {
         "spdx": "MIT",
@@ -156,7 +156,7 @@
       "tier": 2,
       "where": "local gateway for agf ask (studies/research-2026-11/Z4-phase4-gateway.md)",
       "obligations": "Do not use or copy anything under litellm/enterprise/. Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
-      "checked": "2026-12-05",
+      "checked": "2026-12-25",
       "status": "in use",
       "covers": [],
       "watch": {

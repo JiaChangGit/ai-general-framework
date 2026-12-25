@@ -45,7 +45,10 @@ class VersionTests(unittest.TestCase):
     def test_ranges_of_github(self):
         for version, text, expected in (("1.111.0", ">= 1.109.0, < 1.111.1", True), ("1.111.1", ">= 1.109.0, < 1.111.1", False), ("1.2", "= 1.2.0", True), ("3", "<= 3.0", True),
                                         ("1.0", "all versions", True), ("1.0", "", None), ("1.0", "see the text", None), ("2.0", "< 1.0", False), ("1.104.0rc1", ">= 1.104.0rc1, < 1.104.0rc2", True), ("1.5", ">=1.0.0 <2.0.0", True), ("1.5", "1.0.0 - 1.4.0", False),
-                                        ("1.3", "1.0.0 - 1.4.0", True), ("2.0.5", "< 1.4 || >= 2.0, < 2.1", True), ("1.4", "< 1.4 || >= 2.0, < 2.1", False)):
+                                        ("1.3", "1.0.0 - 1.4.0", True), ("2.0.5", "< 1.4 || >= 2.0, < 2.1", True), ("1.4", "< 1.4 || >= 2.0, < 2.1", False),
+                                        # review 2026-12-25: a list of single versions, and suffixes that come after a release
+                                        ("1.82.7", "1.82.7, 1.82.8", True), ("1.82.8", "= 1.82.7, = 1.82.8", True), ("1.82.9", "1.82.7, 1.82.8", False), ("1.5", ">= 1.0, < 1.2, 1.5", True),
+                                        ("2.0.0-patch.1", ">= 2.0.0, < 2.1.0", True), ("2.0.0-hotfix.2", "<= 2.0.0", False), ("2.0.0-preview.1", ">= 2.0.0", False), ("2.0.0-next.1", ">= 2.0.0", False)):
             self.assertIs(alerts.in_range(version, text), expected, (version, text))
 
     def test_a_trial_version_is_never_advised(self):
@@ -101,6 +104,30 @@ class JudgeTests(unittest.TestCase):
                    for name, level, text in (("A", "critical", ">= 2.0"), ("B", "high", ">= 1.0"), ("C", "medium", "< 1.0"))]
         found = alerts.choose("2.1", notices, {"0.9": "2026-01-01", "1.5": "2026-02-01", "2.1": "2026-03-01"}, TODAY)
         self.assertEqual((found["go_back_to"], found["go_back_still_open"]), ("0.9", "0.9 still has a notice of level moderate"))
+
+
+class NextStepTests(unittest.TestCase):
+    """2026-12-25, the user: with an install grant change a tool with a serious hole at once and say so afterwards; without one stop using it and ask."""
+
+    def test_a_grant_decides_between_changing_and_asking(self):
+        serious = {"kind": "weakness", "level": "HIGH", "tool": "Tool", "update_to": "2.0"}
+        with mock.patch.object(alerts.grants, "active", return_value={"id": "x"}):
+            self.assertIn("change it now", alerts.next_step([serious])[0])
+        with mock.patch.object(alerts.grants, "active", return_value=None):
+            self.assertIn("ask the user", alerts.next_step([serious])[0])
+            self.assertIn("Tool", alerts.next_step([{**serious, "kind": "malicious", "level": "MALICIOUS"}])[0])
+            self.assertEqual(alerts.next_step([{**serious, "level": "LOW"}]), [])
+
+    def test_no_young_or_unnamed_version_and_no_grant_for_another_folder(self):
+        """Review 2026-12-25."""
+        serious = {"kind": "weakness", "level": "HIGH", "tool": "Tool", "update_to": "2.0"}
+        with mock.patch.object(alerts.grants, "active", side_effect=lambda folder, kind: folder == alerts.SOURCE):
+            for item, now in ((serious, True), ({**serious, "note": "every better version is younger than 7 days"}, False), ({**serious, "update_to": None}, False),
+                              ({**serious, "project": "/some/project"}, False), ({**serious, "kind": "malicious", "note": "young", "go_back_to": "1.0"}, True),
+                              ({**serious, "kind": "malicious", "note": "young"}, False)):
+                with self.subTest(item=item):
+                    self.assertIn("change it now" if now else "ask the user", alerts.next_step([item])[0])
+            self.assertEqual(len(alerts.next_step([serious, {**serious, "tool": "Other", "project": "/some/project"}])), 2)
 
 
 class RunTests(unittest.TestCase):

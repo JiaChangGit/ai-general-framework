@@ -242,11 +242,11 @@ List the templates
 
 Show or write one template, such as the guard's settings
 
-`agf install template {github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}`
+`agf install template {github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}`
 
 | Option | What it does |
 |---|---|
-| `{github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}` | Which template; agf install templates lists them |
+| `{github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}` | Which template; agf install templates lists them |
 | `--output OUTPUT` | Write the result to this file |
 | `--guard-config FILE` | For a guard: the JSON file with the folders to protect |
 | `--apply` | Do it; without this it only shows what would happen |

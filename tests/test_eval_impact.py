@@ -505,6 +505,27 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual(summary["tasks"]["edit"]["skills-only"]["median_first_context_tokens"], 16)
         self.assertEqual(summary["tasks"]["edit"]["skills-only"]["tools_listed"], [1], "the fake CLI lists one tool")
 
+    def test_like_a_user_installs_the_packs_that_the_task_names(self):
+        for packs, there, missing in ((["web"], "web.md", "firmware.md"), (["firmware"], "firmware.md", "web.md")):
+            work = self.temp / packs[0]
+            work.mkdir()
+            impact._install_like_a_user(ROOT, work, packs)
+            guides = {file.name for file in (work / ".agf/managed/guides").iterdir()}
+            self.assertIn(there, guides)
+            self.assertNotIn(missing, guides)
+            self.assertTrue((work / "CLAUDE.md").is_file())
+
+    def test_the_three_kinds_tasks_load_and_name_real_packs(self):
+        listed = subprocess.run([sys.executable, "-B", str(ROOT / "evals/impact/three_kinds.py"), "tasks"], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        file = self.temp / "three.json"
+        file.write_text(listed.stdout, encoding="utf-8")
+        _, tasks = impact.load_tasks(file)
+        self.assertEqual(len(tasks), 9)
+        for task in tasks.values():
+            for pack in task["packs"]:
+                self.assertTrue((ROOT / "modules" / pack / "module.json").is_file(), pack)
+
     def test_the_outside_group_gets_only_the_given_skill_folders(self):
         # Inventory item 17 (2026-12-15): the framework's skill alone (skills-only), someone else's alone (outside), none (control).
         outside = self.temp / "theirs" / "test-driven-development"

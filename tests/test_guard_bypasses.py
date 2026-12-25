@@ -268,6 +268,49 @@ class QuotesInSubstitutionsTests(Base):
         self.passes(['echo "' + "$(echo '\"' " * 60 + ")" * 60 + '"', "echo " + "\"$(echo '\"')\" " * 2000])
         self.assertLess(time.monotonic() - started, 6)
 
+    def test_the_time_grows_with_the_length_and_not_with_its_square(self):
+        code = "import importlib.util, sys, time\nspec = importlib.util.spec_from_file_location('hook', sys.argv[1])\nhook = importlib.util.module_from_spec(spec)\nsys.modules['hook'] = hook\nspec.loader.exec_module(hook)\n" \
+               "config = hook.load_config(None)\ndef seconds(n, text):\n    start = time.process_time()\n    hook.decide({'tool_name': 'Bash', 'tool_input': {'command': 'echo ' + text * n}, 'cwd': '.'}, config)\n    return time.process_time() - start\n" \
+               "for text in ('\"$(echo x)\" ', 'a; ', 'x | y ', \"'a b' \", '$A '):\n    small = min(seconds(500, text) for _ in range(3))\n    print(text, seconds(4000, text) / max(small, 0.004))\n"
+        result = subprocess.run([sys.executable, "-c", code, str(HOOK)], capture_output=True, text=True, timeout=100, env=self.env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for line in result.stdout.splitlines():
+            self.assertLess(float(line.split()[-1]), 24, line)  # eight times the text: about 8 when it is read once, 64 when each piece reads all
+
+    def long_call(self, change: str, command: str, host: str = "claude"):
+        """Runs the hook in a process of its own after `change`, a line of Python, and sends it one command."""
+        code = ("import importlib.util, subprocess, sys, types\nspec = importlib.util.spec_from_file_location('hook', sys.argv[1])\n"
+                "hook = importlib.util.module_from_spec(spec)\nsys.modules['hook'] = hook\nspec.loader.exec_module(hook)\n"
+                f"{change}\nsys.argv = ['hook', '--host', sys.argv[2], sys.argv[3]]\nraise SystemExit(hook.main())\n")
+        event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(self.root)}
+        if host == "antigravity":
+            event = {"toolCall": {"name": "run_command", "args": {"CommandLine": command, "Cwd": str(self.root)}}}
+        return subprocess.run([sys.executable, "-c", code, str(HOOK), host, str(self.config)], input=json.dumps(event, ensure_ascii=False), encoding="utf-8",
+                              capture_output=True, timeout=30, env=self.env)
+
+    def test_a_search_in_a_long_text_is_stopped_too(self):
+        """Review 2026-12-25: a timer in the same process waited until the search was over, and the host had let the command through by then."""
+        for host in ("claude", "antigravity"):
+            for command in ("echo x " + ";" * 60000 + "\ngit push", "echo " + "env " * 11000 + "; git push", "echo " + "-c ' $((" * 500):  # the last is short
+                started = time.monotonic()
+                result = self.long_call("hook.TIME_LIMIT = 0.5", command, host)
+                self.assertLess(time.monotonic() - started, 5)
+                self.assertEqual(result.returncode, 0 if host == "antigravity" else 2)
+                self.assertIn("could not be checked within", result.stdout if host == "antigravity" else result.stderr)
+
+    def test_a_long_command_is_judged_like_a_short_one(self):
+        for end, refused in (("git push", True), ("git status", False)):
+            command = "echo " + "字" * 6000 + "; " + end
+            result = self.long_call("", command)
+            self.assertEqual(result.returncode, 2 if refused else 0, result.stderr)
+            self.assertEqual("agf guard refused this call: it" in result.stderr, refused, result.stderr)
+            self.assertEqual(json.loads(self.long_call("", command, "antigravity").stdout)["decision"], "deny" if refused else "allow")
+
+    def test_a_judge_that_breaks_down_refuses(self):
+        for status, expected in ((1, 2), (-9, 2), (0, 0)):
+            change = f"subprocess.run = lambda *a, **k: types.SimpleNamespace(returncode={status}, stdout=b'', stderr=b'')"
+            self.assertEqual(self.long_call(change, "echo " + "x" * 9000).returncode, expected)
+
 
 class UnreadableEventTests(Base):
     def test_every_host_refuses_what_is_not_an_event(self):

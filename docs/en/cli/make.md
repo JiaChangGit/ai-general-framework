@@ -7,7 +7,7 @@ Make a teaching page, a diagram, a text or a film, and check it.
 ```console
 python scripts/agf.py make text compare new.md --finished chapters/
 python scripts/agf.py make text tone new.md --like approved.md
-python scripts/agf.py make natural text new.md --kind explain
+python scripts/agf.py make natural text new.md
 python scripts/agf.py make natural voice narration.wav --script script.txt --heard heard.json
 python scripts/agf.py make natural motion moves.json
 python scripts/agf.py make natural page cover.html
@@ -193,9 +193,7 @@ Sentences in a Chinese text that read as machine-written
 | Option | What it does |
 |---|---|
 | `FILES` | The texts |
-| `--kind KIND` | news, explain, speech, essay or story (default: explain) |
 | `--limit LIMIT` | How many sentences to show |
-| `--reference FILE` | Compare with your own works instead: the --output of agf make natural learn |
 
 ### `agf make natural motion`
 
@@ -206,12 +204,10 @@ The timing of an animation
 | Option | What it does |
 |---|---|
 | `FILE` | The file |
-| `--kind KIND` | A kind of your own --reference (default: vector) |
-| `--reference FILE` | Compare with your own works instead: the --output of agf make natural learn |
 
 ### `agf make natural voice`
 
-Pauses, speed and pitch of a narration
+Misread words, pauses and speed of a narration
 
 `agf make natural voice FILE`
 
@@ -221,8 +217,6 @@ Pauses, speed and pitch of a narration
 | `--script SCRIPT` | The text that should be read, for the speed |
 | `--heard HEARD` | What speech recognition heard, from templates/voice/listen.py; a misread word exits with 1 |
 | `--limit LIMIT` | How many pauses to show |
-| `--kind KIND` | A kind of your own --reference (default: narration) |
-| `--reference FILE` | Compare with your own works instead: the --output of agf make natural learn |
 
 ### `agf make natural page`
 
@@ -242,7 +236,7 @@ Write a blind vote
 
 | Option | What it does |
 |---|---|
-| `PAIRS` | JSON list of questions with "id", "kind", "people" and "machine"; a side holds text, html, audio or image, and may hold its score |
+| `PAIRS` | JSON list of questions with "id", "kind", "people" and "machine"; a side holds text, html, audio or image |
 | `--output OUTPUT` | Write the result to this file |
 | `--seed SEED` | Another number shuffles the questions and sides another way |
 | `--overwrite` | Replace an existing file |
@@ -257,19 +251,6 @@ Count the answers of a blind vote
 |---|---|
 | `KEY` | The key file that agf make natural vote wrote |
 | `--answers NAME=CODE` | The first voter is the one the others are compared with |
-
-### `agf make natural learn`
-
-Measure a reference from your own works
-
-`agf make natural learn WORKS`
-
-| Option | What it does |
-|---|---|
-| `WORKS` | JSON lines with "kind", "by", "pair" and "text", "moves" or "file" |
-| `--old KIND` | Kinds whose works of people are all old: a habit counts there only when another kind shows it too |
-| `--output OUTPUT` | Write the result to this file |
-| `--overwrite` | Replace an existing file |
 
 ### `agf make film`
 
@@ -327,9 +308,9 @@ It can run before anything is drawn: without a film file, the plan, captions and
 
 `agf make text compare` finds the technical names a new text uses (fields, statuses, commands) and shows what the finished parts say about the same name, rarest first; `--name` picks names and `--common` sets when a name is too common to list. It does not decide whether they contradict each other. `agf make text tone` counts twelve habits of machine-written Chinese per 1000 characters and compares them with a text the user approved; a habit at least twice as frequent and `--margin` above it is listed (`DRIFTED`, exit 1); so is a much larger share of bold text (Markdown and HTML marks without headings; bold from a stylesheet is not seen). It does not measure quality. The kinds follow [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) and [stop-slop](https://github.com/hardikpandya/stop-slop) (both MIT); the patterns are our own.
 
-`natural` compares a work with works of the same kind made by people and shows how many habits of models it has. `agf make natural text FILE --kind news|explain|speech|essay|story` gives a score from 0 to 100: of 100 works of that kind by people, how many show these habits less. 90 and more returns `WARN`, with the habits, the sentences and the most machine-like part; below 200 Chinese characters there is no score. `agf make natural motion` reads a Lottie file or a list of moves (JSON: `element`, `property`, `start`, `duration`, `easing`) and looks at how much the lengths and the gaps vary. `agf make natural voice` reads 16-bit WAV and shows pauses, breath groups and pitch next to the usual range of people; it gives no score, since readers differ so much that a new set of recordings could not be told apart. With `--heard` (written by `templates/voice/listen.py`) it checks for misread words and returns `MISREAD` with exit code 1, since that is a mistake and not a style; speech recognition mishears too, so listen to those places. It writes a number as 2024 whichever way it was read, so numbers are listed under `listen_yourself` for you to hear. `agf make natural page` runs [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0, in a container without network) to find the usual machine-made looks of a page; without the image it returns 3. The score warns and never blocks. **It measures habits and does not prove who made a work**; works of people reach 90 too (`checked.people_at_90`).
+`natural` points at the places in a work that look machine-made and gives no score: in the blind vote of 2026-12-22 the score did not agree with what the user felt, and texts rewritten to lower it did not read better. `agf make natural text` lists the sentences with three habits ("not … but …", lists of three or more, quotation marks for emphasis; next to works by people, models showed these clearly more often) and half-width punctuation between Chinese characters (a mistake: `WARN`). `agf make natural motion` reads a Lottie file or a list of moves (JSON: `element`, `property`, `start`, `duration`, `easing`) and names the length and the pause used most and the moves that start together. `agf make natural voice` reads a 16-bit WAV and lists every pause and the speed; with `--heard` (what `templates/voice/listen.py` heard) it compares the words, and one that sounds different gives `MISREAD` and exit code 1, because that is a mistake and not a style; the listener mishears too, so listen to those places. Numbers always come back as "2024", whether read as a year or an amount, so they are listed under `listen_yourself`. `agf make natural page` uses [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0, container, no network) to find common looks of machine-made pages; without the image it exits with 3. A habit never blocks; **it does not prove who made the work**, people write like this too.
 
-`agf make natural vote PAIRS.json --output vote.html` makes a blind test page: two works side by side, which one looks more machine-made; the answers go to `vote.key.json` and are not in the page. `agf make natural tally vote.key.json --answers ME=CODE OTHER=CODE` shows how often each voter was right, how likely that is by guessing, and whether the score agrees with the voter; an AI of another vendor may stand in for a person only after both answered at least 12 questions and agree in 75 percent. `agf make natural learn WORKS.jsonl` measures the reference anew from your own works (every row has `kind`, `by`, `pair` and one of `text`, `moves`, `file`; at least 10 works by people and 10 by models of every kind); `--reference FILE` then compares with it. Where the numbers come from and what they do not show is in [tools.md](../../tools.md) (Chinese).
+`agf make natural vote PAIRS.json --output vote.html` makes a blind test page: two works side by side, which one looks more machine-made; the answers go to `vote.key.json` and are not in the page. `agf make natural tally vote.key.json --answers ME=CODE OTHER=CODE` shows how often each voter was right, and how likely that is by guessing; an AI of another vendor may stand in for a person only after both answered at least 12 questions and agree in 75 percent. It also compares two versions of your own: write the question in `ask` and put one version each under `people` and `machine`.
 
 `agf make page` turns one text file into a single HTML teaching page: a situation, numbered drawings, sections with their sources, easily confused points and questions. Light and dark themes and phone widths are covered, and nothing is loaded from elsewhere. `--edition en` writes a short edition instead, and `--fragment` only the body, for a site with its own frame. `agf make page check` works without a browser: text wider than its box, texts on top of each other, lines through text, overlapping boxes, gaps in the figure numbers, and the limits set in `series.json` (bold passages and sources per section, patterns to avoid); with `--pdf NAME=FILE` every source is compared with its page. Problems give `PROBLEMS` (exit 1). Text widths are estimates, and it cannot tell whether a drawing or a sentence is right. `agf make page example` writes an example chapter. The format is described in [teaching-page.md](../../teaching-page.md).
 

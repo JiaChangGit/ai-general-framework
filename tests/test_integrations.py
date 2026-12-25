@@ -517,3 +517,11 @@ class SandboxTemplateTests(unittest.TestCase):
         self.assertTrue(all("agf.py safe push" in item for item in claude["excludedCommands"]))
         # A hook planted from inside would run later outside the sandbox; srt does not protect these unless told (tried 2026-12-15).
         self.assertEqual(srt["filesystem"]["denyWrite"], [".git/hooks", ".git/config"])
+
+    def test_the_settings_for_the_second_guard_hide_the_gateway_keys(self):
+        policy = json.loads((Path(__file__).resolve().parents[1] / "templates/cc-safety-net-policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(policy["secret_protection"], {"deny_paths": ["~/.config/agf"]})
+        messages = policy["destructive_command_protection"]["messages"]
+        self.assertIn("agf safe git", messages["git.reset-hard"]["reason"])
+        self.assertNotIn("agf safe", messages["git.push-force"]["reason"])  # no grant opens a forced push
+        self.assertEqual({part["intent"] for part in messages.values()}, {"use_alternative", "manual_only"})

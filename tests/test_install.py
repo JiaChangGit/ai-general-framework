@@ -144,13 +144,16 @@ class FirstInstallTests(Project):
         self.assertFalse({"web.md", "creative.md", "security-process.md"} & guides)
         self.assertEqual(manage._manifest(self.root)["hosts"], ["claude", "codex"])
 
-    def test_the_rules_have_one_row_for_each_pack_and_a_command_that_runs(self):
+    def test_the_rules_have_one_row_for_each_guide_or_missing_pack_and_a_command_that_runs(self):
         self.write("boot.S")
         self.agf("--yes")
         rows = [line for line in self.rules().split(manage.PACKS_HEAD)[1].splitlines() if line.startswith("| ")][1:]
-        self.assertEqual(len(rows), 6)
-        self.assertEqual([("還沒裝" in row) for row in rows], [False, False] + [True] * 4, "firmware, and the pack that comes with sending")
+        self.assertEqual([("還沒裝" in row) for row in rows], [False] * 3 + [True] * 4, "two guides of firmware, and the pack that comes with sending")
         self.assertIn(f'"{SOURCE / "scripts/agf.py"}" install --add', self.rules())
+
+    def test_a_guide_that_two_packs_bring_has_one_row(self):
+        self.agf("--yes", "--product", "firmware", "--product", "teaching")
+        self.assertEqual(self.rules().count("`spec-reading.md`"), 1)
 
     def test_when_nothing_shows_what_it_is_every_kind_of_product_is_installed(self):
         # "Too few, and the result gets worse" is what the user accepts least.
@@ -299,7 +302,8 @@ class MidwayTests(Project):
         self.assertIn("已加裝「網頁、App 與部署」", result["summary"])
         self.assertTrue(all((self.root / name).is_file() for name in result["read_first"]), result["read_first"])
         self.assertEqual(self.packs(), {"firmware", "web", "other-models"})
-        self.assertIn("| 做網頁、App、伺服器或部署 | `web.md`", self.rules())
+        self.assertIn("| 做網頁的畫面、部署、自動測試、資料庫變更 | `web.md` |", self.rules())
+        self.assertNotIn("加裝 `web`", self.rules())
         self.assertEqual(self.agf("--add", "web")["status"], "UNCHANGED")
 
     def test_adding_a_pack_never_lets_a_newer_framework_in(self):

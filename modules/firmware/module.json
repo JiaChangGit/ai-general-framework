@@ -28,7 +28,11 @@
       "bootloader/",
       "firmware/",
       "drivers/"
-    ]
+    ],
+    "read": {
+      "docs/packs/firmware.md": "看二進位檔的 byte 或 bit、用 GDB 或 QEMU、找 C 的呼叫關係、燒錄裝置",
+      "docs/packs/spec-reading.md": "從 PDF 規格或論文找答案、寫引用"
+    }
   },
   "guides": [
     "docs/packs/firmware.md",
@@ -40,7 +44,8 @@
   "permissions": [],
   "maturity": "Draft",
   "evidence": [
-    "studies/research-2026-11/W-s24-result.md"
+    "studies/research-2026-11/W-s24-result.md",
+    "studies/records/three-kinds-2026-12-25.md"
   ],
   "components": [
     {

@@ -205,13 +205,17 @@ def claude_push_rules(launch_dir=None, home: Path | None = None) -> list[dict]:
     return blocking
 
 
-def claude_has_guard(launch_dir=None, home: Path | None = None) -> bool:
-    """Whether a session started in `launch_dir` runs the agf guard as a PreToolUse hook."""
+def claude_has_guard(launch_dir=None, home: Path | None = None, name: str = "claude-guard-hook") -> bool:
+    """Whether a session started in `launch_dir` runs the agf guard, or another one by its name, as a PreToolUse hook or as a plugin."""
     for path in claude_settings(launch_dir, home):
-        entries = (_settings(path).get("hooks") or {}).get("PreToolUse") or []
+        settings = _settings(path)
+        plugins = settings.get("enabledPlugins")
+        if isinstance(plugins, dict) and any(on is True and plugin.split("@")[0] == {"claude-guard-hook": "agf-guard"}.get(name, name) for plugin, on in plugins.items()):
+            return True
+        entries = (settings.get("hooks") or {}).get("PreToolUse") or []
         for entry in entries if isinstance(entries, list) else []:
             hooks = entry.get("hooks") if isinstance(entry, dict) else None
             for hook in hooks if isinstance(hooks, list) else []:
-                if isinstance(hook, dict) and "claude-guard-hook" in str(hook.get("command", "")):
+                if isinstance(hook, dict) and name in str(hook.get("command", "")):
                     return True
     return False

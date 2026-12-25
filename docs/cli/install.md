@@ -242,11 +242,11 @@
 
 印出或寫出一份範本，例如守衛的設定
 
-`agf install template {github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}`
+`agf install template {github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}`
 
 | 選項 | 說明 |
 |---|---|
-| `{github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}` | 哪一份範本；agf install templates 會列出來 |
+| `{github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}` | 哪一份範本；agf install templates 會列出來 |
 | `--output OUTPUT` | 把結果寫進這個檔 |
 | `--guard-config FILE` | 給守衛用：寫著要保護哪些資料夾的 JSON 檔 |
 | `--apply` | 真的做；沒寫就只列出會做什麼 |

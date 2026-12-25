@@ -1,13 +1,12 @@
 {
   "schema": 1,
   "name": "basic",
-  "summary": "常駐規則、agf-cli 說明、6 份指引與 agf 工具；每個專案都裝。",
+  "summary": "常駐規則、agf-cli 說明、5 份指引與 agf 工具；每個專案都裝。",
   "default": true,
   "rules": "templates/project-rules.md",
   "guides": [
     "docs/workflow.md",
     "docs/writing.md",
-    "docs/writing-short.md",
     "docs/tools.md",
     "docs/delivery.md",
     "docs/practices.md"
@@ -29,7 +28,8 @@
   "evidence": [
     "tests/test_manage.py",
     "studies/research-2026-11/R-s22-results.md",
-    "studies/research-2026-11/T-s22-trim.md"
+    "studies/research-2026-11/T-s22-trim.md",
+    "studies/records/three-kinds-2026-12-25.md"
   ],
   "components": [
     {
@@ -69,7 +69,6 @@
         "docs/workflow.md",
         "docs/practices.md",
         "docs/writing.md",
-        "docs/writing-short.md",
         "docs/tools.md",
         "docs/delivery.md"
       ],
@@ -392,16 +391,12 @@
       "kind": "cli",
       "paths": [
         "agf/natural.py",
-        "agf/natural_text.py",
-        "agf/natural_motion.py",
         "agf/natural_voice.py",
-        "agf/natural_vote.py",
-        "agf/natural_score.py",
-        "adapters/natural.json"
+        "agf/natural_vote.py"
       ],
-      "purpose": "把文字、動畫、旁白或網頁和真人做的同類作品比，指出像模型寫的習慣和念錯的字；做盲測網頁並計分",
+      "purpose": "指出文字、動畫、旁白、網頁裡像 AI 做的地方和念錯的字，不給分數；做盲測網頁並統計",
       "trigger": "使用者覺得成品像 AI 做的，或旁白、動畫、對外的文字要交出去之前",
-      "io": "只讀指定的檔案；vote 和 learn 把結果寫到指定的位置；page 另開一個沒有網路的容器",
+      "io": "只讀指定的檔案；vote 把結果寫到指定的位置；page 另開一個沒有網路的容器",
       "dependencies": [
         "agf core CLI",
         "Docker 與 agf-impeccable 映像（只有 page）"

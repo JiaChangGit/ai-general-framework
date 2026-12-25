@@ -1,4 +1,4 @@
-"""What can be counted in a recording of speech: pauses, speed, pitch and loudness. Reads 16-bit WAV with the standard library."""
+"""Pauses and misread words of a recording of speech. Reads 16-bit WAV with the standard library."""
 from __future__ import annotations
 
 from array import array
@@ -6,19 +6,15 @@ from difflib import SequenceMatcher
 import math
 from operator import mul
 from pathlib import Path
-import statistics
 import sys
 import wave
 
 from .common import AgfError
-from .natural_text import spread
 
 RATE = 8000
 STEP = 80  # 10 ms
 MAX_SECONDS = 600
 QUIET = 35  # decibels as counted here; speech lies between 60 and 75, silence and faint hiss below this
-PIECE = 25  # seconds
-TOOL = ("停頓裡的聲音", "音量的變化", "每句音量的變化")  # the room, the microphone and the mixing, not the way of reading
 
 
 def read(path: str | Path) -> list[float]:
@@ -53,36 +49,8 @@ def _runs(speech: list[bool]) -> list[tuple[bool, int, int]]:
     return runs
 
 
-def _pitch(samples: list[float], at: int) -> float | None:
-    """Pitch in semitones above 55 Hz around one sample, or None where the voice has none."""
-    part = samples[at:at + 320]
-    if len(part) < 320:
-        return None
-    mean = sum(part) / 320
-    part = [value - mean for value in part]
-    whole = sum(map(mul, part, part))
-    if whole < 320 * 100:
-        return None
-    best, score, scores = 0, 0.0, {}
-    for lag in range(18, 115):  # 440 to 70 Hz
-        value = sum(map(mul, part, part[lag:])) / (320 - lag) * 320 / whole
-        scores[lag] = value
-        if value > score:
-            best, score = lag, value
-    if score < 0.6 or best in (18, 114):
-        return None
-    for shorter in (4, 3, 2):  # the same wave fits several periods as well: prefer the shortest
-        lag = round(best / shorter)
-        if lag >= 19 and max(scores[lag - 1], scores[lag], scores[min(114, lag + 1)]) > 0.9 * score:
-            best = max((lag - 1, lag, min(113, lag + 1)), key=scores.get)
-            break
-    left, middle, right = scores.get(best - 1, 0.0), scores[best], scores.get(best + 1, 0.0)
-    shift = (left - right) / (2 * (left - 2 * middle + right)) if left - 2 * middle + right else 0.0
-    return 12 * math.log2(RATE / (best + max(-0.5, min(0.5, shift))) / 55)
-
-
 def measure(samples: list[float]) -> dict:
-    """Pauses with their times, and the numbers people and machines may differ in."""
+    """How long the recording and the talking are, and the pauses with their times."""
     loud = _loudness(samples)
     if len(loud) < 300:
         raise AgfError("Less than three seconds of sound; there is nothing to measure")
@@ -105,32 +73,7 @@ def measure(samples: list[float]) -> dict:
     pauses = [(start / 100, (stop - start) / 100) for kind, start, stop in runs if not kind]
     spoken = [(start, stop) for kind, start, stop in runs if kind]
     seconds, talk = (runs[-1][2] - runs[0][1]) / 100, sum(stop - start for start, stop in spoken) / 100
-    phrases, contour = [], []
-    for start, stop in spoken:
-        tones = [tone for tone in (_pitch(samples, at * STEP) for at in range(start, stop, 2)) if tone is not None]
-        contour += tones
-        if len(tones) >= 15:
-            phrases.append(tones)
-    lengths = [length for _, length in pauses]
-
-    result = {
-        "停頓長短的變化": spread(lengths), "停頓的長度": statistics.median(lengths) if lengths else 0.0, "每分鐘停頓": len(pauses) / seconds * 60, "停頓占的時間": 1 - talk / seconds,
-        "一口氣長短的變化": spread([(stop - start) / 100 for start, stop in spoken]),
-        "音高的變化": statistics.pstdev(contour) if len(contour) > 20 else 0.0,
-        "每句平均音高的變化": statistics.pstdev([statistics.mean(tones) for tones in phrases]) if len(phrases) > 2 else 0.0,
-        "每句起伏大小的變化": spread([statistics.pstdev(tones) for tones in phrases]),
-        "音量的變化": statistics.pstdev([value for value, on in zip(loud, speech) if on]),
-        "每句音量的變化": statistics.pstdev([statistics.mean(loud[start:stop]) for start, stop in spoken if stop - start > 20] or [0.0]),
-        "停頓裡的聲音": statistics.median([value - level for value, on in zip(loud[runs[0][1]:runs[-1][2]], speech[runs[0][1]:runs[-1][2]]) if not on] or [0.0]),
-    }
-    return {"seconds": round(seconds, 2), "talking": round(talk, 2), "pauses": [{"at": round(at, 2), "seconds": round(length, 2)} for at, length in pauses], "features": result}
-
-
-def pieces(samples: list[float]) -> list[dict]:
-    """The numbers of every PIECE seconds; a short rest is left out."""
-    step = PIECE * RATE
-    parts = [samples[at:at + step] for at in range(0, len(samples), step)]
-    return [measure(part)["features"] for part in parts if len(part) >= 0.6 * step or len(parts) == 1]
+    return {"seconds": round(seconds, 2), "talking": round(talk, 2), "pauses": [{"at": round(at, 2), "seconds": round(length, 2)} for at, length in pauses]}
 
 
 def misread(data: dict) -> list[dict]:

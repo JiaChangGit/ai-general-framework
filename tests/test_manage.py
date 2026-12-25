@@ -682,6 +682,23 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(result["hosts"]["opencode"]["authentication"], "not_checked")
         self.assertEqual(result["hosts"]["opencode"]["native_integration"], "not_executed")
 
+    def test_doctor_says_which_guard_claude_code_is_missing(self):
+        home = self.root / "home"
+        (home / ".claude").mkdir(parents=True)
+        hook = lambda command: {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": command}]}]}}
+        for settings, missing in (({}, ["CC Safety Net is not", "agf guard is not"]), (hook("python3 /x/claude-guard-hook.py"), ["CC Safety Net is not"]),
+                                  (hook("node /x/cc-safety-net.js hook --coding-cli"), ["agf guard is not"]),
+                                  ({"enabledPlugins": {"cc-safety-net@market": True, "agf-guard@market": False}}, ["agf guard is not"]),
+                                  ({"enabledPlugins": {"cc-safety-net@market": True, "agf-guard@market": True}}, []),
+                                  ({"enabledPlugins": {"cc-safety-net@market": False}}, ["CC Safety Net is not", "agf guard is not"])):
+            (home / ".claude/settings.json").write_text(json.dumps(settings), encoding="utf-8")
+            with self.subTest(settings=settings), patch.object(manage.shutil, "which", return_value="/fake/tool"), patch.object(manage.grants.Path, "home", return_value=home), \
+                    patch.object(manage.grants, "MANAGED_SETTINGS", home / "none.json"):
+                said = manage.doctor(argparse.Namespace(host="claude"))["next_steps"]
+            self.assertEqual(len(said), len(missing), said)
+            for part, line in zip(missing, said):
+                self.assertIn(part, line)
+
     def test_parser_registers_all_project_operations(self):
         parser = argparse.ArgumentParser()
         manage.register(parser.add_subparsers(required=True))
@@ -873,7 +890,7 @@ class ProjectTests(unittest.TestCase):
         present = lambda: "**skill。**" in rules.read_text(encoding="utf-8")
         self.run_project("install", True, skills=[])
         self.assertFalse(present())
-        for kept in ("**對齊。**", "**驗證。**", "**Git 與授權。**", "practices.md"):
+        for kept in ("**對齊。**", "**驗證。**", "**Git 與授權。**"):
             self.assertIn(kept, rules.read_text(encoding="utf-8"))
         self.run_project("update", True, skills=["trace"])
         self.assertTrue(present())
@@ -907,13 +924,6 @@ class ProjectTests(unittest.TestCase):
         self.assertIn(".agf/managed/runtime/scripts/agf.py", note.read_text(encoding="utf-8"))
         self.run_project("rollback", True)
         self.assertIn("`shared`", note.read_text(encoding="utf-8"))
-
-    def test_writing_a_document_still_reaches_the_rules_only_practices_has(self):
-        # S20 P5 dropped this trigger and was reverted: these two rules live nowhere else.
-        read = lambda name: (manage.SOURCE / name).read_text(encoding="utf-8")
-        self.assertIn("寫交接檔或文件之前，先讀 `.agf/managed/guides/practices.md`", read("templates/project-rules.md"))
-        for kept in ("agf install profile show", "以執行結果與目前的原始碼為準"):
-            self.assertIn(kept, read("docs/practices.md"))
 
     def test_decisions_for_later_work_are_written_down_where_the_next_session_looks(self):
         # S22: told in chat and answered with "noted", they were gone in 9 of 12 new sessions.
@@ -964,26 +974,27 @@ class ProjectTests(unittest.TestCase):
         for part in ("證明", "先問使用者", ".gitleaksignore", "假金鑰", "不放行整個檔案或規則"):
             self.assertIn(part, rule)
 
-    def test_ordinary_work_does_not_send_every_session_to_practices(self):
-        # S22: "改程式、用工具" sent 62 of 66 sessions there; their gist is in the rules instead.
+    def test_the_resident_rules_hold_only_what_was_shown_to_help_and_what_protects(self):
+        # S22: asking first and writing decisions down were the two that helped; "改程式、用工具" sent 62 of 66 sessions to practices.md.
+        # 2026-12-25, the user: keep only the necessary; the rest went to the pack for other models.
         rules = (manage.SOURCE / "templates/project-rules.md").read_text(encoding="utf-8")
-        trigger = next(line for line in rules.splitlines() if "先讀 `.agf/managed/guides/practices.md`" in line)
-        self.assertNotIn("改程式", trigger)
-        self.assertNotIn("用工具", trigger)
-        self.assertEqual(sum(line.startswith("- **改程式與證據。**") for line in rules.splitlines()), 1)
-        for kept in ("以執行結果與目前的原始碼為準", "先用已有的工具"):
+        self.assertLess(len(rules.encode("utf-8")), 3700)
+        for kept in ("**對齊。**", "**之後才做的決定。**", "**使用者的習慣。**", "**驗證。**", "**Git 與授權。**", "agf limits run", "特別權限"):
             self.assertIn(kept, rules)
+        self.assertNotIn("practices.md", rules)
+        other = (manage.SOURCE / "docs/packs/other-models.md").read_text(encoding="utf-8")
+        for moved in ("執行結果和目前的原始碼為準", "先用已有的工具", "輸出被截斷"):
+            self.assertIn(moved, other)
 
-    def test_both_writing_guides_state_the_rewriting_rule_in_the_same_words(self):
-        # A rule buried mid-paragraph scored lower on fidelity (S19, S21): it stands alone in both guides.
-        lines = {name: [line.removeprefix("- ") for line in (manage.SOURCE / name).read_text(encoding="utf-8").splitlines()
-                        if line.removeprefix("- ").startswith("**改寫只用原稿的事實。**")]
-                 for name in ("docs/writing.md", "docs/writing-short.md")}
-        self.assertEqual(len(lines["docs/writing.md"]), 1)
-        self.assertEqual(lines["docs/writing.md"], lines["docs/writing-short.md"])
+    def test_the_writing_guide_is_short_and_the_rewriting_rule_stands_alone(self):
+        # A rule buried mid-paragraph scored lower on fidelity (S19, S21). The user, 2026-12-25: one short guide with two subjects.
+        text = (manage.SOURCE / "docs/writing.md").read_text(encoding="utf-8")
+        self.assertEqual(sum(line.startswith("- 改寫別人的稿子") for line in text.splitlines()), 1)
+        self.assertEqual([line for line in text.splitlines() if line.startswith("## ")], ["## 不亂加內容", "## 從情境開始，用白話"])
+        self.assertLess(len(text), 1000)
 
     def test_deployed_text_points_at_the_cli_note_for_the_path(self):
-        for name in ("docs/tools.md", "docs/writing.md", "docs/cli.md", "templates/diagrams/README.md"):
+        for name in ("docs/tools.md", "docs/cli.md", "templates/diagrams/README.md"):
             text = (manage.SOURCE / name).read_text(encoding="utf-8")
             self.assertNotRegex(text, r"規則所列|規則中的有效路徑|入口(依|以)專案規則|專案規則(的 CLI|指定的 CLI|替換)|project-rules\.md` 的 CLI", name)
             self.assertIn("agf-cli.md", text, name)

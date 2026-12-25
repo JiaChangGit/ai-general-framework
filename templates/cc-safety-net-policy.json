@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "secret_protection": {
+    "deny_paths": [
+      "~/.config/agf"
+    ]
+  },
+  "destructive_command_protection": {
+    "messages": {
+      "git.reset-hard": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.checkout-double-dash": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.checkout-ref-path": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.checkout-force": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.clean-force": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.restore-unstaged": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.restore-worktree": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.stash-drop": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.stash-clear": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.branch-force-delete": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.switch-force": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.switch-discard-changes": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.worktree-remove-force": {
+        "intent": "use_alternative",
+        "reason": "This throws work away. Save it first (commit or a named stash). If the user opened a git grant for this folder, use: agf safe git --repo FOLDER --apply -- <the git arguments>; it makes a backup first. Otherwise ask the user."
+      },
+      "git.push-force": {
+        "intent": "manual_only",
+        "reason": "This overwrites or deletes something on the remote. No agf grant opens a forced push; ask the user."
+      },
+      "git.push-delete": {
+        "intent": "manual_only",
+        "reason": "This overwrites or deletes something on the remote. No agf grant opens a forced push; ask the user."
+      },
+      "git.push-mirror": {
+        "intent": "manual_only",
+        "reason": "This overwrites or deletes something on the remote. No agf grant opens a forced push; ask the user."
+      }
+    }
+  }
+}

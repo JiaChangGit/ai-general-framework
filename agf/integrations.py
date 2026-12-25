@@ -44,6 +44,7 @@ TEMPLATES = {
     "claude-guard-settings": "claude-guard-settings.example.json",
     "claude-sandbox-settings": "claude-sandbox-settings.example.json",
     "srt-settings": "srt-settings.example.json",
+    "cc-safety-net-policy": "cc-safety-net-policy.json",
     "codex-guard-hooks": "codex-guard-hooks.example.json",
     "antigravity-guard-hooks": "antigravity-guard-hooks.example.json",
     "opencode-guard-plugin": "opencode-guard-plugin.js",
