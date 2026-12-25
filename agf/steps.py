@@ -236,7 +236,7 @@ def _clock(stamp: str) -> str:
     return stamp[5:16].replace("T", " ")
 
 
-def render(entries: list[dict], state: dict) -> str:
+def render(entries: list[dict], state: dict, bugs=()) -> str:
     """The block for the hand-off file. Its reader has seen nothing else."""
     last = entries[-1]
     lines = [BEGIN, "## 現在", "", "**停在哪**", ""]
@@ -250,9 +250,13 @@ def render(entries: list[dict], state: dict) -> str:
     names = last.get("files", [])
     facts = [f"上一步改了 {len(names)} 個檔：{'、'.join(f'`{_plain(name)}`' for name in names[:NAMES_SHOWN])}{'…' if len(names) > NAMES_SHOWN else ''}"] if names else []
     if test := last.get("test"):
-        facts.append(f"最後一次檢查 `{_plain(test['command'])}`：{'通過' if test['passed'] else '**沒有通過**'}（{_clock(test['at'])}）" + ("，之後檔案又改過" if test.get("stale") else ""))
+        facts.append(f"最後一次檢查 `{_plain(test['command'])}`：{'通過' if test['passed'] else '**時間到，沒有跑完**' if test.get('timed_out') else '**沒有通過**'}（{_clock(test['at'])}）" + ("，之後檔案又改過" if test.get("stale") else ""))
     else:
         facts.append("沒有用 `agf check run` 跑過檢查")
+    facts += [f"第 {one['id']} 個錯證明過修好了（紀錄 `{one['record']}`）：{_plain(one['says'])}" for one in last.get("proved", [])]
+    if last.get("unproved"):
+        facts.append("上一步說修好了，但**沒有檢查紀錄**：先重跑會出錯的命令再相信；只是錯字、連結這類小錯就沒關係")
+    facts += bugs
     facts += [f"{name}：分支 `{place['branch']}`，HEAD `{place['head']}`" for name, place in state.items()]
     lines += ["", "**程式查到的**", ""] + [f"- {fact}" for fact in facts]
     if len(entries) > DONE_SHOWN or len(reasons) > WHY_SHOWN:
@@ -317,10 +321,15 @@ def note_run(root: str | Path, command: list[str], result: dict) -> None:
         return
     try:
         settings = config(place)
-        _save(place / LAST_RUN, {"command": _command_shown(command), "passed": result.get("exit_code") == 0 and not result.get("timed_out"),
+        _save(place / LAST_RUN, {"command": _command_shown(command), "passed": result.get("exit_code") == 0 and not result.get("timed_out"), "timed_out": bool(result.get("timed_out")),
                                  "at": datetime.now().astimezone().isoformat(timespec="seconds"), "files": _key(snapshot(place, settings, time.monotonic() + 5))})
     except (OSError, AgfError):
         pass  # the command itself ran; a missing note only means that the page cannot name it
+
+
+def _checked(last: dict | None, state) -> bool:
+    """Whether the last `agf check run` passed on the files as they are now."""
+    return bool(last and last.get("passed") and state is not None and last.get("files") == _key(state))
 
 
 def _key(state) -> str | None:
@@ -355,6 +364,7 @@ def _shown(page: Path) -> str:
 
 
 def _record(place: Path, settings: dict, done, why, next_steps, wait, answered) -> dict:
+    from . import bugs
     page = page_path(place, settings)
     if _tracked(page):
         raise AgfError(f'Git tracks {page}, and this page may name things that are not public, so nothing was recorded. Name another file as "page" in {CONFIG}.')
@@ -368,19 +378,27 @@ def _record(place: Path, settings: dict, done, why, next_steps, wait, answered) 
     before = _load(place / STATE / "last.json") or _load(place / STATE / "first.json")
     entry["files"] = changed(before, state)[:200] if state is not None else []
     if test := _load(place / LAST_RUN):
-        entry["test"] = {key: test.get(key) for key in ("command", "passed", "at")} | ({"stale": True} if test.get("files") != _key(state) else {})
+        entry["test"] = {key: test.get(key) for key in ("command", "passed", "at")} | ({"timed_out": True} if test.get("timed_out") else {}) | ({"stale": True} if test.get("files") != _key(state) else {})
+    earlier = steps(place)
+    proved = bugs.proved_since(place, datetime.fromisoformat(earlier[-1]["at"]).timestamp() if earlier else 0)
+    entry |= {"proved": [{"id": bug["id"], "says": bug["says"], "record": f"{bugs.PAGES}/{bug['id']:03d}.md"} for bug in proved]} if proved else {}
+    if not proved and any(bugs.claims(text) for text in entry["done"]) and not _checked(_load(place / LAST_RUN), state):
+        entry["unproved"] = True
     log = place / LOG
     whole = not log.is_file() or not log.stat().st_size or log.read_bytes().endswith(b"\n")  # a crash can cut the last line off
     with open(log, "a", encoding="utf-8", newline="\n", opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
         stream.write(("" if whole else "\n") + json.dumps(entry, ensure_ascii=False).encode("utf-8", "replace").decode("utf-8") + "\n")
     entries = steps(place)
-    block = render(entries, _places(place, settings))
+    block = render(entries, _places(place, settings), bugs.unsolved(place))
     _put(page, text, block)
     if state is not None:
         _save(place / STATE / "last.json", state)
     result = {"status": "RECORDED", "page": str(page), "now": block, "files": entry["files"], "steps": len(entries)}
     if (test := entry.get("test")) and not test["passed"]:
-        result["meaning"] = f"The last check ({test['command']}) did not pass, and the page says so."
+        result["meaning"] = f"The last check ({test['command']}) " + ("ran out of time (agf check run --timeout SECONDS gives it more)" if test.get("timed_out") else "did not pass") + ", and the page says so."
+    if entry.get("unproved"):
+        result["proof"] = ("This step says that something is fixed, and there is no record of a check on these files; the page says so. Run the command that went wrong and the project's tests "
+                           "through agf check run, or say in --done how it was checked. For a small mistake (typing error, link, looks) one sentence about the cause is enough.")
     if _git(page.parent, "check-ignore", "-q", page.name) is None and _git(page.parent, "rev-parse", "--git-dir") is not None:
         result["warnings"] = [f"Git sees {page.name}: do not commit it to a public project without reading it (agf check traces exclude keeps it out)."]
     return result
@@ -401,6 +419,16 @@ COMPACTED = "這是同一個對話（剛被壓縮或重新打開），同一件�
 MISSING = ("[agf] 這一輪改了 {count} 個檔（{names}），還沒有記進交接。結束前跑一次，換了對話或換了別家的 AI 才接得上：\n"
            '{command} start step --root "{root}" --done "做了什麼" --why "為什麼這樣決定，沒有新的決定就不寫" --next "下一步"\n'
            "需要使用者決定的事加 --wait；他答過的加 --answered 編號。這一步還沒做完，--done 就寫做到哪裡。都是別的對話改的，就不用記。記完，把原本要說的話說完。")
+
+
+UNPROVED = ("[agf] 你說「{said}」，但這一輪沒有檢查紀錄。跟使用者說清楚是怎麼知道的：\n"
+            "- 已經驗證過：說出哪個命令、修之前錯幾次、修之後跑幾次錯幾次，不用重跑。\n"
+            "- 還沒驗證：現在跑會出錯的那個命令和專案的測試。跑不了，就改口說「改了，還沒驗證」；只是讓它不再發作、不知道原因，就說「先擋住，還沒修好」。\n"
+            "- 修好的程式留在原處，不要為了證明把它改回去；要看舊版怎麼錯，另外複製一份到別的資料夾。\n"
+            "- 只是小錯（錯字、連結、外觀），或你說的不是這一輪改的東西：跟使用者說一句原因就好。\n"
+            "偶爾才出現、原因難找的錯，想留下前後對照的紀錄，可以用 {command} check bug --help。")
+OPEN_BUG = ("[agf] 第 {id} 個錯「{says}」還沒了結，這一輪又改了檔案。改好了就證明：{command} check bug --root \"{root}\" --fixed {id} --cause \"白話原因\" --how \"怎麼確定的\" --tests \"專案的測試\"；"
+            "找不到原因就記成先擋住：--held {id} --stopgap \"怎麼先擋\" --tried \"排除了什麼\"。還在找，就告訴使用者找到哪裡。")
 
 
 def _session(root: Path, name: str) -> Path:
@@ -517,7 +545,7 @@ def spoken(root: Path, session: str) -> None:
         _waits(root, session).unlink(missing_ok=True)
 
 
-def opening(root: Path, session: str, source: str = "startup", host: str = "") -> str | None:
+def opening(root: Path, session: str, source: str = "startup", host: str = "", command: str = "agf") -> str | None:
     """For the start of a conversation: remember what the files hold now, and give the page to the model."""
     settings = config(root)
     if settings.get("hooks") == "off":
@@ -554,26 +582,43 @@ def opening(root: Path, session: str, source: str = "startup", host: str = "") -
     return OPENING.format(page=name, action=action, drift=drift, block="（那一頁已經由 CLAUDE.md 讀進來了。）" if there else found[0].strip())
 
 
-def missing(root: Path, session: str, command: str) -> str | None:
-    """For the end of a turn: what to say when this conversation changed files and no step tells about them."""
+def missing(root: Path, session: str, command: str, said: str = "", over: bool = True) -> str | None:
+    """For the end of a turn: what to say when this conversation changed files and no step tells about them, or when the model
+    said (`said`: its last message, where the host gives it) that something is fixed and no program proved it in this turn. Not `over`: a text is complete, but the turn may go on, so only
+    what was said counts and the turn is not closed."""
+    from . import bugs
     settings = config(root)
-    if settings.get("hooks") == "off" or not session:
+    if settings.get("hooks") == "off" or not session or not over and not bugs.claims(said):
         return None
     state = snapshot(root, settings, time.monotonic() + HOOK_SECONDS)
     if state is None:
         return None
-    began = _load(_session(root, session))
+    file = _session(root, session)
+    began, turn = _load(file), _load(file.with_suffix(".turn"))
+    if over:
+        _save(file.with_suffix(".turn"), {"at": time.time(), "key": _key(state)})
     if began is None:  # the hook came in the middle of a conversation: start judging from here
-        _save(_session(root, session), state)
+        _save(file, state)
         return None
-    if _key(state) in (_key(began), _key(_load(root / STATE / "last.json"))):
-        return None
-    last = _load(root / STATE / "last.json")
-    since = last if last and (root / STATE / "last.json").stat().st_mtime > _session(root, session).stat().st_mtime else began
-    names = changed(since, state)
-    if not names:
-        return None
-    return MISSING.format(count=len(names), names="、".join(names[:NAMES_SHOWN]) + ("…" if len(names) > NAMES_SHOWN else ""), command=command, root=root)
+    turn = turn or {"at": file.stat().st_mtime, "key": _key(began)}
+    if _key(state) == turn["key"]:
+        asks = []  # nothing changed in this turn
+    elif (sentence := bugs.claims(said)) and not bugs.proved_since(root, turn["at"]) and not _checked(_load(root / LAST_RUN), state):
+        asks = [UNPROVED.format(said=sentence, command=command)]
+    elif not over:
+        asks = []
+    else:
+        bug = bugs.unfinished(root, file.stem)
+        asks = [OPEN_BUG.format(id=bug["id"], says=_plain(bug["says"]), command=command, root=root)] if bug else []
+    if not over:
+        return asks[0] if asks else None
+    path = root / STATE / "last.json"
+    last = _load(path)
+    if _key(state) not in (_key(began), _key(last)):
+        names = changed(last if last and path.stat().st_mtime > file.stat().st_mtime else began, state)
+        if names:
+            asks.append(MISSING.format(count=len(names), names="、".join(names[:NAMES_SHOWN]) + ("…" if len(names) > NAMES_SHOWN else ""), command=command, root=root))
+    return "\n\n".join(asks) or None
 
 
 def register(subparsers) -> None:

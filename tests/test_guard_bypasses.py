@@ -269,9 +269,10 @@ class QuotesInSubstitutionsTests(Base):
         self.assertLess(time.monotonic() - started, 6)
 
     def test_the_time_grows_with_the_length_and_not_with_its_square(self):
+        """Each length runs for at least 0.3 s: the clock of Windows moves in steps of 15.6 ms, and one short run often measured as 0 (GitHub, 2026-12-25)."""
         code = "import importlib.util, sys, time\nspec = importlib.util.spec_from_file_location('hook', sys.argv[1])\nhook = importlib.util.module_from_spec(spec)\nsys.modules['hook'] = hook\nspec.loader.exec_module(hook)\n" \
-               "config = hook.load_config(None)\ndef seconds(n, text):\n    start = time.process_time()\n    hook.decide({'tool_name': 'Bash', 'tool_input': {'command': 'echo ' + text * n}, 'cwd': '.'}, config)\n    return time.process_time() - start\n" \
-               "for text in ('\"$(echo x)\" ', 'a; ', 'x | y ', \"'a b' \", '$A '):\n    small = min(seconds(500, text) for _ in range(3))\n    print(text, seconds(4000, text) / max(small, 0.004))\n"
+               "config = hook.load_config(None)\ndef seconds(n, text):\n    start, rounds = time.process_time(), 0\n    while time.process_time() - start < 0.3:\n        hook.decide({'tool_name': 'Bash', 'tool_input': {'command': 'echo ' + text * n}, 'cwd': '.'}, config)\n        rounds += 1\n    return (time.process_time() - start) / rounds\n" \
+               "for text in ('\"$(echo x)\" ', 'a; ', 'x | y ', \"'a b' \", '$A '):\n    print(text, seconds(4000, text) / seconds(500, text))\n"
         result = subprocess.run([sys.executable, "-c", code, str(HOOK)], capture_output=True, text=True, timeout=100, env=self.env)
         self.assertEqual(result.returncode, 0, result.stderr)
         for line in result.stdout.splitlines():

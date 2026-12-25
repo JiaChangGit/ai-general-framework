@@ -15,6 +15,38 @@ python scripts/agf.py check --root . --config templates/quality.framework.json -
 
 ## Commands and options
 
+### `agf check bug`
+
+Prove a mistake before and after its repair; without options, list the known ones
+
+`agf check bug -- COMMAND`
+
+| Option | What it does |
+|---|---|
+| `--says SAYS` | what goes wrong, as the user sees it; the command that shows it follows after -- |
+| `--shows SHOWS` | a text that the output holds only when it goes wrong; other failures are then counted apart |
+| `--times TIMES` | run it up to this many times, for a mistake that comes only now and then |
+| `--timeout TIMEOUT` | seconds for one run; a run that hangs counts as wrong |
+| `--limit LIMIT` | seconds for all runs together |
+| `--text TEXT` | a sentence that is wrong, instead of a command |
+| `--source SOURCE` | with --text: where the correct statement stands; a text file is compared with the quote |
+| `--quote QUOTE` | with --text: the passage of the source, word for word |
+| `--witness NUMBER` | for a mistake that comes only now and then: a command after -- that shows it every time, registered before the repair |
+| `--sign SIGN` | with --witness: a text that it prints only for this mistake |
+| `--fixed NUMBER` | run the same command again and record the repair, if it holds |
+| `--cause CAUSE` | with --fixed: why it went wrong, in words the user understands |
+| `--how HOW` | with --fixed: what showed that this is the cause; with --drop: what showed that it is no mistake |
+| `--clue CLUE` | with --fixed: what is newly known, needed after two causes that did not hold |
+| `--tests TESTS` | with --fixed: the project's own tests, as one command |
+| `--no-tests REASON` | with --fixed: why no other tests can run |
+| `--exits CODE` | with --fixed: an exit code that is right too, for a program that ought to refuse |
+| `--held NUMBER` | the cause was not found: record the stopgap, not fixed |
+| `--drop NUMBER` | it was no mistake of the program, for example the sandbox: withdraw the record, with --how |
+| `--stopgap STOPGAP` | with --held: what keeps the program usable meanwhile |
+| `--tried TRIED` | with --held: what is ruled out (repeatable) |
+| `--root ROOT` | Folder the command and --tests run in (default: the current folder) |
+| `-- COMMAND` | after --: the command that goes wrong, or with --witness the check |
+
 ### `agf check`
 
 Run the checks the project configured; an empty list does not pass
@@ -181,6 +213,21 @@ New setups leave no AI traces by default (the user's decision on 2026-11-22): `a
 `agf check traces` is read-only: it lists tracked AI tool files (with a `git rm --cached` command that removes them from version control but keeps the files), AI co-authors in commit messages, `Assisted-by` / `Generated-by` trailers or "Generated with" text, the same text inside files, and whether the exclude block and commit-msg hook exist. Traces found, or a missing exclude block, both exit 1. Historic commits are only reported, never rewritten. For old history you decided not to rewrite, use `agf check traces --after <commit>`: only messages after that commit are checked (it must be an ancestor of HEAD), and the output says how many were skipped; tracked files and text inside files are still all checked. A co-author line counts only when the whole name is an AI tool (optionally with a model) or the account belongs to an AI tool; a person's name that contains the same word (for example Jane Claude) does not.
 
 `agf check traces hook --apply` writes a commit-msg hook (a program Git runs before creating a commit): it refuses messages with an AI co-author, `Assisted-by` / `Generated-by` trailers or "Generated with" text (the Linux kernel's `Assisted-by`, required from 2026-01, was dropped on 2026-10-14 in favour of stating the tools used in the cover letter; when another project requires disclosure, follow its rules, and this hook does not apply); people's names still pass, and the error explains how to fix the message. It does not overwrite a project's existing commit-msg hook; when `core.hooksPath` points to a shared or tracked folder, or the hook is a symlink, it writes nothing and reports `CUSTOM_HOOKS_PATH` or `FOREIGN_HOOK`; on a machine without a runnable Python 3 it does not block commits and so checks nothing. Setups without traces install it along with the rest. `--keep-ai-traces` setups and their later updates leave the exclude block and hook alone; only switching from no-traces back to keep removes the two things this mode added. The exclude block is shared between Git worktrees.
+
+### Proving a repair
+
+For wrong behaviour of a program, let AGF see it go wrong before anything is changed, and prove afterwards that it is gone:
+
+```bash
+agf check bug --says "the balance became negative" --times 2000 -- ./bank
+agf check bug --fixed 1 --cause "between the check and the withdrawal another person can come in" --how "with the lock, the check made for this mistake is silent" --tests "make test"
+```
+
+Only `FIXED` allows the word "fixed"; `tell_the_user` holds the three lines to say. A mistake that comes only now and then ends at `NOT_PROVEN`, however often it passes, unless `--witness` registered a command that shows it every time, before the change. How to find one, and what to do about a wrong sentence in a text: [debugging](../../debugging.md) (Chinese).
+
+Records stay on this computer: `.agf/bugs/` for the program, `.ai/bugs/` for people, one page each. When Git tracks them nothing is run, because the commands could come from somebody else. A stored command passes the guard again before every run. Mistakes that are not fixed appear on the hand-off page. An ordinary repair does not need this command; [Debugging](../../debugging.md) (Chinese) says when it is worth it.
+
+When Claude Code, Codex or OpenCode says "fixed", and in that turn neither this command proved it nor `agf check run` passed on the present files, the hook asks once how it is known; Antigravity does not hand its last message to a hook, so there only the text of `agf start step` is checked. This goes by the words, and a claim put differently is missed.
 
 ### Arguments are recorded
 

@@ -185,7 +185,7 @@ agf start step --done "看板加上記憶體用量" --why "用長條，因為要
 - 寫在哪裡：依序找 `.ai/HANDOFF.md`、`HANDOFF.md`、`docs/HANDOFF.md`，都沒有就建 `.ai/HANDOFF.md`。Git 有追蹤的交接檔不寫，因為裡面可能有不能公開的事；連 `.ai/HANDOFF.md` 都被追蹤時，寫到 `.agf/HANDOFF.md`。
 - `--wait` 記只有使用者能決定的事，會一直留著，直到用 `--answered 編號` 說他答了。
 - 每一條最多 240 個字元；像金鑰的內容不記。
-- 安裝 AGF 時，會替 Claude Code、Codex、Antigravity 各寫一份專案設定（`.claude/settings.json`、`.codex/hooks.json`、`.agents/hooks.json`）。新對話一開始就拿到那一頁，先說三行、等使用者點頭，在那之前只能看檔案，改檔案的工具和不是單純讀取的 shell 命令會被擋；一輪結束時改過檔案卻沒有記，會被要求補一次。已經有設定檔的專案不改，安裝結果會說哪一家沒有接上、要加哪一段。裝好以後設定檔被你或 Claude Code 改過，就算你的：更新和移除 AGF 都不再動它。Codex 要在畫面上信任過這個 hook 才會執行。
+- 安裝 AGF 時，會替 Claude Code、Codex、Antigravity、OpenCode 各寫一份專案設定（`.claude/settings.json`、`.codex/hooks.json`、`.agents/hooks.json`、`opencode.json`）。新對話一開始就拿到那一頁，先說三行、等使用者點頭，在那之前只能看檔案，改檔案的工具和不是單純讀取的 shell 命令會被擋；一輪結束時改過檔案卻沒有記，會被要求補一次。已經有設定檔的專案不改，安裝結果會說哪一家沒有接上、要加哪一段。裝好以後設定檔被你或 Claude Code 改過，就算你的：更新和移除 AGF 都不再動它。OpenCode 用外掛做同樣的事；用 `opencode run` 只跑一次時，漏記交接的那個提醒來不及出現。Codex 要在畫面上信任過這個 hook 才會執行。
 - `.agf/steps.json` 可以寫三件事：`page`（換一個交接檔）、`repos`（一個資料夾管好幾個專案時，要看哪些）、`"hooks": "off"`（關掉）。沒有人在旁邊的自動執行，設環境變數 `AGF_UNATTENDED=1`，就不等點頭。
 
 每個里程碑都寫一份完整的 task 紀錄太重時，用 `agf start handoff`：只寫已完成、進行中、下一步三種，可重複；`--risk` 另外記下一個 session 要知道的風險。加 `--repo .` 會補上分支、HEAD 與未 commit 的路徑，這些由程式收集，不靠記憶；加 `--append <交接檔>` 會把一段「檢查點」接在那個檔案的最後，不改動其他內容；還沒有那個檔就建一個。例如：

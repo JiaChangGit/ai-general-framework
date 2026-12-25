@@ -14,7 +14,7 @@ AGF 沒有使用統計，也不會自己檢查更新。只有下面這些命令�
 | `agf make page site` | 你給的那個網站，不連別的 | 一般的網頁請求 | 改給它組好的網站資料夾 |
 | `agf limits fresh` | README 或 workflow 裡的命令要連哪裡就連哪裡，都在容器裡；映像倉庫（加了 `--pull` 才會） | 那些命令送的東西；專案會複製進容器 | `--list` 只列出命令，不執行 |
 | `agf safe push` | 推送授權裡寫的位址，例如 GitHub | 你要推的 commit、PR 或 release，先掃過有沒有秘密 | 沒有推送授權就停下來；沒加 `--apply` 只會預覽 |
-| `agf check run`、`agf check`、`agf limits run`、`agf safe git` | 看你給的命令 | 看你給的命令；AGF 沒有另外加東西 | 換掉那個命令 |
+| `agf check run`、`agf check bug`、`agf check`、`agf limits run`、`agf safe git` | 看你給的命令 | 看你給的命令；AGF 沒有另外加東西 | 換掉那個命令 |
 | 第一次安裝的 `install.sh`，找不到 Python 3.11 以上時才會 | GitHub：uv 的固定版本，和 uv 下載的 Python | 一般的下載請求，不含專案的內容 | 先自己裝好 Python 3.11 以上 |
 | `python -m agf.ecosystem refresh, candidate` | GitHub（經過 `gh`）和 api.securityscorecards.dev | 清單上開源專案的名稱 | 只有維護 AGF 的人用得到；`due` 不連網，加 `--news` 才會問 GitHub |
 

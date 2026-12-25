@@ -15,6 +15,38 @@ python scripts/agf.py check --root . --config templates/quality.framework.json -
 
 ## 命令和選項
 
+### `agf check bug`
+
+修錯前後各證明一次：先看到它出錯，改完重跑到夠多次才算修好；不加選項就列出已知的錯
+
+`agf check bug -- COMMAND`
+
+| 選項 | 說明 |
+|---|---|
+| `--says SAYS` | 哪裡錯，用使用者看得懂的話寫；會出錯的命令放在 -- 後面 |
+| `--shows SHOWS` | 只有出這個錯時才會印出的字；別的失敗會另外算 |
+| `--times TIMES` | 最多跑幾次，給偶爾才出現的錯用 |
+| `--timeout TIMEOUT` | 一次最多幾秒；卡住也算出錯 |
+| `--limit LIMIT` | 全部加起來最多幾秒 |
+| `--text TEXT` | 寫錯的那句話，用來代替命令 |
+| `--source SOURCE` | 配合 --text：正確的說法在哪裡；是文字檔就會核對原文 |
+| `--quote QUOTE` | 配合 --text：依據的原文，一字不差 |
+| `--witness NUMBER` | 給偶爾才出現的錯：-- 後面放一個每次都看得到它的檢查，要在修改以前登記 |
+| `--sign SIGN` | 配合 --witness：它看到這個錯時才會印出的字 |
+| `--fixed NUMBER` | 同一個命令再跑一次，過得了才記成修好 |
+| `--cause CAUSE` | 配合 --fixed：為什麼會錯，用使用者看得懂的話寫 |
+| `--how HOW` | 配合 --fixed：怎麼確定原因就是它；配合 --drop：怎麼知道這不是錯 |
+| `--clue CLUE` | 配合 --fixed：新的線索；猜錯兩個原因以後一定要寫 |
+| `--tests TESTS` | 配合 --fixed：專案自己的測試，寫成一個命令 |
+| `--no-tests REASON` | 配合 --fixed：為什麼沒有別的測試可以跑 |
+| `--exits CODE` | 配合 --fixed：這個結束碼也算正常，給本來就該拒絕的程式用 |
+| `--held NUMBER` | 找不到原因：記成先擋住，沒有修好 |
+| `--drop NUMBER` | 這不是程式的錯，例如是沙箱擋住的：撤回這筆紀錄，要寫 --how |
+| `--stopgap STOPGAP` | 配合 --held：先怎麼擋，讓程式還能用 |
+| `--tried TRIED` | 配合 --held：已經排除什麼（可以重複） |
+| `--root ROOT` | 命令和 --tests 在哪個資料夾執行（預設：目前的資料夾） |
+| `-- COMMAND` | 放在 -- 後面：會出錯的命令；配合 --witness 時是那個檢查 |
+
 ### `agf check`
 
 跑專案自己設定的檢查；沒設定不算過
@@ -181,6 +213,21 @@ python scripts/agf.py check traces remove --target ../my-project --apply
 `agf check traces` 只讀：列出被追蹤的 AI 工具檔（附移出版本庫、但保留檔案的 `git rm --cached` 命令）、commit 訊息裡的 AI 共同作者、`Assisted-by`／`Generated-by` 尾行或「Generated with」字樣、檔案裡的同類字樣，以及排除清單與 commit-msg hook 在不在。找到痕跡，或排除清單不在，退出碼都是 1。歷史 commit 只回報、不改寫。已決定不改寫的舊歷史用 `agf check traces --after <commit>` 略過：只檢查那個 commit 之後的訊息（它必須是 HEAD 的祖先），輸出寫明略過了幾個；被追蹤的檔與檔案裡的字樣照樣全部檢查。共同作者行只認整個名字就是 AI 工具（可帶型號）或帳號屬於 AI 工具的，含有同一個字的人名（例如 Jane Claude）不算。
 
 `agf check traces hook --apply` 寫一支 commit-msg hook（git 在建立 commit 前執行的程式）：訊息裡有 AI 共同作者、`Assisted-by`／`Generated-by` 尾行或「Generated with」字樣就拒絕（Linux kernel 2026-01 要求的 `Assisted-by` 已在 2026-10-14 取消，改成在 cover letter 寫清楚用了什麼工具；對方要求揭露時照對方的規定，不適用這支 hook）；人名照樣放行，錯誤訊息說明怎麼改；專案原本就有 commit-msg hook 時不覆蓋；`core.hooksPath` 指到共用或會被追蹤的目錄、或 hook 是 symlink 時不寫，回報 `CUSTOM_HOOKS_PATH` 或 `FOREIGN_HOOK`；機器上沒有能執行的 Python 3 時不擋 commit，也就不會檢查。不留痕跡的配置會一起裝。`--keep-ai-traces` 的配置與之後的更新都不動排除清單與 hook，只有從不留痕跡切回 keep 時，才移除這個模式加的那兩樣。排除清單在 Git worktree 之間共用。
+
+### 修錯前後的證明
+
+程式行為的錯，還沒改以前先讓程式看到它出錯，改完再證明它不見了：
+
+```bash
+agf check bug --says "餘額變成負的" --times 2000 -- ./bank
+agf check bug --fixed 1 --cause "檢查餘額和扣錢之間，另一個人可以插進來" --how "加鎖以後，專門抓它的檢查不再報" --tests "make test"
+```
+
+結果是 `FIXED` 才能跟使用者說修好了，`tell_the_user` 就是要說的三行。偶爾才出現的錯，跑再多次也只能到 `NOT_PROVEN`（沒有再出現，還沒證明）；要用 `--witness` 登記一個每次都看得到它的檢查，而且要在修改以前登記。怎麼找這種檢查、教學內容寫錯怎麼做，見[修錯](../debugging.md)。
+
+紀錄在 `.agf/bugs/`（給程式）和 `.ai/bugs/`（給人看，一個錯一頁），只留在這台電腦；被 Git 追蹤時不執行，因為裡面的命令可能是別人寫的。存起來的命令每次重跑以前，再給守衛看一次。還沒修好的錯會出現在交接頁的「現在」。平常修錯不一定要用這個命令，什麼時候值得用見[修錯](../debugging.md)。
+
+Claude Code、Codex 和 OpenCode 說「修好了」，但這一輪沒有用它證明、`agf check run` 也沒有在現在的檔案上通過時，hook 會問一次是怎麼知道的；Antigravity 不把最後那段話交給 hook，只在 `agf start step` 寫了「修好了」時檢查。這個判斷只看字面，會漏掉換個說法的句子。
 
 ### 命令參數會留下紀錄
 

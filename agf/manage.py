@@ -65,7 +65,7 @@ DOORS = {"claude": (".claude/rules/agf.md", f"@../../{RULES}\n"), "codex": ("AGE
 PACKS_HEAD = "## 依工作讀的指引"
 # Each host's own settings file with the hook that hands over between conversations (agf/steps.py). A file that is there
 # already belongs to the person: it is left alone, and the notice says what to add.
-STEP_HOOKS = {"claude": ".claude/settings.json", "codex": ".codex/hooks.json", "gemini": ".agents/hooks.json"}
+STEP_HOOKS = {"claude": ".claude/settings.json", "codex": ".codex/hooks.json", "gemini": ".agents/hooks.json", "opencode": "opencode.json"}
 EDITS = {"claude": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell", "codex": "apply_patch|Edit|Write|Bash", "gemini": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command"}  # their tools that can change a file
 STEP_COMMAND = re.compile(r'"command": "(.*)",\n')  # the hook's command in the file that step_hook() makes
 STEP_HOOK_NAMES = {"claude": "claude", "codex": "codex", "gemini": "antigravity"}
@@ -645,12 +645,14 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
             continue  # a linked .claude belongs to the person's own arrangement; the notice below says which line to add
         if entry in kept and not reached and (door in managed or not _path(root, door).exists()):
             doors.setdefault(entry, []).append(f"{HOST_NAMES[host]} ({door})")
+            if host == "opencode":
+                text = _opencode_settings(Path(script) if tools_mode == "shared" else root / RUNTIME_SCRIPT, json.loads(text))
             add(door, text.encode("utf-8"), "generated:rule-entry")
             if host == "opencode":
                 add(START, entries["AGENTS.md"].encode("utf-8"), "generated:rule-entry")
     unsafe = []
     for host in hosts:
-        if host not in STEP_HOOKS:
+        if host not in STEP_HOOKS or STEP_HOOKS[host] in files:
             continue
         name, text = STEP_HOOKS[host], step_hook(host, _interpreter(source), Path(script) if tools_mode == "shared" else root / RUNTIME_SCRIPT)
         if text is None:
@@ -660,7 +662,7 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
             continue
         if name in managed or not _path(root, name).exists():
             add(name, text.encode("utf-8"), "generated:step-hook")
-        elif STEP_COMMAND.search(text)[1] not in _path(root, name).read_text(encoding="utf-8", errors="replace"):
+        elif (STEP_COMMAND.search(text)[1] if host != "opencode" else json.loads(text)["plugin"][0]) not in _path(root, name).read_text(encoding="utf-8", errors="replace"):
             notices.append(f"Preserved existing {name}, so {HOST_NAMES[host]} does not get the hand-off page by itself and is not asked to record a step. "
                            f"To connect it, add this to the file: {json.dumps(json.loads(text), ensure_ascii=False)}")
     readers = {"AGENTS.md": [host for host in hosts if host not in IMPORT_ENTRIES], "CLAUDE.md": ["claude"]}
@@ -681,8 +683,15 @@ def _interpreter(source: Path) -> str:
     return f'"{own}"' if own.exists() else "python" if os.name == "nt" else "python3"
 
 
+def _opencode_settings(script: Path, value: dict | None = None) -> str:
+    plugin = (script.parents[1] / "templates" / "opencode-step-plugin.js").as_uri()  # every odd character is written as %.., so none can be misread
+    return json.dumps({"$schema": "https://opencode.ai/config.json", **(value or {}), "plugin": [plugin]}, indent=2) + "\n"
+
+
 def step_hook(host: str, interpreter: str, script: Path) -> str | None:
     """The settings file that connects templates/step-hook.py for one host; None where a shell could misread the folder's name."""
+    if host == "opencode":
+        return _opencode_settings(script)
     # A missing script must stay silent: Python ends with 2 for it, and 2 is how a hook refuses a tool or holds a turn.
     file = (script.parents[1] / "templates" / "step-hook.py").as_posix()
     if any(mark in file for mark in "'\"\\$`%\n"):
@@ -774,12 +783,12 @@ def _enabled(registry: dict, skills: list[str], ai_traces: str, data_mode: str =
 
 
 def _lock(registry: dict, enabled: list[str], desired: dict, tools_mode: str, third: dict | None = None) -> bytes:
-    """Path-independent: shared mode's agf-cli.md names this machine's checkout, so it stays out."""
+    """Path-independent: shared mode's agf-cli.md and the hosts' settings files name this machine's checkout, so they stay out."""
     third = third or {}
     owners = catalog.skill_owners(registry)
     groups: dict[str, dict] = {name: {} for name in enabled}
     for name, entry in sorted(desired.items()):
-        if name == LOCK or (tools_mode == "shared" and name == CLI_NOTE):
+        if name == LOCK or name in STEP_HOOKS.values() or (tools_mode == "shared" and name == CLI_NOTE):
             continue
         # The rules name this machine's checkout too, in the command that adds a pack; the lock leaves the place out.
         sha = _sha(re.sub(rb'(?:"[^"\n]*"|python3?) -B "[^"\n]*scripts[\\/]agf\.py"', b"agf", entry["data"])) if name == RULES else entry["sha256"]

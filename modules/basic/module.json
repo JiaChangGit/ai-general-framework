@@ -584,14 +584,37 @@
       "removal": "從設定檔拿掉 sandbox 這一段"
     },
     {
+      "name": "repair proof",
+      "kind": "cli",
+      "paths": [
+        "agf/bugs.py",
+        "docs/debugging.md"
+      ],
+      "purpose": "修錯以前先讓程式看到它出錯，改完重跑到夠多次、其他測試也過，才記成修好；偶爾才出現的錯，還要一個每次都看得到它的檢查",
+      "trigger": "執行 agf check bug；AI 說修好了卻沒有檢查紀錄時，step hook 會問一次",
+      "io": "執行使用者或 AI 給的命令，重跑前再讓守衛看一次；讀專案的檔案；寫 .agf/bugs/ 和 .ai/bugs/；自己不連網",
+      "dependencies": [
+        "agf core CLI",
+        "Git"
+      ],
+      "permissions": [
+        "project_files",
+        "run_commands"
+      ],
+      "failure": "命令不能執行、紀錄被 Git 追蹤、守衛不同意時停下來，不寫入",
+      "validation": "tests/test_bugs.py",
+      "removal": "刪掉 .agf/bugs/ 和 .ai/bugs/；用不到就不要執行這個命令"
+    },
+    {
       "name": "step page",
       "kind": "hook",
       "paths": [
         "agf/steps.py",
-        "templates/step-hook.py"
+        "templates/step-hook.py",
+        "templates/opencode-step-plugin.js"
       ],
       "purpose": "每做完一步記一次，改寫交接檔裡新對話先讀的「現在」；漏記時在那一輪結束前提醒",
-      "trigger": "執行 agf start step；Claude Code、Codex、Antigravity 的 SessionStart 和 Stop",
+      "trigger": "執行 agf start step；Claude Code、Codex、Antigravity 的 SessionStart 和 Stop；OpenCode 的外掛",
       "io": "讀 Git 狀態與檔案的雜湊；寫交接檔的 agf:now 區塊、.agf/steps.jsonl、.agf/steps/、.agf/last-run.json；不連網",
       "dependencies": [
         "agf core CLI",

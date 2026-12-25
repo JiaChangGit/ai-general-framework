@@ -55,6 +55,7 @@ install templates | integration list | 列出可以拿來用的範本 | List the
 install template | integration template | 印出或寫出一份範本，例如守衛的設定 | Show or write one template, such as the guard's settings
 install hook | integration hook | 產生 Git 或 AI 工具的 hook | Prepare a hook for Git or for an AI tool
 start | overview | 一次看完資料夾裡每個專案停在哪裡、什麼在等人 | Every project in a folder: where it stands and what waits for a person
+check bug | bug | 修錯前後各證明一次：先看到它出錯，改完重跑到夠多次才算修好；不加選項就列出已知的錯 | Prove a mistake before and after its repair; without options, list the known ones
 start step | step | 每做完一步記一次，改寫新對話先讀的那一頁；不加選項就看那一頁 | Record one finished step and rewrite the page a new conversation reads first; without options, show it
 start handoff | task checkpoint | 留交接：記下完成、正在做、下一步，和 Git 狀態 | Leave a hand-off: what is done, in progress and next, with the state of Git
 start tidy | task tidy | 把交接檔的舊進度移到旁邊的檔，太長時用 | Move old progress notes out of a long hand-off file

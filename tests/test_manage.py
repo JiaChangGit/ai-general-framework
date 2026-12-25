@@ -770,7 +770,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(result["available_skills"], ["trace"])
         value = json.loads((self.root / ".agf/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(value["skills"], [])
-        self.assertEqual(len(value["files"]), 2 + len(GUIDES) + 2, "rules, agf-cli.md (S20), guides, AGENTS.md, agf.lock")
+        self.assertEqual(len(value["files"]), 2 + len(GUIDES) + 3, "rules, agf-cli.md (S20), guides, AGENTS.md, opencode.json, agf.lock")
         self.assertFalse((self.root / ".agents").exists())
         self.assertFalse((self.root / ".agf/managed/runtime").exists())
         self.assertFalse((self.root / ".agf/managed/profile.example.json").exists())

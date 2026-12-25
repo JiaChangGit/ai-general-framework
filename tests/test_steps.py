@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -201,6 +202,9 @@ class StepTests(Project):
         subprocess.run([*run, "raise SystemExit(3)"], capture_output=True)
         self.assertIn("did not pass", steps.record(self.root, ["e"], [], ["f"])["meaning"])
         self.assertIn("**沒有通過**", self.page())
+        subprocess.run([*run[:-3], "--timeout", "1", *run[-3:], "import time; time.sleep(30)"], capture_output=True)
+        self.assertIn("--timeout", steps.record(self.root, ["g"], [], ["h"])["meaning"])
+        self.assertIn("**時間到，沒有跑完**", self.page())
 
 
 class HookTests(Project):
@@ -354,6 +358,68 @@ class InstallTests(unittest.TestCase):
         likes.parent.mkdir(parents=True)
         likes.write_text("# 我喜歡什麼\n", encoding="utf-8")
         return root
+
+    def test_opencode_gets_the_plugin_whether_or_not_the_project_has_its_own_entry(self):
+        for own in (False, True):
+            root = self.project()
+            if own:
+                (root / "AGENTS.md").write_text("Build with make.\n", encoding="utf-8")
+            self.install(root, "exact", "--target", str(root), "--host", "opencode", "--apply")
+            value = json.loads((root / "opencode.json").read_text(encoding="utf-8"))
+            self.assertEqual(value["plugin"], [(ROOT / "templates/opencode-step-plugin.js").as_uri()])
+            self.assertEqual("instructions" in value, own)
+            self.assertFalse((root / ".opencode").exists(), "OpenCode would install packages at each start")
+        root = self.project()
+        (root / "opencode.json").write_text("{}\n", encoding="utf-8")
+        plan = self.install(root, "exact", "--target", str(root), "--host", "opencode", "--apply")
+        self.assertTrue(any("opencode-step-plugin.js" in text for text in plan["notices"]), plan)
+        self.assertEqual((root / "opencode.json").read_text(encoding="utf-8"), "{}\n")
+
+    @unittest.skipUnless(shutil.which("node"), "Node is unavailable; the OpenCode plugin is NOT_TESTED")
+    def test_the_opencode_plugin_asks_once_when_fixed_is_said_without_proof(self):
+        root = self.project()
+        (root / "a.txt").write_text("1\n", encoding="utf-8")
+        self.install(root, "exact", "--target", str(root), "--host", "opencode", "--apply")
+        subprocess.run([sys.executable, "-B", str(ROOT / "scripts/agf.py"), "start", "step", "--root", str(root), "--done", "開始", "--next", "修"], check=True, capture_output=True)
+        harness = root.parent / "harness.mjs"
+        harness.write_text(r'''
+import { writeFile } from "node:fs/promises";
+const plugin = (await import(process.argv[2])).default, directory = process.argv[3], sent = [], out = {};
+const client = { session: { promptAsync: async (call) => { sent.push(call); } } };
+const on = await plugin.server({ client, directory });
+const id = { sessionID: "one" }, user = (text) => on["chat.message"](id, { parts: [{ type: "text", text }] });
+const says = (text) => on["experimental.text.complete"](id, { text });
+await user("fix it");
+const system = []; await on["experimental.chat.system.transform"](id, { system });
+out.page = system.join("");
+try { await on["tool.execute.before"]({ tool: "edit", ...id }, { args: { filePath: "a.txt" } }); out.first = "allowed"; } catch (error) { out.first = error.message; }
+await says("看完了。"); await on.event({ event: { type: "session.idle", properties: id } });
+await user("go on");
+await on["tool.execute.before"]({ tool: "edit", ...id }, { args: { filePath: "a.txt" } });
+await writeFile(directory + "/a.txt", "2\\n");
+await says("接著看測試。"); out.quiet = sent.length;
+await says("這個錯修好了。"); out.asked = sent.length; out.text = sent[0]?.body.parts[0].text; out.to = sent[0]?.path.id;
+await user(out.text);
+await says("真的修好了。"); out.again = sent.length;
+await on.event({ event: { type: "session.idle", properties: id } }); out.after = sent.slice(1).map((call) => call.body.parts[0].text);
+await user(out.after[0]); await says("真的修好了。"); await on.event({ event: { type: "session.idle", properties: id } }); out.end = sent.length;
+await user("now something else"); await writeFile(directory + "/b.txt", "3\\n");
+await on.event({ event: { type: "session.idle", properties: id } }); out.step = sent.at(-1).body.parts[0].text;
+console.log(JSON.stringify(out));
+''', encoding="utf-8")
+        env = {key: value for key, value in os.environ.items() if key != "AGF_UNATTENDED"} | {"AGF_PYTHON": sys.executable}
+        done = subprocess.run([shutil.which("node"), str(harness), (ROOT / "templates/opencode-step-plugin.js").as_uri(), str(root)], capture_output=True, text=True, encoding="utf-8", env=env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        out = json.loads(done.stdout)
+        self.assertIn("開始", out["page"])
+        self.assertNotEqual(out["first"], "allowed", "the first turn waits for the user's nod")
+        self.assertEqual((out["quiet"], out["asked"], out["again"], out["to"]), (0, 1, 1, "one"))
+        self.assertIn("沒有檢查紀錄", out["text"])
+        self.assertEqual(len(out["after"]), 1, "the step that is missing is still asked, once")
+        self.assertIn("還沒有記進交接", out["after"][0])
+        self.assertNotIn("沒有檢查紀錄", out["after"][0])
+        self.assertEqual(out["end"], 2)
+        self.assertIn("還沒有記進交接", out["step"])
 
     def test_settings_of_the_person_are_named_and_a_changed_one_does_not_stop_updates(self):
         root = self.project()
