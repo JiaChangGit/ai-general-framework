@@ -95,10 +95,9 @@ class OverviewTests(unittest.TestCase):
 
     def test_only_a_project_with_the_framework_is_told_about_its_rules(self):
         folder = self.project()
-        self.assertEqual(overview._rules_behind(folder), 0)
-        with mock.patch.object(overview.manage, "_manifest", return_value={}), mock.patch("agf.cli.parser") as parser:
-            parser.return_value.parse_args.return_value.func.return_value = {"operations": [{"action": "keep"}, {"action": "update"}, {"action": "create"}]}
-            self.assertIn("rules", self.waiting(folder))
+        self.assertNotIn("rules", self.waiting(folder))
+        with mock.patch.object(overview.install, "reminder", return_value="a newer one"):
+            self.assertEqual(self.waiting(folder)["rules"]["what"], "a newer one")
 
     def test_a_folder_of_projects_lists_each_once_and_an_empty_one_too(self):
         folder = self.project()
@@ -117,10 +116,19 @@ class OverviewTests(unittest.TestCase):
         with mock.patch.object(overview.grants, "matching", side_effect=lambda repo, kind: [{"expires_at": ends}] if kind == "push" else []):
             self.assertEqual(list(overview.look(self.project())["grants_until"]), ["push"])
 
+    def test_a_project_without_agf_is_named(self):
+        repo = self.project()
+        value = overview.overview([repo])
+        self.assertEqual(value["without_agf"], [repo.name])
+        self.assertTrue(any("agf install FOLDER" in row for row in overview._view(value)))
+        (repo / ".agf").mkdir()
+        (repo / ".agf/manifest.json").write_text("{}", encoding="utf-8")
+        self.assertNotIn("without_agf", overview.overview([repo]))
+
     def test_the_command_line_prints_json(self):
         done = subprocess.run([sys.executable, "-B", "scripts/agf.py", "overview", str(self.project())],
                               capture_output=True, text=True, encoding="utf-8", cwd=Path(__file__).resolve().parents[1])
-        self.assertEqual((json.loads(done.stdout)["command"], done.returncode), ("overview", 0))
+        self.assertEqual((json.loads(done.stdout)["command"], done.returncode), ("start", 0))
 
 
 if __name__ == "__main__":

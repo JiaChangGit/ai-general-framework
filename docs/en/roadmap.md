@@ -4,7 +4,7 @@
 
 Updated 2026-12-15. This page is an overview for first-time readers; for how to operate it see the [CLI guide](cli.md), and for what each round changed see the [CHANGELOG](../../CHANGELOG.md).
 
-The framework is made of three things: rules and skills for the AI to read, hooks that can actually stop operations, and a set of small tools (`agf`) that use only the Python standard library. It is not a model and does not direct models by itself; the work is still done by tools such as Claude Code and Codex CLI, which the documents call "hosts".
+The framework is made of three things: rules and skills for the AI to read, hooks that can actually stop operations, and a set of small tools (`agf`). It is not a model and does not direct models by itself; the work is still done by tools such as Claude Code and Codex CLI, which the documents call "hosts".
 
 ## What it can do now
 
@@ -12,49 +12,49 @@ The framework is made of three things: rules and skills for the AI to read, hook
 
 | Feature | Entry point |
 |---|---|
-| Preview, install, update, roll back; files you edited are never overwritten | `agf project plan / install / update / rollback` |
-| Take out one skill or the whole framework; files you changed stay and are listed | `agf project remove --skill`, `agf project uninstall` |
-| Vet, approve and install skills by others, also without `module.json`; approval needs the user's grant | `agf module vet / approve`, `--module` |
-| Check whether installed files were changed and entry files are connected | `agf project status` |
-| 9 modules and 2 skills, installed only when chosen; new projects get no skill by default | `agf module list`, `--skill`, `--module` |
+| One line installs it: the files show what kind of product it is, and only the core and the packs it needs go in; the AI adds a missing pack halfway; a newer version is compared first, with advice | `install.sh`, `agf install` |
+| Preview, install, update, roll back; files you edited are never overwritten | `agf install plan / install / update / rollback` |
+| Take out one skill or the whole framework; files you changed stay and are listed | `agf install remove --skill`, `agf install uninstall` |
+| Vet, approve and install skills by others, also without `module.json`; approval needs the user's grant | `agf install module vet / approve`, `--module` |
+| Check whether installed files were changed and entry files are connected | `agf install status` |
+| 11 modules and 2 skills, installed only when chosen; new projects get no skill by default | `agf install module list`, `--skill`, `--module` |
 | Claude Code, Codex CLI, Antigravity (`agy`) and OpenCode | `--host` (`gemini` for `agy`) |
 | People who use only Claude Code can install the skills as a plugin; the guard is a second plugin | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | Your own working habits live in your personal profile and are appended to the project rules at install time | `rules` in the user profile |
 
 An install writes only rules, skills and guides. The default "no AI traces" mode also writes a block into `.git/info/exclude` and a commit-msg hook in Git projects; the preview lists them under `outside_managed_files`, and `--keep-ai-traces` writes neither. The guard and continuity hooks are **not** written by an install; connect them yourself following the [delivery guide](delivery.md).
 
-The `app-web`, `creative` and `devops` modules hold only reference lists and nothing installable yet; the preview says so when you choose them.
-
 ### Helping the AI get things right
 
 - **Ask before acting**: questions that change the result are asked together at the start, each with a recommendation. To go through every decision one by one before work starts, invoke `align-with-me`.
-- **Review**: `agf review` has another vendor's model read the commits and run the tests itself, and says so when nothing was reviewed.
-- **Research and teaching**: `agf source` reads a specification by section and table and checks citations; `agf page` turns one text file into a teaching page; `agf fresh` follows a README in a new container.
+- **Review**: `agf ask review` has another vendor's model read the commits and run the tests itself, and says so when nothing was reviewed.
+- **Research and teaching**: `agf read` reads a specification by section and table and checks citations; `agf make page` turns one text file into a teaching page; `agf limits fresh` follows a README in a new container.
 - **Databases**: `review-sql`.
 
 ### Stopping dangerous operations
 
 - **Guard hook**: before a command runs, it stops direct pushes, `gh` and `glab` commands other than reads, MCP tools that change GitHub, sudo, skipped checks, deleting files in target projects, and shell edits of settings files. It guards against slips by the AI; **a manipulated AI can get around it with a script**. Known limits are listed in the [delivery guide](delivery.md).
 - **Temporary grants**: the user types a password in their own terminal to open a grant limited by path and kind, for at most 48 hours. The AI cannot forge one.
-- **Back up first**: `agf safe-git`, `safe-remote`, `safe-delete`; `agf backup` lists and restores.
+- **Back up first**: `agf safe git`, `agf safe push`, `agf safe delete`; `agf safe backups` lists and restores.
 - **Secret scan before a push**: the whole history being pushed is scanned, and any finding stops the push with file, line and commit. A second scan of the commits the remote does not have ignores the project's own exceptions; anything that passes only through an exception needs the user's grant. The preview shows the real push address.
-- **Third-party content**: `agf module vet` pins the version, scans, runs a sandboxed trial and then needs a human review; `agf gate scan` runs Gitleaks, Trivy, Semgrep and Zizmor.
-- **No AI traces**: new setups keep AI tool files out of version control by default and refuse AI attribution in commits. `agf traces` finds leftovers. When the other project requires disclosure of AI use, follow its rules.
+- **Third-party content**: `agf install module vet` pins the version, scans, runs a sandboxed trial and then needs a human review; `agf safe scan` runs Gitleaks, Trivy, Semgrep and Zizmor.
+- **No AI traces**: new setups keep AI tool files out of version control by default and refuse AI attribution in commits. `agf check traces` finds leftovers. When the other project requires disclosure of AI use, follow its rules.
 
 ### Carrying on across models and conversations
 
-- Hand-off rules, `agf task checkpoint`, and a hook that keeps a record when quota runs out or the conversation is compacted (content that looks like a key is masked before saving).
-- `agf review`: a formal review of commits by the Codex CLI, which reads a clean copy, may run the tests, and says when no review took place.
+- Hand-off rules, `agf start handoff`, and a hook that keeps a record when quota runs out or the conversation is compacted (content that looks like a key is masked before saving).
+- `agf ask review`: a formal review of commits by the Codex CLI, which reads a clean copy, may run the tests, and says when no review took place.
 - `agf ask`: hands first-pass reviews, summaries and quick lookups to other models, deciding by data class what may be sent. Private data with a recognisable shape is never sent (keys, passwords, e-mail addresses, phone numbers, card numbers, Taiwanese ID numbers); names, addresses and customer lists cannot be recognised. Use `--data-mode commercial` for commercial products.
-- `agf lessons`: records mistakes so others can understand them; they enter the rules only after approval.
+- `agf start lesson`: records mistakes so others can understand them; they enter the rules only after approval.
 
 ### Reading material and keeping evidence
 
-- `agf context`, `source`, `binary`: bounded search and excerpts of text, PDF and binary files; `source cite` checks quotes, page numbers and figure numbers; `source outline` and `table` find sections from the bookmarks and read tables from their drawn lines.
-- `agf page`: turns one text file into a teaching page with drawings and sources, and checks the geometry of the drawings and every source.
-- `agf draft`: shows what finished parts say about the names a new text uses, and compares writing habits with an approved text.
-- `agf diagram`: produces and checks Mermaid and draw.io; `agf run`, `check`: run commands and checks, keeping exit codes and output.
-- `agf overview`: every project in a folder at once, and what waits for a person; `agf health`, `audit`, `doctor`: check projects, the framework itself and the environment.
+- `agf read`: bounded search and excerpts of text, PDF and binary files; `agf read cite` checks quotes, page numbers and figure numbers; `agf read outline` and `agf read table` find sections from the bookmarks and read tables from their drawn lines.
+- `agf make page`: turns one text file into a teaching page with drawings and sources, and checks the geometry of the drawings and every source.
+- `agf make text`: shows what finished parts say about the names a new text uses, and compares writing habits with an approved text.
+- `agf make diagram`: produces and checks Mermaid and draw.io; `agf check`, `agf check run`: run commands and checks, keeping exit codes and output.
+- `agf check alerts`: security news about the third-party tools in use, and which version to update or go back to.
+- `agf start`: every project in a folder at once, and what waits for a person; `agf check framework`, `agf check package`, `agf check tools`: check projects, the framework itself and the environment.
 - The [ecosystem database](../ecosystem/README.md) (Chinese): licences, data flows and limits for 365 tools and projects.
 
 ## Evidence
@@ -78,7 +78,7 @@ Outside research points the same way: the more rule files and skills are added, 
 **Missing features**
 - A package that can be published on its own. The Claude Code plugins carry only the skills and the guard; the rules, guides and `agf` tools still need a checkout.
 - Engines that produce slides, voice-over and video; there are only guides, and production relies on existing tools.
-- Results from a real stranger. On 2026-12-22 the README was followed once on a new Kali Linux, and the five problems found there are fixed; since 2026-12-23 `agf fresh` runs a README's commands in a new Ubuntu container. Neither replaces a person. The plugins were installed into an empty Claude Code configuration, and the skills and the guard worked there; see the [verification record](../../studies/records/verification.md) (Chinese).
+- Results from a real stranger. On 2026-12-22 the README was followed once on a new Kali Linux, and the five problems found there are fixed; since 2026-12-23 `agf limits fresh` runs a README's commands in a new Ubuntu container. Neither replaces a person. The plugins were installed into an empty Claude Code configuration, and the skills and the guard worked there; see the [verification record](../../studies/records/verification.md) (Chinese).
 
 **What it cannot stop**
 - What a program does after it starts, such as a script that pushes or deletes files. The guard is not a sandbox; while push credentials sit where programs run by the AI can reach them, a deliberate push cannot be stopped. Only the sandbox described under "Keeping push credentials away from the model" in the [delivery guide](delivery.md) stops it.
@@ -99,7 +99,7 @@ These are ordered directions, not promised dates; each step says what counts as 
 | Order | What | Done when |
 |---|---|---|
 | 1 | Fix the holes in the guard, the push scan and outbound data, and correct the documents | Every hole has a test that fails before the fix and passes after (done 2026-12-15) |
-| 2 | Keep push credentials away from the AI: narrower token scopes, an operating-system sandbox, grants that record the push address | Scripts run by the AI cannot push; pushes through `safe-remote` work (sandbox templates and address-recording grants done 2026-12-15; sandbox-runtime and the Claude Code sandbox template both tried on a real project; real pushes by `safe-remote` from outside the sandbox made many times since) |
+| 2 | Keep push credentials away from the AI: narrower token scopes, an operating-system sandbox, grants that record the push address | Scripts run by the AI cannot push; pushes through `agf safe push` work (sandbox templates and address-recording grants done 2026-12-15; sandbox-runtime and the Claude Code sandbox template both tried on a real project; real pushes by `agf safe push` from outside the sandbox made many times since) |
 | 3 | Let others install it: Claude Code plugins, English docs, macOS in CI; the author's own preferences move out of the public rules | An empty container can install it and use a skill by following only the README (plugins, macOS CI, moving the preferences, the English README and three main documents, and the empty-container install done 2026-12-15; macOS not run yet) |
 | 4 | Vet, install and remove skills others have written | All three steps work for a few existing skill projects (done 2026-12-19 with superpowers, mattpocock/skills and humanizer) |
 | 5 | Cut the fixed cost: remove one piece of the rules at a time | Cost goes down and the "ask before acting" and "takeover" scores do not get worse (closed 2026-12-19 with the rules unchanged: dropping two more sections would save an estimated 1.7%, not worth measuring; see the [round 5 spec](../../studies/records/round5-spec-2026-12-19.md), Chinese) |

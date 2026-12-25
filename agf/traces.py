@@ -17,8 +17,8 @@ from .common import AgfError
 BEGIN = "# >>> agf: AI tool files stay local (agf traces) >>>"
 END = "# <<< agf <<<"
 PATTERNS = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", ".cursorrules", ".claude/", ".agents/", ".agf/", ".ai/",
-            ".codex/", ".gemini/", ".opencode/", ".cursor/", "/.github/copilot-instructions.md")
-NAMES = {"CLAUDE.md", "AGENTS.md", "GEMINI.md", ".cursorrules"}
+            ".codex/", ".gemini/", ".opencode/", ".cursor/", "/.github/copilot-instructions.md", "AGENTS.override.md", "/opencode.json")
+NAMES = {"CLAUDE.md", "AGENTS.md", "AGENTS.override.md", "GEMINI.md", ".cursorrules"}
 FOLDERS = {".claude", ".agents", ".agf", ".ai", ".codex", ".gemini", ".opencode", ".cursor"}
 TOOLS = (r"claude(?: code)?|anthropic|openai(?: codex)?|codex(?: cli)?|chatgpt|gpt-\d[\w.-]*|gemini(?: cli| code assist)?|"
          r"(?:github )?copilot|cursor(?: agent)?|aider|devin(?: ai)?|windsurf")
@@ -42,10 +42,10 @@ COMMIT_MARKERS = re.compile(
 FILE_CANDIDATES = r"generated (with|by) |(co-authored|assisted|generated)-by:|🤖 ?generated"
 # Claude's own lines also count when quoted in the middle of a sentence or cut short.
 CLAUDE_IN_FILES = re.compile(r"generated with \[?claude code|co-authored-by: *claude\b", re.IGNORECASE)
-HOOK_MARK = "# agf: commit-msg hook that rejects AI co-author lines (agf traces hook)"
+HOOK_MARK = "# agf: commit-msg hook that rejects AI co-author lines (agf check traces hook)"
 HOOK = '''#!/bin/sh
 {mark}
-# Installed by `agf traces hook --apply`; `agf traces hook --remove --apply` takes it out.
+# Installed by `agf check traces hook --apply`; `agf check traces hook --remove --apply` takes it out.
 PY=
 for candidate in python3 python py; do  # found is not enough: Windows has a python3 stub that only fails
   if "$candidate" -c 'import sys; sys.exit(sys.version_info[0] < 3)' </dev/null >/dev/null 2>&1; then PY=$candidate; break; fi
@@ -259,6 +259,13 @@ def check(target, max_commits: int = 5000, max_items: int = 20, after: str | Non
     }
 
 
+def command_check(target, max_commits: int = 5000, after: str | None = None) -> dict:
+    """The check, and one line when a newer framework is waiting: this runs before a commit, so somebody reads it."""
+    from . import install  # it needs manage, which needs this module
+    note = install.reminder(target)
+    return {**check(target, max_commits, after=after), "next_steps": [note] if note else []}
+
+
 def exclude(target, apply: bool = False) -> dict:
     root = Path(target).resolve()
     if not is_repository(root):
@@ -308,7 +315,7 @@ def register(subparsers) -> None:
     probe.add_argument("--max-commits", type=int, default=5000)
     probe.add_argument("--after", metavar="COMMIT", help="Settled history: check only the commit messages after COMMIT, "
                        "an ancestor of HEAD. Tracked files and markers in files are still checked in full")
-    probe.set_defaults(func=lambda args: check(args.target, max(1, args.max_commits), after=args.after))
+    probe.set_defaults(func=lambda args: command_check(args.target, max(1, args.max_commits), after=args.after))
     installer = operations.add_parser("hook", help="Install the commit-msg hook that rejects AI co-author lines (preview unless --apply)")
     installer.add_argument("--target", default=".")
     installer.add_argument("--apply", action="store_true")

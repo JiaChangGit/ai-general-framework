@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "name": "firmware",
+  "summary": "二進位、規格、呼叫關係與 QEMU 除錯的指引；寫韌體、驅動、kernel 這類程式的專案才裝。",
+  "pack": {
+    "title": "韌體與系統程式",
+    "when": "寫韌體、驅動、kernel、模擬器，讀二進位檔或規格",
+    "signs": [
+      "*.S",
+      "*.s",
+      "*.asm",
+      "*.ld",
+      "*.lds",
+      "*.dts",
+      "*.dtsi",
+      "*.dtb",
+      "*.c",
+      "*.h",
+      "Kconfig",
+      "*.elf",
+      "*.hex",
+      "*.ioc",
+      "sdkconfig",
+      "platformio.ini",
+      "west.yml",
+      "FreeRTOSConfig.h",
+      "linker/",
+      "bootloader/",
+      "firmware/",
+      "drivers/"
+    ]
+  },
+  "guides": [
+    "docs/packs/firmware.md",
+    "docs/packs/spec-reading.md"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "permissions": [],
+  "maturity": "Draft",
+  "evidence": [
+    "studies/research-2026-11/W-s24-result.md"
+  ],
+  "components": [
+    {
+      "name": "firmware guides",
+      "kind": "reference",
+      "paths": [
+        "docs/packs/firmware.md",
+        "docs/packs/spec-reading.md"
+      ],
+      "purpose": "韌體與系統程式要讀的指引",
+      "trigger": "寫韌體、驅動、kernel、模擬器，讀二進位檔或規格時，常駐規則指到它",
+      "io": "複製到 .agf/managed/guides/；只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "沒裝時，常駐規則會叫模型先執行 agf install --add 再開工",
+      "validation": "tests/test_install.py；agf check package（連結與命令）",
+      "removal": "agf install --remove firmware"
+    }
+  ]
+}

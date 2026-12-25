@@ -1,30 +1,57 @@
 {
   "schema": 1,
   "name": "creative",
-  "summary": "創作的預設關閉位置：目前只有一份工具與授權的參考清單；之後依真實任務的經驗紀錄，再把 skill 加進這個模組。",
+  "summary": "影片、小說、音樂的工具與授權、做的順序、成品像不像 AI 做的；創作的專案才裝。",
+  "pack": {
+    "title": "影片、小說與音樂",
+    "when": "做影片、旁白、小說、音樂或圖像",
+    "signs": [
+      "film.json",
+      "*.srt",
+      "*.vtt",
+      "*.ass",
+      "*.mid",
+      "*.musicxml",
+      "*.ly",
+      "*.blend",
+      "*.kra",
+      "*.psd",
+      "chapters/",
+      "storyboard/",
+      "小說/",
+      "章節/",
+      "分鏡/"
+    ]
+  },
+  "guides": [
+    "docs/packs/creative.md",
+    "docs/packs/natural.md"
+  ],
   "requires": [
     "basic"
   ],
   "permissions": [],
   "maturity": "Draft",
   "evidence": [
-    "templates/domains/creative.md"
+    "studies/records/film-other-models-2026-12-24.md",
+    "studies/records/natural-2026-12-22.md"
   ],
   "components": [
     {
-      "name": "creative reference",
+      "name": "creative guides",
       "kind": "reference",
       "paths": [
-        "templates/domains/creative.md"
+        "docs/packs/creative.md",
+        "docs/packs/natural.md"
       ],
-      "purpose": "創作要讀的工具清單、授權與資料會不會送上雲",
-      "trigger": "做創作的任務時，模型讀這份清單",
-      "io": "只讀",
+      "purpose": "影片、小說與音樂要讀的指引",
+      "trigger": "做影片、旁白、小說、音樂或圖像時，常駐規則指到它",
+      "io": "複製到 .agf/managed/guides/；只讀",
       "dependencies": [],
       "permissions": [],
-      "failure": "清單過期時以研究資料庫為準",
-      "validation": "agf audit（連結）",
-      "removal": "刪掉這個模組資料夾與清單"
+      "failure": "沒裝時，常駐規則會叫模型先執行 agf install --add 再開工",
+      "validation": "tests/test_install.py；agf check package（連結與命令）",
+      "removal": "agf install --remove creative"
     }
   ]
 }

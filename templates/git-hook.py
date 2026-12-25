@@ -19,7 +19,7 @@ try:
         script = root / relative
         expected = manifest["files"][relative]["sha256"]
         if hashlib.sha256(script.read_bytes()).hexdigest() != expected:
-            raise ValueError("Managed tools entry changed; inspect project status before continuing.")
+            raise ValueError("Managed tools entry changed; inspect agf install status before continuing.")
     else:
         raise ValueError("Unknown tools mode in project manifest.")
     if not script.is_file():

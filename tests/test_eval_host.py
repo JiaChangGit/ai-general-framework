@@ -279,9 +279,9 @@ class UsageTests(unittest.TestCase):
                      {"type": "tool_use", "id": "t2", "name": "Skill", "input": {"skill": "private-lesson-writer"}},
                      {"type": "tool_use", "id": "t3", "name": "Read", "input": {"file_path": "/home/someone/secret-project/.claude/skills/trace-code/SKILL.md"}},
                      {"type": "tool_use", "id": "t4", "name": "Read", "input": {"file_path": "/home/someone/secret-project/skills/trace-code/SKILL.md"}},
-                     {"type": "tool_use", "id": "t5", "name": "Bash", "input": {"command": "python3 -B ../agf/scripts/agf.py project status --target ."}},
-                     {"type": "tool_use", "id": "t6", "name": "Bash", "input": {"command": "grep -n foo agf.py clientname-secret; python3 agf.py run --help"}},
-                     {"type": "tool_use", "id": "t7", "name": "Bash", "input": {"command": "cat > notes.md <<'EOF'\nUse `python scripts/agf.py run` to cap output.\nEOF\necho `agf.py audit` is static"}}]
+                     {"type": "tool_use", "id": "t5", "name": "Bash", "input": {"command": "python3 -B ../agf/scripts/agf.py install status --target ."}},
+                     {"type": "tool_use", "id": "t6", "name": "Bash", "input": {"command": "grep -n foo agf.py clientname-secret; python3 agf.py check run --help"}},
+                     {"type": "tool_use", "id": "t7", "name": "Bash", "input": {"command": "cat > notes.md <<'EOF'\nUse `python scripts/agf.py check run` to cap output.\nEOF\necho `agf.py check package` is static"}}]
             lines = [{"type": "assistant", "timestamp": "2026-11-15T10:00:00Z", "message": {"content": [call]}} for call in calls]
             lines.append({"type": "assistant", "timestamp": "2026-10-01T10:00:00Z", "message": {"content": [calls[0]]}})
             (project / "0f3c9e2a-private-session-id.jsonl").write_text("\n".join(json.dumps(line) for line in lines) + "\n", encoding="utf-8")
@@ -292,7 +292,8 @@ class UsageTests(unittest.TestCase):
             self.assertEqual(result["skill_tool_calls"], {"other": 1, "trace-code": 1})
             self.assertEqual(result["skill_file_reads"], {"trace-code": 2})
             self.assertEqual(result["skill_file_copies"], {".claude/skills": 1, "other": 1})
-            self.assertEqual(result["agf_commands"], {"project": 1})
+            self.assertEqual(result["agf_commands"], {"install status": 1})
+            self.assertEqual(usage.agf_commands("python3 agf.py project status --target ."), ["install status"], "old transcripts count under the new name")
             text = json.dumps(result)
             for private in ("secret", "someone", "private-lesson-writer", "0f3c9e2a", "clientname", "notes"):
                 self.assertNotIn(private, text)

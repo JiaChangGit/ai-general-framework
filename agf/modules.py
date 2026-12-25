@@ -17,6 +17,12 @@ from .common import AgfError, read_json
 
 
 HOSTS = ("codex", "claude", "gemini", "opencode")
+HOST_NAMES = {"antigravity": "gemini", "agy": "gemini", "claude-code": "claude", "codex-cli": "codex"}
+
+
+def host_name(word: str) -> str:
+    """The name AGF uses for an AI tool; each tool may also be called what its maker calls it."""
+    return HOST_NAMES.get(word.lower(), word)
 SCHEMA = 1
 BASIC = "basic"
 # What a module's own files may do. Skill text asks the AI to act; the host's
@@ -32,17 +38,21 @@ MATURITY = ("Draft", "Tested", "Stable", "Verified")
 # Project options that turn a module on, instead of naming it.
 OPTIONS = ("--exclude-ai-traces", "--data-mode")
 FIELDS = {"schema", "name", "version", "summary", "default", "option", "rules", "guides", "runtime", "skills",
-          "requires", "conflicts", "hosts", "permissions", "maturity", "evidence", "license", "components", "scope"}
+          "requires", "conflicts", "hosts", "permissions", "maturity", "evidence", "license", "components", "scope", "pack"}
 # A module is installed into projects ("project") or only describes the framework repo itself ("framework").
 SCOPES = ("project", "framework")
 # Every part a module ships, described the same way: why it exists, when it runs, what goes in and out,
 # what it needs and may do, how it fails, how it is checked, and how to take it out.
 COMPONENT_FIELDS = ("name", "kind", "paths", "purpose", "trigger", "io", "dependencies", "permissions", "failure", "validation", "removal")
 COMPONENT_KINDS = ("rules", "reference", "skill", "cli", "script", "adapter", "hook", "config", "ci", "data", "test")
-# Files that must belong to some component (checked by agf health and the tests).
-COVERED = ("skills/*/SKILL.md", "docs/*.md", "agf/*.py", "adapters/*.json", "templates/*", ".github/workflows/*", "scripts/*",
+# Files that must belong to some component (checked by agf check framework and the tests).
+COVERED = ("skills/*/SKILL.md", "docs/*.md", "docs/packs/*.md", "agf/*.py", "adapters/*.json", "templates/*", ".github/workflows/*", "scripts/*",
            "profiles/*", "modules/*/module.json")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+# A pack is a module with guides that only some projects need. "when" finishes the sentence "read these when you ...";
+# "signs" are file or folder names that show a project is of this kind (agf install looks for them); a pack without signs
+# is only added when the work needs it.
+PACK_FIELDS = {"title", "when", "signs"}
 
 
 def _relative(value, where: str, field: str) -> str:
@@ -114,7 +124,10 @@ def _validate(source: Path, path: Path, version: str | None, require_files: bool
         "components": value.get("components", []),
         "scope": value.get("scope", "project"),
         "path": where,
+        "pack": value.get("pack"),
     }
+    if module["pack"] is not None:
+        _pack(module, where)
     if module["version"] is not None and (not isinstance(module["version"], str) or not module["version"]):
         raise AgfError(f"{where}: version must be a non-empty string")
     if not isinstance(module["default"], bool):
@@ -161,6 +174,18 @@ def _validate(source: Path, path: Path, version: str | None, require_files: bool
     if require_files and (not isinstance(module["summary"], str) or not module["summary"].strip()):
         raise AgfError(f"{where}: summary is required unless the module holds exactly one skill")
     return module
+
+
+def _pack(module: dict, where: str) -> None:
+    pack = module["pack"]
+    if not isinstance(pack, dict) or set(pack) - PACK_FIELDS or not all(isinstance(pack.get(key), str) and pack[key].strip() and len(pack[key].splitlines()) == 1
+                                                                        for key in ("title", "when")):
+        raise AgfError(f"{where}: pack needs one-line texts title and when, and may have signs; allowed: {sorted(PACK_FIELDS)}")
+    signs = pack.setdefault("signs", [])
+    if not isinstance(signs, list) or not all(isinstance(item, str) and item.strip("/") for item in signs):
+        raise AgfError(f"{where}: pack signs must be a list of file names or, with a slash at the end, folder names")
+    if module["default"] or module["scope"] == "framework" or not module["guides"]:
+        raise AgfError(f"{where}: a pack is an optional project module with at least one guide")
 
 
 def _components(source: Path, components, where: str, require_files: bool) -> None:
@@ -241,14 +266,14 @@ def load(source: str | Path, require_files: bool = True) -> dict[str, dict]:
 
 
 def missing_evidence(source: str | Path, registry: dict) -> list[str]:
-    """Evidence is for maintainers (agf audit); a partial checkout can still install."""
+    """Evidence is for maintainers (agf check package); a partial checkout can still install."""
     source = Path(source)
     return [f"{module['path']}: evidence is missing from the framework source: {item}" for module in registry.values()
             for item in module["evidence"] if not item.startswith("https://") and not (source / item).is_file()]
 
 
 def missing_component_paths(source: str | Path, registry: dict) -> list[str]:
-    """Component paths that do not exist; for agf audit, so a partial checkout can still install."""
+    """Component paths that do not exist; for agf check package, so a partial checkout can still install."""
     source = Path(source)
     return [f"{module['path']}: component {item['name']} names {path}, which is missing" for module in registry.values()
             for item in module["components"] for path in item["paths"] if not (source / path).exists()]
@@ -256,6 +281,10 @@ def missing_component_paths(source: str | Path, registry: dict) -> list[str]:
 
 def skill_owners(registry: dict) -> dict[str, str]:
     return {skill: module["name"] for module in registry.values() for skill in module["skills"]}
+
+
+def packs(registry: dict) -> dict[str, dict]:
+    return {name: module for name, module in registry.items() if module.get("pack")}
 
 
 def by_option(registry: dict, option: str) -> str | None:
@@ -311,7 +340,7 @@ def policy_violations(registry: dict, names: list[str], policy: dict | None) -> 
 
 def _public(source: Path, module: dict) -> dict:
     value = {key: module[key] for key in ("name", "version", "summary", "scope", "default", "option", "skills", "guides", "requires",
-                                          "conflicts", "hosts", "permissions", "maturity", "evidence", "components")}
+                                          "conflicts", "hosts", "permissions", "maturity", "evidence", "components", "pack")}
     value["resident_bytes"] = resident_bytes(source, module)
     return value
 
@@ -320,12 +349,13 @@ def _view(value: dict) -> list[str]:
     """For a person: what each module is for, and which of its skills a project can choose."""
     rows = []
     for module in value["modules"]:
-        note = "always installed" if module["name"] == "basic" else "not for projects" if module.get("scope") == "framework" else ""
+        note = ("always installed" if module["name"] == "basic" else "not for projects" if module.get("scope") == "framework" else
+                f"pack: {module['pack']['title']}" if module.get("pack") else "")
         rows.append(f"{module['name']}{f'  ({note})' if note else ''}")
         if module.get("skills") and module["skills"] != [module["name"]]:
             rows.append(f"    skills: {', '.join(module['skills'])}")
         rows.append(f"    {module['summary']}")
-    return [*rows, "", "A skill goes into a project with: project install --skill NAME"]
+    return [*rows, "", "A pack goes into a project with: install --add NAME", "A skill goes into a project with: agf install exact --skill NAME"]
 
 
 def list_modules(source: str | None = None) -> dict:

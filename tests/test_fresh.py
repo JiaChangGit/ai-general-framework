@@ -120,6 +120,8 @@ class FreshTests(unittest.TestCase):
         self.assertEqual((found[0]["lines"][0], cloned), ("git clone -q /agf/source.bundle b", True))
         found, _ = fresh._local([{"line": 1, "lines": ["git clone git@host:a/b.git other"]}], "x")
         self.assertEqual(found[0]["lines"], ["git clone -q /agf/source.bundle other"])
+        found, cloned = fresh._local([{"line": 1, "lines": ["git clone https://host/a/b.git ~/b && sh ~/b/install.sh my-project"]}], "x")
+        self.assertEqual((found[0]["lines"], cloned), (["git clone -q /agf/source.bundle ~/b && sh ~/b/install.sh my-project"], True))
         found, cloned = fresh._local([{"line": 5, "lines": ["make"]}], "thing")
         self.assertEqual((found[0]["lines"], found[1]["lines"], cloned), (["git clone -q /agf/source.bundle thing", "cd thing"], ["make"], False))
 

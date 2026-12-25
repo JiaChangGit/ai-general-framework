@@ -1,4 +1,4 @@
-"""agf review: a formal review by the Codex CLI, which reads a clean copy of the repository itself.
+"""agf ask review: a formal review by the Codex CLI, which reads a clean copy of the repository itself.
 
 `agf ask` sends files; a formal review needs the whole repository and a way to run the code. The reviewer gets the commits
 from --base to --head in a temporary folder: no older history, no other branch, no authors, no ignored files, no
@@ -190,7 +190,7 @@ def _elsewhere(commands: list[str], own: tuple) -> list[str]:
 def review(args) -> dict:
     root = Path(_git(Path(args.repo).expanduser(), "rev-parse", "--show-toplevel").strip()).resolve()
     if ask.mode_of(root) != "personal":
-        return {"status": "BLOCKED", "_exit_code": 5, "meaning": f"The data mode of this project is {ask.mode_of(root)}; its files go to Codex (OpenAI) only in personal mode."}
+        return {"status": "BLOCKED", "_exit_code": 5, "meaning": f"The data mode of this project is {ask.mode_of(root)}; its files go to Codex (OpenAI) only in personal mode (the user turns it on: agf install --add other-models --data-mode personal)."}
     try:
         intent = Path(args.intent_file).expanduser().read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError) as exc:

@@ -36,9 +36,9 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 | [AI coding 工作流程](categories/agent-workflows.md) | 46 | 6 | 16 | 19 | 5 |
 | [記憶與 context 管理](categories/memory-context.md) | 23 | 1 | 6 | 12 | 4 |
 | [程式理解與 code graph](categories/code-understanding.md) | 27 | 5 | 11 | 10 | 1 |
-| [Agent skills 與規則](categories/agent-skills.md) | 25 | 3 | 11 | 8 | 3 |
+| [Agent skills 與規則](categories/agent-skills.md) | 27 | 3 | 11 | 10 | 3 |
 | [MCP、CLI 與 API 整合](categories/mcp-cli-api.md) | 12 | 1 | 3 | 6 | 2 |
-| [Shell 工具與格式轉換](categories/shell-utilities.md) | 49 | 0 | 14 | 23 | 12 |
+| [Shell 工具與格式轉換](categories/shell-utilities.md) | 52 | 0 | 17 | 23 | 12 |
 | [文件解析、OCR 與 PDF](categories/document-processing.md) | 25 | 4 | 11 | 8 | 2 |
 | [圖解與視覺化](categories/visualization.md) | 22 | 1 | 9 | 12 | 0 |
 | [網頁研究、資料集與擷取](categories/web-research.md) | 19 | 2 | 7 | 10 | 0 |

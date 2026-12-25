@@ -55,7 +55,7 @@ def make(args) -> dict:
     write_text(output, PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", data), overwrite=args.overwrite)
     key_file = output.with_suffix(".key.json")
     write_text(key_file, json_text({"name": name, "questions": key}), overwrite=args.overwrite)
-    return {"status": "DONE", "page": str(output), "key": str(key_file), "questions": len(key), "next_steps": [f"Give the page to the voter, keep {key_file.name} to yourself, then: agf natural tally {key_file} --answers NAME={name}-..."]}
+    return {"status": "DONE", "page": str(output), "key": str(key_file), "questions": len(key), "next_steps": [f"Give the page to the voter, keep {key_file.name} to yourself, then: agf make natural tally {key_file} --answers NAME={name}-..."]}
 
 
 def _chance(hits: int, answered: int) -> float:

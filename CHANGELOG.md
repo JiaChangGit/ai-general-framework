@@ -2,6 +2,162 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-25：31 個命令變成 8 個，每一家的 AI 都要用得對；追蹤工具的資安消息
+
+瘦身的第三輪。使用者幾乎不自己打命令，都交給 AI，所以標準是：**AI 只讀專案裡那一份短說明，第一次就寫對**。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 31 個命令收成 8 組：`install`、`start`、`check`、`ask`、`safe`、`read`、`make`、`limits`。名字只寫在 `agf/commands.py` 一張表，命令列、說明、文件、專案裡的短說明都從它產生 | 名字太多，AI 常常猜錯；同一件事寫在四個地方，會漏改 | `tests/test_commands.py`。舊名字照樣能用，結果多一欄 `renamed` 寫新名字；對照表在這一節最後 |
+| 請各家的 AI 寫 10 件小事的命令，用真的程式判斷對不對 | 使用者要求：別家的模型也要看得懂 | 第一次就全對的：Codex、Gemini Helium（Medium）。Claude Haiku 只對 4 題，免費的 Nemotron 6 題，Gemini Helium（Low）9 題；照下一列改了以後是 10、9、10 題。每種只做一到三次。另外請 Codex 和 Haiku 真的執行四件事，都做對。DeepSeek 免費版兩次都在 100 秒內沒有回答，不算 |
+| 指定專案的寫法統一：每個命令都收 `--root`，也收 `--target`、`--repo`、`--cwd`，不寫就是目前的資料夾；`start handoff` 就是留交接；`--host` 也收 `antigravity`；短說明替每個命令寫幾個字 | Haiku 錯的 6 題，有 4 題是同一件事：每個命令要的選項名字不同 | 每個命令、四種寫法都有測試 |
+| 說明跟著電腦的語言，中文或英文；`docs/cli.md` 只剩一頁總覽，每一組另有一頁，選項表由程式產生 | 使用者選的。原本一頁 60 KB | 每個選項兩種語言都要有說明，少一個測試就失敗；文件過期時 `agf check package` 不通過 |
+| 新的 `agf check alerts`：查 AGF 用到的第三方工具有沒有資安消息，分出「被放了惡意程式」和「一般漏洞」，建議更新或退回哪一版、列出要改的行；加 `--target` 也查專案的套件 | 使用者要的：快速知道，快速更新或退版 | `tests/test_alerts.py`；實際查過，認得出 LiteLLM 1.82.8 和 1.107.0 被放了惡意程式。**查到我們固定的 LiteLLM 1.111.0 有一週前公布的嚴重漏洞**，OSV.dev 還沒有，只有它自己的 GitHub 頁面有，所以兩邊都查 |
+| `agf ask` 用閘道之前，一天查一次閘道的程式；中毒就不送；商用專案有重大漏洞或查不到時也不送。每天早上 GitHub 也查一次 | 同上 | 測試；GitHub 的那一份還沒實際跑過，推上去才會開始 |
+| 資料模式預設改回「可以送」，安裝時特別寫明；商用專案更嚴格 | 使用者決定的。上一輪改成預設不送 | `tests/test_install.py`；AI 自己加裝一包時，仍然不能把人選的「都不送」或「商用」改鬆 |
+| 守衛看得懂新名字，也看得懂 `agf.sh`、`agf.ps1` | 上一輪加了 `agf.sh`，用它啟動的 `git push` 守衛沒有看到。還沒公開過 | 守衛測試；以前真的執行過的 16,924 個命令，新舊判斷不同的只有 3 個，都是本來就該放行的 |
+| 守衛：`--a`（`--apply` 的縮寫）也算 | 原本只認四個字以上的縮寫 | 1 個測試 |
+| `agf start` 列出沒有裝 AGF 的專案；`docs/practices.md` 加一條：需要 root 的事不要先試 | 有一輪整輪做完才發現那個專案沒裝 | 1 個測試；第二項是文字 |
+| `agf ask`：答案寫到一半被截斷，算失敗，改問下一個模型 | 原本當成完整的答案送回來 | 1 個測試 |
+
+**試過、不採用**：LiteLLM 自己的分流。在沒有網路的容器裡放六個假的模型：出錯、額度用完、太慢時它會換下一個，但空白和被截斷的答案都當成功，壞掉的那個每次都重問。先後順序和「什麼資料能給誰」留在 AGF，LiteLLM 只負責連線。
+
+**審查**：Claude Sonnet 5.6 審 `672668e` 到 `0b14b3f` 的守衛、資安消息、資料模式（和寫程式的是同一家）。9 項（高 2、中 5、低 2），每項都附重現方法，逐項對過程式，全部成立、全部改了，也都有測試。
+
+- 最重要的兩項都在守衛，都還沒公開過：`bash -c '…'` 裡的字剛好用 `/agf` 結尾時，裡面的命令沒有檢查；這一輪新加的 `--root .` 讓守衛把那個點當成要執行的命令。
+- 第二項加的測試會核對每一個帶值的選項，當場又抓到一個審查沒看到的：`agf limits run --battery`。
+- `check alerts`：看不懂範圍的公告會被當成沒事，現在列出來請人讀，也不算通過；查詢失敗以後會提醒；商用專案原本每一項都說「還沒有修好的版本」，現在用公告寫的版本；`-next.1` 這類試用版不再被推薦；資料模式是 `off` 的專案，套件名稱也不送出去。
+- 裝在商用專案的子資料夾時，資料模式跟著上層，不會自己變成可以送。
+
+已知的限制：`pwsh -Command "…"` 裡的命令守衛不檢查（一直都是）。DeepSeek 免費版沒有測到。Windows 的完整測試跑過，抓到兩個測試寫法的問題，修好了。
+
+<details>
+<summary>舊名字和新名字</summary>
+
+| 舊的 | 新的 |
+|---|---|
+| `agf project status` | `agf install status` |
+| `agf project plan` | `agf install plan` |
+| `agf project install` | `agf install exact` |
+| `agf project update` | `agf install update` |
+| `agf project rollback` | `agf install rollback` |
+| `agf project remove` | `agf install remove` |
+| `agf project uninstall` | `agf install uninstall` |
+| `agf module list` | `agf install module list` |
+| `agf module show` | `agf install module show` |
+| `agf module vet` | `agf install module vet` |
+| `agf module approve` | `agf install module approve` |
+| `agf module verify` | `agf install module verify` |
+| `agf profile show` | `agf install profile show` |
+| `agf profile note` | `agf install profile note` |
+| `agf profile pending` | `agf install profile pending` |
+| `agf profile accept` | `agf install profile accept` |
+| `agf profile drop` | `agf install profile drop` |
+| `agf profile init` | `agf install profile init` |
+| `agf integration list` | `agf install templates` |
+| `agf integration template` | `agf install template` |
+| `agf integration hook` | `agf install hook` |
+| `agf overview` | `agf start` |
+| `agf task checkpoint` | `agf start handoff` |
+| `agf task tidy` | `agf start tidy` |
+| `agf task record` | `agf start record` |
+| `agf task check` | `agf start record-check` |
+| `agf task handoff` | `agf start record-handoff` |
+| `agf lessons add` | `agf start lesson add` |
+| `agf lessons list` | `agf start lesson list` |
+| `agf lessons collect` | `agf start lesson collect` |
+| `agf lessons status` | `agf start lesson status` |
+| `agf lessons publish` | `agf start lesson publish` |
+| `agf run` | `agf check run` |
+| `agf alerts` | `agf check alerts` |
+| `agf traces check` | `agf check traces` |
+| `agf traces hook` | `agf check traces hook` |
+| `agf traces exclude` | `agf check traces exclude` |
+| `agf traces remove` | `agf check traces remove` |
+| `agf doctor` | `agf check tools` |
+| `agf health` | `agf check framework` |
+| `agf audit` | `agf check package` |
+| `agf review` | `agf ask review` |
+| `agf safe-remote` | `agf safe push` |
+| `agf safe-git` | `agf safe git` |
+| `agf safe-delete` | `agf safe delete` |
+| `agf backup list` | `agf safe backups` |
+| `agf backup restore` | `agf safe restore` |
+| `agf backup prune` | `agf safe prune` |
+| `agf gate scan` | `agf safe scan` |
+| `agf source inspect` | `agf read info` |
+| `agf source excerpt` | `agf read text` |
+| `agf source outline` | `agf read outline` |
+| `agf source table` | `agf read table` |
+| `agf source cite` | `agf read cite` |
+| `agf source quotes` | `agf read quotes` |
+| `agf source names` | `agf read names` |
+| `agf source diff` | `agf read diff` |
+| `agf context extract` | `agf read lines` |
+| `agf context search` | `agf read search` |
+| `agf binary bytes` | `agf read bytes` |
+| `agf binary bits` | `agf read bits` |
+| `agf binary dump` | `agf read dump` |
+| `agf page build` | `agf make page` |
+| `agf page check` | `agf make page check` |
+| `agf page review` | `agf make page review` |
+| `agf page site` | `agf make page site` |
+| `agf page example` | `agf make page example` |
+| `agf diagram create` | `agf make diagram` |
+| `agf diagram validate` | `agf make diagram validate` |
+| `agf diagram render` | `agf make diagram render` |
+| `agf diagram transitions` | `agf make diagram transitions` |
+| `agf diagram trace` | `agf make diagram trace` |
+| `agf draft compare` | `agf make text compare` |
+| `agf draft tone` | `agf make text tone` |
+| `agf natural text` | `agf make natural text` |
+| `agf natural motion` | `agf make natural motion` |
+| `agf natural voice` | `agf make natural voice` |
+| `agf natural page` | `agf make natural page` |
+| `agf natural vote` | `agf make natural vote` |
+| `agf natural tally` | `agf make natural tally` |
+| `agf natural learn` | `agf make natural learn` |
+| `agf film start` | `agf make film` |
+| `agf film check` | `agf make film check` |
+| `agf fresh` | `agf limits fresh` |
+
+</details>
+
+## 2026-12-25：一行裝好，只裝這個專案用得到的
+
+瘦身三輪的第一輪。以前每個專案都裝一模一樣的 6 份指引，要先懂十幾個選項才裝得好。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| `agf install 資料夾`：看檔名猜是哪一類產品，問一次，裝核心和需要的包 | 使用者選的：它先猜，人點頭；拿不準就多裝一包，因為少裝會讓成品變差 | `tests/test_install.py`；裝進 micro-os 和一個真的網站的複本：先猜錯兩次（把 GitHub 的檢查設定當成網站；沒認出 `pcie-course` 是教材），改了線索以後都對 |
+| 六包：韌體、網站、教學、影片小說音樂、別家的模型、採用開源工具。內容在 `docs/packs/` | 指引照產品分開，沒用到的不占專案；`docs/tools.md` 從 26 KB 變 12 KB | 每一份指引只屬於核心或某一包，有測試 |
+| 做到一半缺哪一包，AI 看規則最後的表自己加裝，只動那一包 | 工作常常中途變。第一版寫成兩份清單，Sonnet 沒有加裝；第二版沒有附完整命令，4 次只有 1 次裝成；改成一張表加完整命令 | 在韌體專案裡請它做一個小網頁：Sonnet 兩次、Opus 5.6、Codex 各一次，4 次都有加裝。次數很少，只能說做得到 |
+| 有新版時先比較：每次對話都讀的規則改了哪幾行、哪幾份指引的哪一節，附上建議；答應才更新 | 使用者選的：提醒並比較，不要自己更新 | 測試；提交前檢查、專案總覽和 `project status` 各多一行提醒 |
+| 專案自己的 `AGENTS.md`、`CLAUDE.md` 完全不碰，每一家另外讀一個 Git 看不到的檔 | 以前要使用者自己加一行，忘了就等於沒裝 | 四家的命令列各實際問一次有沒有讀到；裝、加、減、移除之後，原本的檔一個 byte 都沒變 |
+| `install.sh`：新電腦貼一行。沒有 Python 3.11 以上時，準備一份只給 AGF 用的 | 使用者選的：什麼語言都可以，條件是一行裝好。「核心只用 Python 標準函式庫」這條規則拿掉了，已有的程式不重寫 | 沒有 Python 的 Ubuntu 26.04 容器，照 README 貼，6 秒裝完；雜湊故意改錯時會停下來。macOS 沒試過 |
+| 拿掉 `agf network` 命令和三個空的模組 | 名單放在 [docs/network.md](docs/network.md) 就好；「沒列出來就連網會失敗」的測試照舊 | `tests/test_network.py` |
+| `agf fresh`：`git clone 網址 資料夾 && 命令` 這種一行的寫法，也換成本機的版本 | 照 README 走時抓到 GitHub 上的舊版 | 1 個測試 |
+
+**試過、不採用**：[Ruler](https://github.com/intellectronica/ruler) 和 [rulesync](https://github.com/dyoshikawa/rulesync) 可以把一份規則寫給很多家工具。在沒有網路的容器裡各跑一次：兩個都會改掉專案原有的 `AGENTS.md` 和 `CLAUDE.md`；Ruler 下一次執行會蓋掉使用者後來加的字，還原時把 `AGENTS.md` 整個刪掉。所以寫入的部分照舊用自己的。
+
+| 舊的 | 新的 |
+|---|---|
+| `agf project plan`、再 `project install --host … --skill …` | `agf install 資料夾`（`project` 還在，要每個選項自己寫時用） |
+| `agf network` | [docs/network.md](docs/network.md) |
+| `templates/domains/*.md` | `docs/packs/*.md` |
+| 模組 `model-routing` | `other-models` |
+| 模組 `app-web`、`devops` | `web` |
+
+**審查**：Claude Sonnet 5.6 審 `6133400` 到 `672668e`（和寫程式的是同一家）。9 項（高 2、中 1、低 6），逐項對過程式：8 項成立，都改了，除了 uv 那一項都加了測試。
+
+- 最重要的一項：AI 自己加裝「別家的模型」時，資料模式會從「都不送」變成「可以送」。現在只有寫了 `--data-mode` 才會變，用 `agf install` 裝的專案預設都不送。
+- 舊的安裝加裝別的包時，資料模式被改成「都不送」；有已經退役的 skill 時直接當掉。
+- `.claude` 是連結時整個裝不了；舊的副本模式寫了一個不存在的命令；兩包共用的指引被順便更新；印出來給人貼的命令沒有處理特殊字元。
+- uv 預設先連 `releases.astral.sh`，清單上沒有寫。現在固定只從 GitHub 下載，用擋掉那個網址的容器確認過。
+- 沒有改的一項：專案自己的 `opencode.json` 還沒進 Git 時，裝了以後 Git 看不到它。這是「AI 工具的檔不進 Git」本來的意思，已經在 Git 裡的不受影響；不要的話加 `--keep-ai-traces`。
+
+沒有驗證：上面這些修正沒有再審。Windows 的完整測試等公開之前再跑。真的模型只試了「做到一半加裝」這一件事，每種一到兩次。省了多少 token 還沒量，等瘦身三輪都做完一起量。
+
 ## 2026-12-25：創作先停在這裡；檢查網站時，沒看完就不說沒問題
 
 | 修改 | 為什麼 | 驗證 |
@@ -140,8 +296,8 @@ Codex 審了 `3635285` 到 `038f8c9`：兩個低等級的問題，守衛沒有�
 | guard 用一個新的函式先讀懂引號：`"$(...)"` 裡面的引號、`$'...'`、`${...}`、反引號、`case`，還有註解 | 以前 `x="$(grep -o '"' f)"; git push`，或前一行是 `# don't …` 的 `git push`，守衛都看不到，會放行；反過來，`echo "$(grep -oE '"(a|b)"' $f)"` 這種無害的命令會被擋。`sudo`、改設定檔、把下載的東西送進 shell 也一樣 | `evals/guard_combinations.py --quotes`：五批約 34,600 種隨機寫法交給真的 bash 和假的 git，舊版放行了 1,302 個真的推送，新版一個都沒有；14,821 個以前的命令只有 13 個判斷不同，都是以前誤擋的 |
 | 「用管線餵給 shell」這條規則也看 `$(...)` 裡面 | `x="$(curl … \| bash)"` 以前放行 | 新測試在修正前失敗 |
 | `agf source cite`：只要有一頁被退回的引文是掃描頁，就提醒文字來自 OCR；清單再長，每一頁都會看，一頁只看一次 | 以前只看第一頁，後來只看前 50 筆（兩次都是 Codex 找到） | 新測試在修正前失敗 |
-| `agf review`、`agf page review`：沒審成時，Codex 說的原因排第一，而且只寫一次 | 額度用完時，第一行是一段被截斷、講設定的字，照著看會找錯方向（`L-20261223-2239-9c45`） | 新測試在修正前失敗 |
-| `agf page review` 的說明多一句：原文要從命令的輸出照抄，寧可少 | 21 篇報告的一次審查要求「每課至少兩句」，對方的 235 句原文有 140 句在它說的來源裡找不到（`L-20261223-2258-aec9`） | 程式把編造的都擋下來了。拿掉數量要求、每批變小之後，前三批的 49 句只有 3 句找不到 |
+| `agf review`、`agf page review`：沒審成時，Codex 說的原因排第一，而且只寫一次 | 額度用完時，第一行是一段被截斷、講設定的字，照著看會找錯方向 | 新測試在修正前失敗 |
+| `agf page review` 的說明多一句：原文要從命令的輸出照抄，寧可少 | 21 篇報告的一次審查要求「每課至少兩句」，對方的 235 句原文有 140 句在它說的來源裡找不到 | 程式把編造的都擋下來了。拿掉數量要求、每批變小之後，前三批的 49 句只有 3 句找不到 |
 | 超過三分之一的原文找不到時，`agf page review` 會說出來，並建議一次少送幾頁 | 以前狀態一樣是 `REVIEWED`，要自己看 `quotes` 的數字才知道這次幾乎沒有核對到 | 新測試 |
 
 沒有改的一項：Codex 建議印出來源裡很短的一行（例如 `short`）也算打開過來源。短字容易碰巧相同，放寬會把沒有打開來源的審查當成真的。

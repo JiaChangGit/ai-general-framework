@@ -1,4 +1,4 @@
-"""agf draft compare and tone: a new part next to finished ones, and habits next to an approved text (round 6)."""
+"""agf make text compare and tone: a new part next to finished ones, and habits next to an approved text (round 6)."""
 import argparse
 from pathlib import Path
 import tempfile

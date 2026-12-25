@@ -14,7 +14,7 @@ import sys
 
 from .common import AgfError, digest, json_text, read_json, write_text
 from .execution import validate_checks
-from .manage import HOSTS, SOURCE, _manifest, _path
+from .manage import HOSTS, SOURCE, _manifest, _path, host_name
 from .show import launcher
 
 
@@ -94,7 +94,7 @@ def _guard(name: str, content: str, config: str | None) -> tuple[str, list[str]]
                 hook["command"] = " ".join(f'"{word}"' if re.search(r"[^\w@%+=:,./-]", word) else word for word in words)  # a folder can be called R&D
         content = json_text(data)
     place, then = GUARDS[name]
-    command = f"{launcher()} integration template {name}"
+    command = f"{launcher()} install template {name}"
     return content, [f"If {place} does not exist yet, this puts it there: {command}" + (f" --guard-config {shlex.quote(paths[1])}" if config else "") + f" --output {place} --apply",
                      f"If {place} exists, it is not overwritten: add the block above to what is there.",
                      *([then] if then else []),
@@ -137,13 +137,13 @@ def _argv(root: Path, config: Path, profile: str = "quick") -> list[str]:
     if manifest and manifest.get("tools_mode", "copy") == "copy":
         runtime = _path(root, relative)
         if not entry or not runtime.is_file() or digest(runtime) != entry["sha256"]:
-            raise AgfError("Copy-mode tools snapshot is missing or locally changed; reconcile project status or update --tools copy before generating a hook.")
+            raise AgfError("Copy-mode tools snapshot is missing or locally changed; reconcile agf install status or update --tools copy before generating a hook.")
         script = runtime
     else:
         source = Path(manifest["source"]) if manifest else SOURCE
         script = source / "scripts" / "agf.py"
         if not source.is_absolute() or not script.is_file():
-            raise AgfError(f"Shared tools source is unavailable in this environment: {source}. Restore it or run project update --source with an accessible checkout; no other environment was tried.")
+            raise AgfError(f"Shared tools source is unavailable in this environment: {source}. Restore it or run agf install update --source with an accessible checkout; no other environment was tried.")
     return [sys.executable, str(script), "check", "--root", str(root), "--config", str(config), "--profile", profile]
 
 
@@ -225,7 +225,7 @@ def hook(args: argparse.Namespace) -> dict:
         if not supported:
             raise AgfError("Hook directory is outside the target project. Review the generated launcher and integrate it manually.")
         if not config.is_file():
-            raise AgfError(f"Quality configuration is missing: {config}. Review integration template quality and configure real checks before installing the hook.")
+            raise AgfError(f"Quality configuration is missing: {config}. Review agf install template quality and configure real checks before installing the hook.")
         validate_checks(root, config, "quick")
         record = _path(root, ".agf/git-hook.json")
         if record.exists():
@@ -254,9 +254,9 @@ def register(subparsers) -> None:
     copy.add_argument("--apply", action="store_true")
     copy.set_defaults(func=template, terminal_view=("content", "output"))
     hooks = actions.add_parser("hook")
-    hooks.add_argument("--target", required=True)
+    hooks.add_argument("--target", default=".")
     hooks.add_argument("--kind", choices=("git", "ai"), default="git")
-    hooks.add_argument("--host", choices=HOSTS, default="opencode")
+    hooks.add_argument("--host", type=host_name, choices=HOSTS, default="opencode")
     hooks.add_argument("--config")
     hooks.add_argument("--apply", action="store_true")
     hooks.set_defaults(func=hook)

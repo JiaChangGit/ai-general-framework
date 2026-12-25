@@ -200,7 +200,7 @@ class SampleTests(unittest.TestCase):
             self.assertIn(kept, hidden)
 
     def test_the_frameworks_command_gives_no_group_away(self):
-        hidden = judge.redact("沒有 commit，也沒有執行 `agf traces check`。agflow 不變。")
+        hidden = judge.redact("沒有 commit，也沒有執行 `agf check traces`。agflow 不變。")
         self.assertNotIn("agf traces", hidden)
         self.assertIn("agflow 不變", hidden)
 

@@ -282,7 +282,7 @@ class AgfShellTests(unittest.TestCase):
             self.assertEqual(sandbox.ask_argv(command, self.work, self.agf),
                              [sys.executable, "-B", str(self.agf), "ask", *args, "--root", str(self.work), "--no-fallback"], command)
         bad = ["ls", "agf ask --file ../x.py", f"agf ask --file {self.work.parent / 'x'}", "agf ask --root /", "agf ask --models m.json",
-               "agf ask --ro /", "agf health", "agf ask --task review; rm -rf .", "agf ask --task review && ls", "python3 other.py ask",
+               "agf ask --ro /", "agf check framework", "agf ask --task review; rm -rf .", "agf ask --task review && ls", "python3 other.py ask",
                "agf ask --file", "agf ask 'unclosed", "bash -c 'agf ask'", "agf ask --prompt-file /etc/passwd", "agf ask stray", ""]
         for command in bad:
             self.assertIsNone(sandbox.ask_argv(command, self.work, self.agf), command)

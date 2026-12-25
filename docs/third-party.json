@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated": "2026-12-22",
-  "meaning": "Third-party projects this framework actually uses, with license and security tier (docs/security-process.md). Candidates that were only studied are in docs/ecosystem/entries.json. use: reference, container, tool (runs on the host), ci, vendored. covers: the places agf audit derives from the repository (scanner:<name> and runtime:<image> from adapters/scanners.json, action:<owner/repo> from the GitHub workflows); each must be covered by an item in use.",
+  "updated": "2026-12-25",
+  "meaning": "Third-party projects this framework actually uses, with license and security tier (docs/security-process.md). Candidates that were only studied are in docs/ecosystem/entries.json. use: reference, container, tool (runs on the host), ci, vendored. covers: the places agf check package derives from the repository (scanner:<name> and runtime:<image> from adapters/scanners.json, action:<owner/repo> from the GitHub workflows); each must be covered by an item in use.",
   "items": [
     {
       "name": "Gitleaks",
@@ -14,13 +14,18 @@
       },
       "use": "container",
       "tier": 2,
-      "where": "adapters/scanners.json (agf gate scan)",
+      "where": "adapters/scanners.json (agf safe scan)",
       "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-05",
       "status": "in use",
       "covers": [
         "scanner:gitleaks"
-      ]
+      ],
+      "watch": {
+        "ecosystem": "Go",
+        "name": "github.com/gitleaks/gitleaks/v8",
+        "github": "gitleaks/gitleaks"
+      }
     },
     {
       "name": "Trivy",
@@ -33,13 +38,18 @@
       },
       "use": "container",
       "tier": 2,
-      "where": "adapters/scanners.json (agf gate scan)",
+      "where": "adapters/scanners.json (agf safe scan)",
       "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied.",
       "checked": "2026-12-05",
       "status": "in use",
       "covers": [
         "scanner:trivy"
-      ]
+      ],
+      "watch": {
+        "ecosystem": "Go",
+        "name": "github.com/aquasecurity/trivy",
+        "github": "aquasecurity/trivy"
+      }
     },
     {
       "name": "Semgrep Community Edition",
@@ -52,13 +62,18 @@
       },
       "use": "container",
       "tier": 2,
-      "where": "adapters/scanners.json (agf gate scan)",
+      "where": "adapters/scanners.json (agf safe scan)",
       "obligations": "GPL family: run only as a separate program; copying its code into this MIT framework needs the user's decision.",
       "checked": "2026-12-05",
       "status": "in use",
       "covers": [
         "scanner:semgrep"
-      ]
+      ],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "semgrep",
+        "github": "semgrep/semgrep"
+      }
     },
     {
       "name": "zizmor",
@@ -71,13 +86,42 @@
       },
       "use": "container",
       "tier": 2,
-      "where": "adapters/scanners.json (agf gate scan)",
+      "where": "adapters/scanners.json (agf safe scan)",
       "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-05",
       "status": "in use",
       "covers": [
         "scanner:zizmor"
-      ]
+      ],
+      "watch": {
+        "ecosystem": "crates.io",
+        "name": "zizmor",
+        "github": "zizmorcore/zizmor"
+      }
+    },
+    {
+      "name": "OSV-Scanner",
+      "url": "https://github.com/google/osv-scanner",
+      "version": "2.7.1",
+      "pin": "image digest in adapters/scanners.json",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "LICENSE"
+      },
+      "use": "container",
+      "tier": 2,
+      "where": "agf check alerts --target (adapters/scanners.json, packages)",
+      "obligations": "Run as a separate program; no notice needed unless the image is redistributed.",
+      "checked": "2026-12-25",
+      "status": "in use",
+      "covers": [
+        "ghcr.io/google/osv-scanner"
+      ],
+      "watch": {
+        "ecosystem": "Go",
+        "name": "github.com/google/osv-scanner/v2",
+        "github": "google/osv-scanner"
+      }
     },
     {
       "name": "Python official image",
@@ -96,7 +140,8 @@
       "status": "in use",
       "covers": [
         "runtime:python"
-      ]
+      ],
+      "no_watch": "an image; its packages change with every rebuild"
     },
     {
       "name": "LiteLLM",
@@ -113,7 +158,12 @@
       "obligations": "Do not use or copy anything under litellm/enterprise/. Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-05",
       "status": "in use",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "litellm",
+        "github": "BerriAI/litellm"
+      }
     },
     {
       "name": "mermaid-cli",
@@ -130,7 +180,12 @@
       "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-05",
       "status": "in use",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "npm",
+        "name": "@mermaid-js/mermaid-cli",
+        "github": "mermaid-js/mermaid-cli"
+      }
     },
     {
       "name": "Universal Ctags",
@@ -147,7 +202,8 @@
       "obligations": "GPL family: run only as a separate program; copying its code into this MIT framework needs the user's decision.",
       "checked": "2026-12-05",
       "status": "in use",
-      "covers": []
+      "covers": [],
+      "no_watch": "from the system packages"
     },
     {
       "name": "cscope",
@@ -164,7 +220,8 @@
       "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-05",
       "status": "in use",
-      "covers": []
+      "covers": [],
+      "no_watch": "from the system packages"
     },
     {
       "name": "GNU cflow",
@@ -181,7 +238,8 @@
       "obligations": "GPL family: run only as a separate program; copying its code into this MIT framework needs the user's decision.",
       "checked": "2026-12-05",
       "status": "in use",
-      "covers": []
+      "covers": [],
+      "no_watch": "from the system packages"
     },
     {
       "name": "Codex CLI",
@@ -198,7 +256,12 @@
       "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied.",
       "checked": "2026-12-13",
       "status": "in use",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "npm",
+        "name": "@openai/codex",
+        "github": "openai/codex"
+      }
     },
     {
       "name": "actions/checkout",
@@ -217,7 +280,12 @@
       "status": "in use",
       "covers": [
         "action:actions/checkout"
-      ]
+      ],
+      "watch": {
+        "ecosystem": "GitHub Actions",
+        "name": "actions/checkout",
+        "github": "actions/checkout"
+      }
     },
     {
       "name": "actions/setup-python",
@@ -236,7 +304,12 @@
       "status": "in use",
       "covers": [
         "action:actions/setup-python"
-      ]
+      ],
+      "watch": {
+        "ecosystem": "GitHub Actions",
+        "name": "actions/setup-python",
+        "github": "actions/setup-python"
+      }
     },
     {
       "name": "actions/upload-artifact",
@@ -255,7 +328,12 @@
       "status": "in use",
       "covers": [
         "action:actions/upload-artifact"
-      ]
+      ],
+      "watch": {
+        "ecosystem": "GitHub Actions",
+        "name": "actions/upload-artifact",
+        "github": "actions/upload-artifact"
+      }
     },
     {
       "name": "Vale",
@@ -273,7 +351,12 @@
       "checked": "2026-12-05",
       "status": "in use",
       "covers": [],
-      "notes": "Trivy 2026-12-05: 14 HIGH in the Alpine base (busybox, libcrypto3, libssl3), none in bin/vale. Accepted: run offline (--network none), read-only, as a normal user, with read-only mounts."
+      "notes": "Trivy 2026-12-05: 14 HIGH in the Alpine base (busybox, libcrypto3, libssl3), none in bin/vale. Accepted: run offline (--network none), read-only, as a normal user, with read-only mounts.",
+      "watch": {
+        "ecosystem": "Go",
+        "name": "github.com/errata-ai/vale/v3",
+        "github": "errata-ai/vale"
+      }
     },
     {
       "name": "pre-commit",
@@ -290,7 +373,12 @@
       "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-05",
       "status": "optional",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "pre-commit",
+        "github": "pre-commit/pre-commit"
+      }
     },
     {
       "name": "pinact",
@@ -303,11 +391,16 @@
       },
       "use": "tool",
       "tier": 3,
-      "where": "templates/domains/devops.md (optional; the user installs and runs it with their own GITHUB_TOKEN)",
+      "where": "docs/packs/web.md (optional; the user installs and runs it with their own GITHUB_TOKEN)",
       "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-05",
       "status": "optional",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "Go",
+        "name": "github.com/suzuki-shunsuke/pinact/v3",
+        "github": "suzuki-shunsuke/pinact"
+      }
     },
     {
       "name": "Node.js",
@@ -325,7 +418,10 @@
       "checked": "2026-12-05",
       "status": "installed by the user's approval",
       "covers": [],
-      "notes": "Official tarball verified by SHA-256 and the releaser's GPG signature (key 5BE8A3F6C8A5C01D106C0AD820B1A390B168D356), unpacked into the user's home without sudo."
+      "notes": "Official tarball verified by SHA-256 and the releaser's GPG signature (key 5BE8A3F6C8A5C01D106C0AD820B1A390B168D356), unpacked into the user's home without sudo.",
+      "watch": {
+        "github": "nodejs/node"
+      }
     },
     {
       "name": "cc-safety-net",
@@ -343,7 +439,12 @@
       "checked": "2026-12-05",
       "status": "in use",
       "covers": [],
-      "notes": "Installed with --ignore-scripts (it has none); its own `install` command is not used because it adds unpinned plugin sources. No telemetry; hooks do not use the network."
+      "notes": "Installed with --ignore-scripts (it has none); its own `install` command is not used because it adds unpinned plugin sources. No telemetry; hooks do not use the network.",
+      "watch": {
+        "ecosystem": "npm",
+        "name": "cc-safety-net",
+        "github": "kenryu42/cc-safety-net"
+      }
     },
     {
       "name": "Gemini CLI",
@@ -379,13 +480,14 @@
       "checked": "2026-12-06",
       "status": "installed by the user",
       "covers": [],
-      "notes": "Terms section 5: Interactions are used to improve Google's products and models and may be reviewed by people unless Enable Telemetry is turned off in /config (an account setting, no settings.json key). No setting turns off updates (`agy update` exists). Workspace .agents/hooks.json and MCP files load from any trusted folder, so trust only your own project folders."
+      "notes": "Terms section 5: Interactions are used to improve Google's products and models and may be reviewed by people unless Enable Telemetry is turned off in /config (an account setting, no settings.json key). No setting turns off updates (`agy update` exists). Workspace .agents/hooks.json and MCP files load from any trusted folder, so trust only your own project folders.",
+      "no_watch": "closed source, it updates itself"
     },
     {
       "name": "Anthropic Sandbox Runtime (srt)",
       "url": "https://github.com/anthropics/sandbox-runtime",
       "version": "0.0.83",
-      "pin": "npm tarball 0.0.83 checked against the registry's sha512 integrity, installed with --ignore-scripts into ~/.local/opt/agf-tools/sandbox-runtime; npm audit signatures: the package's attestation verified; agf gate scan --third-party PASS (Gitleaks, Trivy, Semgrep); the only network code is its own proxies; no telemetry or update check found (2026-12-15)",
+      "pin": "npm tarball 0.0.83 checked against the registry's sha512 integrity, installed with --ignore-scripts into ~/.local/opt/agf-tools/sandbox-runtime; npm audit signatures: the package's attestation verified; agf safe scan --third-party PASS (Gitleaks, Trivy, Semgrep); the only network code is its own proxies; no telemetry or update check found (2026-12-15)",
       "license": {
         "spdx": "Apache-2.0",
         "basis": "LICENSE in the package; GitHub metadata"
@@ -396,7 +498,12 @@
       "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied. Dependencies: zod, commander, @pondwader/socks5-server (MIT), node-forge (BSD-3-Clause OR GPL-2.0), none with install scripts.",
       "checked": "2026-12-15",
       "status": "in use",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "npm",
+        "name": "@anthropic-ai/sandbox-runtime",
+        "github": "anthropics/sandbox-runtime"
+      }
     },
     {
       "name": "ripgrep",
@@ -413,24 +520,26 @@
       "obligations": "None for running it.",
       "checked": "2026-12-15",
       "status": "in use",
-      "covers": []
+      "covers": [],
+      "no_watch": "from the Ubuntu packages, which Ubuntu keeps up to date"
     },
     {
       "name": "NVIDIA SkillSpector",
       "url": "https://github.com/NVIDIA/SkillSpector",
       "version": "commit c007ff84b7f66ef6984cd4e01b0cf1df81ad3e55 (after v2.13.9)",
-      "pin": "first gate PASS (29,758 stars, commit the same day, Apache-2.0, Scorecard 5.3 with Token-Permissions 0 and Code-Review 2); agf gate scan --third-party WARNING only (7 Gitleaks hits in tests and docs, 7 Zizmor in its CI, 3 shipped files Semgrep could not parse, 1 Trivy INFO); image built from its own Dockerfile (base image pinned by digest, non-root user) and run with --network none, read-only root, all capabilities dropped. Known-answer trial: a planted malicious skill scored CRITICAL / DO_NOT_INSTALL with 11 issues; the framework's 16 skills gave 1 LOW. It did not flag a base64-decoded eval on its own. No telemetry service in the source; outbound addresses only for the optional model analysis, OSV.dev and package registries (2026-12-15)",
+      "pin": "first gate PASS (29,758 stars, commit the same day, Apache-2.0, Scorecard 5.3 with Token-Permissions 0 and Code-Review 2); agf safe scan --third-party WARNING only (7 Gitleaks hits in tests and docs, 7 Zizmor in its CI, 3 shipped files Semgrep could not parse, 1 Trivy INFO); image built from its own Dockerfile (base image pinned by digest, non-root user) and run with --network none, read-only root, all capabilities dropped. Known-answer trial: a planted malicious skill scored CRITICAL / DO_NOT_INSTALL with 11 issues; the framework's 16 skills gave 1 LOW. It did not flag a base64-decoded eval on its own. No telemetry service in the source; outbound addresses only for the optional model analysis, OSV.dev and package registries (2026-12-15)",
       "license": {
         "spdx": "Apache-2.0",
         "basis": "LICENSE and pyproject.toml at the pinned commit; GitHub metadata"
       },
       "use": "container",
       "tier": 2,
-      "where": "docs/security-process.md, level 2 step 3: static scan (--no-llm) of skills, MCP servers and plugins for hidden instructions. Not wired into agf gate scan: NVIDIA publishes no image to pin by digest, and its Dockerfile installs dependencies without the lock file.",
+      "where": "docs/security-process.md, level 2 step 3: static scan (--no-llm) of skills, MCP servers and plugins for hidden instructions. Not wired into agf safe scan: NVIDIA publishes no image to pin by digest, and its Dockerfile installs dependencies without the lock file.",
       "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied. Development status Alpha. The PyPI package named skillspector is not NVIDIA's (its README says releases are not on PyPI yet): never install it with pip.",
       "checked": "2026-12-15",
       "status": "vetted",
-      "covers": []
+      "covers": [],
+      "no_watch": "pinned to one commit, no released version"
     },
     {
       "name": "skills (vercel-labs)",
@@ -447,7 +556,12 @@
       "obligations": "MIT: keep the license notice if code is ever copied; running it as a separate program has no obligation.",
       "checked": "2026-12-18",
       "status": "optional",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "npm",
+        "name": "skills",
+        "github": "vercel-labs/skills"
+      }
     },
     {
       "name": "Impeccable",
@@ -460,11 +574,16 @@
       },
       "use": "container",
       "tier": 2,
-      "where": "templates/natural/Dockerfile; agf natural page",
+      "where": "templates/natural/Dockerfile; agf make natural page",
       "obligations": "Apache-2.0: running it as a separate program has no obligation; keep license and notices if code is ever copied.",
       "checked": "2026-12-22",
       "status": "optional",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "npm",
+        "name": "impeccable",
+        "github": "pbakaus/impeccable"
+      }
     },
     {
       "name": "VoxCPM",
@@ -481,7 +600,12 @@
       "obligations": "Apache-2.0. A voice is made from a description only; never from a recording of a person who did not agree. Say that the narration is synthetic where a platform asks for it.",
       "checked": "2026-12-22",
       "status": "optional",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "voxcpm",
+        "github": "OpenBMB/VoxCPM"
+      }
     },
     {
       "name": "faster-whisper",
@@ -498,7 +622,12 @@
       "obligations": "MIT: keep the license notice if code is ever copied.",
       "checked": "2026-12-22",
       "status": "optional",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "faster-whisper",
+        "github": "SYSTRAN/faster-whisper"
+      }
     },
     {
       "name": "pypinyin",
@@ -515,7 +644,12 @@
       "obligations": "MIT: keep the license notice if code is ever copied.",
       "checked": "2026-12-22",
       "status": "optional",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "pypinyin",
+        "github": "mozillazg/python-pinyin"
+      }
     },
     {
       "name": "OpenCC",
@@ -532,7 +666,34 @@
       "obligations": "Apache-2.0: running it as a separate program has no obligation; keep license and notices if code is ever copied.",
       "checked": "2026-12-22",
       "status": "optional",
-      "covers": []
+      "covers": [],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "opencc",
+        "github": "BYVoid/OpenCC"
+      }
+    },
+    {
+      "name": "uv",
+      "url": "https://github.com/astral-sh/uv",
+      "version": "0.14.0 (release binaries)",
+      "pin": "version and SHA-256 per platform in install.sh; first gate PASS (94k stars, commit 2026-12-24; no Scorecard result)",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "GitHub metadata"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "install.sh (only on a computer without Python 3.11 or later; kept in .tools/ of the framework folder, with the Python 3.13 it downloads)",
+      "obligations": "Apache-2.0: running it as a separate program has no obligation; keep license and notices if it is ever redistributed.",
+      "checked": "2026-12-25",
+      "status": "optional",
+      "covers": [],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "uv",
+        "github": "astral-sh/uv"
+      }
     }
   ]
 }

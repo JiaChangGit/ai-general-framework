@@ -40,5 +40,13 @@
       "network": false,
       "covers": "GitHub Actions workflows, offline"
     }
+  },
+  "packages": {
+    "image": "ghcr.io/google/osv-scanner",
+    "version": "2.7.1",
+    "digest": "sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde",
+    "license": "Apache-2.0",
+    "network": true,
+    "covers": "the packages that a project's own lists name (agf check alerts --target); sends their names and versions to OSV.dev, for a commercial project it downloads the lists instead"
   }
 }

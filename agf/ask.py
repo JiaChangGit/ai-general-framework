@@ -42,7 +42,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import grants, profiles
+from . import alerts, grants, profiles
 from .common import AgfError, json_text
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -132,7 +132,7 @@ def mode_of(root: str | Path) -> str:
     """The data mode of the project holding `root`.
 
     No agf project at all: personal (the user's default). A manifest that does not
-    say, cannot be read or holds anything else: off, as project status reports it."""
+    say, cannot be read or holds anything else: off, as agf install status reports it."""
     found = project_root(root)
     if found is None:
         return "personal"
@@ -486,8 +486,11 @@ def call_gateway(model: str, prompt: str, config: dict, timeout: int) -> dict:
             return {"ok": False, "error": f"http {exc.code}: {exc.read().decode('utf-8', 'replace')[:200]}"}
     except (urllib.error.URLError, OSError, ValueError) as exc:
         return {"ok": False, "error": f"gateway: {str(exc)[:200]}"}
-    text = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
-    return {"ok": bool(text), "text": text, "tokens": data.get("usage", {}), "error": None if text else "empty answer"}
+    choice = (data.get("choices") or [{}])[0]
+    text = ((choice.get("message") or {}).get("content") or "").strip()
+    # An answer that stopped at the limit looks complete to whoever reads it: the next model is asked instead (2026-12-25).
+    problem = "empty answer" if not text else "the answer was cut off at the model's limit" if choice.get("finish_reason") == "length" else None
+    return {"ok": problem is None, "text": text, "tokens": data.get("usage", {}), "error": problem}
 
 
 def _claude_cli() -> str | None:
@@ -837,6 +840,11 @@ def _try_models(text: str, order: list, models: dict, level: str, mode: str, sco
         elif entry["backend"] == "codex":
             result = call_codex(text, allowed_s)
         else:
+            if "gateway_news" not in report:
+                report["gateway_news"] = _news(models["gateway"], mode)
+            if report["gateway_news"].get("refuse"):
+                attempt["error"] = report["gateway_news"]["refuse"]
+                continue
             result = call_gateway(name, text, models["gateway"], allowed_s)
         attempt.update({key: result[key] for key in ("error", "argv") if result.get(key)})
         if result.get("ok"):
@@ -886,7 +894,7 @@ def run_ask(task: str, files: list, prompt: str, root: str | Path, models_path: 
     mode = max(modes, key=lambda value: STRICTNESS[value])
     if mode == "off":
         raise AgfError(f"{home or root} has data_mode off (or no usable mode); agf ask sends nothing from it "
-                       "(project update --data-mode personal or commercial turns it on)")
+                       "(the user turns it on: agf install --add other-models --data-mode personal, or commercial to send published files only)")
     if model:
         if model not in models["models"]:
             raise AgfError(f"{model} is not in models.json; measure it and add it first")
@@ -973,9 +981,11 @@ def run_ask(task: str, files: list, prompt: str, root: str | Path, models_path: 
         report["deadline_reached"] = True
         report["summary"] += f" The total deadline of {deadline:g} s was reached; the models or pieces after it were not tried."
     warnings = _warnings(report, models, bool(model))
+    if report.get("gateway_news", {}).get("warn"):
+        warnings.append(report["gateway_news"]["warn"])
     if not home and level == "project":
         warnings.append("Nobody chose a data mode for this folder, so the default (personal) applied: unpublished files may go to the listed "
-                        "models. For a commercial product, run project install with --data-mode commercial.")
+                        "models. For a commercial product, install AGF with --data-mode commercial.")
     if warnings:
         report["warnings"] = warnings
         report["summary"] = " ".join([report["summary"], *warnings])
@@ -1036,6 +1046,19 @@ NO_GATEWAY = ("this machine has no gateway for free models. That is fine: agf as
 
 def _has_key(models: dict) -> bool:
     return Path(models["gateway"].get("key_file", "")).expanduser().is_file()
+
+
+def _news(gateway: dict, mode: str) -> dict:
+    """Security news about the program that is the gateway, before it gets any text (2026-12-25; LiteLLM has had two poisoned releases)."""
+    if not gateway.get("tool"):
+        return {}
+    version = None
+    try:  # LiteLLM 1.111.0 tells its version nowhere else without a login
+        with urllib.request.urlopen(gateway["url"].split("/v1/", 1)[0] + "/openapi.json", timeout=5) as response:
+            version = json.loads(response.read(20_000_000))["info"]["version"]
+    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError):
+        pass  # then the version in docs/third-party.json counts
+    return alerts.before_use(gateway["tool"], version, mode == "commercial")
 
 
 def _gateway_up(url: str) -> bool:

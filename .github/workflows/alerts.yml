@@ -1,0 +1,23 @@
+# Every morning: security news about the third-party tools that AGF uses. A run that fails is the message: GitHub sends the owner
+# an e-mail, and the log says which tool, which version to move to, and where the version is written down.
+name: Security news
+on:
+  schedule:
+    - cron: '20 23 * * *'  # 07:20 in Taiwan
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - name: Look for security news
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/agf.py check alerts

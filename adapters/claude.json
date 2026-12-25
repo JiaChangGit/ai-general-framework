@@ -2,14 +2,14 @@
   "host": "claude",
   "skills": ".claude/skills/<name>/SKILL.md",
   "rules": "AGENTS.md, or CLAUDE.md imports",
-  "existing_rules": "preserve; create CLAUDE.md imports only when absent; project status warns while neither CLAUDE.md nor .claude/CLAUDE.md imports .agf/managed/project-rules.md",
+  "existing_rules": "preserve; create CLAUDE.md imports only when absent; agf install status warns while neither CLAUDE.md nor .claude/CLAUDE.md imports .agf/managed/project-rules.md",
   "version_requirement": "Direct AGENTS.md support requires Claude Code v2.1.277+ and appropriate settings; CLAUDE.md import remains a compatibility option",
   "rules_observed": "2026-11-16, Claude Code 2.1.325 with default settings: a fresh session did not load AGENTS.md by itself; it loaded .agf/managed/project-rules.md only after CLAUDE.md imported it",
   "managed_copy": "Generated skill copies originate from the same framework source; do not edit copies independently",
   "permissions": {
     "mechanism": ".claude/settings.json permissions.deny",
     "template": "templates/claude-permissions.example.json",
-    "installation": "not installed by project install; replace the placeholder path, review the rules and merge them into the project's settings; with the placeholder left in place the Edit and Write rules protect nothing",
+    "installation": "not installed by agf install exact; replace the placeholder path, review the rules and merge them into the project's settings; with the placeholder left in place the Edit and Write rules protect nothing",
     "scope": "loaded only when Claude Code starts in that project directory; a session started in a parent directory does not use a subdirectory's .claude/settings.json",
     "execution_status": "observed; see observed and not_observed",
     "observed": [
@@ -68,6 +68,6 @@
       "started in the child: the skill was listed and the hook ran",
       "the same day, an interactive desktop-app session started one level above a project listed that project's skills, marked as applying when working on files under it; so skill discovery from a parent depends on the host surface"
     ],
-    "framework_check": "agf project status lists parent directories with their own Claude Code files under parent_claude_dirs and launch_notices"
+    "framework_check": "agf install status lists parent directories with their own Claude Code files under parent_claude_dirs and launch_notices"
   }
 }

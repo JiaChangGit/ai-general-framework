@@ -32,8 +32,8 @@
    python3 --version
    git --version
    function agf() { python3 "$AGF/scripts/agf.py" "$@"; }
-   agf doctor --root "$TARGET"
-   agf audit
+   agf check tools --root "$TARGET"
+   agf check package
    ```
 
    在 **Windows PowerShell** 使用 Windows 自己的框架及目標路徑時：
@@ -45,13 +45,13 @@
    python --version
    git --version
    function agf { python (Join-Path $AGF 'scripts/agf.py') @args }
-   agf doctor --root "$TARGET"
-   agf audit
+   agf check tools --root "$TARGET"
+   agf check package
    ```
 
    函式 `agf` 只存在於目前的終端機；重新開啟時重設變數與函式。以下 `agf` 命令在這兩種 shell 都適用。不要把 WSL 的 `/home/...` 當成 Windows Python 的原生路徑，也不要假設 Windows 網路路徑與 WSL 路徑可自動互換。**micro-os 的實際 build／QEMU 請使用它指定的 WSL 環境**；Windows 範例只說明框架可以管理 Windows 專案。
 
-`doctor` 顯示找到的執行檔和本機版本控制標記，不驗證登入、技能載入或模型可用。`audit` 檢查框架結構、語法與本機連結；它的 PASS 不代表 micro-os 已建置、全部問題已排除。若找不到 Python 或目標目錄，先修正本機環境或路徑；可選工具缺失不代表框架核心無法使用。
+`agf check tools` 顯示找到的執行檔和本機版本控制標記，不驗證登入、技能載入或模型可用。`agf check package` 檢查框架結構、語法與本機連結；它的 PASS 不代表 micro-os 已建置、全部問題已排除。若找不到 Python 或目標目錄，先修正本機環境或路徑；可選工具缺失不代表框架核心無法使用。
 
 ## 2. 先檢視目標專案
 
@@ -59,7 +59,7 @@
 
 ```console
 git -C "$TARGET" status --short --branch
-agf project status --target "$TARGET"
+agf install status --target "$TARGET"
 ```
 
 第一個命令確認目標工作目錄目前有哪些變更。框架本身不要求目標是 Git 版本庫：若目標不是 Git 專案，略過第一個命令；只有你確定要將它變成新的 Git 專案並授權該操作時才考慮 `git init`。第二個顯示框架是否已有配置；若顯示尚未配置，接下來用 `plan` 和 `install`。`status` 是框架受管理檔案的狀態，不是所有既有 skills、scripts 或 MCP 的完整清單。
@@ -73,14 +73,14 @@ agf project status --target "$TARGET"
 若這個目標使用 Git，配置之前也先參照下方情況 B 的 `.agf/` 忽略檢查，避免未來把本機紀錄加入版本庫。
 
 ```console
-agf project plan --target "$TARGET" --host opencode --skill review-sql
+agf install plan --target "$TARGET" --host opencode --skill review-sql
 ```
 
 檢查 JSON 的 `operations`、`conflicts`、`notices` 和 `applied`。`applied: false` 表示這是預覽；注意目標位置、將建立的檔案及是否衝突。若沒有阻擋問題，才執行：
 
 ```console
-agf project install --target "$TARGET" --host opencode --skill review-sql --apply
-agf project status --target "$TARGET"
+agf install exact --target "$TARGET" --host opencode --skill review-sql --apply
+agf install status --target "$TARGET"
 ```
 
 這裡選了 `review-sql` 示範怎麼加技能；micro-os 用不到資料庫，實際使用時不寫 `--skill` 也可以。`--host` 和 `--skill` 可以重複；不指定 skill 時預設沒有額外技能。全新、沒有同名規則的目標可能產生 `AGENTS.md` 入口，請看實際計畫及檔案內容；`--host codex` 可用於選擇 Codex 對應配置。
@@ -102,14 +102,14 @@ agf project status --target "$TARGET"
 2. 執行相同的預覽，檢查 `operations`、`conflicts`、`notices`：
 
    ```console
-   agf project plan --target "$TARGET" --host opencode --skill review-sql
+   agf install plan --target "$TARGET" --host opencode --skill review-sql
    ```
 
 3. 確認目標正確且沒有未處理衝突後套用，再檢查狀態：
 
    ```console
-   agf project install --target "$TARGET" --host opencode --skill review-sql --apply
-   agf project status --target "$TARGET"
+   agf install exact --target "$TARGET" --host opencode --skill review-sql --apply
+   agf install status --target "$TARGET"
    git -C "$TARGET" status --short
    ```
 
@@ -134,16 +134,16 @@ AI 應先依專案的當前規則查必要內容，例如 `python3 tools/context
 同一個 session 切模型時先沿用宿主上下文；換對話或工具才整理足以接手的交接。你可以先用框架內建的佇列案例試一次，以下命令在兩種 shell 都適用，輸出檔若已存在會拒絕覆寫：
 
 ```console
-agf task record --input "$AGF/examples/task.json" --root "$AGF" --output "$TARGET/.agf/task-queue.json"
-agf task check "$TARGET/.agf/task-queue.json"
-agf task handoff "$TARGET/.agf/task-queue.json" --output "$TARGET/.agf/handoff-queue.md"
+agf start record --input "$AGF/examples/task.json" --root "$AGF" --output "$TARGET/.agf/task-queue.json"
+agf start record-check "$TARGET/.agf/task-queue.json"
+agf start record-handoff "$TARGET/.agf/task-queue.json" --output "$TARGET/.agf/handoff-queue.md"
 ```
 
 這只是佇列範例，不是 micro-os 測試結果。真正交接 timeout 任務時，把範例複製到自己的任務輸入檔，依目前工作改寫目標、範圍、驗收、決定及理由；以 `--root "$TARGET"` 解析實際證據檔。`verification` 寫已做／未做的驗證、實際時間及結果位置，`next_steps` 寫下一個可執行步驟，`boundaries` 保留目前授權。需要 Git 版本及差異身分時再加 `--repo "$TARGET"`；未追蹤檔的內容仍須列為 evidence。紀錄建立時間不代表測試剛重跑過。
 
-在接手的新對話提供交接檔位置，請 AI「先讀交接，再核對目前版本、差異及相關來源；過期的測試重驗，尚未確認的事保留未知」。來源改變後，`task check` 會指出證據過期，`handoff` 會拒絕產生新的交接；不要只更新雜湊便沿用舊結論。舊交接本身不會新增授權；要核對目前指示與可查證的原始授權，不能只靠摘要執行部署或外傳。
+在接手的新對話提供交接檔位置，請 AI「先讀交接，再核對目前版本、差異及相關來源；過期的測試重驗，尚未確認的事保留未知」。來源改變後，`agf start record-check` 會指出證據過期，`handoff` 會拒絕產生新的交接；不要只更新雜湊便沿用舊結論。舊交接本身不會新增授權；要核對目前指示與可查證的原始授權，不能只靠摘要執行部署或外傳。
 
-長期記憶則只留後續工作會重用、已確認的內容。先用 `agf profile show --root "$TARGET"` 查現有偏好；個人偏好在原使用者設定更正，專案偏好在既有 `.agf/profile.json` 更正，團隊決策及原因放專案既有規則或決策文件。記下來源、適用範圍及確認日期；找不到原紀錄才考慮新增，不另存互相矛盾的副本。例如「這次追程式只用文字」先留在任務交接，只有使用者確認日後都要沿用，才成為對應範圍的偏好。舊決定失效時更正或標明被哪項決定取代；接手先搜尋相關項目，再回查來源。詳細取捨見[分工與續接指引](workflow.md)。
+長期記憶則只留後續工作會重用、已確認的內容。先用 `agf install profile show --root "$TARGET"` 查現有偏好；個人偏好在原使用者設定更正，專案偏好在既有 `.agf/profile.json` 更正，團隊決策及原因放專案既有規則或決策文件。記下來源、適用範圍及確認日期；找不到原紀錄才考慮新增，不另存互相矛盾的副本。例如「這次追程式只用文字」先留在任務交接，只有使用者確認日後都要沿用，才成為對應範圍的偏好。舊決定失效時更正或標明被哪項決定取代；接手先搜尋相關項目，再回查來源。詳細取捨見[分工與續接指引](workflow.md)。
 
 ## 4. 更新框架，然後更新目標配置
 
@@ -170,7 +170,7 @@ git -C "$AGF" diff --stat 'HEAD..@{upstream}'
 
 ```console
 git -C "$AGF" pull --ff-only
-agf audit
+agf check package
 ```
 
 若無法快轉或有衝突，停止並先處理差異，不用強制覆蓋。`fetch`／`pull` 會連網並修改本機 Git 資料或工作目錄；不是每次使用框架都需要做。
@@ -178,8 +178,8 @@ agf audit
 ### 4.2 預覽並套用目標配置更新
 
 ```console
-agf project status --target "$TARGET"
-agf project update --target "$TARGET"
+agf install status --target "$TARGET"
+agf install update --target "$TARGET"
 ```
 
 查看預覽的 `operations`、`drift`、`conflicts` 和 `notices`。`drift` 是已受管理檔案與上次記錄不同；先比較並保存你的變更，確認處理方式後再繼續。不要為了讓更新通過直接刪掉個人修改。同名未管理檔案或來源已移除的 skill 也要看清楚計畫。
@@ -187,8 +187,8 @@ agf project update --target "$TARGET"
 確認無待處理問題後：
 
 ```console
-agf project update --target "$TARGET" --apply
-agf project status --target "$TARGET"
+agf install update --target "$TARGET" --apply
+agf install status --target "$TARGET"
 ```
 
 不重填選項時，更新保留既有 host、選用技能及 shared／copy 模式，已退役的受管理技能依計畫處理。換到新路徑或另一作業系統時，可在預覽及套用時明示 `--source` 指向該環境中**實際可讀的框架 checkout**，先確定路徑和預覽；例如在上述命令加上 `--source "$AGF"`。要從 shared 改為快照，預覽及套用時加 `--tools copy`；反向切換用 `--tools shared`，都應先看計畫。
@@ -196,9 +196,9 @@ agf project status --target "$TARGET"
 如果要回復**上一筆框架配置**，先預覽，再決定是否套用：
 
 ```console
-agf project rollback --target "$TARGET"
-agf project rollback --target "$TARGET" --apply
-agf project status --target "$TARGET"
+agf install rollback --target "$TARGET"
+agf install rollback --target "$TARGET" --apply
+agf install status --target "$TARGET"
 ```
 
 Rollback 處理框架記錄的配置，不是回退整個 micro-os、Git commit 或任意資料檔；目標被修改或備份不可用時看錯誤，先處理，不要強制清除。Shared 模式所指向的框架程式仍以當前來源為準；若要回到舊版程式，也必須另外處理來源版本，不能只靠配置 rollback。
@@ -241,7 +241,7 @@ Rollback 處理框架記錄的配置，不是回退整個 micro-os、Git commit 
 可明確選用的技能有 `review-sql`（慢 SQL 或資料庫變更審查）和 `align-with-me`（動手前把所有決定談清楚，只由你叫用）。若需要在現有目標增加技能，先用下列命令看預覽；確認計畫後再於同一命令最後加 `--apply`：
 
 ```console
-agf project update --target "$TARGET" --skill align-with-me
+agf install update --target "$TARGET" --skill align-with-me
 ```
 
 只指定特定 skill 的 update 會更新所選項目；請以預覽和之後的 `status` 核對保留與新增的內容。使用 AI 時直接描述任務，例如：「請唯讀調查這份 QEMU log 的異常，區分已觀察的現象、可能原因和能區分假設的下一步。」需要真實 QEMU log 時提供實際檔案，不讓 AI 把範例當執行結果。
@@ -249,9 +249,9 @@ agf project update --target "$TARGET" --skill align-with-me
 在兩個 shell 設好第 1 節的 `AGF`、`TARGET` 與 `agf` 後，可以試這些命令：
 
 ```console
-agf profile show --root "$TARGET"
-agf context extract "$TARGET/kernel/task.c" --start 1 --end 40
-agf diagram create "$AGF/examples/diagrams/files-transaction.json" --format mermaid
+agf install profile show --root "$TARGET"
+agf read lines "$TARGET/kernel/task.c" --start 1 --end 40
+agf make diagram "$AGF/examples/diagrams/files-transaction.json" --format mermaid
 ```
 
 依序是查看有效偏好、只取來源指定行、預覽由框架附帶模型產生的 Mermaid 圖文字。`profile` 是偏好設定，不等於操作授權；來源摘錄與圖解有各自的來源及截斷資訊。最後一個圖是框架檔案操作的範例，不是 micro-os 的執行軌跡；預覽圖文字也不代表已渲染或驗證圖的語意。更多預覽與 draw.io 命令見 [CLI 操作](cli.md)及[圖解範例](../examples/diagrams/README.md)。
@@ -260,7 +260,7 @@ agf diagram create "$AGF/examples/diagrams/files-transaction.json" --format merm
 
 | 現象 | 先做什麼 |
 |---|---|
-| `project plan` 指出 conflict 或 drift | 查看列出的路徑和現有內容；保存必要修改後再決定，避免覆蓋原有工作。 |
+| `agf install plan` 指出 conflict 或 drift | 查看列出的路徑和現有內容；保存必要修改後再決定，避免覆蓋原有工作。 |
 | `status` 顯示工具來源不可用 | 確認 shared 來源還在、目前 shell 使用正確的本機路徑；需要時用可讀來源的 `--source` 預覽更新。 |
 | AI 沒遵循規則或找不到 skill | 確認目標、宿主及技能是否配置；保留既有 AGENTS 時明確要求讀取框架規則。查看宿主實際載入紀錄，沒有紀錄就記為未知。 |
 | `rg` 不可用 | 先用系統原生搜尋定位，再用 `context extract` 讀確定的範圍；需要時由你評估是否安裝 ripgrep。 |

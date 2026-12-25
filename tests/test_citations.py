@@ -1,4 +1,4 @@
-"""agf source cite: does a citation's quote, printed page label and figure number match the page it names (S24)."""
+"""agf read cite: does a citation's quote, printed page label and figure number match the page it names (S24)."""
 import argparse
 import json
 from pathlib import Path

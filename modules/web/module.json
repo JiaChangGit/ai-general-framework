@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "name": "web",
+  "summary": "畫面檢查、資料與後端、部署的指引，附聊天機器人的安全邊界；做網站、App 或伺服器的專案才裝。",
+  "pack": {
+    "title": "網頁、App 與部署",
+    "when": "做網頁、App、伺服器或部署",
+    "signs": [
+      "*.html",
+      "*.css",
+      "*.scss",
+      "*.jsx",
+      "*.tsx",
+      "*.vue",
+      "*.svelte",
+      "_config.yml",
+      "package.json",
+      "tsconfig.json",
+      "AndroidManifest.xml",
+      "Info.plist",
+      "pubspec.yaml",
+      "Dockerfile",
+      "docker-compose.yml",
+      "*.tf"
+    ]
+  },
+  "guides": [
+    "docs/packs/web.md",
+    "docs/packs/support-chatbot.md"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "permissions": [],
+  "maturity": "Draft",
+  "components": [
+    {
+      "name": "web guides",
+      "kind": "reference",
+      "paths": [
+        "docs/packs/web.md",
+        "docs/packs/support-chatbot.md"
+      ],
+      "purpose": "網頁、App 與部署要讀的指引",
+      "trigger": "做網頁、App、伺服器或部署時，常駐規則指到它",
+      "io": "複製到 .agf/managed/guides/；只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "沒裝時，常駐規則會叫模型先執行 agf install --add 再開工",
+      "validation": "tests/test_install.py；agf check package（連結與命令）",
+      "removal": "agf install --remove web"
+    }
+  ]
+}

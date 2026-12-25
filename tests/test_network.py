@@ -1,4 +1,4 @@
-"""The list in agf/network.py stays true: a new command, program start or network library that nobody classified fails here."""
+"""The list in docs/network.md stays true: a new command, program start or network library that nobody classified fails here."""
 import ast
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from agf import cli, gate, network
+from agf import cli, commands, gate
 
 ROOT = Path(__file__).resolve().parents[1]
 CODE = [*sorted((ROOT / "agf").glob("*.py")), *sorted((ROOT / "scripts").glob("*.py")), *sorted((ROOT / "templates").rglob("*.py"))]
@@ -16,13 +16,18 @@ STARTERS = {"run", "Popen", "call", "check_call", "check_output", "system", "pop
 LIBRARIES = {"socket", "ssl", "http", "http.client", "urllib", "urllib.request", "ftplib", "smtplib", "imaplib", "poplib", "xmlrpc", "xmlrpc.client", "webbrowser",
              "asyncio", "requests", "httpx", "aiohttp", "websocket", "websockets"}
 LOCAL = "local"
-# file:function -> the command in network.USES that explains it, or LOCAL: the program it starts contacts nobody.
+DOCUMENT = (ROOT / "docs" / "network.md").read_text(encoding="utf-8")
+# The first column of the table: every command that contacts another computer.
+LISTED = {name.removeprefix("agf ") for line in DOCUMENT.splitlines() if line.startswith("| `") for name in re.findall(r"`([^`]+)`", line.split("|")[1])}
+OFFLINE = {"install", "start", "read", "make", "limits", "check tools", "check framework", "check package", "check traces", "safe delete", "safe backups", "safe restore",
+           "safe prune"}  # and what is below them, apart from the commands in the table
+# file:function -> the command in the table that explains it, or LOCAL: the program it starts contacts nobody.
 KNOWN = {
-    "agf/ask.py:": "ask", "agf/ask.py:visibility": "ask", "agf/ask.py:call_claude": "ask", "agf/ask.py:call_codex": "ask", "agf/ask.py:_git": LOCAL,
-    "agf/review.py:_run": "review", "agf/review.py:_raw": LOCAL,
-    "agf/gate.py:available": "gate scan", "agf/gate.py:run_scanner": "gate scan", "agf/gate.py:trial": LOCAL,
-    "agf/fresh.py:_docker": "fresh", "agf/film.py:_runner": LOCAL, "agf/web.py:": "page site", "agf/backup.py:_git": "safe-remote", "agf/backup.py:safe_remote": "safe-remote", "agf/backup.py:_still_named": LOCAL,
-    "agf/execution.py:run_command": "run", "agf/execution.py:_terminate": LOCAL, "agf/limits.py:run": "limits run", "agf/limits.py:_ask": LOCAL,
+    "agf/alerts.py:": "check alerts", "agf/alerts.py:project": "check alerts", "agf/ask.py:": "ask", "agf/ask.py:visibility": "ask", "agf/ask.py:call_claude": "ask", "agf/ask.py:call_codex": "ask", "agf/ask.py:_git": LOCAL,
+    "agf/review.py:_run": "ask review", "agf/review.py:_raw": LOCAL,
+    "agf/gate.py:available": "safe scan", "agf/gate.py:run_scanner": "safe scan", "agf/gate.py:trial": LOCAL,
+    "agf/fresh.py:_docker": "limits fresh", "agf/film.py:_runner": LOCAL, "agf/web.py:": "make page site", "agf/backup.py:_git": "safe push", "agf/backup.py:safe_remote": "safe push", "agf/backup.py:_still_named": LOCAL,
+    "agf/execution.py:run_command": "check run", "agf/execution.py:_terminate": LOCAL, "agf/limits.py:run": "limits run", "agf/limits.py:_ask": LOCAL,
     "agf/ecosystem.py:_gh": "python -m agf.ecosystem refresh, candidate", "agf/ecosystem.py:_scorecard": "python -m agf.ecosystem refresh, candidate",
     "agf/citations.py:_readings.read": LOCAL, "agf/citations.py:_facts": LOCAL, "agf/sources.py:_open_pdf.run": LOCAL, "agf/integrations.py:hook": LOCAL,
     "agf/natural.py:page": LOCAL, "agf/thirdparty.py:_git": LOCAL, "agf/thirdparty.py:skillspector": LOCAL, "agf/traces.py:_git": LOCAL,
@@ -90,13 +95,13 @@ def found(paths=CODE, root=ROOT) -> dict[str, set[str]]:
 
 class ListTest(unittest.TestCase):
     def test_every_command_is_classified(self):
-        words = {name for action in cli.parser()._actions if hasattr(action, "choices") and isinstance(action.choices, dict) for name in action.choices}
-        listed = {use["command"].split()[0] for use in network.USES if not use["command"].startswith("python")} | set(network.OFFLINE)
-        self.assertEqual(words, listed)
+        names = {row[0] for row in commands.TABLE}
+        self.assertLessEqual({name for name in LISTED if not name.startswith("python")}, names)
+        self.assertEqual([name for name in names - LISTED if not any(f"{name} ".startswith(f"{known} ") for known in OFFLINE)], [])
 
     def test_every_start_and_library_is_classified(self):
-        self.assertEqual(set(found()), set(KNOWN), "classify the new place in KNOWN; when it can contact another computer, describe it in agf/network.py")
-        self.assertLessEqual(set(KNOWN.values()) - {LOCAL}, {use["command"] for use in network.USES})
+        self.assertEqual(set(found()), set(KNOWN), "classify the new place in KNOWN; when it can contact another computer, describe it in docs/network.md")
+        self.assertLessEqual(set(KNOWN.values()) - {LOCAL}, LISTED)
 
     def test_a_new_connection_would_be_seen(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -131,22 +136,19 @@ class ListTest(unittest.TestCase):
             self.assertIn(word, semgrep)
         self.assertIn("--offline", gate._argv("zizmor", False))
 
-    def test_the_document_names_every_command(self):
-        text = (ROOT / "docs" / "network.md").read_text(encoding="utf-8")
-        for use in network.USES:
-            self.assertIn(use["command"] if use["command"].startswith("python") else f"agf {use['command']}", text)
-
 
 class OfflineTest(unittest.TestCase):
     def test_common_commands_work_without_a_network(self):
         with tempfile.TemporaryDirectory() as folder:
             project = Path(folder) / "project"
+            other = Path(folder) / "other"
             project.mkdir()
+            other.mkdir()
             subprocess.run(["git", "init", "-q", str(project)], check=True)
             (project / "note.md").write_text("# 標題\n\n一句話。\n", encoding="utf-8")
-            commands = [["network"], ["doctor"], ["limits"], ["module", "list"], ["lessons", "list"], ["overview", folder], ["profile", "show", "--root", str(project)],
-                        ["project", "plan", "--target", str(project), "--host", "claude"], ["project", "install", "--target", str(project), "--host", "claude", "--apply"],
-                        ["project", "status", "--target", str(project)], ["natural", "text", str(project / "note.md")], ["traces", "check", "--target", str(project)]]
+            commands = [["install", str(other)], ["check", "tools"], ["limits"], ["install", "module", "list"], ["start", "lesson", "list"], ["start", folder], ["install", "profile", "show", "--root", str(project)],
+                        ["install", "plan", "--target", str(project), "--host", "claude"], ["install", "exact", "--target", str(project), "--host", "claude", "--apply"],
+                        ["install", "status", "--target", str(project)], ["make", "natural", "text", str(project / "note.md")], ["check", "traces", "--target", str(project)]]
             program = "json_commands = " + json.dumps(commands) + NO_NETWORK
             done = subprocess.run([sys.executable, "-B", "-c", program], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)
             self.assertEqual(done.returncode, 0, done.stderr[-1500:])

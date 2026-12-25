@@ -2,7 +2,7 @@
 // plugins, so this plugin hands every tool call to the same guard script that Claude Code, Codex CLI and
 // Gemini CLI call, and blocks the call when the guard refuses (exit code 2). If the guard cannot run, the
 // call is blocked too: an unchecked call is never let through.
-// Install: `agf integration template opencode-guard-plugin` fills in FRAMEWORK and writes this file to ~/.config/opencode/plugin/.
+// Install: `agf install template opencode-guard-plugin` fills in FRAMEWORK and writes this file to ~/.config/opencode/plugin/.
 // CONFIG may stay empty; it names a guard configuration, for example one with folders to protect.
 import { spawnSync } from "node:child_process";
 

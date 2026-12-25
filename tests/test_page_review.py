@@ -1,4 +1,4 @@
-"""agf page review: only statements whose quotes are really in the source count, and nothing goes out unasked."""
+"""agf make page review: only statements whose quotes are really in the source count, and nothing goes out unasked."""
 import argparse
 import json
 import os

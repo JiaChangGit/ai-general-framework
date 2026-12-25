@@ -1,6 +1,6 @@
 """How machine-made does a text, an animation, a narration or a page look, next to works people made?
 
-The numbers come from adapters/natural.json, which "agf natural learn" measures. A high number is a reason to look again,
+The numbers come from adapters/natural.json, which "agf make natural learn" measures. A high number is a reason to look again,
 not proof of anything: it warns and never blocks. A misread word in a narration is a mistake and does block."""
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ IMAGE = "agf-impeccable:4.13.16"
 
 
 def reference(what: str, kind: str, own: str | None = None) -> dict:
-    """The numbers for one kind of work: from the framework, or from a file the user wrote with agf natural learn."""
+    """The numbers for one kind of work: from the framework, or from a file the user wrote with agf make natural learn."""
     kinds = read_json(Path(own)) if own else read_json(REFERENCE).get(what, {})
     if not isinstance(kinds, dict) or not all(isinstance(item, dict) and {"features", "usual", "checked"} <= set(item) for item in kinds.values()):
-        raise AgfError(f"{own or REFERENCE.name} was not written by agf natural learn")
+        raise AgfError(f"{own or REFERENCE.name} was not written by agf make natural learn")
     if kind not in kinds:
         raise AgfError(f"No kind {kind}; there are: {', '.join(kinds) or 'none'}")
     return kinds[kind]
@@ -199,7 +199,7 @@ def page(args) -> dict:
         run = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=120)
         found = json.loads(run.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        return {"status": "UNAVAILABLE", "summary": f"The container {IMAGE} gave no answer; build it first (docs/tools.md)", "_exit_code": 3}
+        return {"status": "UNAVAILABLE", "summary": f"The container {IMAGE} gave no answer; build it first (docs/packs/natural.md)", "_exit_code": 3}
     grouped: dict = {}
     for item in found:
         entry = grouped.setdefault(item["antipattern"], {"rule": item["name"], "taste": item.get("category") == "slop", "count": 0, "lines": [], "what": item["description"]})
@@ -229,7 +229,7 @@ def register(subparsers) -> None:
     for kind, name in (("motion", "vector"), ("voice", "narration")):
         commands.choices[kind].add_argument("--kind", default=name, help=f"A kind of your own --reference (default: {name})")
     for kind in ("text", "motion", "voice"):
-        commands.choices[kind].add_argument("--reference", metavar="FILE", help="Compare with your own works instead: the --output of agf natural learn")
+        commands.choices[kind].add_argument("--reference", metavar="FILE", help="Compare with your own works instead: the --output of agf make natural learn")
     item = commands.add_parser("page", help="An HTML page, with Impeccable in a container without network")
     item.add_argument("file")
     item.set_defaults(func=page)

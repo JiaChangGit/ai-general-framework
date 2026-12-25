@@ -1,0 +1,529 @@
+{
+ "options": {
+  "--target": [
+   "The project folder (default: this folder)",
+   "專案資料夾（預設：目前的資料夾）"
+  ],
+  "--root": [
+   "The project folder (default: this folder)",
+   "專案資料夾（預設：目前的資料夾）"
+  ],
+  "--repo": [
+   "The Git project (default: this folder)",
+   "Git 專案的資料夾（預設：目前的資料夾）"
+  ],
+  "--apply": [
+   "Do it; without this it only shows what would happen",
+   "真的做；沒寫就只列出會做什麼"
+  ],
+  "--output": [
+   "Write the result to this file",
+   "把結果寫進這個檔"
+  ],
+  "--out": [
+   "Write the result to this file",
+   "把結果寫進這個檔"
+  ],
+  "--overwrite": [
+   "Replace an existing file",
+   "檔案已經存在時蓋掉它"
+  ],
+  "--host": [
+   "Which AI tool",
+   "哪一個 AI 工具"
+  ],
+  "--format": [
+   "Format of the diagram",
+   "圖的格式"
+  ],
+  "--timeout": [
+   "Seconds until it is stopped",
+   "幾秒後停掉它"
+  ],
+  "--max-chars": [
+   "The most characters to show",
+   "最多顯示幾個字"
+  ],
+  "--max-lines": [
+   "The most lines to show",
+   "最多顯示幾行"
+  ],
+  "--limit": [
+   "The most items to show",
+   "最多顯示幾筆"
+  ],
+  "--encoding": [
+   "Encoding of the file (default: UTF-8)",
+   "檔案的編碼（預設 UTF-8）"
+  ],
+  "--config": [
+   "The settings file",
+   "設定檔"
+  ],
+  "--user": [
+   "Another personal settings file",
+   "改用另一份個人設定檔"
+  ],
+  "--effort": [
+   "How hard the model thinks: low, medium or high",
+   "模型思考的力度：low、medium、high"
+  ],
+  "--endian": [
+   "Byte order: little or big",
+   "位元組順序：little 或 big"
+  ],
+  "input": [
+   "The file",
+   "檔案"
+  ],
+  "file": [
+   "The file",
+   "檔案"
+  ],
+  "path": [
+   "The file or folder",
+   "檔案或資料夾"
+  ],
+  "folder": [
+   "The folder",
+   "資料夾"
+  ],
+  "name": [
+   "Its name",
+   "名稱"
+  ],
+  "id": [
+   "The id, as the list shows it",
+   "清單上的編號"
+  ],
+  "ids": [
+   "The ids, as the list shows them (repeatable)",
+   "清單上的編號（可以寫好幾個）"
+  ],
+  "install module vet:path": [
+   "The folder of the checked-out third-party skill or module",
+   "已經下載好的第三方 skill 或模組的資料夾"
+  ],
+  "install module approve:--by": [
+   "Who read the files",
+   "誰看過這些檔"
+  ],
+  "install profile show:--project": [
+   "Another project settings file",
+   "改用另一份專案設定檔"
+  ],
+  "install profile show:--no-user": [
+   "Leave the personal settings out",
+   "不看個人設定"
+  ],
+  "install profile note:text": [
+   "The request in the user's own words",
+   "使用者的要求，用原話"
+  ],
+  "install profile init:--from-file": [
+   "Start from this file",
+   "從這個檔開始"
+  ],
+  "install template:name": [
+   "Which template; agf install templates lists them",
+   "哪一份範本；agf install templates 會列出來"
+  ],
+  "install hook:--kind": [
+   "git: before a commit; ai: inside an AI tool",
+   "git：commit 之前；ai：在 AI 工具裡"
+  ],
+  "start record:--input": [
+   "JSON with the scope, decisions and evidence",
+   "寫著範圍、決定、證據的 JSON"
+  ],
+  "start record-check:path": [
+   "The task record",
+   "任務紀錄"
+  ],
+  "start record-handoff:path": [
+   "The task record",
+   "任務紀錄"
+  ],
+  "start tidy:path": [
+   "The hand-off file",
+   "交接檔"
+  ],
+  "start lesson status:state": [
+   "open, adopted or rejected",
+   "open 還沒決定、adopted 採用、rejected 不採用"
+  ],
+  "start lesson status:--reason": [
+   "Why, and where it was put to use",
+   "為什麼，用在哪裡"
+  ],
+  "start lesson list:--status": [
+   "Show only this state (default: open)",
+   "只看這種狀態（預設：還沒決定的）"
+  ],
+  "start lesson collect:--target": [
+   "The project to collect from",
+   "要收集的專案"
+  ],
+  "check run:argv": [
+   "The command, after --",
+   "要執行的命令，寫在 -- 後面"
+  ],
+  "check run:--cwd": [
+   "The folder to run it in",
+   "在哪個資料夾執行"
+  ],
+  "check traces:--max-commits": [
+   "How many of the newest commits to look at",
+   "看最新的幾個 commit"
+  ],
+  "check package:--root": [
+   "Framework checkout",
+   "框架的資料夾"
+  ],
+  "check framework:--root": [
+   "Framework checkout",
+   "框架的資料夾"
+  ],
+  "ask:--prompt-file": [
+   "A file with the instruction",
+   "寫著指示的檔"
+  ],
+  "ask review:--head": [
+   "The last commit to review (default: HEAD)",
+   "審查到哪個 commit（預設 HEAD）"
+  ],
+  "safe push:run": [
+   "After --: git push, gh pr create, gh pr merge or gh release create",
+   "寫在 -- 後面：git push、gh pr create、gh pr merge 或 gh release create"
+  ],
+  "safe git:git": [
+   "After --: the Git command that discards work",
+   "寫在 -- 後面：會丟掉修改的 Git 命令"
+  ],
+  "safe delete:paths": [
+   "What to delete",
+   "要刪的檔案或資料夾"
+  ],
+  "safe restore:backup": [
+   "The backup, as agf safe backups shows it",
+   "哪一份備份，照 agf safe backups 列的寫"
+  ],
+  "safe scan:--root": [
+   "The folder to scan",
+   "要檢查的資料夾"
+  ],
+  "read text:--start-line": [
+   "First line, counted from 1",
+   "從第幾行開始，第一行是 1"
+  ],
+  "read text:--end-line": [
+   "Last line",
+   "到第幾行"
+  ],
+  "read text:--context": [
+   "Lines to show around each place",
+   "每個地方前後各顯示幾行"
+  ],
+  "read diff:before": [
+   "The older version",
+   "舊的那一版"
+  ],
+  "read diff:after": [
+   "The newer version",
+   "新的那一版"
+  ],
+  "read lines:--start": [
+   "First line, counted from 1",
+   "從第幾行開始，第一行是 1"
+  ],
+  "read lines:--end": [
+   "Last line",
+   "到第幾行"
+  ],
+  "read search:pattern": [
+   "The words or regular expression to look for",
+   "要找的字或正規表示式"
+  ],
+  "read search:--root": [
+   "The folder to search",
+   "在哪個資料夾找"
+  ],
+  "read search:--glob": [
+   "Only files with names like this, such as *.c",
+   "只看這種檔名，例如 *.c"
+  ],
+  "read search:--max-results": [
+   "The most places to show",
+   "最多顯示幾個地方"
+  ],
+  "make page:input": [
+   "The text file of the page",
+   "教學頁的文字檔"
+  ],
+  "make page check:input": [
+   "The text file of the page",
+   "教學頁的文字檔"
+  ],
+  "make page example:folder": [
+   "A new folder",
+   "新的資料夾"
+  ],
+  "make diagram:input": [
+   "JSON that describes the nodes and lines",
+   "描述方塊和連線的 JSON"
+  ],
+  "make diagram render:--tool": [
+   "The installed program that draws, such as mmdc",
+   "畫圖的程式，例如 mmdc"
+  ],
+  "make diagram render:--execute": [
+   "Run the tool; without this the command is only shown",
+   "真的執行；沒寫就只印出命令"
+  ],
+  "make diagram transitions:input": [
+   "A table with one state in each row",
+   "一列一個狀態的表格"
+  ],
+  "make diagram transitions:--state-column": [
+   "The column with the state",
+   "哪一欄是狀態"
+  ],
+  "make diagram transitions:--delimiter": [
+   "comma, tab or pipe",
+   "欄位用什麼分開：comma、tab、pipe"
+  ],
+  "make diagram trace:input": [
+   "The saved log",
+   "存好的紀錄檔"
+  ],
+  "make diagram trace:--format": [
+   "gdb or ftrace",
+   "gdb 或 ftrace"
+  ],
+  "make text compare:new": [
+   "The new part",
+   "新寫的那一段"
+  ],
+  "make text compare:--finished": [
+   "The finished parts (repeatable)",
+   "已經寫好的部分（可以重複）"
+  ],
+  "make text compare:--sentences": [
+   "How many sentences to show for each name",
+   "每個名稱顯示幾句"
+  ],
+  "make text compare:--skip": [
+   "Names to leave out",
+   "不看哪些名稱"
+  ],
+  "make text tone:texts": [
+   "The texts to compare",
+   "要比較的文章"
+  ],
+  "make text tone:--like": [
+   "A text the user approved",
+   "使用者認可的一篇"
+  ],
+  "make natural text:files": [
+   "The texts",
+   "文章"
+  ],
+  "make natural tally:key": [
+   "The key file that agf make natural vote wrote",
+   "agf make natural vote 產生的答案檔"
+  ],
+  "make film:--title": [
+   "Title of the film",
+   "影片的名稱"
+  ],
+  "make film:folder": [
+   "The folder of the film",
+   "影片的資料夾"
+  ],
+  "make film check:folder": [
+   "The folder of the film",
+   "影片的資料夾"
+  ],
+  "limits run:argv": [
+   "The command, after --",
+   "要執行的命令，寫在 -- 後面"
+  ],
+  "limits fresh:--cpus": [
+   "Processors for the container",
+   "容器可以用幾個處理器"
+  ],
+  "limits fresh:--memory": [
+   "Memory for the container",
+   "容器可以用多少記憶體"
+  ]
+ },
+ "zh": {
+  "The project folder (default: this folder)": "專案資料夾（預設：目前的資料夾）",
+  "Write it; without this, and with nobody at a terminal to ask, only the question comes back": "真的寫入；沒寫、也沒有人在終端機可以問時，只回問題",
+  "Choose the packs yourself instead of letting the files decide (repeatable)": "自己選哪幾包，不看檔案猜（可以重複）",
+  "Add a pack to an installed project now, and change nothing else (repeatable)": "在已經裝好的專案加一包，其他都不動（可以重複）",
+  "Take a pack out again, and change nothing else (repeatable)": "拿掉一包，其他都不動（可以重複）",
+  "Connect only these AI tools (default: every one found on this computer)": "只接這幾個 AI 工具（預設：這台電腦找得到的都接）",
+  "Also install this skill (repeatable)": "也裝這個 skill（可以重複）",
+  "What agf ask may send; commercial also asks about the licence of everything added": "agf ask 可以送什麼；commercial 還會提醒每一樣東西的授權",
+  "Let the files of AI tools into Git": "讓 AI 工具的檔進 Git",
+  "Framework checkout; defaults to this one, or the one recorded in the project": "框架的資料夾；預設是這一份，或專案紀錄的那一份",
+  "Optionally inspect a project directory for local .git/.svn/.hg markers": "順便看這個專案有沒有 .git、.svn、.hg",
+  "Framework checkout; defaults to this package or the recorded source": "框架的資料夾；預設是現在這一份，或紀錄的來源",
+  "Repeat for selected hosts; defaults to recorded hosts or opencode": "要接哪個 AI 工具，可以重複；預設是紀錄的，或 opencode",
+  "Install only named skills (repeatable). New projects get no skills by default; updates preserve existing selections except retired skills.": "只裝寫出來的 skill（可以重複）。新專案預設不裝；更新時保留原本選的，退役的除外",
+  "shared: use one framework tools checkout (new-install default); copy: include tools for offline delivery. Updates keep the recorded mode unless this is explicit.": "shared：共用一份框架（新裝的預設）；copy：把工具複製進專案，離線也能用。更新時照紀錄的，除非在這裡寫明",
+  "Install a third-party module whose review has warnings (repeatable)": "審查有警告的第三方模組也要裝（可以重複）",
+  "Write the reviewed plan (plan and status always remain read-only)": "照預覽的計畫寫入（plan 和 status 永遠只讀）",
+  "What agf ask may send: personal (public and project data; new projects), commercial (public data; project data only to the Claude fallback), off (nothing)": "agf ask 可以送什麼：personal 公開和專案的資料（新專案）；commercial 只送公開資料，專案資料只給備援的 Claude；off 都不送",
+  "Do not exclude AI tool files or add the no-trace rule (new installs exclude by default)": "不排除 AI 工具的檔，也不加「不留痕跡」的規則（新裝的預設會排除）",
+  "Keep AI tool files out of Git via .git/info/exclude and add the no-trace rule": "用 .git/info/exclude 讓 Git 看不到 AI 工具的檔，並加上「不留痕跡」的規則",
+  "Framework checkout; defaults to this package": "框架的資料夾；預設是現在這一份",
+  "Without module.json: review and record only these skills (repeatable)": "沒有 module.json 時：只審查和記錄這幾個 skill（可以重複）",
+  "Without module.json: the module name to record (default: the plugin manifest's name or the folder name)": "沒有 module.json 時：要記錄的模組名稱（預設：外掛資料裡的名稱，或資料夾名稱）",
+  "Fetch missing pinned scanner images (network)": "下載還沒有的掃描器映像檔（會連網）",
+  "Repeatable; defaults to all that apply": "用哪個掃描器，可以重複；預設是用得上的全部",
+  "Treat a scanner that did not run as BLOCK": "有掃描器沒跑成，就算不通過",
+  "Gitleaks reads the Git history instead of the files": "Gitleaks 看 Git 的歷史，不看現在的檔案",
+  "Fetch a missing pinned image (network)": "下載還沒有的映像檔（會連網）",
+  "Repositories, or folders that hold them (default: this folder)": "專案，或放了好幾個專案的資料夾（預設：目前的資料夾）",
+  "Memory the command is expected to use, such as 1500m or 4g": "估計這個命令會用多少記憶體，例如 1500m 或 4g",
+  "Memory that must stay free (default: 15 percent of the total, at most 4g)": "一定要留多少記憶體（預設：全部的 15%，最多 4g）",
+  "Append the command's output to this file instead of showing it": "把命令的輸出接到這個檔後面，不顯示",
+  "End the command after this time": "超過這個時間就停掉命令",
+  "Without a charger, start only when the battery holds this much (default: 25); it always stops at 10": "沒接電源時，電池要有這麼多才開始（預設 25）；剩 10 一定停",
+  "The Git project (default: this folder)": "Git 專案的資料夾（預設：目前的資料夾）",
+  "The file with the steps, relative to --root": "寫著步驟的檔，從 --root 算起",
+  "Run the steps of this GitHub workflow instead, before you push; what a plain container cannot do is refused or listed": "改成執行這個 GitHub workflow 的步驟，推送前先試；一般容器做不到的會拒絕或列出來",
+  "With --workflow: which job, when it has several": "配合 --workflow：有好幾個 job 時，要哪一個",
+  "Only the section whose heading holds these words (default: the whole file)": "只走標題有這些字的那一節（預設：整份）",
+  "Stop before the first line that holds these words, for example the part that needs special hardware": "走到有這些字的那一行之前就停，例如需要特別硬體的部分",
+  "A Debian or Ubuntu image": "Debian 或 Ubuntu 的映像檔",
+  "Packages that the text tells the reader to install in words, not in a block": "文章用文字叫讀者裝、沒寫在區塊裡的套件",
+  "A command to run first, for a step described in another file (repeatable)": "先執行的命令，給寫在別的檔案裡的步驟用（可以重複）",
+  "Show the commands that would run, and run nothing": "只列出會執行什麼，不執行",
+  "Download the image when it is not on this computer": "這台電腦沒有映像檔時就下載",
+  "Seconds for all blocks together": "全部區塊一共可以跑幾秒",
+  "review, summary, quick-check or check (see --list)": "review 審查、summary 摘要、quick-check 快查，或 check 核對（用 --list 看）",
+  "A file to send (repeatable); private files stop the call": "要送的檔（可以重複）；是私人檔就停止",
+  "The instruction; or --prompt-file": "指示；或用 --prompt-file",
+  "The project whose data mode applies (default: current directory)": "照哪個專案的資料模式（預設：目前的資料夾）",
+  "One model from models.json instead of the task's order": "只用 models.json 裡的這個模型，不照順序",
+  "Do not fall back to Claude Haiku": "不要退到 Claude Haiku",
+  "Check the data and show the order without sending": "只檢查資料、顯示順序，不送出",
+  "Seconds each model has for its whole answer (default 300)": "每個模型回答的時間上限，秒（預設 300）",
+  "Seconds for the whole call, all models and pieces together; models and pieces left when it is reached are not tried (default: no total limit)": "全部加起來的時間上限，秒；到了就不再試剩下的模型和片段（預設不限）",
+  "--task review: offer the whole change to the order first; only when no model answers it, send it in pieces that fit the models' token limits, each with an index of the whole change; give one --file per feature, since only a file that alone does not fit is cut": "配合 --task review：先請順序上的模型一次看完整個修改；沒有一個答得出來，才切成裝得下的片段送，每段附整個修改的索引；一個功能給一個 --file，只有單一個檔就裝不下時才會切開它",
+  "With --split: a short index of every function in the whole change (name, file, one-line purpose); generated from the files, names only, when missing": "配合 --split：整個修改裡每個函式的短索引（名稱、檔案、一行用途）；沒給就從檔案產生，只有名稱",
+  "With --split: the most tokens a piece may have (default: the smallest limit in models.json among the models this call may use)": "配合 --split：一段最多幾個 token（預設：這次可能用到的模型裡最小的上限）",
+  "Another models.json (tests)": "改用另一份 models.json（測試用）",
+  "Show tasks, models and today's fallback spend": "顯示工作種類、模型，和今天備援花了多少",
+  "The Git repository (default: this folder)": "Git 專案的資料夾（預設：目前的資料夾）",
+  "The last commit that was already reviewed; the changes after it are reviewed": "上次審到的 commit；審查它之後的修改",
+  "What the change is meant to do, point by point, and where to look": "這次修改要做到什麼，一點一點寫，還有要看哪裡",
+  "A changed file that looks as if it held a key and does not (repeatable)": "看起來像有金鑰、其實沒有的檔（可以重複）",
+  "The same for all files these commits did not change; look at the list once per project": "這幾個 commit 沒改到的檔也一樣放行；一個專案先看過清單一次",
+  "A model of the Codex CLI (default: the account's default)": "Codex CLI 的哪個模型（預設：帳號的預設）",
+  "Seconds for the whole review (default 1500)": "整個審查的時間上限，秒（預設 1500）",
+  "Also write the answer to this file": "答案也寫進這個檔",
+  "Check everything and show the prompt; nothing is copied or sent": "檢查全部、顯示要送的指示；不複製也不送出",
+  "Skip the framework owner's published preferences": "不看框架擁有者公開的偏好",
+  "Add the habits kept for this type of work, such as spec-teaching": "加上這類工作的習慣，例如 spec-teaching",
+  "framework: useful to everyone, so the framework itself should change; personal: this user's way of working, kept on their computer, by type of work when it is not general; project: only for the project at hand": "framework：對大家都有用，該改框架；personal：這個使用者的習慣，留在他的電腦，不是通用的就分工作種類；project：只限這個專案",
+  "With --layer personal: the type of work it belongs to": "配合 --layer personal：屬於哪一類工作",
+  "What happened when the user said it": "使用者說這句話時發生了什麼事",
+  "The user chose another layer than the one noted": "使用者選的層和記下的不同",
+  "Keep it for this type of work": "留在這一類工作底下",
+  "For a guard: the JSON file with the folders to protect": "給守衛用：寫著要保護哪些資料夾的 JSON 檔",
+  "Combined stdout/stderr capture budget; exceeding it stops the command and fails": "stdout 和 stderr 合計可以收多少 byte；超過就停掉命令，算失敗",
+  "Actual child output encoding; decoding errors are reported": "命令輸出的實際編碼；解不開會回報",
+  "New directory for raw stdout/stderr and result JSON; relative to the invoking directory": "新的資料夾，放原始的 stdout、stderr 和結果 JSON；從執行的位置算起",
+  "periodic runs only checks that list it: slow ones that run rarely and break unnoticed": "periodic 只跑有列在裡面的檢查：很慢、很少跑、壞了沒人發現的",
+  "Also write the result to this JSON file, replacing an older one (a receipt); relative to the invoking directory": "結果也寫進這個 JSON 檔，蓋掉舊的，當成收據；從執行的位置算起",
+  "Capture current Git HEAD, tracked diff and status identity": "記下現在的 Git HEAD、已追蹤的差異和狀態",
+  "How many of the newest notes stay (default 5)": "留下最新的幾筆（預設 5）",
+  "finished work, ideally with its commit (repeatable)": "做完的事，最好附 commit（可以重複）",
+  "work in progress (repeatable)": "正在做的事（可以重複）",
+  "next step, in order (repeatable)": "下一步，照順序（可以重複）",
+  "add branch, HEAD and uncommitted paths from this Git repository": "加上這個 Git 專案的分支、HEAD 和還沒提交的檔",
+  "a risk the next session should know (repeatable)": "下一個 session 要知道的風險（可以重複）",
+  "JSON with topics, context, evidence and suggestion": "寫著 topics、context、evidence、suggestion 的 JSON",
+  "The lesson came back: raise this record's recurrence instead of adding one": "同一件事又發生：把那一筆的次數加一，不新增",
+  "It only looks like an open lesson; record it on its own": "只是看起來像某一筆；分開記",
+  "Also read this project's own records (repeatable; default: this folder)": "也讀這個專案自己的紀錄（可以重複；預設：目前的資料夾）",
+  "Argument before renderer flags; e.g. the JS entrypoint when --tool is node.exe": "接在畫圖程式後面的參數；例如 --tool 是 node.exe 時的 JS 檔",
+  "Independent stream/session column; prevents stitching across groups": "分開的來源或 session 是哪一欄；不同組不會接在一起",
+  "Write statistics and graph model as JSON; refuse existing output": "把統計和圖的內容寫成 JSON；檔案已存在就拒絕",
+  "Build this short edition (a block such as `--- en`) instead of the page": "做這個短版（像 `--- en` 這種區塊），不做整頁",
+  "Only the body, for a site that has its own frame and styles": "只輸出內文，給有自己版型的網站用",
+  "Replace an existing file": "檔案已經存在時蓋掉它",
+  "The series file (default: series.json beside the input)": "系列檔（預設：同一個資料夾的 series.json）",
+  "The PDF of a source; may be repeated": "某個出處的 PDF；可以重複",
+  "Also print the sentences beside each source that limit it": "也印出每個出處前後有條件限制的句子",
+  "The pages, as text files": "教學頁的文字檔",
+  "A document the pages were written from: PDF, HTML, text or program code (repeatable)": "教學頁根據的文件：PDF、HTML、文字或程式碼（可以重複）",
+  "You know that the whole text of these documents may go to Codex (OpenAI)": "你知道這些文件的全文可能會送給 Codex（OpenAI）",
+  "What to look at first, what is already settled, what is out of scope": "先看什麼、什麼已經定案、什麼不用看",
+  "Also write the compared statements to this file, as JSON": "比對過的句子也寫進這個檔，格式是 JSON",
+  "Check everything and show the prompt; nothing is sent": "檢查全部、顯示要送的指示；不送出",
+  "Its address, such as https://name.github.io, or the folder it was built into": "網址，例如 https://name.github.io，或產生出來的資料夾",
+  "With a folder: links that start with this address belong to the site": "配合資料夾：用這個網址開頭的連結算是網站自己的",
+  "Stop after this many files (default 5000)": "看過這麼多個檔就停（預設 5000）",
+  "Show at most this many of each kind (default 40)": "每一種最多顯示幾個（預設 40）",
+  "Page of the file, counted from 1, or a range such as 147-149": "檔案的第幾頁，第一頁是 1，或一段，例如 147-149",
+  "Section number, such as 7.5.1.2.1: compared with the bookmarks, and enough without --page": "章節編號，例如 7.5.1.2.1：和書籤比對，不寫 --page 也可以",
+  "Text copied word for word; ... leaves text out": "逐字抄下來的句子；... 代表省略",
+  "The page number printed on that page": "那一頁印著的頁碼",
+  "Figure number, or \"Table 3\"": "圖號，或 \"Table 3\"",
+  "Field names that must stand on the cited pages, separated by commas; tells which page defines them": "引用的那幾頁一定要有的欄位名稱，用逗號分開；會說哪一頁定義它",
+  "JSON list of {page, section, quote, printed, figure, fields, document}; only problems are printed": "一份 JSON 清單：{page, section, quote, printed, figure, fields, document}；只印有問題的",
+  "Also print the sentences around each quote that limit it (if, unless, only, permitted, ...), to compare with your own text": "也印出引文前後有條件的句子（if、unless、only、permitted…），和你寫的比對",
+  "A list of findings, each with a file (or chapter) and a quote, or with several of them in a list": "發現的清單，每一筆有檔案（或章）和一句或好幾句引文",
+  "The folder that the file names start from": "檔名從哪個資料夾算起",
+  "The documents to learn the names from: PDF, HTML or text": "從哪些文件學名稱：PDF、HTML 或文字",
+  "Also show which full name this page uses (repeatable)": "也顯示這一頁用的是哪個全名（可以重複）",
+  "Show headings down to this level": "標題顯示到第幾層",
+  "Show headings that match this expression, at any level": "顯示符合這個寫法的標題，不管第幾層",
+  "Print the text of the section whose title starts with this, such as 8.1.27.4": "印出標題用這個開頭的那一節，例如 8.1.27.4",
+  "With --section: skip this many characters": "配合 --section：跳過前面這麼多字",
+  "Page of the file, counted from 1, or a range such as 208-209": "檔案的第幾頁，第一頁是 1，或一段，例如 208-209",
+  "Every page that carries this caption, and the pages its table runs on to: 217, or \"Table 7-4\"": "有這個圖表標題的每一頁，加上表格接下去的頁：217，或 \"Table 7-4\"",
+  "Only rows that define these fields, such as SES,PI or \"Memory Space Enable\"": "只看定義這些欄位的列，例如 SES,PI 或 \"Memory Space Enable\"",
+  "Longest text shown for a row": "一列最多顯示幾個字",
+  "Words to look for, in any letter case; in a PDF also over line breaks": "要找的字，不分大小寫；在 PDF 裡斷行也找得到",
+  "The query is a regular expression": "要找的是正規表示式",
+  "Pages of a PDF, counted from 1: 686-689 or 2,4-6; a query looks only there": "PDF 的頁，第一頁是 1：686-689 或 2,4-6；搜尋也只看這幾頁",
+  "Only these names, separated by commas": "只看這些名稱，用逗號分開",
+  "Leave out names the finished parts use in more sentences than this": "寫好的部分裡，出現在超過這麼多句的名稱不看",
+  "How many more per 1000 characters count as drift": "每一千字多幾個就算走樣",
+  "news, explain, speech, essay or story (default: explain)": "news 新聞、explain 解說、speech 演講、essay 散文或 story 故事（預設 explain）",
+  "How many sentences to show": "顯示幾個句子",
+  "A kind of your own --reference (default: vector)": "你自己的 --reference 裡的種類（預設 vector）",
+  "The text that should be read, for the speed": "應該唸的稿子，用來算速度",
+  "What speech recognition heard, from templates/voice/listen.py; a misread word exits with 1": "語音辨識聽到的內容，來自 templates/voice/listen.py；唸錯字時退出碼是 1",
+  "How many pauses to show": "顯示幾個停頓",
+  "A kind of your own --reference (default: narration)": "你自己的 --reference 裡的種類（預設 narration）",
+  "JSON list of questions with \"id\", \"kind\", \"people\" and \"machine\"; a side holds text, html, audio or image, and may hold its score": "題目的 JSON 清單，每題有 \"id\"、\"kind\"、\"people\"、\"machine\"；每一邊放 text、html、audio 或 image，也可以放分數",
+  "Another number shuffles the questions and sides another way": "換一個數字，題目和左右的順序就不同",
+  "The first voter is the one the others are compared with": "第一個投票的人是其他人比較的基準",
+  "JSON lines with \"kind\", \"by\", \"pair\" and \"text\", \"moves\" or \"file\"": "一行一個 JSON：有 \"kind\"、\"by\"、\"pair\"，和 \"text\"、\"moves\" 或 \"file\"",
+  "Kinds whose works of people are all old: a habit counts there only when another kind shows it too": "人的作品全是舊作的種類：那裡的習慣要在別的種類也出現才算",
+  "A container image with ffmpeg, when it is not installed; it runs without network and is never downloaded": "沒有裝 ffmpeg 時用的容器映像檔；不連網，也不會自己下載",
+  "Open the source of every fact (this uses the network) and look for its quote": "打開每個事實的出處（會連網），找那一句引文",
+  "Saved regular file, any extension; opened read-only": "存好的一般檔案，副檔名不限；只讀",
+  "Byte offset in the file; decimal or 0x hexadecimal": "在檔案裡的位置，十進位或 0x 開頭的十六進位",
+  "1 to 64 bytes, interpreted as one unsigned integer": "1 到 64 個 byte，當成一個無號整數",
+  "0 to 7; bit 0 is the first byte's LSB": "0 到 7；bit 0 是第一個 byte 的最低位",
+  "1 to 64, little-endian and LSB-first": "1 到 64，little-endian，從最低位算",
+  "1 to 4096 bytes; raw dump has no byte order": "1 到 4096 個 byte；原樣印出，沒有位元組順序",
+  "Settled history: check only the commit messages after COMMIT, an ancestor of HEAD. Tracked files and markers in files are still checked in full": "已經定案的歷史：只看這個 commit 之後的訊息，它要是 HEAD 的祖先。已追蹤的檔和檔案裡的痕跡照樣全部檢查",
+  "Remove the hook this command installed": "拿掉這個命令裝的 hook",
+  "Install a module by name (repeatable): a built-in skill module, or a third-party module recorded by agf install module vet": "用名稱裝模組（可以重複）：內建的，或審查過的第三方模組",
+  "Also run Gitleaks and Zizmor through agf safe scan (Docker)": "另外用 agf safe scan 跑 Gitleaks 和 Zizmor（要 Docker）",
+  "Compare with your own works instead: the --output of agf make natural learn": "改和你自己的作品比：agf make natural learn 的 --output",
+  "Also check the packages of this project, in a container": "也查這個專案用到的套件，在容器裡讀",
+  "With --target: leave the framework's own tools out": "配合 --target：不查框架自己用的工具",
+  "Fetch the pinned image that reads the lists of packages, when it is missing (network)": "沒有讀套件清單的映像檔時下載固定的那一版（會連網）",
+  "Hand-off file to add the Markdown block to; made when there is none": "把這一段接到哪一份交接檔後面；還沒有就建一份"
+ }
+}

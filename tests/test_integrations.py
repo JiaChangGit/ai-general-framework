@@ -109,7 +109,7 @@ class IntegrationTests(unittest.TestCase):
                 result = self.guard(name)
                 for word in ("GUARD_CONFIG", "ABSOLUTE", "FRAMEWORK/"):
                     self.assertNotIn(word, result["content"])
-                self.assertIn(f"integration template {name} --output {place} --apply", result["next_steps"][0])
+                self.assertIn(f"install template {name} --output {place} --apply", result["next_steps"][0])
         target = self.root / "deep" / "hooks.json"
         written = self.guard("codex-guard-hooks", output=str(target), apply=True)
         self.assertEqual(target.read_text(encoding="utf-8"), written["content"])
@@ -154,19 +154,20 @@ class IntegrationTests(unittest.TestCase):
         dockerfile = (integrations.SOURCE / "templates/Dockerfile").read_text(encoding="utf-8")
         ignore = integrations.template(argparse.Namespace(name="dockerfile-ignore", output=None, apply=False))["content"]
         rules = [line for line in ignore.splitlines() if line and not line.startswith("#")]
-        self.assertEqual(rules, ["**", "!agf/", "!agf/*.py", "!scripts/", "!scripts/agf.py"])
+        self.assertEqual(rules, ["**", "!agf/", "!agf/*.py", "!agf/help.json", "!scripts/", "!scripts/agf.py"])
         copies = [line for line in dockerfile.splitlines() if line.startswith("COPY ")]
-        self.assertEqual(copies, ["COPY agf/*.py /workspace/agf/", "COPY scripts/agf.py /workspace/scripts/agf.py"])
+        self.assertEqual(copies, ["COPY agf/*.py agf/help.json /workspace/agf/", "COPY scripts/agf.py /workspace/scripts/agf.py"])
         # Docker's actual context processing still requires an engine-backed check.
         (self.root / "agf").mkdir()
         (self.root / "scripts").mkdir()
         for source in (integrations.SOURCE / "agf").glob("*.py"):
             shutil.copyfile(source, self.root / "agf" / source.name)
+        shutil.copyfile(integrations.SOURCE / "agf/help.json", self.root / "agf/help.json")
         shutil.copyfile(integrations.SOURCE / "scripts/agf.py", self.root / "scripts/agf.py")
-        result = subprocess.run([sys.executable, "-B", str(self.root / "scripts/agf.py"), "doctor"],
+        result = subprocess.run([sys.executable, "-B", str(self.root / "scripts/agf.py"), "check", "tools"],
                                 cwd=self.root, capture_output=True, encoding="utf-8", timeout=30, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads(result.stdout)["command"], "doctor")
+        self.assertEqual(json.loads(result.stdout)["command"], "check tools")
 
     def test_claude_permissions_template_holds_only_native_deny_rules(self):
         value = json.loads(integrations.template(argparse.Namespace(name="claude-permissions", output=None, apply=False))["content"])
@@ -513,6 +514,6 @@ class SandboxTemplateTests(unittest.TestCase):
         for config in (claude, srt):
             self.assertIn("~/.config/gh", config["filesystem"]["denyRead"])
             self.assertTrue(all(domain.endswith(":443") for domain in config["network"]["allowedDomains"]))
-        self.assertTrue(all("agf.py safe-remote" in item for item in claude["excludedCommands"]))
+        self.assertTrue(all("agf.py safe push" in item for item in claude["excludedCommands"]))
         # A hook planted from inside would run later outside the sandbox; srt does not protect these unless told (tried 2026-12-15).
         self.assertEqual(srt["filesystem"]["denyWrite"], [".git/hooks", ".git/config"])

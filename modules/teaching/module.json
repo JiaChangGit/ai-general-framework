@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "name": "teaching",
+  "summary": "帶人讀程式和規格、做有圖有出處的教學頁；要教人的專案才裝。",
+  "pack": {
+    "title": "教學與讀規格",
+    "when": "寫教學，或帶人讀程式、規格",
+    "signs": [
+      "*.ipynb",
+      "*tutorial/",
+      "*tutorials/",
+      "lesson/",
+      "lessons/",
+      "*course/",
+      "*courses/",
+      "*教學/",
+      "講義/",
+      "*課程/", "*question-bank/", "*題庫/",
+      "mkdocs.yml",
+      "book.toml"
+    ]
+  },
+  "guides": [
+    "docs/learning.md",
+    "docs/teaching-page.md",
+    "docs/packs/spec-reading.md"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "permissions": [],
+  "maturity": "Draft",
+  "evidence": [
+    "studies/records/default-on-skills-2026-12-23.md"
+  ],
+  "components": [
+    {
+      "name": "teaching guides",
+      "kind": "reference",
+      "paths": [
+        "docs/learning.md",
+        "docs/teaching-page.md"
+      ],
+      "purpose": "教學與讀規格要讀的指引",
+      "trigger": "寫教學，或帶人讀程式、規格時，常駐規則指到它",
+      "io": "複製到 .agf/managed/guides/；只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "沒裝時，常駐規則會叫模型先執行 agf install --add 再開工",
+      "validation": "tests/test_install.py；agf check package（連結與命令）",
+      "removal": "agf install --remove teaching"
+    }
+  ]
+}

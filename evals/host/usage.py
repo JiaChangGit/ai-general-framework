@@ -25,12 +25,13 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
+import sys
 
-SUBCOMMANDS = ("doctor", "project", "profile", "integration", "context", "run", "check", "task", "git", "files",
-               "diagram", "source", "binary", "traces", "audit")
-AGF = re.compile(r"(?:^|[\s/'\"])agf\.py['\"]?\s+(" + "|".join(SUBCOMMANDS) + r")\b(?!\s+(?:-h|--help)\b)", re.MULTILINE)
+AGF = re.compile(r"(?:^|[\s/'\"])agf\.(?:py|sh|ps1)['\"]?((?:[ \t]+[a-z][a-z-]*){1,3}+)(?![\w./-])(?![ \t]+(?:-h|--help)\b)", re.MULTILINE)
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\2[ \t]*(?=\n|$)", re.DOTALL)
 FRAMEWORK = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(FRAMEWORK))
+from agf import commands as names  # noqa: E402
 
 
 def _when(entry: dict) -> datetime | None:
@@ -50,8 +51,9 @@ def _day(value: str) -> datetime:
 
 
 def agf_commands(command: str) -> list[str]:
-    """agf subcommands a shell command runs; heredoc bodies are text, not commands."""
-    return AGF.findall(HEREDOC.sub("", command))
+    """agf commands a shell command runs, by their names of today; heredoc bodies are text, not commands."""
+    found = [names.resolve(words.split())[0] for words in AGF.findall(HEREDOC.sub("", command))]
+    return [row[0] for row in found if row]
 
 
 USAGE_FIELDS = {"input_tokens": "input", "output_tokens": "output", "cache_read_input_tokens": "cache_read",

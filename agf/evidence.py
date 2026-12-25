@@ -185,7 +185,7 @@ def checkpoint(done=(), doing=(), next_steps=(), repo=None, append=None, risks=(
         if not all(isinstance(value, str) and value.strip() for value in values):
             raise AgfError(f"{key} entries must be nonempty strings.")
     if not any(lists.values()):
-        raise AgfError("A checkpoint needs at least one --done, --doing or --next.")
+        raise AgfError('A hand-off needs at least one --done, --doing or --next, for example: agf start handoff --done "..." --next "..." --append HANDOFF.md')
     now = datetime.now(timezone.utc)
     result = {"version": 1, "kind": "checkpoint", "status": "RECORDED", "recorded_at": now.isoformat(), **lists}
     facts = []
@@ -206,10 +206,17 @@ def checkpoint(done=(), doing=(), next_steps=(), repo=None, append=None, risks=(
     result["markdown"] = "\n".join(block) + "\n"
     if append:
         target = Path(append)
-        if not target.is_file():
-            raise AgfError(f"--append needs an existing file: {target}")
-        with target.open(encoding="utf-8", newline="") as stream:
-            current = stream.read()
+        if target.exists() and not target.is_file():
+            raise AgfError(f"--append needs a file: {target}")
+        current = ""  # the first hand-off of a project starts the file, also in .ai/
+        if target.exists():
+            with target.open(encoding="utf-8", newline="") as stream:
+                current = stream.read()
+        else:
+            try:
+                target.parent.mkdir(exist_ok=True)
+            except OSError as exc:
+                raise AgfError(f"--append: no folder {target.parent}: {exc}") from exc
         separator = "" if not current or current.endswith("\n\n") or current.endswith("\r\n\r\n") else (
             "\n" if current.endswith("\n") else "\n\n")
         text = separator + result["markdown"]
@@ -223,7 +230,7 @@ def checkpoint(done=(), doing=(), next_steps=(), repo=None, append=None, risks=(
         result["appended_to"] = str(target)
         count = len(_notes(current)) + 1
         if count > MANY:
-            result["meaning"] = f"{target.name} holds {count} checkpoints and whoever takes over reads them all: agf task tidy {target.name} --apply"
+            result["meaning"] = f"{target.name} holds {count} checkpoints and whoever takes over reads them all: agf start tidy {target.name} --apply"
     return result
 
 
@@ -318,6 +325,6 @@ def register(subparsers):
     item.add_argument("--doing", action="append", default=[], help="work in progress (repeatable)")
     item.add_argument("--next", dest="next_steps", action="append", default=[], help="next step, in order (repeatable)")
     item.add_argument("--repo", help="add branch, HEAD and uncommitted paths from this Git repository")
-    item.add_argument("--append", help="existing hand-off file to add the Markdown block to")
+    item.add_argument("--append", help="Hand-off file to add the Markdown block to; made when there is none")
     item.add_argument("--risk", dest="risks", action="append", default=[], help="a risk the next session should know (repeatable)")
     item.set_defaults(func=lambda a: checkpoint(a.done, a.doing, a.next_steps, a.repo, a.append, a.risks))

@@ -5,10 +5,10 @@ module.json it says what it brings; without one (most skill projects) vet finds
 the skills itself: skills/<name>/, skills/<group>/<name>/, one SKILL.md at the
 top, or the folders a Claude Code plugin manifest names (round 4, 2026-12-19).
 agf never downloads it.
-`module vet` pins the checkout's HEAD, hashes every tracked file, checks the
+`agf install module vet` pins the checkout's HEAD, hashes every tracked file, checks the
 license and metadata, runs the pinned scanners, lists what can run, and runs
 scripts once in the isolated trial. Anything that can run needs a person's
-review (`module approve`). The result goes in the user's registry; every later
+review (`agf install module approve`). The result goes in the user's registry; every later
 install, update and status hashes the files again, and a mismatch disables the
 module until it is vetted again. Standard library only; Git and Docker are
 used when present.
@@ -163,7 +163,7 @@ def folder_of(value) -> str:
 
 
 def install_name(relative: str, paths: dict) -> str | None:
-    """Where project install puts this tracked file below .agents/skills/ (<skill>/<rest>), or None when it is not copied:
+    """Where agf install exact puts this tracked file below .agents/skills/ (<skill>/<rest>), or None when it is not copied:
     only files inside a skill's folder, no dot or cache parts. A top-level skill brings its SKILL.md and only the
     scripts/, references/ or assets/ folders its SKILL.md mentions; the rest of a repository top is not the skill."""
     if relative.endswith(".pyc"):
@@ -181,7 +181,7 @@ def install_name(relative: str, paths: dict) -> str | None:
 
 
 def installed(relative: str, skills) -> bool:
-    """Whether project install copies this tracked file (skills: a list of names under skills/<name>/, or a paths mapping)."""
+    """Whether agf install exact copies this tracked file (skills: a list of names under skills/<name>/, or a paths mapping)."""
     return install_name(relative, skills if isinstance(skills, dict) else {skill: f"skills/{skill}" for skill in skills}) is not None
 
 
@@ -523,10 +523,10 @@ def _next(status: str, name: str, applied: bool) -> list[str]:
     if not applied and status != "BLOCK":
         return [f"Run the same command with --apply to record the result for {name}."]
     if status == "NEEDS_REVIEW":
-        return [f"Read every file listed under to_read, then record who did: agf module approve {name} --by NAME --apply (NAME is the reader). "
+        return [f"Read every file listed under to_read, then record who did: agf install module approve {name} --by NAME --apply (NAME is the reader). "
                 "It needs an install grant for the checkout, which the user opens: sudo agf-grant add <checkout> install <time>"]
     if status == "WARNING":
-        return [f"Read the warnings; to install anyway, pass --accept-warn {name} to project install or update."]
+        return [f"Read the warnings; to install anyway, pass --accept-warn {name} to agf install exact or update."]
     if status == "BLOCK":
         return ["Fix or drop the module; BLOCK cannot be installed."]
     return []
@@ -556,12 +556,12 @@ def vouches(name: str, commit: str | None = None, accept_warn: bool = True) -> s
     """Why the registry does not vouch for this module (at this commit, when given) right now, or None."""
     entry = load_registry()["modules"].get(name)
     if entry is None:
-        return f"{name} is not in this user's third-party registry; run agf module vet <checkout> --apply first"
+        return f"{name} is not in this user's third-party registry; run agf install module vet <checkout> --apply first"
     problem = check(entry)
     if problem:
         return f"{name} is disabled: {problem}; vet it again"
     if entry["status"] not in ("PASS", "WARNING"):
-        return f"{name} is {entry['status']}" + ("; a person has to review what can run (agf module approve)" if entry["status"] == "NEEDS_REVIEW" else "")
+        return f"{name} is {entry['status']}" + ("; a person has to review what can run (agf install module approve)" if entry["status"] == "NEEDS_REVIEW" else "")
     # The status string alone is not enough: anything that can run needs an approval for this commit.
     review = entry.get("review", {})
     executables = review.get("to_read") or review.get("executables") or []
@@ -571,7 +571,7 @@ def vouches(name: str, commit: str | None = None, accept_warn: bool = True) -> s
     if entry["status"] == "WARNING" and not accept_warn:
         return f"{name} has warnings from its review; pass --accept-warn {name} after reading them"
     if commit and entry["commit"] != commit:
-        return f"the registry vouches for {name} at {entry['commit'][:12]}, not at the installed {commit[:12]}; run project update"
+        return f"the registry vouches for {name} at {entry['commit'][:12]}, not at the installed {commit[:12]}; run agf install update"
     return None
 
 
@@ -611,7 +611,7 @@ def approve(name: str, by: str, apply: bool = False) -> dict:
                                              f"`sudo agf-grant add {entry['path']} install <time>`. Nothing was recorded."))
         return report
     if apply:
-        grants.record_use(grant, tool="agf module approve", command=f"module approve {name}", session=os.environ.get("AGF_SESSION"))
+        grants.record_use(grant, tool="agf install module approve", command=f"agf install module approve {name}", session=os.environ.get("AGF_SESSION"))
         entry["human"] = {"by": by, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "commit": entry["commit"], "files": files,
                           "grant": grant.get("id")}
         entry["status"] = entry["review"]["verdict"]

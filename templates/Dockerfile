@@ -4,7 +4,7 @@
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /workspace
-COPY agf/*.py /workspace/agf/
+COPY agf/*.py agf/help.json /workspace/agf/
 COPY scripts/agf.py /workspace/scripts/agf.py
 USER 10001:10001
-CMD ["python", "scripts/agf.py", "doctor"]
+CMD ["python", "scripts/agf.py", "check", "tools"]

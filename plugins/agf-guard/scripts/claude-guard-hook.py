@@ -62,7 +62,7 @@ unlink, shred, truncate, find -delete or find -exec rm (every starting path),
 and the git commands that throw away work (clean, reset --hard/--merge/--keep,
 checkout -- or . or -f, switch -f/--discard-changes, restore, rm,
 branch -d/-D, stash drop/clear, worktree remove --force) are refused, so the
-user runs them. `agf project remove` or `uninstall` with --apply on a target
+user runs them. `agf install remove` or `uninstall` with --apply on a target
 project is refused too unless the user opened a delete grant for it (round 4).
 Removing a symlink that sits in a target project is refused
 even when it points elsewhere. Not covered: mv out of a project, and
@@ -108,7 +108,7 @@ DEFAULTS = {"protected_paths": [], "block_push": True, "block_pull_requests": Tr
             "worktree_roots": [], "protected_branches": ["main", "master"], "delete_protected_paths": [],
             "main_protected_paths": [], "protect_home_startup": True}
 PATH_LISTS = ("protected_paths", "worktree_roots", "delete_protected_paths", "main_protected_paths")
-SAFE_COMMAND = re.compile(r"\bsafe-(?:delete|git|remote)\b")
+SAFE_COMMAND = re.compile(r"""\bsafe-(?:delete|git|remote)\b|agf[^\n;|&]*?\bsafe["'\\\s]+(?:delete|git|push)\b""", re.I)  # agf safe push; until 2026-12-25 agf safe-remote
 # `|` and `|&` feed the shell. After `||` it runs on its own: a script it names is checked like any command, a bare one could still read a pipe.
 # The word after an option such as `env -u NAME` can be read in one way only, so a long line cannot make the search slow.
 SHELL_INPUT = re.compile(r"(?<!\|)\|&?\s*(?:#[^\n]*\n\s*)*(?:(?:(?:\S*/)?(?:env|command|exec|nohup|nice|time)|-\S+(?:\s+\d+)?|(?:-[i0v]*[uCaf]|--unset|--chdir)\s+(?!(?:\S*/)?(?:env|command|exec|nohup|nice|time)\s)[^\s\d=-][^\s=]*|[A-Za-z_]\w*=\S*)\s+)*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+-c\b)|\|\|\s*(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b(?!\s+(?:-c\b|[\w./~]))|(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\s+(?:-\S+\s+)*<<<")
@@ -374,9 +374,13 @@ WRAPPERS = {
               "--max-lines", "--delimiter", "--arg-file", "--eof", "--max-chars"},
     "command": set(), "nohup": set(), "exec": {"-a"}, "builtin": set(), "nocorrect": set(),
 }
-# `agf run -- COMMAND` and `agf limits run --need 2g -- COMMAND` start the command that follows; these options take a value.
-AGF_RUNNERS = {"run": ("--cwd", "--timeout", "--max-chars", "--max-output-bytes", "--encoding", "--output-dir"),
-               "limits": ("--need", "--keep", "--log", "--timeout")}
+# `agf check run -- COMMAND` (until 2026-12-25 `agf run`) and `agf limits run --need 2g -- COMMAND` start the command that
+# follows; these options take a value.
+AGF_PLACE = ("--root", "--target", "--repo", "--cwd")  # agf takes each of them for the project (2026-12-25)
+_RUN_OPTIONS = (*AGF_PLACE, "--timeout", "--max-chars", "--max-output-bytes", "--encoding", "--output-dir")
+AGF_RUNNERS = {"run": _RUN_OPTIONS, "check": _RUN_OPTIONS, "limits": ("--need", "--keep", "--log", "--timeout", "--battery")}
+AGF_FILE = re.compile(r"(?:.*[\\/])?agf(?:\.(?:py|sh|ps1|cmd|exe))?", re.I | re.S)
+AGF_STARTERS = re.compile(r"(?:py(?:thon[\d.]*)?|sh|bash|dash|ash|zsh|ksh|pwsh|powershell)(?:\.exe)?", re.I)
 JOB_MB = 1500  # one compiler of a large C++ program
 # wsl.exe starts a command in another Linux on the same computer, and `-u root` needs no password there (2026-12-22: a
 # sudo inside `wsl.exe -d NAME -- sh -c ...` went past this hook). These options take a value.
@@ -1142,7 +1146,7 @@ BEFORE_COMMAND = {"if", "elif", "while", "until", "then", "do", "else", "time", 
 
 
 def _sources(visible: str, name: str = "source") -> bool:
-    """Whether "source" (or ".") is the command somewhere on this line. Both are ordinary words too: `agf source cite`,
+    """Whether "source" (or ".") is the command somewhere on this line. Both are ordinary words too: `agf read cite`,
     and the current folder in `cp notes.txt . && python3 - <<'E'`. A backtick starts a command too, or ends one."""
     for match in re.finditer(rf"(?<![^\s;&|(){{}}\\`]){re.escape(name)}(?![^\s;&|()<>`])", visible):
         before = re.split(r"[;&|(){}`]", re.sub(r"\d*[<>]+&?[ \t]*[^\s;&|()<>]*", " ", visible[:match.start()].rstrip("\\")))[-1]
@@ -1278,15 +1282,33 @@ def inside_wsl(argv: list[str]) -> str | None:
     return " ".join(shlex.quote(word) if re.search(r"\s", word) or not word else word for word in argv) or None
 
 
+def agf_at(argv: list[str]) -> int | None:
+    """Where agf stands among the first words: agf, agf.py, agf.sh or agf.ps1, by any path."""
+    return next((index for index, word in enumerate(argv[:8]) if AGF_FILE.fullmatch(word) or word.endswith("agf.py")), None)
+
+
+def agf_started(argv: list[str]) -> int | None:
+    """Where agf stands when it is what this command starts, by itself or through Python or a shell; else None."""
+    at = agf_at(argv)
+    # What follows -c is a text to run, whatever it ends with; it is checked as a command line of its own (review 2026-12-25).
+    powershell = at and re.match(r"(?:pwsh|powershell)", os.path.basename(argv[0].replace("\\", "/")), re.I)
+    if at and any(re.fullmatch(r"(?i:-c[a-z]*|-e|-ec|-enc[a-z]*)" if powershell else r"-[A-Za-z]*c[A-Za-z]*", word) for word in argv[1:at]):
+        return None
+    if at is None or at and not AGF_STARTERS.fullmatch(os.path.basename(argv[0].replace("\\", "/"))) \
+            or any(not word.startswith("-") and before.lower() not in ("-x", "-w", "-o", "-ep", "-ex", "-executionpolicy")
+                   for before, word in zip(argv, argv[1:at])):
+        return None
+    return at
+
+
 def agf_starts(argv: list[str]) -> list[str] | None:
     """The command that agf starts for the caller, or None. Without this, `agf run -- git push` was not seen (2026-12-24)."""
-    at = next((index for index, word in enumerate(argv[:8]) if word.endswith("agf.py") or os.path.basename(word) == "agf"), None)
-    if at is None or at and not re.fullmatch(r"py(?:thon[\d.]*)?(?:\.exe)?", os.path.basename(argv[0])) \
-            or any(not word.startswith("-") and before not in ("-X", "-W") for before, word in zip(argv, argv[1:at])):
+    at = agf_started(argv)
+    if at is None:
         return None
     rest = list(itertools.dropwhile(lambda word: word.startswith("-"), argv[at + 1:]))
     kind = rest[0] if rest else ""
-    if kind == "limits":
+    if kind in ("limits", "check"):
         rest = list(itertools.dropwhile(lambda word: word.startswith("-"), rest[1:]))
     if kind not in AGF_RUNNERS or rest[:1] != ["run"]:
         return None
@@ -1369,6 +1391,8 @@ def unwrap(argv: list[str]) -> tuple[list[str], str | None]:
                 argv = argv[1:]
         elif (started := agf_starts(argv)) is not None:
             argv = started
+        elif agf_started(argv) and not argv[at := agf_started(argv)].lower().endswith("agf.py"):
+            argv = argv[at:]  # `sh scripts/agf.sh ...` is judged as agf, not as a shell with a script
         else:
             break
     while argv and argv[-1] in {"}", "fi", "done"}:
@@ -1611,27 +1635,30 @@ def git_alias(sub: str, directories: list[str], cwd: Path) -> str | None:
 def _long_option(token: str, name: str) -> bool:
     """argparse accepts any unambiguous prefix of a long option (--app for --apply)."""
     head = token.split("=", 1)[0]
-    return len(head) >= 4 and name.startswith(head)
+    return len(head) >= 3 and name.startswith(head)
 
 
 def agf_removal(argv: list[str], cwd: Path, config: dict, variables: dict | None) -> None:
-    """agf project remove/uninstall --apply deletes managed files in the target: a delete grant, or the user runs it (round 4)."""
-    if not config["delete_protected_paths"] or not any(a.endswith("agf.py") or os.path.basename(a) == "agf" for a in argv[:3]) or "project" not in argv:
+    """agf install remove/uninstall --apply (until 2026-12-25 agf project ...) deletes managed files in the target: a delete
+    grant, or the user runs it (round 4)."""
+    at = agf_at(argv)
+    family = next((word for word in argv[at + 1:] if word in ("project", "install")), None) if at is not None else None
+    if not config["delete_protected_paths"] or not family:
         return
-    rest = argv[argv.index("project") + 1:]
+    rest = argv[argv.index(family, at + 1) + 1:]
     operation = next((token for token in rest if not token.startswith("-")), None)
     if operation not in ("remove", "uninstall") or not any(_long_option(token, "--apply") for token in rest):
         return
     targets = [token.split("=", 1)[1] if "=" in token else (rest[index + 1] if index + 1 < len(rest) else "")
-               for index, token in enumerate(rest) if _long_option(token, "--target")]
+               for index, token in enumerate(rest) if any(_long_option(token, name) for name in AGF_PLACE)]
     named = expand(targets[-1], variables, cwd) if targets else str(cwd)
     if named == "":  # --target= or --target "": argparse hands agf an empty path, which resolves to the cwd (Codex review 2026-12-19)
         named = str(cwd)
     if named is None:
-        raise Refuse(f"runs agf project {operation} --apply with a --target whose shell variables the hook cannot tell; write the path out, or the user runs it")
+        raise Refuse(f"runs agf install {operation} --apply in a project whose shell variables the hook cannot tell; write the path out, or the user runs it")
     root = inside(named, cwd, config["delete_protected_paths"])
     if root and not granted(root, "delete", " ".join(argv)):
-        raise Refuse(f"runs agf project {operation} --apply, which deletes managed files in the target project {root}; the user runs it, or "
+        raise Refuse(f"runs agf install {operation} --apply, which deletes managed files in the target project {root}; the user runs it, or "
                      + GRANT_HINT.format(project=root, action="delete"))
 
 
@@ -1641,10 +1668,11 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
         elevate()
     if name == "ssh" and any(re.match(r"root@", token) for token in argv[1:]) or (name == "ssh" and "root" in option_values(argv, {"-l"})):
         elevate()
-    if {"safe-delete", "safe-git", "safe-remote"} & set(argv[1:]) and any(a.endswith("agf.py") or os.path.basename(a) == "agf" for a in argv[:3]):
+    if agf_started(argv) is not None and ({"safe-delete", "safe-git", "safe-remote"} & set(argv[1:])
+                                     or any(first == "safe" and second in ("delete", "git", "push") for first, second in zip(argv, argv[1:]))):
         module = _grants()
         if module is None or module.locked(SESSION) or (SESSION is None and module.any_locked()):
-            raise Refuse("runs agf safe-delete, safe-git or safe-remote, but this session may not use grants (three sudo attempts) "
+            raise Refuse("runs agf safe delete, git or push, but this session may not use grants (three sudo attempts) "
                          "or the grant check is unavailable")
     never_granted(name, argv, variables)
     agf_removal(argv, cwd, config, variables)
@@ -1703,10 +1731,10 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
             found = repository(base) if sub else None
             pushing = sub in ("push", "send-pack", "http-push") or (sub == "subtree" and "push" in args) or (sub == "lfs" and args[:1] == ["push"])
             if pushing and config["block_push"]:
-                # Every change to GitHub goes through agf safe-remote, which scans for secrets and backs up the remote
+                # Every change to GitHub goes through agf safe push, which scans for secrets and backs up the remote
                 # first (2026-12-06); a plain git push is never let through, grant or not.
                 project = project_of(found) if found else base
-                raise Refuse(f"runs git push directly; with the user's push grant use `agf safe-remote --repo {project} --apply -- git push ...`, "
+                raise Refuse(f"runs git push directly; with the user's push grant use `agf safe push --repo {project} --apply -- git push ...`, "
                              f"which scans for secrets and backs up the remote first; without one, {GRANT_HINT.format(project=project, action='push')}")
             shared = bool(found) and any(found[0] == p or p in found[0].parents for p in config["protected_paths"])
             if sub and (root := protected(directory, cwd, config)):
@@ -1720,12 +1748,12 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
                 check_branches(sub, args, found[1], config, project_of(found), " ".join(argv), only_ff_merge=shared)
             if sub and discards(sub, args) and (root := inside(directory, cwd, config["delete_protected_paths"])):
                 raise Refuse(f"runs git {sub}, which deletes or throws away work, in the target project {root}; the user runs that, "
-                             f"or with a git grant from the user use `agf safe-git --repo {root} --apply -- {sub} ...`, which backs up first")
+                             f"or with a git grant from the user use `agf safe git --repo {root} --apply -- {sub} ...`, which backs up first")
     if name in PULL_REQUESTS and config["block_pull_requests"]:
         tokens, reads = remote_command(argv)
         if tuple(tokens[:2]) in PULL_REQUESTS[name] and not reads:
-            how = (f"with the user's push grant use `agf safe-remote --repo <project> --apply -- gh {' '.join(tokens[:2])} ...`, "
-                   "which backs up the remote first" if name == "gh" else "glab is not supported by agf safe-remote")
+            how = (f"with the user's push grant use `agf safe push --repo <project> --apply -- gh {' '.join(tokens[:2])} ...`, "
+                   "which backs up the remote first" if name == "gh" else "glab is not supported by agf safe push")
             raise Refuse(f"runs {name} {' '.join(tokens[:2])} directly; {how}; otherwise pull requests and releases are left to the user")
         if not reads:
             raise Refuse(f"runs {name} {' '.join(tokens[:2])}, which is not known to only read; changes on the remote (and commands that "
@@ -1744,7 +1772,7 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
                              f"({candidate}); write the path out, or the user runs it")
             if (root := inside(named, cwd, config["delete_protected_paths"], entry=True)):
                 raise Refuse(f"runs {name}, which deletes, in the target project {root}; deletion there is left to the user, "
-                             "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
+                             "or with a delete grant from the user use `agf safe delete PATH --apply`, which backs up first")
     candidates: list[str] = []
     if name in WRITES_ALL_ARGUMENTS:
         leading = (name in LEADING_MODE and len(arguments) > 1 and LEADING_MODE[name].fullmatch(arguments[0])
@@ -1797,7 +1825,7 @@ def check_mcp_remote(tool: str, config: dict) -> None:
     server, words = _words("__".join(parts[1:-1])), _word_list(parts[-1])
     name = "_".join(words)
     if config["block_push"] and (MCP_PUSH.search(name) or (name == "push" and "git" in server)):
-        raise Refuse(f"pushes with the MCP tool {tool}; with the user's push grant use `agf safe-remote --repo <project> --apply -- git push ...`, "
+        raise Refuse(f"pushes with the MCP tool {tool}; with the user's push grant use `agf safe push --repo <project> --apply -- git push ...`, "
                      "which scans for secrets and backs up the remote first")
     if not config["block_pull_requests"]:
         return
@@ -1921,7 +1949,7 @@ def check_tool_delete(tool: str, data: dict, cwd: Path, config: dict) -> None:
             for path in ([value] if isinstance(value, str) else value if isinstance(value, list) else []):
                 if isinstance(path, str) and (root := inside(path, cwd, config["delete_protected_paths"], entry=True)):
                     raise Refuse(f"deletes {path} in the target project {root} with {tool}; deletion there is left to the user, "
-                                 "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
+                                 "or with a delete grant from the user use `agf safe delete PATH --apply`, which backs up first")
 
 
 def check_patch(text: str, cwd: Path, config: dict) -> None:
@@ -1933,7 +1961,7 @@ def check_patch(text: str, cwd: Path, config: dict) -> None:
         refuse_switch(path, cwd, "patches", operation == "Delete")
         if operation == "Delete" and (root := inside(path, cwd, config["delete_protected_paths"], entry=True)):
             raise Refuse(f"deletes {path} in the target project {root} through a patch; deletion there is left to the user, "
-                         "or with a delete grant from the user use `agf safe-delete PATH --apply`, which backs up first")
+                         "or with a delete grant from the user use `agf safe delete PATH --apply`, which backs up first")
 
 
 def decide(event: dict, config: dict, host: str = "claude") -> str | None:
@@ -1984,7 +2012,7 @@ def utf8_stdio() -> None:
 def remind(host: str, event: dict) -> None:
     """Say once per call that heavy work should be watched. Only Claude Code: how other hosts read this is not verified."""
     command = event.get("tool_input", {}).get("command") if isinstance(event.get("tool_input"), dict) else None
-    if host != "claude" or not HEAVY or not isinstance(command, str) or re.search(r"\bagf(?:\.py)?[\"']?\s+limits\s+run\b", command):
+    if host != "claude" or not HEAVY or not isinstance(command, str) or re.search(r"\bagf(?:\.(?:py|sh|ps1))?[\"']?\s+limits\s+run\b", command):
         return
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext":
         f"agf guard, a reminder and not a refusal: {HEAVY[0]}. Too much heavy work has hung computers. Before going on, look at `agf limits`; "

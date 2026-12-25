@@ -12,5 +12,5 @@ services:
     volumes:
       - ../agf:/workspace/agf:ro
       - ../scripts/agf.py:/workspace/scripts/agf.py:ro
-    command: [python, scripts/agf.py, doctor]
+    command: [python, scripts/agf.py, check, tools]
 # image 拉取與 Docker 安裝屬另外授權的環境操作；本框架不會自動執行。

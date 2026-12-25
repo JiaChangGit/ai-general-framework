@@ -1,6 +1,6 @@
 # 別家的模型照指引做影片計畫（2026-12-24）
 
-想知道：[創作指引](../../templates/domains/creative.md)的「做一支影片」和 `agf film check`，換一家的模型用不用得起來。
+想知道：[創作指引](../../docs/packs/creative.md)的「做一支影片」和 `agf film check`，換一家的模型用不用得起來。
 
 ## 怎麼試
 

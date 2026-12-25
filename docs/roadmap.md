@@ -2,7 +2,7 @@
 
 更新日期：2026-12-22。這一頁給第一次看這個框架的人一個總覽；怎麼操作看 [CLI 操作](cli.md)，每一輪改了什麼看 [CHANGELOG](../CHANGELOG.md)。
 
-框架由三種東西組成：給 AI 讀的規則與 skill、擋得住操作的 hook，以及一組只用 Python 標準函式庫的小工具（`agf`）。它不是模型，也不會自己指揮模型；平常做事的仍是 Claude Code、Codex CLI 這些工具，文件裡叫它們「宿主」。
+框架由三種東西組成：給 AI 讀的規則與 skill、擋得住操作的 hook，以及一組小工具（`agf`）。它不是模型，也不會自己指揮模型；平常做事的仍是 Claude Code、Codex CLI 這些工具，文件裡叫它們「宿主」。
 
 ## 現在有的功能
 
@@ -10,49 +10,49 @@
 
 | 功能 | 入口 |
 |---|---|
-| 預覽、安裝、更新、回復；你改過的檔案不會被蓋掉 | `agf project plan／install／update／rollback` |
-| 拿掉一個 skill 或整個框架；你改過的檔留著並列出 | `agf project remove --skill`、`agf project uninstall` |
-| 審查、核准、安裝別人的 skill，沒有 `module.json` 也可以；核准要使用者的授權 | `agf module vet／approve`、`--module` |
-| 檢查裝好的檔案有沒有被改、入口有沒有接上 | `agf project status` |
-| 9 個模組、2 個 skill，只裝選到的；新專案預設不裝 skill | `agf module list`、`--skill`、`--module` |
+| 一行裝好：看檔案猜是哪一類產品，只裝核心和需要的包；做到一半缺哪一包，AI 自己加；有新版時先比較、給建議 | `install.sh`、`agf install` |
+| 預覽、安裝、更新、回復；你改過的檔案不會被蓋掉 | `agf install plan／install／update／rollback` |
+| 拿掉一個 skill 或整個框架；你改過的檔留著並列出 | `agf install remove --skill`、`agf install uninstall` |
+| 審查、核准、安裝別人的 skill，沒有 `module.json` 也可以；核准要使用者的授權 | `agf install module vet／approve`、`--module` |
+| 檢查裝好的檔案有沒有被改、入口有沒有接上 | `agf install status` |
+| 11 個模組、2 個 skill，只裝選到的；新專案預設不裝 skill | `agf install module list`、`--skill`、`--module` |
 | 支援 Claude Code、Codex CLI、Antigravity（`agy`）與 OpenCode | `--host`（`agy` 用 `gemini`） |
 | 只用 Claude Code 的人用外掛裝 skill；guard 是另一個外掛 | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | 你自己的工作習慣放在個人設定，安裝時附在專案規則最後 | 使用者設定的 `rules` |
 
 安裝只寫規則、skill 與指引。預設的「不留 AI 痕跡」另外在 Git 專案寫 `.git/info/exclude` 的一段與 commit-msg hook，預覽的 `outside_managed_files` 會列出來，`--keep-ai-traces` 不寫。guard 與續接 hook **不會**由安裝寫入，要照 [交付指引](delivery.md) 自己接。
 
-`app-web`、`creative`、`devops` 三個模組目前只有參考清單，沒有可安裝的內容；選它們時預覽會直接說明。
-
 ### 幫 AI 把事情做對
 
 - **先問再動**：會改變結果的問題在開始時一次問完，附上建議。想在動手前把所有決定一題一題談完時，叫用 `align-with-me`。
-- **審查**：`agf review` 請另一家的模型自己讀 commit、跑測試，沒審到會說沒審到。
-- **研究與教學**：`agf source` 照章節與表格讀規格、核對引用；`agf page` 把一份文字檔變成教學頁，`agf page review` 請別家的模型拿來源逐句核對它；`agf fresh` 在全新的容器裡照 README 走一次。
+- **審查**：`agf ask review` 請另一家的模型自己讀 commit、跑測試，沒審到會說沒審到。
+- **研究與教學**：`agf read` 照章節與表格讀規格、核對引用；`agf make page` 把一份文字檔變成教學頁，`agf make page review` 請別家的模型拿來源逐句核對它；`agf limits fresh` 在全新的容器裡照 README 走一次。
 - **資料庫**：`review-sql`。
 
 ### 擋住危險的操作
 
 - **guard hook**：在命令執行前擋下直接 push、`gh` 與 `glab` 除了讀取以外的命令、會改 GitHub 的 MCP 工具、sudo、略過檢查、刪除目標專案的檔案、用 shell 改設定檔。它防的是 AI 手滑；**被操控的 AI 寫個腳本就能繞過**，已知的限制列在 [交付指引](delivery.md)。
 - **臨時授權**：使用者在自己的終端機輸入密碼，開一個限路徑、限種類、最長 48 小時的授權。AI 偽造不了。
-- **先備份再做**：`agf safe-git`、`safe-remote`、`safe-delete`；`agf backup` 列出與還原。
+- **先備份再做**：`agf safe git`、`agf safe push`、`agf safe delete`；`agf safe backups` 列出與還原。
 - **推送前掃密鑰**：掃要推的整段歷史，有發現就不推，並列出檔案、行號與 commit。再掃一次遠端還沒有的 commit，這次不理會專案自己的例外；只有例外放得過的，要使用者的授權。預覽列出真正的推送網址。
-- **第三方內容**：`agf module vet` 固定版本、掃描、隔離試跑，再由人看過；`agf gate scan` 跑 Gitleaks、Trivy、Semgrep 與 Zizmor。
-- **不留 AI 痕跡**：新配置預設把 AI 工具檔排除在版本庫外，commit 也不准加 AI 署名。`agf traces` 檢查殘留。對方專案要求揭露 AI 使用時，照對方的規定。
+- **第三方內容**：`agf install module vet` 固定版本、掃描、隔離試跑，再由人看過；`agf safe scan` 跑 Gitleaks、Trivy、Semgrep 與 Zizmor。
+- **不留 AI 痕跡**：新配置預設把 AI 工具檔排除在版本庫外，commit 也不准加 AI 署名。`agf check traces` 檢查殘留。對方專案要求揭露 AI 使用時，照對方的規定。
 
 ### 換模型、換對話也接得下去
 
-- 交接檔的規則、`agf task checkpoint`、額度用完或對話壓縮時自動留紀錄的 hook（存檔前會遮掉看起來像金鑰的內容）。
-- `agf review`：請 Codex CLI 正式審查一段 commit；它讀一份乾淨的複本，可以執行測試，沒有真的審到會說沒有。
+- 交接檔的規則、`agf start handoff`、額度用完或對話壓縮時自動留紀錄的 hook（存檔前會遮掉看起來像金鑰的內容）。
+- `agf ask review`：請 Codex CLI 正式審查一段 commit；它讀一份乾淨的複本，可以執行測試，沒有真的審到會說沒有。
 - `agf ask`：把初審、摘要、快查交給其他模型，依資料等級決定能不能送。看得出形狀的私人資料不送（金鑰、密碼、e-mail、電話、卡號、身分證字號）；姓名、地址與客戶名單認不出來。開發商用產品時用 `--data-mode commercial`。
-- `agf lessons`：把踩過的坑記成別人看得懂的紀錄，核准後才寫進規則。
+- `agf start lesson`：把踩過的坑記成別人看得懂的紀錄，核准後才寫進規則。
 
 ### 讀資料與留證據
 
-- `agf context`、`source`、`binary`：有限制地搜尋與摘錄文字、PDF 與二進位檔；`source cite` 核對引文、頁碼與圖號，`source outline`、`table` 沿書籤找章節、照格線讀表格。
-- `agf page`：一份文字檔變成有圖、有出處的教學頁，並檢查圖的位置與每個出處。
-- `agf draft`：新稿子和寫完的部分對照同一個名稱的說法；和核准的文字比較寫作習慣。
-- `agf diagram`：產生與檢查 Mermaid、draw.io；`agf run`、`check`：執行命令與檢查，保留退出碼與輸出。
-- `agf overview`：一次看完一個資料夾裡的所有專案，列出等人處理的事；`agf health`、`audit`、`doctor`：檢查專案、框架本身與環境。
+- `agf read`：有限制地搜尋與摘錄文字、PDF 與二進位檔；`agf read cite` 核對引文、頁碼與圖號，`agf read outline`、`agf read table` 沿書籤找章節、照格線讀表格。
+- `agf make page`：一份文字檔變成有圖、有出處的教學頁，並檢查圖的位置與每個出處。
+- `agf make text`：新稿子和寫完的部分對照同一個名稱的說法；和核准的文字比較寫作習慣。
+- `agf make diagram`：產生與檢查 Mermaid、draw.io；`agf check`、`agf check run`：執行命令與檢查，保留退出碼與輸出。
+- `agf check alerts`：查用到的第三方工具有沒有資安消息，建議更新或退回哪一版。
+- `agf start`：一次看完一個資料夾裡的所有專案，列出等人處理的事；`agf check framework`、`agf check package`、`agf check tools`：檢查專案、框架本身與環境。
 - [外部資源資料庫](ecosystem/README.md)：390 筆工具與專案的授權、資料流向與限制，加上每個主題先看哪個、上次學到什麼、何時再看。
 
 ## 有什麼證據
@@ -76,7 +76,7 @@
 **還沒有的功能**
 - 能單獨發布的安裝套件。Claude Code 外掛只帶 skill 與 guard；規則、指引與 `agf` 工具仍要保留一份 checkout。
 - 簡報、配音與影片的產生引擎；只有指引，實際產生要靠已經有的工具。
-- 真的陌生人用過的結果。2026-12-22 在一套全新的 Kali Linux 照 README 走過一次，找到的五個問題已修；2026-12-23 起有 `agf fresh`，在全新的 Ubuntu 容器裡照 README 的命令走。兩者都不能代替人。外掛在空的 Claude Code 設定裡裝過，skill 和 guard 都有作用，見[驗證紀錄](../studies/records/verification.md)。
+- 真的陌生人用過的結果。2026-12-22 在一套全新的 Kali Linux 照 README 走過一次，找到的五個問題已修；2026-12-23 起有 `agf limits fresh`，在全新的 Ubuntu 容器裡照 README 的命令走。兩者都不能代替人。外掛在空的 Claude Code 設定裡裝過，skill 和 guard 都有作用，見[驗證紀錄](../studies/records/verification.md)。
 
 **擋不到的**
 - 程式執行之後做的事，例如腳本裡面再去推送或刪檔。guard 不是沙箱；推送的憑證在 AI 執行的程式拿得到的地方，就擋不住刻意的推送。照 [交付指引](delivery.md) 的「把推送的憑證和模型隔開」開沙箱之後才擋得住。
@@ -97,7 +97,7 @@
 | 順序 | 做什麼 | 怎樣算做到 |
 |---|---|---|
 | 1 | 補 guard、推送掃描與資料外送的漏洞，改正文件 | 每個漏洞有修正前失敗、修正後通過的測試（2026-12-15 完成） |
-| 2 | 把推送的憑證和 AI 隔開：縮小權杖權限、作業系統層的沙箱、授權記下推送網址 | AI 執行的腳本推不上去；走 `safe-remote` 推得上去（沙箱範本與授權記網址 2026-12-15 完成；sandbox-runtime 與 Claude Code 的沙箱範本都在一個真實專案試過；沙箱外用 `safe-remote` 實際推送已用過多次） |
+| 2 | 把推送的憑證和 AI 隔開：縮小權杖權限、作業系統層的沙箱、授權記下推送網址 | AI 執行的腳本推不上去；走 `agf safe push` 推得上去（沙箱範本與授權記網址 2026-12-15 完成；sandbox-runtime 與 Claude Code 的沙箱範本都在一個真實專案試過；沙箱外用 `agf safe push` 實際推送已用過多次） |
 | 3 | 讓別人裝得起來：Claude Code 外掛、英文說明、macOS 的 CI；作者自己的偏好移出公開規則 | 在空容器只照 README 就能裝好並用到一個 skill（外掛、macOS 的 CI、偏好移出、英文的 README 與三份主要文件、空容器安裝 2026-12-15 完成；macOS 還沒跑過） |
 | 4 | 能審查、安裝、移除別人寫好的 skill | 挑幾個現成的 skill 專案，三個步驟都走得完（2026-12-19 用 superpowers、mattpocock/skills、humanizer 走完） |
 | 5 | 縮減固定成本：一次拿掉一件規則重量 | 花費下降，「先問再動」與「接手」的分數沒有變差（2026-12-19 結束，規則不動：估算再拿掉兩段約只省 1.7%，不值得量，見[第 5 輪規格](../studies/records/round5-spec-2026-12-19.md)） |

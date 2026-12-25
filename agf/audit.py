@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 
-from . import doccheck, ecosystem, modules, profiles, skillspec
+from . import commands, doccheck, ecosystem, modules, profiles, skillspec
 from .common import AgfError
 
 
@@ -117,7 +117,7 @@ def audit(root):
         except AgfError as exc:
             errors.append(f"modules: {exc}")
     else:
-        warnings.append("No modules/ directory: agf project install cannot install these skills (it needs 0.3.0 module definitions).")
+        warnings.append("No modules/ directory: agf install exact cannot install these skills (it needs 0.3.0 module definitions).")
     owner = directory / "profiles" / "owner.json"
     if owner.is_file():
         try:
@@ -154,6 +154,8 @@ def audit(root):
             if local and not (path.parent / local).is_file():
                 errors.append(f"{path}: missing linked file {local}")
     errors.extend(doccheck.check(directory))
+    if (directory / "agf" / "commands.py").is_file() and (directory / "docs/cli.md").is_file():
+        errors.extend(commands.stale(directory))
     errors.extend(third_party_errors(directory))
     catalog = ecosystem.check(directory)
     errors.extend(catalog["errors"])

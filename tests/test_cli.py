@@ -31,22 +31,22 @@ class ResultTests(unittest.TestCase):
         self.assertEqual(code, 0)
         for key in COMMON:
             self.assertIn(key, value)
-        self.assertEqual((value["schema_version"], value["exit_code"], value["command"]), (1, 0, "doctor"))
+        self.assertEqual((value["schema_version"], value["exit_code"], value["command"]), (1, 0, "check tools"))
         self.assertIn("hosts", value)
         self.assertEqual(list(value)[:len(COMMON)], list(COMMON), "common fields come first")
 
     def test_existing_fields_win_over_the_defaults(self):
         code, value = run("module", "list")
         self.assertEqual(code, 0)
-        self.assertEqual(value["command"], "module list")
+        self.assertEqual(value["command"], "install module list")
         self.assertTrue(value["summary"].endswith("modules"))
         with tempfile.TemporaryDirectory() as temp:
             code, value = run("project", "status", "--target", temp)
-        self.assertEqual((code, value["command"], value["status"]), (0, "project status", "NOT_INSTALLED"))
+        self.assertEqual((code, value["command"], value["status"]), (0, "install status", "NOT_INSTALLED"))
 
     def test_the_command_path_is_filled_in_when_a_tool_does_not_name_itself(self):
         code, value = run("profile", "show", "--no-user")
-        self.assertEqual((code, value["command"], value["status"]), (0, "profile show", "RESOLVED"))
+        self.assertEqual((code, value["command"], value["status"]), (0, "install profile show", "RESOLVED"))
 
     def test_an_operation_error_keeps_exit_code_2(self):
         code, value = run("project", "status", "--target", str(Path(tempfile.gettempdir()) / "agf-missing-target-for-test"))
@@ -66,7 +66,7 @@ class ResultTests(unittest.TestCase):
             self.assertIn("error", value)
             self.assertFalse((Path(temp) / ".agf/manifest.json").exists())
             code, value = run("project", "plan", "--target", temp)  # personal mode, the default, adds model-routing
-            self.assertIn({"module": "model-routing", "permission": "network"}, value["policy"]["violations"])
+            self.assertIn({"module": "other-models", "permission": "network"}, value["policy"]["violations"])
 
 
 class CallerContractTests(unittest.TestCase):

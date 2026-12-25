@@ -34,4 +34,4 @@ jobs:
         with:
           python-version: '3.13'
       - name: Secrets and workflow audit
-        run: python scripts/agf.py gate scan --root . --tool gitleaks --tool zizmor --history --pull --third-party
+        run: python scripts/agf.py safe scan --root . --tool gitleaks --tool zizmor --history --pull --third-party

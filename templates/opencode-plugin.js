@@ -36,7 +36,7 @@ async function checker(root) {
   const script = join(root, ...relative.split("/"));
   if (!(await isFile(script))) throw new Error("Copy tools runtime is missing; explicitly update --tools copy. No source fallback was attempted.");
   const expected = manifest.files?.[relative]?.sha256;
-  if (!expected || createHash("sha256").update(await readFile(script)).digest("hex") !== expected) throw new Error("Copy tools runtime entry changed; inspect project status.");
+  if (!expected || createHash("sha256").update(await readFile(script)).digest("hex") !== expected) throw new Error("Copy tools runtime entry changed; inspect agf install status.");
   return { script, mode };
 }
 

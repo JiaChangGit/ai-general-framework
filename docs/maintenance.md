@@ -6,15 +6,15 @@
 
 反覆且能機械判定的錯誤，先看能否消除雙重來源，或用現有型別、檢查與行為測試防止再犯；用真實反例確認檢查會失敗，修正後才通過。仍需判斷的約定再補文字，不把每次更正都累積成 prompt，也不為小錯重寫架構。
 
-同一類錯誤出現第二次就是訊號（Anthropic 的建議是「被糾正兩次的事」才寫進 CLAUDE.md；一句規則一再加強語氣仍被忽略，就該改成 hook）。依序考慮：用架構讓錯誤無法發生，型別，檢查（lint、guard hook、`agf audit`），行為測試，最後才是文字。檢查的錯誤訊息寫成修正指示，讓讀到的 agent 知道該怎麼改，而不只知道錯了（OpenAI 的 harness engineering 做法）。來源與更多做法見 `docs/ecosystem/comparisons/agent-workflows.md` 與 `docs/ecosystem/articles.md`。
+同一類錯誤出現第二次就是訊號（Anthropic 的建議是「被糾正兩次的事」才寫進 CLAUDE.md；一句規則一再加強語氣仍被忽略，就該改成 hook）。依序考慮：用架構讓錯誤無法發生，型別，檢查（lint、guard hook、`agf check package`），行為測試，最後才是文字。檢查的錯誤訊息寫成修正指示，讓讀到的 agent 知道該怎麼改，而不只知道錯了（OpenAI 的 harness engineering 做法）。來源與更多做法見 `docs/ecosystem/comparisons/agent-workflows.md` 與 `docs/ecosystem/articles.md`。
 
 修正一個錯誤之後，用 `python scripts/run_tests.py --prove 修正前的commit` 確認新測試真的抓得到它：它把新增和改過的測試拿去跑舊程式，舊程式也通過的測試沒有證明任何事。看每一行最後的錯誤訊息；只說找不到新函式的，證明的只是功能是新的。
 
-改框架的某項能力或引入外部工具之前，先查 `docs/ecosystem/` 有沒有研究過（`python -m agf.ecosystem find 關鍵字`），沿用已查過的結論，只補新資訊。做新功能先看[各主題先看哪個](ecosystem/README.md#各主題先看哪個)。每一輪開始時跑 `python -m agf.ecosystem due --news`，回去讀到期的好專案：學到的東西要嘛改進框架，要嘛寫一句為什麼不用。文件裡寫的命令與行為會悄悄過期：`agf audit` 會檢查文件提到的 `agf` 子命令、選項與框架內路徑是否還存在（`agf/doccheck.py`；分析報告、驗證紀錄這類有日期的紀錄不檢查）；行為的描述要靠 `check --profile periodic` 重跑命令，或改框架時順手核對相關段落。
+改框架的某項能力或引入外部工具之前，先查 `docs/ecosystem/` 有沒有研究過（`python -m agf.ecosystem find 關鍵字`），沿用已查過的結論，只補新資訊。做新功能先看[各主題先看哪個](ecosystem/README.md#各主題先看哪個)。每一輪開始時跑 `python -m agf.ecosystem due --news`，回去讀到期的好專案：學到的東西要嘛改進框架，要嘛寫一句為什麼不用。文件裡寫的命令與行為會悄悄過期：`agf check package` 會檢查文件提到的 `agf` 子命令、選項與框架內路徑是否還存在（`agf/doccheck.py`；分析報告、驗證紀錄這類有日期的紀錄不檢查）；行為的描述要靠 `check --profile periodic` 重跑命令，或改框架時順手核對相關段落。
 
 掃描器與試跑用的映像檔只記在 `adapters/scanners.json`（CI 的 `security` 工作也讀這裡）；換版本時到官方來源核對 digest、授權與版本，再改這一處。
 
-新增 skill 時，同時加 `modules/<skill 名稱>/module.json`（`"skills": ["<skill 名稱>"]`，成熟度從 `Draft` 開始）；退役時兩個一起刪。`agf audit` 會擋下沒有模組的 skill。
+新增 skill 時，同時加 `modules/<skill 名稱>/module.json`（`"skills": ["<skill 名稱>"]`，成熟度從 `Draft` 開始）；退役時兩個一起刪。`agf check package` 會擋下沒有模組的 skill。
 
 一般開發交給宿主能力。採納或新增 skill 前，先查已有哪個入口負責相同工作，優先改好現有位置；通用方法能用短偏好或既有工具完成時，不新增 skill、alias、router 或 provider。領域知識按需求連到官方專案要求，不維護另一份容易過期的規格／工具手冊。
 
@@ -26,7 +26,7 @@
 
 保留有用的原始失敗與修正後結果，少量可續接的紀錄即可。評估案例見 [evals](../evals/README.md)；來源採納與未照搬處見 [research.md](../studies/records/research.md)。
 
-更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。第一次推送新的 workflow 之前，在乾淨的容器裡只用已 commit 的檔案，照順序跑一次它的步驟：作者的電腦什麼都有，看不出哪一步在別處過不了。`agf fresh --workflow .github/workflows/檔名.yml` 就是做這件事；它做不到的（matrix、services、`${{ }}`）會直說，那種用開源的 act。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
+更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。第一次推送新的 workflow 之前，在乾淨的容器裡只用已 commit 的檔案，照順序跑一次它的步驟：作者的電腦什麼都有，看不出哪一步在別處過不了。`agf limits fresh --workflow .github/workflows/檔名.yml` 就是做這件事；它做不到的（matrix、services、`${{ }}`）會直說，那種用開源的 act。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
 
 改守衛的規則時，優先列出「可以放行的」，不列「不行的」；合併前跑 `python3 evals/guard_combinations.py 舊版 新版 --history`：它拿這台電腦上以前對話裡的 Bash 命令，讓新舊兩版各判斷一次，只列出判斷不同的（約 45 秒，不執行命令，也不送出去；輸出會有命令的片段，不要整份貼到公開的地方）。改到引號、註解或 `$(...)` 的讀法時，再跑 `--quotes`：它把這些寫法隨機套在一起，約九千種，後面加一個數字就換一批（約一分鐘）。改的是解析命令的方式時，再跑不加 `--history` 的：它組合一萬多種寫法，用假的 git 讓 bash 真的執行，列出新版多放行的（約一分鐘；2026-12-20 找到 55 種，另一個模型的審查一種都沒看出來）。守衛新看懂一種寫法時，把那種寫法也加進去。同一個命令在不同系統上可能是不同的程式，有幾種就都試：Ubuntu 26.04 的 `env` 是 uutils 版，不接受 GNU 版會執行的一些 `-S` 寫法，只試它會少算將近一半。
 
@@ -37,6 +37,10 @@
 在同一個程序裡直接呼叫守衛的函式來比較或試驗時，先把 `XDG_STATE_HOME` 設到暫存資料夾：守衛會在那裡記 sudo 次數和授權的使用紀錄。2026-12-22 有一次沒設，測試句子裡的 sudo 被記成 446 次，使用者開的授權全部失效；現在只有宿主真的送來的呼叫才計次，但使用紀錄仍會寫。
 
 `README.md` 給第一次來的人看，只留「是什麼、怎麼試、怎麼移除、會送出什麼」；細節寫進 `docs/setup.md`。改安裝流程時，在一個什麼都沒設定過的系統上照 README 走一次，不要只在自己的電腦上試。
+
+靠檔名或文字猜東西的功能，先在至少兩個真的專案上跑一次，猜錯的加進測試：2026-12-25 自己想的測試全過，兩個真的專案卻各猜錯一次。
+
+規則要 AI 做一個動作時，寫成一張表，一列一個情況、一個動作；命令寫成在那台電腦可以直接跑的完整寫法。2026-12-25 同一件事寫成兩份清單，Sonnet 沒有做；沒附完整命令，四次只成一次；改成一張表加完整命令，四次都做到。規則叫 AI「不用先問」的動作，不能順便改到隱私或花錢的設定。
 
 跑很久的檢查放到背景時，讓它自己的退出碼是整行命令的最後一個：後面不要再接 `; tail`，接管線要開 `pipefail`；看到成功之後，仍要打開它的結果檔再說通過。一個專案的完整檢查，至少從乾淨的 checkout 跑過一次。2026-12-22 有一次驗收停在第 8 步，背景卻回報成功，因為回報的是 `tail` 的退出碼；同一次也發現兩份必要的報告只存在作者的舊資料夾裡，腳本從來沒有產生過。
 

@@ -1,13 +1,13 @@
 """Act under the user's grants only after a backup (Phase 6 and the six kinds of 2026-12-06; docs/delivery.md).
 
-`agf safe-delete PATH... --apply` (delete grant) copies the paths into BACKUPS/<project>/<time>/files/, checks the
-copies, then deletes. `agf safe-git --repo R --apply -- ARGS` (git grant) stores every ref in a git bundle, the
-uncommitted changes as a patch and the untracked files, then runs `git ARGS`. `agf safe-remote --repo R --apply --
+`agf safe delete PATH... --apply` (delete grant) copies the paths into BACKUPS/<project>/<time>/files/, checks the
+copies, then deletes. `agf safe git --repo R --apply -- ARGS` (git grant) stores every ref in a git bundle, the
+uncommitted changes as a patch and the untracked files, then runs `git ARGS`. `agf safe push --repo R --apply --
 git push ...|gh pr create ...|gh pr merge ...|gh release create ...` (push grant) refuses options that skip hooks or
 CI, scans the history with gitleaks before a push (a second time without any exception the project carries; what only an
 exception lets pass needs the user's settings grant), copies the remote's branches and tags into a bundle, then runs the
 command. The guard backs up a settings file with save_copy() before each edit. Without --apply the commands
-only preview. `agf backup list|restore|prune` manages the copies: kept 30 days, and prune asks first when they pass
+only preview. `agf safe backups|restore|prune` manages the copies: kept 30 days, and prune asks first when they pass
 5 GB. A restore never overwrites a path that exists again.
 """
 
@@ -170,9 +170,9 @@ def safe_delete(paths, apply: bool = False) -> dict:
             shutil.rmtree(path)
         else:
             path.unlink()
-    grants.record_use(grant, tool="agf safe-delete", command="safe-delete " + " ".join(relative), session=os.environ.get("AGF_SESSION"))
+    grants.record_use(grant, tool="agf safe delete", command="safe-delete " + " ".join(relative), session=os.environ.get("AGF_SESSION"))
     return {"status": "DELETED", "project": str(project), "paths": relative, **named, "backup": str(destination),
-            "restore": f"agf backup restore {destination} --apply"}
+            "restore": f"agf safe restore {destination} --apply"}
 
 
 def _git(root: Path, *arguments: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -193,7 +193,7 @@ def safe_git(repo, arguments: list[str], apply: bool = False) -> dict:
                                              for item in arguments):
         return {"status": "REFUSED", "_exit_code": 5,
                 "meaning": f"safe-git runs only {', '.join(sorted(DISCARDING))} in the granted repository, with no -C, -c, --git-dir, "
-                           "--work-tree or --no-verify; a push goes through agf safe-remote."}
+                           "--work-tree or --no-verify; a push goes through agf safe push."}
     branch = _git(root, "branch", "--show-current", check=False).stdout.decode().strip()
     needed = ["git"]  # one kind covers all local git work since 2026-12-06 (it used to be delete, plus main on main)
     found = {action: _grant(root, action) for action in needed}
@@ -242,7 +242,7 @@ def _run_after_backup(root: Path, destination: Path, branch: str, arguments: lis
     (destination / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     process = _git(root, *arguments, check=False)
     for grant in found.values():
-        grants.record_use(grant, tool="agf safe-git", command="git " + " ".join(arguments), session=os.environ.get("AGF_SESSION"))
+        grants.record_use(grant, tool="agf safe git", command="git " + " ".join(arguments), session=os.environ.get("AGF_SESSION"))
     return {"status": "DONE" if process.returncode == 0 else "GIT_FAILED", "project": str(root), "backup": str(destination),
             "git_exit_code": process.returncode, "stderr": process.stderr.decode("utf-8", "replace")[-2000:],
             "restore": f"git -C {root} fetch {destination / 'refs.bundle'} 'refs/*:refs/restored/*'; git apply {destination / 'worktree.patch'}",
@@ -442,9 +442,9 @@ def safe_remote(repo, command: list[str], apply: bool = False) -> dict:
         return {"status": "REFUSED", "_exit_code": 5, "backup": str(destination),
                 "meaning": f"The address of {remote} changed while the push was being prepared; nothing was pushed. The user checks it."}
     process = subprocess.run(command, cwd=root, capture_output=True, env=environment)
-    grants.record_use(grant, tool="agf safe-remote", command=" ".join(command), session=os.environ.get("AGF_SESSION"))
+    grants.record_use(grant, tool="agf safe push", command=" ".join(command), session=os.environ.get("AGF_SESSION"))
     if accepted:
-        grants.record_use(_grant(root, "settings") or {"action": "settings", "project": str(root)}, tool="agf safe-remote",
+        grants.record_use(_grant(root, "settings") or {"action": "settings", "project": str(root)}, tool="agf safe push",
                           command=f"accepted {len(accepted)} scan exception(s)", session=os.environ.get("AGF_SESSION"))
     return {"status": "DONE" if process.returncode == 0 else "FAILED", "project": str(root), "remote": remote, "url": _shown(url),
             **({"exceptions_accepted": accepted} if accepted else {}), "backup": str(destination),

@@ -117,7 +117,7 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaises(AgfError) as caught:
             self.run_project("update", True)
         self.assertIn(str(self.root.resolve()), str(caught.exception))
-        self.assertIn("project plan", str(caught.exception))
+        self.assertIn("agf install plan", str(caught.exception))
 
     def test_the_home_directory_is_not_suggested_as_a_place_to_install(self):
         with patch.object(manage.Path, "home", return_value=self.root.resolve()):
@@ -127,7 +127,7 @@ class ProjectTests(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn("home directory", message)
         self.assertIn("--target", message)
-        self.assertNotIn("use project install", message)
+        self.assertNotIn("use agf install exact", message)
         self.assertTrue(any("home directory" in notice for notice in notices), notices)
         self.assertFalse((self.root / ".agf").exists())
 
@@ -156,7 +156,44 @@ class ProjectTests(unittest.TestCase):
         self.run_project("rollback", True)
         self.assertEqual((self.root / "AGENTS.md").read_bytes(), original)
 
+    def taken(self, name):
+        """A file of the user's own where the host's second entry file would go, so only the first entry can lead to the rules."""
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("My own notes.\n", encoding="utf-8")
+
+    def test_a_projects_own_entry_files_stay_and_every_host_gets_a_second_one(self):
+        # The user, 2026-12-25: connect every AI tool found, and never rewrite what is theirs.
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            (self.root / name).write_text("Build with make.\n", encoding="utf-8")
+        self.run_project("install", True, list(manage.HOSTS))
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            self.assertEqual((self.root / name).read_text(encoding="utf-8"), "Build with make.\n")
+        status = self.run_project("status")
+        self.assertEqual((status["warnings"], status["handoff_notices"]), ([], []))
+        self.assertEqual({entry["hosts"][0]: entry["path"] for entry in status["rule_entries"]}, {host: door for host, (door, _) in manage.DOORS.items()})
+        self.assertEqual((self.root / ".claude/rules/agf.md").read_text(encoding="utf-8"), "@../../.agf/managed/project-rules.md\n")
+        for name in ("AGENTS.override.md", ".agents/rules/agf.md", manage.START):
+            text = (self.root / name).read_text(encoding="utf-8")
+            self.assertIn("project-rules.md", text)
+            self.assertIn("HANDOFF.md", text)
+        listed = json.loads((self.root / "opencode.json").read_text(encoding="utf-8"))["instructions"]
+        self.assertTrue(all((self.root / name).is_file() for name in listed), listed)
+        self.assertFalse((self.root / ".opencode").exists(), "OpenCode would download packages into that folder")
+        self.run_project("uninstall", True)
+        self.assertEqual(sorted(path.name for path in self.root.iterdir()), ["AGENTS.md", "CLAUDE.md"])
+
+    def test_the_second_entry_file_goes_when_the_project_points_to_the_rules_itself(self):
+        (self.root / "AGENTS.md").write_text("Build with make.\n", encoding="utf-8")
+        self.run_project("install", True, ["codex"])
+        self.assertTrue((self.root / "AGENTS.override.md").is_file())
+        (self.root / "AGENTS.md").write_text(f"Build with make. Read `{manage.RULES}`.\n", encoding="utf-8")
+        self.run_project("update", True)
+        self.assertFalse((self.root / "AGENTS.override.md").exists())
+        self.assertEqual(self.run_project("status")["warnings"], [])
+
     def test_status_warns_while_an_existing_claude_md_only_mentions_the_rules(self):
+        self.taken(".claude/rules/agf.md")
         (self.root / "CLAUDE.md").write_text("Notes. Rules live in `.agf/managed/project-rules.md`.\n", encoding="utf-8")
         result = self.run_project("install", True, ["claude"])
         notice = next(item for item in result["notices"] if item.startswith("Preserved existing CLAUDE.md"))
@@ -169,6 +206,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(status["_exit_code"], 0)
 
     def test_status_follows_imports_relative_to_the_importing_file(self):
+        self.taken(".claude/rules/agf.md")
         (self.root / "CLAUDE.md").write_text("@docs/rules.md\n", encoding="utf-8")
         (self.root / "docs").mkdir()
         (self.root / "docs/rules.md").write_text("Shared rules.\n", encoding="utf-8")
@@ -180,6 +218,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(status["warnings"], [])
 
     def test_imports_inside_code_are_not_imports(self):
+        self.taken(".claude/rules/agf.md")
         (self.root / "CLAUDE.md").write_text("```\n@.agf/managed/project-rules.md\n```\nWrite `@.agf/managed/project-rules.md` to import.\nMail admin@example.com.\n", encoding="utf-8")
         self.run_project("install", True, ["claude"])
         self.assertEqual(self.run_project("status")["rule_entries"][0]["rules"], "mentioned")
@@ -201,6 +240,7 @@ class ProjectTests(unittest.TestCase):
                          [("AGENTS.md", ["codex", "gemini", "opencode"], "mentioned"), ("CLAUDE.md", ["claude"], "imported")])
 
     def test_status_warns_when_agents_md_does_not_point_to_the_rules(self):
+        self.taken("AGENTS.override.md")
         (self.root / "AGENTS.md").write_text("Project rules only.\n", encoding="utf-8")
         result = self.run_project("install", True, ["codex"])
         self.assertIn("does not mention .agf/managed/project-rules.md", result["notices"][0])
@@ -240,7 +280,7 @@ class ProjectTests(unittest.TestCase):
 
     def test_status_notes_push_rules_without_a_guard(self):
         # Raft S17 close-out 2026-12-06: a Bash(git push:*) rule alone is passed by `git -C . push`; with the guard it does no
-        # harm, because a granted push runs inside agf safe-remote.
+        # harm, because a granted push runs inside agf safe push.
         home = self.root.parent / "home"
         (home / ".claude").mkdir(parents=True)
         self.run_project("install", True, ["claude"])
@@ -872,7 +912,7 @@ class ProjectTests(unittest.TestCase):
         # S20 P5 dropped this trigger and was reverted: these two rules live nowhere else.
         read = lambda name: (manage.SOURCE / name).read_text(encoding="utf-8")
         self.assertIn("寫交接檔或文件之前，先讀 `.agf/managed/guides/practices.md`", read("templates/project-rules.md"))
-        for kept in ("agf profile show", "以執行結果與目前的原始碼為準"):
+        for kept in ("agf install profile show", "以執行結果與目前的原始碼為準"):
             self.assertIn(kept, read("docs/practices.md"))
 
     def test_decisions_for_later_work_are_written_down_where_the_next_session_looks(self):
@@ -964,7 +1004,7 @@ class ProjectTests(unittest.TestCase):
         target = self.root / ".agents/skills/trace/SKILL.md"
         original = target.read_bytes()
         (self.source / "skills/trace/SKILL.md").unlink()
-        shutil.rmtree(self.source / "modules/trace")  # retiring a skill removes its module too (agf audit)
+        shutil.rmtree(self.source / "modules/trace")  # retiring a skill removes its module too (agf check package)
         args = argparse.Namespace(operation="update", target=str(self.root), source=None, host=None, skill=None, tools=None, apply=False)
         preview = manage.project(args)
         self.assertEqual([item["action"] for item in preview["operations"] if item["path"].endswith("trace/SKILL.md")], ["retire"])
@@ -1080,7 +1120,7 @@ class ProjectTests(unittest.TestCase):
         self.assertNotIn("agf ask", rules())
         self.assertIn("agf ask", note())
         self.assertIn("資料模式是「個人」", note())
-        self.assertIn("agf lessons add", note(), "Phase 6: when and how to record a lesson is in agf-cli.md for every model")
+        self.assertIn("agf start lesson add", note(), "Phase 6: when and how to record a lesson is in agf-cli.md for every model")
         self.run_project("update", True, data_mode="commercial")
         self.assertIn("資料模式是「商用」", note())
         self.assertIn("外部模型只收公開資料", note())
@@ -1228,7 +1268,7 @@ class ProjectTests(unittest.TestCase):
         plan = self.run_project("plan", hosts=["claude", "opencode"], tools="shared")
         step = plan["next_steps"][0]
         self.assertNotIn("...", step)
-        for part in ("project install", "--host claude", "--host opencode", "--skill trace", "--tools shared", "--apply"):
+        for part in ("install exact", "--host claude", "--host opencode", "--skill trace", "--tools shared", "--apply"):
             self.assertIn(part, step)
 
     @unittest.skipIf(os.name == "nt" or not hasattr(os, "O_NOFOLLOW"), "POSIX symlinks")
@@ -1328,7 +1368,7 @@ class RemoveTests(unittest.TestCase):
         preview = self.op("remove", skills=["trace"])
         self.assertTrue(preview["ready"])
         self.assertEqual({item["action"] for item in preview["changes"] if "/trace/" in item["path"]}, {"remove"})
-        self.assertIn("agf project remove", preview["next_steps"][0])
+        self.assertIn("agf install remove", preview["next_steps"][0])
         self.assertIn("--skill trace", preview["next_steps"][0])
         self.assertTrue((self.root / ".claude/skills/trace/SKILL.md").exists(), "a preview changes nothing")
         self.op("remove", apply=True, skills=["trace"])
@@ -1397,7 +1437,7 @@ class RemoveTests(unittest.TestCase):
         self.assertIn(".agf/manifest.json", [item["path"] for item in saved["paths"]])
         self.assertTrue((Path(result["backup"]) / "files/.agents/skills/trace/SKILL.md").is_file())
         self.assertEqual([item["path"] for item in saved["git_files"]], ["info/exclude", "hooks/commit-msg"], "the hook and exclude block are kept too")
-        self.assertIn("agf traces hook --apply", result["meaning"])
+        self.assertIn("agf check traces hook --apply", result["meaning"])
         self.assertEqual(self.op("status")["status"], "NOT_INSTALLED")
 
 
@@ -1537,7 +1577,7 @@ class ThirdPartyProjectTests(unittest.TestCase):
         thirdparty.vet(str(self.checkout), apply=True)
         status = self.project("status", apply=False)
         self.assertEqual(status["status"], "THIRD_PARTY_FAILED")
-        self.assertIn("run project update", status["findings"][-1]["message"])
+        self.assertIn("run agf install update", status["findings"][-1]["message"])
         self.project("update")
         self.assertEqual(self.project("status", apply=False)["status"], "CLEAN")
         self.assertEqual((self.root / ".agents/skills/tp-skill/reference.md").read_text(encoding="utf-8"), "newer\n")

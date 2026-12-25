@@ -52,7 +52,7 @@ python -m agf.ecosystem candidate blader/humanizer conorbronsdon/avoid-ai-writin
 | 2 | 在容器裡執行 | 第 1 級，加上固定版本、掃描、隔離試跑 |
 | 3 | 裝到主機、在主機上執行、被 AI 工具載入，或把程式碼、文字、素材放進框架 | 第 2 級，加上讀完會執行的程式與使用統計的檢查 |
 
-skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3 級；skill 走 `agf module vet` 與 `agf module approve`（見 [CLI 操作](cli.md)的「資安關卡與第三方模組」）。沒有 `module.json` 的 skill 專案也可以直接 vet：它自己找 skill、檢查授權在不在名單、比對 `allowed-tools` 和實際帶的腳本與命令；大專案用 `--skill` 只審查要裝的那幾個。核准要使用者開那個 checkout 的 install 授權。
+skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3 級；skill 走 `agf install module vet` 與 `agf install module approve`（見 [CLI 操作](cli.md)的「資安關卡與第三方模組」）。沒有 `module.json` 的 skill 專案也可以直接 vet：它自己找 skill、檢查授權在不在名單、比對 `allowed-tools` 和實際帶的腳本與命令；大專案用 `--skill` 只審查要裝的那幾個。核准要使用者開那個 checkout 的 install 授權。
 
 ### 第 1 級：只參考設計
 
@@ -63,8 +63,8 @@ skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3
 ### 第 2 級：在容器裡執行
 
 1. **固定版本**：映像檔寫 digest，原始碼寫 commit，不用 `latest` 或分支名稱。
-2. **掃描**：`agf gate scan --root <checkout> --third-party`，掃描器是 Gitleaks（密鑰）、Trivy（密鑰、設定錯誤與相依的已知漏洞）、Semgrep（程式樣式）、Zizmor（GitHub Actions），版本固定在 `adapters/scanners.json`。結果依檔案位置分成三組：CI 設定、測試與範例與文件、會發佈的程式（`groups`）。第三方內容只有「會發佈的程式」裡的 BLOCK 會直接擋下；另外兩組的 BLOCK 降成 WARNING（`original_level` 保留 BLOCK），要有人看過再決定接不接受。2026-12-05 深查的 18 個專案全部是 BLOCK，來源幾乎都是對方自己的 CI 設定與測試用的假金鑰，所以才這樣分。WARNING 要寫下接受的理由。
-3. **skill、MCP server 與 plugin 另外掃藏在文字裡的指令**：用 NVIDIA 的 [SkillSpector](https://github.com/NVIDIA/SkillSpector)（Apache-2.0）的靜態掃描，`--no-llm` 不把內容送給模型。它 2026-12-15 照這份流程審過（第 2 級，結果在 third-party.json）：故意寫的惡意 skill 判成 CRITICAL、建議不要安裝；框架自己的 16 個 skill 只有 1 個 LOW。它沒有單獨標出「base64 解碼後執行」，所以仍要人讀會執行的檔。NVIDIA 沒有發佈可以用 digest 固定的映像，所以沒有接進 `agf gate scan`；`agf module vet` 在本機有 `agf-vet/skillspector` 映像時會對每個 skill 要安裝的檔自動跑一次（CRITICAL 是 BLOCK、HIGH 是 WARNING），沒有映像就略過。映像要自己從審過的 commit 建置，手動執行的方式：
+2. **掃描**：`agf safe scan --root <checkout> --third-party`，掃描器是 Gitleaks（密鑰）、Trivy（密鑰、設定錯誤與相依的已知漏洞）、Semgrep（程式樣式）、Zizmor（GitHub Actions），版本固定在 `adapters/scanners.json`。結果依檔案位置分成三組：CI 設定、測試與範例與文件、會發佈的程式（`groups`）。第三方內容只有「會發佈的程式」裡的 BLOCK 會直接擋下；另外兩組的 BLOCK 降成 WARNING（`original_level` 保留 BLOCK），要有人看過再決定接不接受。2026-12-05 深查的 18 個專案全部是 BLOCK，來源幾乎都是對方自己的 CI 設定與測試用的假金鑰，所以才這樣分。WARNING 要寫下接受的理由。
+3. **skill、MCP server 與 plugin 另外掃藏在文字裡的指令**：用 NVIDIA 的 [SkillSpector](https://github.com/NVIDIA/SkillSpector)（Apache-2.0）的靜態掃描，`--no-llm` 不把內容送給模型。它 2026-12-15 照這份流程審過（第 2 級，結果在 third-party.json）：故意寫的惡意 skill 判成 CRITICAL、建議不要安裝；框架自己的 16 個 skill 只有 1 個 LOW。它沒有單獨標出「base64 解碼後執行」，所以仍要人讀會執行的檔。NVIDIA 沒有發佈可以用 digest 固定的映像，所以沒有接進 `agf safe scan`；`agf install module vet` 在本機有 `agf-vet/skillspector` 映像時會對每個 skill 要安裝的檔自動跑一次（CRITICAL 是 BLOCK、HIGH 是 WARNING），沒有映像就略過。映像要自己從審過的 commit 建置，手動執行的方式：
 
    ```console
    git -C ~/src/skillspector checkout c007ff84b7f66ef6984cd4e01b0cf1df81ad3e55
@@ -120,11 +120,11 @@ skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3
 
 - 每次升版都重跑該等級的全部檢查，更新 digest 或 commit 與檢查日期。
 - 掃描結果變成 BLOCK，或出現資安事件：先停用、回報使用者，在 third-party.json 把 `status` 改掉並寫原因。
-- 不再使用：把那一筆的 `status` 改成 `removed`，紀錄保留。裝在專案裡的 skill 用 `agf project remove --skill 名稱 --apply` 拿掉，整個框架用 `agf project uninstall --apply`。
+- 不再使用：把那一筆的 `status` 改成 `removed`，紀錄保留。裝在專案裡的 skill 用 `agf install remove --skill 名稱 --apply` 拿掉，整個框架用 `agf install uninstall --apply`。
 
 ## 紀錄放哪裡
 
-- [third-party.json](third-party.json)：框架實際用到的第三方。`agf audit` 檢查 `adapters/scanners.json` 裡的映像檔與 CI 用到的 GitHub Action 都有登記。
+- [third-party.json](third-party.json)：框架實際用到的第三方。`agf check package` 檢查 `adapters/scanners.json` 裡的映像檔與 CI 用到的 GitHub Action 都有登記。
 - [研究資料庫](ecosystem/README.md)：研究過的候選，包括沒採用的。
 - 專案裡用到的第三方，記在那個專案自己的文件裡，照同一套等級。
 
@@ -152,7 +152,7 @@ skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3
 | 24 授權 | 第 1 步自動、第 1 級人工讀原文 |
 | 26 有很多人用 | 自動：星數門檻 |
 | 27 適不適合 | 第 3 步效果 |
-| 28 行為測試、32 沙箱試跑 | 第 2 級隔離試跑；`agf module vet` 對腳本記錄連網、啟動程式與寫檔 |
+| 28 行為測試、32 沙箱試跑 | 第 2 級隔離試跑；`agf install module vet` 對腳本記錄連網、啟動程式與寫檔 |
 | 29 多出不需要的相依 | 第 2 級：Trivy 列出的相依，人工看有沒有不該出現在執行時的 |
 | 30 未完成的程式、33 輸入驗證等安全寫法、35 靜態分析 | 第 2 級：Semgrep 的結果，人工看嚴重的幾項 |
 | 31 惡意程式 | 第 3 級人工讀；skill 另用 SkillSpector |

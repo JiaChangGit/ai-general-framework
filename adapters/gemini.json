@@ -3,7 +3,7 @@
   "name": "Antigravity (agy CLI); Gemini CLI before 2026-12",
   "skills": ".agents/skills/<name>/SKILL.md",
   "rules": "AGENTS.md and GEMINI.md from the workspace folder up to the repository root, plus .agents/rules/*.md; @ lines are not followed (agy 1.5.25, tested 2026-12-06)",
-  "existing_rules": "preserve; do not overwrite AGENTS.md, GEMINI.md or hooks.json; project status checks that AGENTS.md mentions .agf/managed/project-rules.md",
+  "existing_rules": "preserve; do not overwrite AGENTS.md, GEMINI.md or hooks.json; agf install status checks that AGENTS.md mentions .agf/managed/project-rules.md",
   "version_requirement": "agy 1.5.25 or later (hooks, print mode); inspect installed version",
   "hooks": {
     "mechanism": "~/.gemini/config/hooks.json or a workspace .agents/hooks.json, PreToolUse; the hook answers with a JSON decision on stdout",

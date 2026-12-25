@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "categories": {
     "agent-workflows": {
       "title": "AI coding 工作流程",
@@ -8922,7 +8922,7 @@
       "use": [
         "study-only"
       ],
-      "evidence": "docs",
+      "evidence": "ran",
       "confidence": "high",
       "references": [
         {
@@ -8976,7 +8976,7 @@
           "note": "billing header 前綴常數，剝除不注入"
         }
       ],
-      "checked": "2026-11-29",
+      "checked": "2026-12-25",
       "github": {
         "archived": false,
         "full_name": "BerriAI/litellm",
@@ -8984,6 +8984,18 @@
         "pushed_at": "2026-11-28T14:11:45Z",
         "stars": 64065,
         "fetched": "2026-11-28"
+      },
+      "study": {
+        "on": "2026-12-25",
+        "version": "v1.111.0",
+        "took": [
+          "用來把各家模型接成同一種格式；AGF 的 agf ask 經過它送出。",
+          "分流不用它的：在沒有網路的容器裡放六個假模型試，出錯、額度用完、太慢時它會換下一個，但空白和寫到一半被截斷的答案都當成功送回，壞掉的那個每次都再問一遍。先後順序、什麼資料能給誰、答案完不完整，留在 agf/ask.py 判斷。",
+          "同一次試跑發現 agf ask 也把截斷的答案當成功，已修正。",
+          "嚴重漏洞的公告先出現在它自己的 GitHub 頁面，一週後 OSV.dev 還沒有，所以 agf check alerts 兩邊都查。"
+        ],
+        "next": "看新版會不會把空白或截斷的答案換給下一個模型；看有沒有又被放惡意程式。",
+        "every": 30
       }
     },
     {
@@ -10764,7 +10776,7 @@
       "use": [
         "direct"
       ],
-      "evidence": "search",
+      "evidence": "ran",
       "confidence": "medium",
       "references": [
         {
@@ -10773,7 +10785,7 @@
           "note": "README／官方頁與 gh api 維護狀態（2026-11-21）"
         }
       ],
-      "checked": "2026-11-21",
+      "checked": "2026-12-25",
       "github": {
         "archived": false,
         "full_name": "google/osv-scanner",
@@ -10781,6 +10793,16 @@
         "pushed_at": "2026-11-27T20:57:20Z",
         "stars": 11651,
         "fetched": "2026-11-28"
+      },
+      "study": {
+        "on": "2026-12-25",
+        "version": "v2.7.1",
+        "took": [
+          "agf check alerts --target 用它在容器裡讀專案的套件清單，和 OSV.dev 的資料比對。",
+          "商用專案用它的離線資料庫：清單下載回來在本機比，不送套件名稱。"
+        ],
+        "next": "看它有沒有加入各專案 GitHub 頁面上的公告。",
+        "every": 90
       }
     },
     {
@@ -22841,6 +22863,328 @@
         "pushed_at": "2026-10-08T22:17:01Z",
         "stars": 32698,
         "fetched": "2026-12-24"
+      }
+    },
+    {
+      "id": "ruler",
+      "name": "Ruler（intellectronica）",
+      "category": "agent-skills",
+      "type": "project",
+      "urls": {
+        "source": "https://github.com/intellectronica/ruler",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "v0.3.46（2026-12-25 在容器裡執行）",
+      "summary": "把一份規則（.ruler/ 裡的 Markdown）寫成各家 AI 工具要的檔：AGENTS.md、CLAUDE.md、.gemini/settings.json 等，並把產生的檔加進 .gitignore。",
+      "architecture": "TypeScript 命令列工具，npm 套件；ruler apply 產生，ruler revert 還原，備份放在同資料夾的 .bak。",
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": "Codex、Gemini CLI、OpenCode、Cursor 等三十多種"
+      },
+      "runs": "local",
+      "privacy": "在沒有網路的容器裡可以完整執行。",
+      "security": "只在容器裡執行過；沒有 Scorecard 結果。",
+      "resources": "Node.js；npm 套件。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "GitHub metadata（2026-12-25）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行沒有額外義務；複製程式碼時要保留授權聲明。"
+      },
+      "weaknesses": "實際執行：專案原有的 AGENTS.md 和 CLAUDE.md 會被改寫；使用者之後在 AGENTS.md 加的字，下一次 apply 就不見，沒有警告；執行一次或兩次之後 revert，AGENTS.md 整個消失。產生的檔會改到專案的 .gitignore。",
+      "alternatives": [
+        "rulesync"
+      ],
+      "learning_value": "一份規則對三十多種工具的路徑對照表，可以拿來核對哪一家讀哪個檔。",
+      "integration_value": "不採用：不能蓋掉使用者改過的檔是最低要求，它做不到。AGF 自己寫入的部分照舊，只借路徑對照。",
+      "tier": 3,
+      "use": [
+        "learn",
+        "study-only"
+      ],
+      "evidence": "ran",
+      "confidence": "high",
+      "references": [
+        {
+          "url": "https://github.com/intellectronica/ruler",
+          "level": "RAN",
+          "note": "v0.3.46，沒有網路的容器：第一次執行、改過產生的檔再執行、revert"
+        }
+      ],
+      "checked": "2026-12-25",
+      "study": {
+        "on": "2026-12-25",
+        "version": "v0.3.46",
+        "took": [
+          "工具自己的規則另外放一個檔，原有的入口檔完全不碰，就沒有還原的問題。"
+        ],
+        "next": "revert 會不會還原原本的 AGENTS.md；再次 apply 前會不會先看使用者改過沒有。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "intellectronica/ruler",
+        "license": "MIT",
+        "pushed_at": "2026-12-09T17:03:53Z",
+        "stars": 3028,
+        "fetched": "2026-12-25"
+      }
+    },
+    {
+      "id": "rulesync",
+      "name": "rulesync（dyoshikawa）",
+      "category": "agent-skills",
+      "type": "project",
+      "urls": {
+        "source": "https://github.com/dyoshikawa/rulesync",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "v54.0.0（2026-12-25 在容器裡執行）",
+      "summary": "從 .rulesync/ 產生各家 AI 工具的規則、忽略清單、MCP、命令、subagent、skill 與 hook 設定，也能把現有的匯入。",
+      "architecture": "TypeScript 命令列工具，npm 套件；rulesync init、import、generate。",
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": "Codex、Gemini CLI、OpenCode、Cursor、Copilot 等"
+      },
+      "runs": "local",
+      "privacy": "在沒有網路的容器裡可以完整執行。",
+      "security": "只在容器裡執行過；沒有 Scorecard 結果。更新很勤，主版本號已到 54。",
+      "resources": "Node.js；npm 套件。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "GitHub metadata（2026-12-25）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行沒有額外義務；複製程式碼時要保留授權聲明。"
+      },
+      "weaknesses": "實際執行：generate 直接把原有的 AGENTS.md 和 CLAUDE.md 整份換掉，沒有備份，也沒有還原的命令；要先 import 才留得住原有內容。",
+      "alternatives": [
+        "ruler"
+      ],
+      "learning_value": "除了規則，也處理 skill、subagent 和 hook 的格式差異。",
+      "integration_value": "不採用，理由和 Ruler 一樣：會蓋掉使用者的檔，而且沒有還原。",
+      "tier": 3,
+      "use": [
+        "learn",
+        "study-only"
+      ],
+      "evidence": "ran",
+      "confidence": "high",
+      "references": [
+        {
+          "url": "https://github.com/dyoshikawa/rulesync",
+          "level": "RAN",
+          "note": "v54.0.0，沒有網路的容器：第一次產生、改過產生的檔再產生"
+        }
+      ],
+      "checked": "2026-12-25",
+      "study": {
+        "on": "2026-12-25",
+        "version": "v54.0.0",
+        "took": [
+          "匯入現有的檔要是第一步，而不是文件裡的一個選項。"
+        ],
+        "next": "產生之前會不會先問、有沒有還原。",
+        "every": 180
+      },
+      "github": {
+        "archived": false,
+        "full_name": "dyoshikawa/rulesync",
+        "license": "MIT",
+        "pushed_at": "2026-12-25T02:45:13Z",
+        "stars": 1768,
+        "fetched": "2026-12-25"
+      }
+    },
+    {
+      "id": "uv",
+      "name": "uv（Astral）",
+      "category": "shell-utilities",
+      "type": "project",
+      "urls": {
+        "source": "https://github.com/astral-sh/uv",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "0.14.0（2026-12-25 在容器裡執行）",
+      "summary": "Rust 寫的 Python 套件與版本管理工具；單一執行檔，可以下載一份獨立的 Python，不需要系統先有 Python，也不需要管理員權限。",
+      "architecture": "單一靜態執行檔；Python 來自 python-build-standalone，下載後由 uv 核對雜湊。",
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "unknown",
+        "others": null
+      },
+      "runs": "hybrid",
+      "privacy": "執行 python install 時連到 GitHub 下載；一般的下載請求。",
+      "security": "GitHub 每個版本附 SHA-256。沒有 Scorecard 結果。",
+      "resources": "執行檔加 Python 3.13 約 140 MB；全新的 Ubuntu 26.04 容器裡 6 秒裝完。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "GitHub metadata（2026-12-25）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行沒有額外義務；複製程式碼時要保留授權聲明。"
+      },
+      "weaknesses": "授權是 Apache-2.0 或 MIT 二選一，GitHub 只顯示前者。macOS 沒有試過。",
+      "alternatives": [],
+      "learning_value": "固定版本加雜湊，就能在什麼都沒有的電腦上準備好執行環境，又不動系統。",
+      "integration_value": "採用：install.sh 在找不到 Python 3.11 以上時才下載，放在框架資料夾的 .tools/。",
+      "tier": 2,
+      "use": [
+        "direct"
+      ],
+      "evidence": "ran",
+      "confidence": "high",
+      "references": [
+        {
+          "url": "https://github.com/astral-sh/uv",
+          "level": "RAN",
+          "note": "0.14.0，musl 版；Ubuntu 26.04 容器，沒有 Python；故意改錯雜湊時會停下來"
+        }
+      ],
+      "checked": "2026-12-25",
+      "study": {
+        "on": "2026-12-25",
+        "version": "0.14.0",
+        "took": [
+          "先核對雜湊再執行，不符就刪掉並停下來。"
+        ],
+        "next": "新版本的安全公告；換版本時四個平台的雜湊要一起換。",
+        "every": 90
+      },
+      "github": {
+        "archived": false,
+        "full_name": "astral-sh/uv",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-24T18:38:23Z",
+        "stars": 93785,
+        "fetched": "2026-12-25"
+      }
+    },
+    {
+      "id": "asciinema",
+      "name": "asciinema",
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/asciinema/asciinema",
+        "official": "https://asciinema.org",
+        "docs": "https://docs.asciinema.org"
+      },
+      "read_at": "v3.2.1",
+      "summary": "把終端機的畫面錄成純文字的紀錄檔（asciicast），可以重播或轉成 GIF。",
+      "category": "shell-utilities",
+      "architecture": null,
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": "任何能執行命令的工具"
+      },
+      "runs": "local",
+      "resources": null,
+      "confidence": "high",
+      "checked": "2026-12-25",
+      "privacy": "錄在本機；只有執行 upload 才會送到 asciinema.org。",
+      "security": null,
+      "license": {
+        "spdx": "GPL-3.0",
+        "basis": "GitHub API 授權欄位（2026-12-25）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行，不複製程式碼。"
+      },
+      "weaknesses": "不會自己按鍵：示範用的按鍵順序要另外寫腳本送。",
+      "alternatives": [
+        "agg"
+      ],
+      "learning_value": "紀錄檔的格式很簡單，一支小程式就寫得出來，不一定要裝它。",
+      "integration_value": "錄終端機示範時用；只需要格式時自己寫紀錄檔就好。",
+      "tier": 2,
+      "use": [
+        "direct"
+      ],
+      "evidence": "ran",
+      "references": [
+        {
+          "url": "https://github.com/asciinema/asciinema",
+          "level": "RAN",
+          "note": "在容器裡錄一段並轉成 GIF"
+        }
+      ],
+      "study": {
+        "on": "2026-12-25",
+        "version": "v3.2.1",
+        "took": [
+          "micro-os 的示範動畫用它的紀錄檔格式，由專案自己的腳本照固定按鍵產生。"
+        ],
+        "next": "要錄新的終端機示範時再看。",
+        "every": 180
+      }
+    },
+    {
+      "id": "agg",
+      "name": "agg",
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/asciinema/agg",
+        "official": null,
+        "docs": "https://docs.asciinema.org/manual/agg/"
+      },
+      "read_at": "v1.9.0",
+      "summary": "把 asciinema 的紀錄檔轉成 GIF，不用瀏覽器也不用桌面。",
+      "category": "shell-utilities",
+      "architecture": null,
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": "任何能執行命令的工具"
+      },
+      "runs": "local",
+      "resources": null,
+      "confidence": "high",
+      "checked": "2026-12-25",
+      "privacy": "全部在本機。",
+      "security": null,
+      "license": {
+        "spdx": "GPL-3.0",
+        "basis": "GitHub API 授權欄位（2026-12-25）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行，不複製程式碼。"
+      },
+      "weaknesses": "中文和特殊符號要自己指定有那些字的字型。",
+      "alternatives": [],
+      "learning_value": "16 秒的終端機示範只要 109 KB。",
+      "integration_value": "README 要放終端機動畫時用。",
+      "tier": 2,
+      "use": [
+        "direct"
+      ],
+      "evidence": "ran",
+      "references": [
+        {
+          "url": "https://github.com/asciinema/agg",
+          "level": "RAN",
+          "note": "在容器裡轉出 micro-os 的 docs/play.gif"
+        }
+      ],
+      "study": {
+        "on": "2026-12-25",
+        "version": "v1.9.0",
+        "took": [
+          "micro-os 的 README 動畫就是它轉的。"
+        ],
+        "next": "要錄新的終端機示範時再看。",
+        "every": 180
       }
     }
   ],

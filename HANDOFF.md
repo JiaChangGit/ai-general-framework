@@ -23,7 +23,7 @@ git log --oneline -5
 預期 `"errors": []`、`"warnings": []`：
 
 ```bash
-python3 -B scripts/agf.py audit
+python3 -B scripts/agf.py check package
 ```
 
 預期 OK（有幾個依平台略過）：
@@ -58,7 +58,7 @@ python3 -B scripts/run_tests.py
 
 1. **研究文件**：英文的長篇規格量過了（[S24](studies/research-2026-11/W-s24-result.md)），雙欄論文、中文公文和 OCR 過的檔案也量過（[驗證紀錄](studies/records/verification.md)）；真的掃描件還沒有。
 2. **已經配置過的專案**：交接那句話改過，`AGENTS.md` 裡的舊句子要更新專案或手動換。
-3. **Windows 工具呼叫 WSL 的命令邊界**：用 `wsl.exe -e` 直接執行、不經過 bash，轉換路徑；`agf doctor` 分開回報「PATH 上找不到」與「沒有檢查」。
+3. **Windows 工具呼叫 WSL 的命令邊界**：用 `wsl.exe -e` 直接執行、不經過 bash，轉換路徑；`agf check tools` 分開回報「PATH 上找不到」與「沒有檢查」。
 4. 其他領域各用一個真實任務驗收，一次一個。規格與教材這一類做過了（第 6 輪，改寫一個教學網站的 NVMe 題庫和 20 章 PCIe 教材，studies/records/round6-site-comparison-2026-12-19.md）；雙欄論文只帶讀過一篇，其他領域還沒開始。第 5 輪（常駐規則瘦身）估算後沒有開跑，規則不動（studies/records/round5-spec-2026-12-19.md）。
 5. **推送的憑證和 AI 隔開**：推送授權記下網址、兩份沙箱範本已經做了（2026-12-15）；兩份都在真實專案的複本裡試過。見 [docs/delivery.md](docs/delivery.md) 的「把推送的憑證和模型隔開」。
 6. **別人裝得起來**：Claude Code 外掛、英文版文件、macOS 的 CI 已經加上（2026-12-15）；macOS 還不支援，CI 只跑 Linux 與 Windows（見 docs/roadmap.md）。英文版沒有請別人讀過。改 guard 或四份主要文件時要同步的副本，見 [docs/maintenance.md](docs/maintenance.md)。

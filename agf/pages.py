@@ -632,7 +632,7 @@ def build(args) -> dict:
     problems = [{"line": line, "message": message} for shape in writer.shapes for line, message in layout(shape, writer.lang)]
     return {"status": "BUILT", "out": str(target), "bytes": len(text.encode()), "sections": sum(block["kind"] == "section" for block in page["body"]),
             "drawings": len(writer.shapes), **({"drawing_problems": problems} if problems else {}),
-            "limitation": "The page was not opened in a browser. `agf page check` compares the sources."}
+            "limitation": "The page was not opened in a browser. `agf make page check` compares the sources."}
 
 
 def check(args) -> dict:
@@ -670,7 +670,7 @@ def example(args) -> dict:
     folder = Path(__file__).resolve().parent.parent / "templates/pages"
     target = Path(args.folder)
     made = [write_text(target / name, (folder / name).read_text(encoding="utf-8")) for name in ("example.md", "series.json")]
-    return {"status": "CREATED", "files": [str(path) for path in made], "next_steps": [f"agf page build {made[0]} --out {target / 'example.html'}"]}
+    return {"status": "CREATED", "files": [str(path) for path in made], "next_steps": [f"agf make page {made[0]} --out {target / 'example.html'}"]}
 
 
 def register(subparsers) -> None:

@@ -1,8 +1,16 @@
 {
   "schema": 1,
-  "name": "model-routing",
-  "summary": "把機械性的工作（快查、摘要、連結與格式核對、第二意見初審）交給量過的免費模型；依專案的資料模式決定能送什麼，私人資料一律不送。",
+  "name": "other-models",
+  "summary": "別家模型和工具實際試過的注意事項，以及把機械性的工作交給量過的免費模型；用到別家模型時才裝，私人資料一律不送。",
+  "pack": {
+    "title": "別家的模型",
+    "when": "你不是 Claude，或要把工作交給別家的模型",
+    "signs": []
+  },
   "option": "--data-mode",
+  "guides": [
+    "docs/packs/other-models.md"
+  ],
   "requires": [
     "basic"
   ],
@@ -14,7 +22,10 @@
   "maturity": "Draft",
   "evidence": [
     "tests/test_ask.py",
-    "evals/models/README.md"
+    "evals/models/README.md",
+    "studies/research-2026-11/W-codex-result.md",
+    "studies/research-2026-11/W-s25-result.md",
+    "studies/records/film-other-models-2026-12-24.md"
   ],
   "components": [
     {
@@ -39,7 +50,7 @@
       ],
       "failure": "沒有模型回答時退出碼 1；碰到私人資料或商用模式下的專案資料時什麼都不送，退出碼 5；閘道 key 檔權限不是 600 時拒絕；備援超過每日上限就停",
       "validation": "tests/test_ask.py（假的閘道、假的 codex、不連網）；evals/models/ 的已知答案量測",
-      "removal": "project update --data-mode off --apply 移除這個模組與常駐規則那一句"
+      "removal": "agf install update --data-mode off --apply 移除這個模組與常駐規則那一句"
     },
     {
       "name": "model order",
@@ -55,6 +66,21 @@
       "failure": "格式錯、列了沒量過的模型或 OpenRouter 的付費模型時，agf ask 拒絕執行",
       "validation": "tests/test_ask.py 的 test_the_shipped_models_file_is_valid",
       "removal": "隨模組一起移除"
+    },
+    {
+      "name": "other-models guides",
+      "kind": "reference",
+      "paths": [
+        "docs/packs/other-models.md"
+      ],
+      "purpose": "每一家工具實際試過的行為，和交接、檢查時要注意的事",
+      "trigger": "模型不是 Claude，或要把工作交給別家時",
+      "io": "複製到 .agf/managed/guides/；只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "沒裝時，常駐規則會叫模型先執行 agf install --add other-models",
+      "validation": "tests/test_install.py；agf check package",
+      "removal": "agf install --remove other-models"
     }
   ]
 }

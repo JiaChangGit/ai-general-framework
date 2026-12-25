@@ -1,6 +1,6 @@
 """listen.py SCRIPT.txt VOICE.wav HEARD.json [more threes] : write down what a listener hears, with the sound of every word.
 
-Runs in the container of this folder, without network. `agf natural voice VOICE.wav --script SCRIPT.txt --heard HEARD.json`
+Runs in the container of this folder, without network. `agf make natural voice VOICE.wav --script SCRIPT.txt --heard HEARD.json`
 compares the sounds, so another character with the same sound is not a mistake."""
 import json
 import re

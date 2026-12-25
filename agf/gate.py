@@ -82,7 +82,7 @@ def where(path) -> str:
 def by_location(findings: list[dict], third_party: bool, shipped=None) -> dict:
     """Label each finding with where it sits and count the levels per place. For third-party content a BLOCK outside
     the shipped code becomes WARNING (kept as original_level): a person reads it and accepts or refuses, nothing is
-    passed or stopped on its own. `shipped(path)` can override the location rule (module vet: what install copies)."""
+    passed or stopped on its own. `shipped(path)` can override the location rule (agf install module vet: what install copies)."""
     groups: dict = {}
     for item in findings:
         place = where(item.get("path"))

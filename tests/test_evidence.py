@@ -159,7 +159,7 @@ class EvidenceTests(unittest.TestCase):
             path.write_text("# Hand-off\n", encoding="utf-8")
             results = [evidence.checkpoint(done=["x"], append=path) for _ in range(evidence.MANY + 1)]
             self.assertNotIn("meaning", results[-2])
-            self.assertIn("agf task tidy", results[-1]["meaning"])
+            self.assertIn("agf start tidy", results[-1]["meaning"])
             self.assertIn("long-handoff", [item["rule"] for item in health.check_memory(Path(folder))])
             evidence.tidy(path, apply=True)
             self.assertNotIn("long-handoff", [item["rule"] for item in health.check_memory(Path(folder))])
@@ -293,7 +293,9 @@ class CheckpointTests(unittest.TestCase):
             with self.assertRaises(AgfError):
                 checkpoint()
             with self.assertRaises(AgfError):
-                checkpoint(["done"], append=Path(temp) / "missing.md")
+                checkpoint(["done"], append=Path(temp) / "no/such/folder.md")
+            checkpoint(["done"], append=Path(temp) / ".ai/HANDOFF.md")
+            self.assertTrue((Path(temp) / ".ai/HANDOFF.md").read_text(encoding="utf-8").startswith("## 檢查點"), "the first hand-off starts the file")
             with self.assertRaises(AgfError):
                 checkpoint(["  "])
             self.assertNotIn("repository", checkpoint(next_steps=["only a next step"]))

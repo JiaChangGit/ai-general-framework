@@ -1,4 +1,4 @@
-"""agf overview: every project in a folder at once, and what waits for the user.
+"""agf start: every project in a folder at once, and what waits for the user.
 
 Someone with several projects and several models at work loses track of small things: a branch nobody merged,
 a public repository without a licence, a project that still has last month's rules. This reads them all from
@@ -8,12 +8,12 @@ A push is reported as a number only: some branches must stay on this machine, an
 
 from __future__ import annotations
 
+import argparse
 import datetime
-import os
 from pathlib import Path
 import shlex
 
-from . import grants, health, manage
+from . import alerts, grants, health, install, manage
 from .common import AgfError
 from .gittools import git
 
@@ -56,19 +56,6 @@ def repositories(folders) -> list[Path]:
     return found
 
 
-def _rules_behind(repo: Path) -> int:
-    """How many installed framework files differ from what this checkout would install; 0 when the framework is not there."""
-    from .cli import parser
-    try:
-        if manage._manifest(repo) is None:
-            return 0
-        arguments = parser().parse_args(["project", "plan", "--target", str(repo)])
-        plan = arguments.func(arguments)
-    except (AgfError, OSError, ValueError):
-        return 0
-    return sum(1 for item in plan.get("operations", []) if item.get("action") != "keep")
-
-
 def look(repo: Path) -> dict:
     """The state of one project, and the things in it that wait for a person."""
     trees = _worktrees(repo)
@@ -92,7 +79,7 @@ def look(repo: Path) -> dict:
             continue
         ahead, behind = _count(repo, f"refs/heads/{into}..refs/heads/{branch}"), _count(repo, f"refs/heads/{branch}..refs/heads/{into}")
         if ahead and not behind and branch in linked:
-            wait("merge", f"{branch} has commits that {into} does not have: {ahead}", f"git -C {shlex.quote(str(repo)) if os.name == 'posix' else manage._quote(repo)} merge --ff-only {shlex.quote('refs/heads/' + branch)}")
+            wait("merge", f"{branch} has commits that {into} does not have: {ahead}", f"git -C {manage._quote(repo)} merge --ff-only {shlex.quote('refs/heads/' + branch)}")
         elif ahead:
             others.append(branch)
     if others:
@@ -110,8 +97,8 @@ def look(repo: Path) -> dict:
     names = (_read(repo, "ls-tree", "--name-only", "HEAD") or "").splitlines()
     if (_read(repo, "remote") or "") and not any(name.lower().startswith(("license", "licence", "copying")) for name in names):
         wait("licence", "it has a remote but no licence file; if it is public, others may read it and nothing more")
-    if behind := _rules_behind(repo):
-        wait("rules", f"files of the installed framework that differ from this checkout: {behind}; look at `agf project plan --target` first")
+    if message := install.reminder(repo):
+        wait("rules", message)
     if message := health.long_start(repo):
         wait("long-start", message)
     open_grants = {}
@@ -135,7 +122,8 @@ def _view(value: dict) -> list[str]:
             rows.append(f"    {item['kind']}: {item['what']}")
             if "command" in item:
                 rows.append(f"        {item['command']}")
-    return rows + [f"{folder}: {message}" for folder, message in value.get("long_start", {}).items()]
+    return rows + [f"{folder}: {message}" for folder, message in value.get("long_start", {}).items()] + [value[key] for key in ("security_news",) if key in value] \
+        + ([f"Without AGF: {', '.join(value['without_agf'])}. To put it in: agf install FOLDER"] if "without_agf" in value else [])
 
 
 def overview(folders) -> dict:
@@ -143,7 +131,10 @@ def overview(folders) -> dict:
     waiting = sum(len(project["waiting"]) for project in projects)
     off = grants.why_off()
     around = {str(folder): message for folder in map(Path, folders) if not (folder / ".git").exists() and (message := health.long_start(folder))}
-    return {"projects": projects, **({"long_start": around} if around else {}), **({"grants_off": off} if off else {}),
+    news = alerts.reminder()
+    # A whole round was done in a project before anybody noticed that AGF was not in it (2026-12-25).
+    bare = [project["project"] for project in projects if not (Path(project["path"]) / manage.MANIFEST).is_file() and not (Path(project["path"]) / "agf/overview.py").is_file()]
+    return {"projects": projects, **({"without_agf": bare} if bare else {}), **({"security_news": news} if news else {}), **({"long_start": around} if around else {}), **({"grants_off": off} if off else {}),
             "summary": f"{len(projects)} repositories, {waiting} things wait for a person." + (f" {off}" if off else ""),
             "meaning": "Read from this machine only: nothing was fetched or changed, so the numbers about the remote are those of the last fetch. "
                        "A branch counts as waiting for a merge when a linked worktree has it checked out and it goes straight on from the main checkout's branch."}
@@ -152,4 +143,5 @@ def overview(folders) -> dict:
 def register(subparsers) -> None:
     parser = subparsers.add_parser("overview", help="Every project in a folder at once, and what waits for the user (reads only)")
     parser.add_argument("folder", nargs="*", default=["."], help="Repositories, or folders that hold them (default: this folder)")
-    parser.set_defaults(func=lambda args: overview(args.folder), terminal_view=_view)
+    parser.add_argument("--root", action="append", help=argparse.SUPPRESS)
+    parser.set_defaults(func=lambda args: overview(args.root or args.folder), terminal_view=_view)

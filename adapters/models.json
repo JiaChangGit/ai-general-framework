@@ -5,6 +5,7 @@
   "gateway": {
     "url": "http://127.0.0.1:4000/v1/chat/completions",
     "key_file": "~/.config/agf/litellm.key",
+    "tool": "LiteLLM",
     "note": "The local LiteLLM container, v1.111.0 since 2026-12-04 (studies/research-2026-11/Z4-phase4-gateway.md); only :free models on OpenRouter."
   },
   "fallback": {
@@ -115,7 +116,7 @@
         "planted_bugs": "5/5, one debatable extra",
         "seconds": "4-17"
       },
-      "note": "Meets every bar but is in no order: its quota is kept for formal reviews. Public data only through agf ask: its read-only sandbox still reads the whole disk, so a prompt injected into a sent file could reach private files. Formal reviews go through agf review, which gives the Codex CLI a clean copy of the repository and names what its commands read outside it."
+      "note": "Meets every bar but is in no order: its quota is kept for formal reviews. Public data only through agf ask: its read-only sandbox still reads the whole disk, so a prompt injected into a sent file could reach private files. Formal reviews go through agf ask review, which gives the Codex CLI a clean copy of the repository and names what its commands read outside it."
     },
     "openrouter/baidu/ernie-5.5-flash-preview:free": {
       "backend": "gateway",

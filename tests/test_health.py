@@ -14,7 +14,7 @@ class HealthTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             result = health.health(folder)
         self.assertEqual((result["status"], result["_exit_code"], result["findings"]), ("NOT_THE_FRAMEWORK", 2, []))
-        self.assertIn("agf project status", result["next_steps"][0])
+        self.assertIn("agf install status", result["next_steps"][0])
 
     def test_the_framework_has_no_blocking_finding(self):
         result = health.health(ROOT)
@@ -69,7 +69,7 @@ class HealthTests(unittest.TestCase):
 
 
     def test_broken_inputs_become_findings_instead_of_stopping_the_run(self):
-        # Phase 4 review, M9: a bad date, a malformed hook group and invalid JSON stopped agf health.
+        # Phase 4 review, M9: a bad date, a malformed hook group and invalid JSON stopped agf check framework.
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "docs/ecosystem").mkdir(parents=True)

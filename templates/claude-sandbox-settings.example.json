@@ -11,9 +11,9 @@
       "allowedDomains": ["github.com:443", "api.github.com:443", "codeload.github.com:443"],
       "strictAllowlist": true
     },
-    "excludedCommands": ["python3 -B /ABSOLUTE/PATH/TO/ai-general-framework/scripts/agf.py safe-remote *"]
+    "excludedCommands": ["python3 -B /ABSOLUTE/PATH/TO/ai-general-framework/scripts/agf.py safe push *"]
   },
   "permissions": {
-    "allow": ["Bash(python3 -B /ABSOLUTE/PATH/TO/ai-general-framework/scripts/agf.py safe-remote:*)"]
+    "allow": ["Bash(python3 -B /ABSOLUTE/PATH/TO/ai-general-framework/scripts/agf.py safe push:*)"]
   }
 }

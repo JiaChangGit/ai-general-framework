@@ -20,10 +20,10 @@ cached sudo ticket, so no tool that shares the terminal can reuse it:
     /usr/bin/sudo /usr/local/sbin/agf-grant revoke <id>|all
 
 Kinds (studies/research-2026-11/Z8-grant-kinds.md): git (all local git in a project), push (everything that changes
-GitHub, through `agf safe-remote`), delete (files, through `agf safe-delete`), settings (settings files under a
+GitHub, through `agf safe push`), delete (files, through `agf safe delete`), settings (settings files under a
 folder), install (user-level installs under a folder), spend (a USD cap, the last argument). One grant covers one
 path and one kind, at most 48 hours. A push grant also records where the project's remotes push to at that moment
-(2026-12-15), and prints it: agf safe-remote refuses a push to any other address under that grant. Grants are JSON files owned by root that nobody else can write; the
+(2026-12-15), and prints it: agf safe push refuses a push to any other address under that grant. Grants are JSON files owned by root that nobody else can write; the
 framework's guard (agf/grants.py) only trusts such files. Standard library only.
 """
 
@@ -47,7 +47,7 @@ USAGE = "usage: agf-grant add PATH git|push|delete|settings|install DURATION | a
 
 
 def _shown(url: str) -> str:
-    return re.sub(r"(://)[^/@\s]+@", r"\1***@", url)  # the same masking as agf safe-remote: a login is never stored
+    return re.sub(r"(://)[^/@\s]+@", r"\1***@", url)  # the same masking as agf safe push: a login is never stored
 
 
 def remotes(root: Path) -> dict:

@@ -31,10 +31,10 @@ class ShowTests(unittest.TestCase):
 
     def test_a_pipe_gets_json_and_a_terminal_gets_text(self):
         code, piped = run(["module", "list"], io.StringIO())
-        self.assertEqual((code, json.loads(piped)["command"]), (0, "module list"))
+        self.assertEqual((code, json.loads(piped)["command"]), (0, "install module list"))
         code, shown = run(["module", "list"], Terminal())
         self.assertEqual(code, 0)
-        self.assertTrue(shown.startswith("agf module list: OK\n"), shown[:80])
+        self.assertTrue(shown.startswith("agf install module list: OK\n"), shown[:80])
         self.assertIn("review-sql", shown)
         self.assertNotIn("{", shown)
         for argv in (["--json", "module", "list"], ["module", "list", "--json"]):
@@ -57,8 +57,8 @@ class ShowTests(unittest.TestCase):
         self.assertIn("Explain what this project does", following)
         self.assertIn("then claude)", following)
         self.assertIn(str(Path(show.__file__).resolve().parents[1] / "scripts" / "agf.py"), following)
-        self.assertNotIn("agf project status", following.replace("agf.py project status", ""))
-        self.assertRegex(following, "project uninstall --target ['\"].*my project['\"]")
+        self.assertNotIn("agf install status", following.replace("agf.py install status", ""))
+        self.assertRegex(following, "install uninstall --target ['\"].*my project['\"]")
         again = manage._after(self.project, ["claude"], [], False)
         self.assertEqual(len(again), 1, "an update only names the check")
 

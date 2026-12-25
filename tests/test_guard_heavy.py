@@ -7,7 +7,7 @@ import re
 import unittest
 from unittest import mock
 
-from agf import cli
+from agf import cli, commands
 from tests.test_guard_bypasses import Base, HOOK
 
 spec = importlib.util.spec_from_file_location("guard_heavy", HOOK)
@@ -34,7 +34,39 @@ class StartedByAgf(Base):
         found = list(starters(cli.parser(), []))
         self.assertIn(["limits", "run"], found)
         own = {"safe-git", "safe-remote"}  # these take the words of git and judge a push themselves
-        self.refused([f"agf {' '.join(words)} {'--need 1m ' if words[0] == 'limits' else ''}-- git push origin main" for words in found if words[0] not in own])
+        names = [name for words in found if words[0] not in own for name in (" ".join(words), commands.BY_OLD[tuple(words)][0])]
+        self.assertIn("check run", names)
+        self.refused([f"{start} {name} {'--need 1m ' if 'limits' in name else ''}-- git push origin main" for name in dict.fromkeys(names)
+                      for start in ("agf", "python3 -B /x/agf.py", "sh /x/scripts/agf.sh", "/x/scripts/agf.sh")])
+
+    def test_the_shell_launchers_are_agf_too(self):
+        """agf.sh and agf.ps1 came on 2026-12-25; until the same day a push went through them."""
+        self.refused(["sh scripts/agf.sh run -- git push origin main", "bash -e /x/agf.sh limits run --need 1m -- git push", "./scripts/agf.sh --json check run -- git push",
+                      "pwsh -File scripts/agf.ps1 check run -- git push", "powershell.exe -ExecutionPolicy Bypass -File agf.ps1 check run -- git push",
+                      "sh scripts/agf.sh check run --cwd x --timeout 5 git push", "agf check run -- agf.sh limits run --need 1m -- git push"])
+        self.passes(["sh scripts/agf.sh check run -- git status", "sh scripts/agf.sh check --root .", "agf check traces --target .", "sh other.sh agf run git push"])
+
+    def test_a_text_to_run_is_not_agf_because_it_ends_like_it(self):
+        """Review 2026-12-25: the text after -c counted as the path of agf, and nothing in it was checked."""
+        self.refused(["bash -c 'git push origin feature/agf'", "sh -ec 'git push origin x/agf'", "bash -ce 'sudo cat /x/agf'", "bash -lc 'git push origin agf.sh'",
+                      "bash -C scripts/agf.sh check run -- git push", "bash -e scripts/agf.sh check run -- git push"])
+        self.passes(["bash -c 'ls /x/agf'", "bash -c 'git status /x/agf'"])
+
+    def test_the_guard_knows_every_option_that_takes_a_value(self):
+        """Review 2026-12-25: `--root .` was new for `agf check run`, and the guard took the dot for the command."""
+        root = cli.parser()
+        for name, kind in (("check run", "check"), ("limits run", "limits")):
+            leaf = commands.leaf(root, commands.BY_NEW[tuple(name.split())], "en")
+            taking = {word for word, action in leaf._option_string_actions.items() if word.startswith("--") and action.nargs != 0}
+            self.assertEqual(taking, set(guard.AGF_RUNNERS[kind]), name)
+            for word in taking:
+                self.refused([f"agf {name} {word} 1 -- git push", f"agf {name} {word}=1 git push"])
+        self.refused(["agf run --ro . -- git push", "agf check run --targ . git push", "agf check run --root . -- sudo ls"])
+
+    def test_words_about_safe_commands_in_another_command_are_only_words(self):
+        self.passes(["HOME=/tmp python3 -m unittest -k 'safe push'", "XDG_STATE_HOME=/tmp/x echo 'docs: safe delete'"])
+        self.refused(["HOME=/tmp python3 -B /x/agf.py safe push --repo . -- git status", "HOME=/tmp \"$AGF\" safe git --repo . -- status",
+                      "XDG_STATE_HOME=/tmp/x agf safe-delete --repo . a"])
 
     def test_other_agf_commands_and_harmless_ones_pass(self):
         self.passes(["agf run -- git status", "python3 scripts/agf.py limits run --need 2g -- cmake --build build", "agf limits", "agf limits run --help",

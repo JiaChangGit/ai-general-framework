@@ -319,7 +319,7 @@ class InstallDefaultTests(unittest.TestCase):
         rules = (plain / ".agf" / "managed" / "project-rules.md").read_text(encoding="utf-8")
         self.assertIn("不留 AI 痕跡", rules)
         self.assertNotIn("已由", rules)
-        self.assertIn("agf traces exclude --apply", rules)
+        self.assertIn("agf check traces exclude --apply", rules)
 
     def test_rollback_of_the_first_install_removes_the_block(self):
         self.run_project("install")

@@ -1,4 +1,4 @@
-"""agf source table and outline: rows from ruling lines, sections from bookmarks (round 6)."""
+"""agf read table and outline: rows from ruling lines, sections from bookmarks (round 6)."""
 import argparse
 import importlib.util
 from pathlib import Path

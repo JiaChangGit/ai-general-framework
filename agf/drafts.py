@@ -18,7 +18,7 @@ TAIL = re.compile(r"(?: (?:of|to|by|in|and|or|the|is|not|due))+$")
 
 # Habits of machine-written Chinese that can be counted. The kinds follow the collections of speak-human-tw and
 # stop-slop (both MIT); none of them is wrong by itself, so they are compared with a text the user approved.
-# Which of them people really use less than models is measured in adapters/natural.json (agf natural text).
+# Which of them people really use less than models is measured in adapters/natural.json (agf make natural text).
 HABITS = {
     "段首粗體": r"(?m)^\s*(?:[-*]\s+)?\*\*[^*\n]+\*\*",
     "自問自答的小標": r"(?m)^\s*\*\*[^*\n]*[？?]\*\*",

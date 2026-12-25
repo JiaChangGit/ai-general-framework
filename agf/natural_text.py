@@ -12,7 +12,7 @@ ENDS = "。！？!?；;"
 PIECE = 300  # characters; counted on longer texts the numbers would depend on the length
 LEAST = 200  # characters; below this one sentence more or less changes every number
 
-# A habit can be pointed at. The patterns are those of `agf draft tone`; bold text and small headings are left to it,
+# A habit can be pointed at. The patterns are those of `agf make text tone`; bold text and small headings are left to it,
 # because the texts this was measured on have none.
 PLACES = {name: HABITS[name] for name in ("不是…而是…", "「其實」「真正」", "空泛的形容", "三項以上並列", "段落用連接詞開頭", "冒號揭曉", "破折號", "括號補充", "「所以」開頭", "「因此」「這意味著」")}
 COUNTED = {

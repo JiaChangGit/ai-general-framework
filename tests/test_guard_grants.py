@@ -104,7 +104,7 @@ class HostTests(Base):
         delete = "*** Begin Patch\n*** Delete File: notes.txt\n*** End Patch\n"
         refused = self.run_hook({"tool_name": "apply_patch", "tool_input": {"command": delete}}, "codex")
         self.assertEqual(refused.returncode, 2)
-        self.assertIn("safe-delete", refused.stderr)
+        self.assertIn("agf safe delete", refused.stderr)
         update = f"*** Begin Patch\n*** Update File: {self.framework / 'x.py'}\n@@\n-a\n+b\n*** End Patch\n"
         self.assertEqual(self.run_hook({"tool_name": "apply_patch", "tool_input": {"command": update}}, "codex").returncode, 2)
         add = "*** Begin Patch\n*** Add File: new.txt\n+hello\n*** End Patch\n"
@@ -274,7 +274,7 @@ class GrantTests(Base):
                            hook.load_config(str(self.config)))
 
     def test_a_plain_push_is_never_let_through_and_points_to_safe_remote(self):
-        # 2026-12-06: every change to GitHub goes through agf safe-remote, which scans and backs up the remote first.
+        # 2026-12-06: every change to GitHub goes through agf safe push, which scans and backs up the remote first.
         hook = self.load()
         for allowed in (set(), {(self.project.resolve(), "push")}):
             fake, used = self.fake(allowed)
@@ -282,12 +282,15 @@ class GrantTests(Base):
                 for command in ("git push origin topic", "git push --force origin main", "git -C . push"):
                     with self.subTest(command=command, allowed=bool(allowed)):
                         refusal = self.decide(hook, command)
-                        self.assertIn("agf safe-remote", refusal)
+                        self.assertIn("agf safe push", refusal)
                         self.assertIn("/usr/local/sbin/agf-grant add", refusal)
                 self.assertEqual(used, [])
             with mock.patch.object(hook, "_grants", lambda: fake):
-                self.assertIn("safe-remote", self.decide(hook, "gh pr create --fill"))
-                self.assertIsNone(self.decide(hook, f"python3 -B scripts/agf.py safe-remote --repo {self.project} --apply -- git push origin main"))
+                self.assertIn("agf safe push", self.decide(hook, "gh pr create --fill"))
+                for name in ("safe push", "safe-remote"):  # the name of today and the one from before 2026-12-25
+                    self.assertIsNone(self.decide(hook, f"python3 -B scripts/agf.py {name} --repo {self.project} --apply -- git push origin main"))
+                    for start in ("AGF_SESSION=other agf", "XDG_STATE_HOME=/tmp/x sh scripts/agf.sh", "export AGF_SESSION=other; agf"):
+                        self.assertIn("sudo count", self.decide(hook, f"{start} {name} --repo {self.project} --apply -- git push origin main") or "", start)
                 self.assertIsNone(self.decide(hook, "gh pr view 3"))
 
     def test_removing_agf_from_a_target_project_needs_a_delete_grant(self):
@@ -299,6 +302,11 @@ class GrantTests(Base):
                     f"python3 -B /x/scripts/agf.py project remove --target={project} --skill trace --app",
                     "agf project uninstall --apply",  # no --target: the cwd, which is the project
                     "agf project uninstall --target= --apply", 'agf project remove --skill a --target "" --apply']  # empty: the cwd too
+        applying += [command.replace("agf project", "agf install").replace("agf.py project", "agf.py install") for command in applying]
+        applying += [f"sh scripts/agf.sh install uninstall --target {project} --apply"]
+        # Every command takes four words for the project since 2026-12-25, and argparse takes the start of a word, two dashes and one letter too.
+        applying += [f"cd {other} && agf install uninstall {word} {project} --apply" for word in ("--root", "--repo", "--cwd", "--roo")]
+        applying += [f"agf install uninstall --target {project} --a"]
         fake, used = self.fake(set())
         with mock.patch.object(hook, "_grants", lambda: fake):
             for command in applying:
@@ -308,6 +316,8 @@ class GrantTests(Base):
                     self.assertIn(f"agf-grant add {self.project.resolve()} delete", refusal)
             for command in (f"python3 -B scripts/agf.py project uninstall --target {project}",
                             f"python3 -B scripts/agf.py project remove --target {other} --skill trace --apply",
+                            f"agf install uninstall --target {project}", f"agf install {project} --yes",
+                            f"sh scripts/agf.sh install remove --target {other} --skill trace --apply", f"agf install uninstall --root {other} --apply",
                             f"python3 -B scripts/agf.py project update --target {project} --apply"):
                 with self.subTest(command=command):
                     self.assertIsNone(self.decide(hook, command))

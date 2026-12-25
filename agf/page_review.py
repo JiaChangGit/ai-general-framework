@@ -1,4 +1,4 @@
-"""agf page review: another vendor's model compares teaching pages with the documents they were written from.
+"""agf make page review: another vendor's model compares teaching pages with the documents they were written from.
 
 The Codex CLI gets a new folder with the pages and the text of the sources, and nothing else; it can read and not write, and
 its commands have no network. It has to give a page and a quote for every statement it compared, also for the right ones. A program then

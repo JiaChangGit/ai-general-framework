@@ -2,5 +2,6 @@
 **
 !agf/
 !agf/*.py
+!agf/help.json
 !scripts/
 !scripts/agf.py

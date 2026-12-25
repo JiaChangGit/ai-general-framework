@@ -1,6 +1,7 @@
 """agf ask: data levels, project data modes, the model order, fallback with a daily cap, and the backends (Phase 5)."""
 
 import http.server
+import io
 import json
 import os
 import re
@@ -43,7 +44,7 @@ class FakeGateway:
                 if callable(behaviour):
                     return behaviour(self)
                 code, text = behaviour
-                payload = ({"choices": [{"message": {"content": text}}], "usage": {"prompt_tokens": 5, "completion_tokens": 2}}
+                payload = ({"choices": [{"message": {"content": text}, "finish_reason": "length" if text.startswith("cut off") else "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 2}}
                            if code == 200 else {"error": {"message": text}})
                 data = json.dumps(payload).encode()
                 self.send_response(code)
@@ -108,6 +109,25 @@ class AskTests(unittest.TestCase):
         return root
 
     # Gitleaks besides the built-in rules (2026-12-15, item 4 of studies/records/inventory-2026-12-15.md)
+    def test_an_answer_that_stopped_at_the_limit_is_not_an_answer(self):
+        """2026-12-25: it was passed on as if it were complete; LiteLLM's own routing does the same."""
+        self.gateway.behaviour["openrouter/a:free"] = (200, "cut off in the mid")
+        report = ask.run_ask("review", [], "Review this.", self.project(), models_path=self.models(["openrouter/a:free", "openrouter/c:free"]))
+        self.assertEqual((report["model"], report["text"]), ("openrouter/c:free", "fake answer"))
+        self.assertIn("cut off at the model's limit", report["attempts"][0]["error"])
+
+    def test_the_version_of_the_gateway_is_read_from_the_gateway(self):
+        page = {"info": {"title": "LiteLLM", "version": "1.107.0"}}
+
+        class Answer(io.BytesIO):
+            pass
+        with mock.patch.object(ask.urllib.request, "urlopen", return_value=Answer(json.dumps(page).encode())) as opened, mock.patch.object(ask.alerts, "before_use", return_value={}) as news:
+            ask._news({"url": "http://127.0.0.1:4000/v1/chat/completions", "tool": "LiteLLM"}, "commercial")
+        self.assertEqual((opened.call_args.args[0], news.call_args.args), ("http://127.0.0.1:4000/openapi.json", ("LiteLLM", "1.107.0", True)))
+        with mock.patch.object(ask.urllib.request, "urlopen", side_effect=OSError), mock.patch.object(ask.alerts, "before_use", return_value={}) as news:
+            ask._news({"url": "http://127.0.0.1:4000/v1/chat/completions", "tool": "LiteLLM"}, "personal")
+        self.assertEqual(news.call_args.args, ("LiteLLM", None, False))
+
     def test_gitleaks_stops_what_the_built_in_rules_miss(self):
         root = self.project()
         (root / "notes.md").write_text("The old key was in the deploy notes.\n", encoding="utf-8")

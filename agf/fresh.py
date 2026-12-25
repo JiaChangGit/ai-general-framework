@@ -1,4 +1,4 @@
-"""agf fresh: do what a README says on a computer that has nothing yet.
+"""agf limits fresh: do what a README says on a computer that has nothing yet.
 
 The author's computer has every package already, so the author cannot see where a newcomer stops. On 2026-12-23
 five READMEs were followed by hand in clean containers: two began with a command that a new Ubuntu does not have,
@@ -189,7 +189,7 @@ def _clone_folder(line: str) -> str | None:
             rest.append(word)
         value = word in CLONE_VALUES
     if len(rest) not in (1, 2):
-        return None  # "git clone URL && cd x" and the like stay as written
+        return None
     return rest[1] if len(rest) == 2 else rest[0].rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
 
 
@@ -197,9 +197,11 @@ def _local(found: list[dict], name: str) -> tuple[list[dict], bool]:
     """git clone takes the committed copy instead of the published one; everything else stays as written."""
     for block in found:
         for index, line in enumerate(block["lines"]):
-            folder = _clone_folder(line)
+            clone, joined, then = line.partition(" && ")  # "git clone URL DIR && sh DIR/install.sh" is one line in many READMEs
+            folder = _clone_folder(clone)
             if folder:
-                block["lines"][index] = f"git clone -q /agf/source.bundle {shlex.quote(folder)}"
+                home, path = ("~/", folder[2:]) if folder.startswith("~/") else ("", folder)  # a quoted ~ is not the home directory
+                block["lines"][index] = f"git clone -q /agf/source.bundle {home}{shlex.quote(path)}{joined}{then}"
                 return found, True
     return [{"line": 0, "lines": [f"git clone -q /agf/source.bundle {shlex.quote(name)}", f"cd {shlex.quote(name)}"]}, *found], False
 

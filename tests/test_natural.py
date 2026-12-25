@@ -380,7 +380,7 @@ class LearnTests(unittest.TestCase):
                 marks.append(natural.text(argparse.Namespace(files=[str(text)], kind="news", limit=5, reference=str(own)))["files"][str(text)]["score"])
             self.assertLess(marks[0], marks[1])
             own.write_text('{"news": {}}', encoding="utf-8")
-            with self.assertRaisesRegex(AgfError, "agf natural learn"):
+            with self.assertRaisesRegex(AgfError, "agf make natural learn"):
                 natural.reference("text", "news", str(own))
 
     def test_a_difference_of_one_kind_only_does_not_count(self):

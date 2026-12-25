@@ -18,7 +18,7 @@ CI/CD、秘密掃描、相依漏洞、SBOM、GitHub Actions 的安全檢查、�
 | [GitHub Actions](https://docs.github.com/en/actions) | 服務 | 2 | 可使用 | — | 只有搜尋摘要 | GitHub 的 CI／CD 服務，以 YAML workflow 與可重用 Action 組成。 |
 | [Gitleaks](https://github.com/gitleaks/gitleaks) | CLI | 2 | 可使用（MIT） | 2026-11-25 | 只有搜尋摘要 | 掃描 git 歷史與檔案中的祕密（API key、token），可當 pre-commit hook。 |
 | [Lefthook](https://github.com/evilmartians/lefthook) | CLI | 2 | 可使用（MIT） | 2026-12-04 | 讀原始碼 | Go 單一執行檔的 git hook 管理器：lefthook.yml 宣告 commands／scripts，可平行、依 glob 與 staged 檔過濾、stage_fixed、本機覆蓋檔、remotes 共享設定。beta 的 `ai:` 區塊在 install 時為 Claude Code、Codex、Cursor、Copilot 產生 hook 設定檔並保留使用者項目。 |
-| [OSV-Scanner](https://github.com/google/osv-scanner) | CLI | 2 | 可使用（Apache-2.0） | 2026-11-27 | 只有搜尋摘要 | 用 OSV.dev 資料庫比對鎖檔與 SBOM 中的相依漏洞。 |
+| [OSV-Scanner](https://github.com/google/osv-scanner) | CLI | 2 | 可使用（Apache-2.0） | 2026-11-27 | 實際執行 | 用 OSV.dev 資料庫比對鎖檔與 SBOM 中的相依漏洞。 |
 | [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/) | 文章 | 2 | 可使用（CC-BY-SA-4.0） | — | 讀文件 | OWASP 社群整理的 LLM 應用十大資安風險 2026 版：LLM01 Prompt Injection、LLM02 Sensitive Information Disclosure、LLM03 Excessive Agency、LLM04 Supply Chain、LLM05 Data and Model Poisoning、LLM06 Unbounded Consumption、LLM07 Misinformation、LLM08 Hidden Context Exposure、LLM09 Vector and Embedding Weaknesses、LLM10 Improper Output Handling。 |
 | [pinact](https://github.com/suzuki-shunsuke/pinact) | CLI | 2 | 可使用（MIT） | — | 讀原始碼 | 把 GitHub Actions 與 reusable workflow 釘成 commit SHA、可更新並驗證版本註解；Go 單檔，本機執行，連 GitHub API 解析 tag，無遙測。 |
 | [Prompt injection 防護（實務與工具）](https://owasp.org/www-project-top-10-for-large-language-model-applications/) | 文章 | 2 | 可使用 | — | 只有搜尋摘要 | OWASP 的 LLM 應用 Top 10 把 prompt injection 列為首位風險；防護核心是權限最小化、把外部內容當資料、人工確認高風險動作。 |

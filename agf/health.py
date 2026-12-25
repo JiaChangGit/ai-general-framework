@@ -1,6 +1,6 @@
-"""agf health: one run of the framework checks that cost nothing.
+"""agf check framework: one run of the framework checks that cost nothing.
 
-It strings together what can be checked statically: agf audit, hook settings
+It strings together what can be checked statically: agf check package, hook settings
 (timeouts, duplicate triggers, hooks that call Claude), CI permissions and
 pinned actions, the hand-off format against the reference list, duplicate
 memory entries, stale research entries, and when the last skill trigger
@@ -115,7 +115,7 @@ def check_memory(root: Path) -> list[dict]:
         notes = len(evidence._notes(text))
         if notes > evidence.MANY:
             found.append(finding("memory", "WARNING", "long-handoff", f"{name} holds {notes} checkpoints ({len(text.encode('utf-8')) // 1024} KB) and every "
-                                 f"session that takes over reads them; agf task tidy {name} --apply moves the old ones to an archive", name))
+                                 f"session that takes over reads them; agf start tidy {name} --apply moves the old ones to an archive", name))
     if message := long_start(root):
         found.append(finding("memory", "WARNING", "long-start", message))
     if len(handoffs) > 1:
@@ -184,8 +184,8 @@ def health(root: str | Path = SOURCE, scan: bool = False) -> dict:
         raise AgfError(f"Not a directory: {root}")
     if not any((root / part).is_dir() for part in ("skills", "modules", "templates")):
         return {"command": "health", "root": str(root), "verdict": "NOT_THE_FRAMEWORK", "status": "NOT_THE_FRAMEWORK", "checks": [], "findings": [], "_exit_code": 2,
-                "summary": "This folder has no skills/, modules/ or templates/: agf health checks the framework itself, not a project that uses it.",
-                "next_steps": [f"agf project status --target {root}"]}
+                "summary": "This folder has no skills/, modules/ or templates/: agf check framework checks the framework itself, not a project that uses it.",
+                "next_steps": [f"agf install status --target {root}"]}
     checks, findings = [], []
 
     def add(name: str, items: list[dict], status: str = "ran", **extra) -> None:
@@ -231,5 +231,5 @@ def health(root: str | Path = SOURCE, scan: bool = False) -> dict:
 def register(subparsers) -> None:
     parser = subparsers.add_parser("health", help="Run the framework checks that cost nothing, in one go")
     parser.add_argument("--root", default=str(SOURCE))
-    parser.add_argument("--scan", action="store_true", help="Also run Gitleaks and Zizmor through agf gate scan (Docker)")
+    parser.add_argument("--scan", action="store_true", help="Also run Gitleaks and Zizmor through agf safe scan (Docker)")
     parser.set_defaults(func=lambda args: health(args.root, args.scan))

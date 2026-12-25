@@ -22,7 +22,7 @@
 
 已有文字流程時，直接修改一份 `.mmd`，不再讓 AI 重寫同內容的 JSON；只有先計算統計或需共用模型匯出兩種格式時，才用 `diagram create`。樣板日期與例外分支必須換成本次有根據的內容，不因樣板已有就保留。
 
-已配置專案先讀 `.agf/managed/agf-cli.md` 的 CLI 路徑。找到該路徑的 `scripts/` 目錄，再往上一層就是框架根目錄，其中有 `templates/diagrams/`：共享模式位於來源 checkout，工具副本模式位於目標專案 `.agf/managed/runtime/templates/diagrams/`。副本帶有這份說明與樣板，不需回讀原始 checkout；更新時沿用現有 `project plan/update` 流程，勿直接修改受管理的樣板。
+已配置專案先讀 `.agf/managed/agf-cli.md` 的 CLI 路徑。找到該路徑的 `scripts/` 目錄，再往上一層就是框架根目錄，其中有 `templates/diagrams/`：共享模式位於來源 checkout，工具副本模式位於目標專案 `.agf/managed/runtime/templates/diagrams/`。副本帶有這份說明與樣板，不需回讀原始 checkout；更新時沿用現有 `agf install plan/update` 流程，勿直接修改受管理的樣板。
 
 ## 2. 寫圖源並核對內容
 
@@ -66,9 +66,9 @@ B,Run
 在框架根目錄執行；已配置專案把 `scripts/agf.py` 換成 `.agf/managed/agf-cli.md` 裡的有效路徑：
 
 ```text
-python scripts/agf.py diagram transitions events.csv --state-column state --group-column device --output .agf/artifacts/transitions.json
-python scripts/agf.py diagram create .agf/artifacts/transitions.json --format mermaid --output .agf/artifacts/states.mmd
-python scripts/agf.py diagram render .agf/artifacts/states.mmd --format mermaid --output .agf/artifacts/states.svg --execute
+python scripts/agf.py make diagram transitions events.csv --state-column state --group-column device --output .agf/artifacts/transitions.json
+python scripts/agf.py make diagram .agf/artifacts/transitions.json --format mermaid --output .agf/artifacts/states.mmd
+python scripts/agf.py make diagram render .agf/artifacts/states.mmd --format mermaid --output .agf/artifacts/states.svg --execute
 ```
 
 Tab 或直線分隔另加 `--delimiter tab` 或 `--delimiter pipe`。統計按實體檔案列序、各群組內的相鄰紀錄計數，沒有依時間排序；此例得到 `Idle → Run` 兩次、`Run → Done` 一次，不會把 A 與 B 串成一條路徑。未提供 `--group-column` 就把整份檔案視為單一事件流；裝置重新啟動等分界也要在輸入的群組或切片中表達。
@@ -82,21 +82,21 @@ Tab 或直線分隔另加 `--delimiter tab` 或 `--delimiter pipe`。統計按�
 以下命令先預覽，加入 `--execute` 才呼叫現有原生工具；不會安裝 `mmdc`，也不覆寫已有輸出。可先直接以樣板驗證環境，再請 AI 按任務產生自己的 `.mmd`。
 
 ```text
-python scripts/agf.py diagram validate templates/diagrams/flowchart.mmd --format mermaid
-python scripts/agf.py diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg
-python scripts/agf.py diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg --execute
+python scripts/agf.py make diagram validate templates/diagrams/flowchart.mmd --format mermaid
+python scripts/agf.py make diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg
+python scripts/agf.py make diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg --execute
 ```
 
 `validate` 只辨識宣告，不是完整 Mermaid 解析器。已有渲染器時也可直接執行 `mmdc -i INPUT.mmd -o OUTPUT.svg`；若要 PNG，保留同一圖源，讓 `mmdc` 再產生 PNG，不需要 AI 重畫：
 
 ```text
-python scripts/agf.py diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.png --execute
+python scripts/agf.py make diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.png --execute
 ```
 
 Windows 的 npm 安裝通常提供 `mmdc.cmd`；框架不以 shell 執行這種轉接檔。已安裝 Mermaid CLI 時，指定真正的 `node.exe` 與該安裝的 JS 入口。以下是路徑格式示範，要換成自己的既有安裝位置：
 
 ```text
-python scripts/agf.py diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg --tool C:/tools/node/node.exe --tool-arg C:/tools/mermaid/src/cli.js --execute
+python scripts/agf.py make diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg --tool C:/tools/node/node.exe --tool-arg C:/tools/mermaid/src/cli.js --execute
 ```
 
 SVG 與 PNG 都由外部工具計算，不需要模型生成圖像或把 SVG/XML 的大量座標貼進對話；工具呼叫與回讀仍可能消耗 token，沒有帳務用量就不保證節省比例或零成本。`render` 檢查退出碼與非空輸出，成品仍需檢視字型、換行、分支標籤、裁切及箭頭是否清楚。圖片由工具產出後可直接交付檔案或預覽，不把整份 SVG 原文讀回對話。

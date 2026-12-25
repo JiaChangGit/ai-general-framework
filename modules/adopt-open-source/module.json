@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "name": "adopt-open-source",
+  "summary": "採用第三方之前的安全與授權檢查；要加新的第三方時才裝，商用專案一開始就裝。",
+  "pack": {
+    "title": "採用開源工具",
+    "when": "要加入第三方的程式、套件、skill、MCP、模型或素材",
+    "signs": []
+  },
+  "guides": [
+    "docs/packs/adopting.md",
+    "docs/security-process.md"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "permissions": [],
+  "maturity": "Tested",
+  "evidence": [
+    "studies/records/vetting-2026-12-15.md"
+  ],
+  "components": [
+    {
+      "name": "adopt-open-source guides",
+      "kind": "reference",
+      "paths": [
+        "docs/packs/adopting.md"
+      ],
+      "purpose": "採用開源工具要讀的指引",
+      "trigger": "要加入第三方的程式、套件、skill、MCP、模型或素材時，常駐規則指到它",
+      "io": "複製到 .agf/managed/guides/；只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "沒裝時，常駐規則會叫模型先執行 agf install --add 再開工",
+      "validation": "tests/test_install.py；agf check package（連結與命令）",
+      "removal": "agf install --remove adopt-open-source"
+    }
+  ]
+}

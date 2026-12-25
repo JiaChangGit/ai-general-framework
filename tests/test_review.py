@@ -1,4 +1,4 @@
-"""agf review: the reviewer gets a clean copy, and only an answer that rests on commands counts as a review."""
+"""agf ask review: the reviewer gets a clean copy, and only an answer that rests on commands counts as a review."""
 import argparse
 import json
 import os

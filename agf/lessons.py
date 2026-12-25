@@ -156,7 +156,7 @@ def add(input_path, root=".", same_as: str | None = None, distinct: bool = False
 
 def _index() -> None:
     records = [record for folder in sorted(STORE.iterdir()) if folder.is_dir() for record in _load(folder)] if STORE.is_dir() else []
-    lines = ["# Lessons (local only)", "", "Collected with `agf lessons collect`. Status: open, adopted or rejected (with the reason).", ""]
+    lines = ["# Lessons (local only)", "", "Collected with `agf start lesson collect`. Status: open, adopted or rejected (with the reason).", ""]
     topics = sorted({topic for record in records for topic in record.get("topics", [])})
     for topic in topics:
         lines += [f"## {topic}", "", "| id | project | status | seen | suggestion |", "|---|---|---|---|---|"]
@@ -198,7 +198,7 @@ def _find(lesson_id: str) -> tuple[Path, dict]:
             if record is None:
                 raise AgfError(f"{path} is damaged; repair it or collect the lesson again")
             return folder, record
-    raise AgfError(f"No collected lesson {lesson_id}; run agf lessons collect first.")
+    raise AgfError(f"No collected lesson {lesson_id}; run agf start lesson collect first.")
 
 
 def set_status(lesson_id: str, status: str, reason: str) -> dict:
@@ -228,7 +228,7 @@ def listing(targets, status: str = "open") -> dict:
     rows.sort(key=lambda row: (-row["seen"], row["id"]))
     waiting = sum(not row["collected"] for row in rows)
     return {"status": "LISTED", "shown": len(rows), "lessons": rows, "damaged": damaged, "store": str(STORE),
-            "next_steps": ["agf lessons collect --target PROJECT --apply, before a decision can be recorded with agf lessons status"] if waiting else []}
+            "next_steps": ["agf start lesson collect --target PROJECT --apply, before a decision can be recorded with agf start lesson status"] if waiting else []}
 
 
 def publish(lesson_id: str) -> dict:

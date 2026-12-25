@@ -7,6 +7,8 @@
 <!-- ecosystem:table shell-utilities -->
 | 名稱 | 類型 | Tier | 授權 | 最後更新 | 證據 | 說明 |
 |---|---|---|---|---|---|---|
+| [agg](https://github.com/asciinema/agg) | CLI | 2 | 可使用（GPL-3.0） | — | 實際執行 | 把 asciinema 的紀錄檔轉成 GIF，不用瀏覽器也不用桌面。 |
+| [asciinema](https://github.com/asciinema/asciinema) | CLI | 2 | 可使用（GPL-3.0） | — | 實際執行 | 把終端機的畫面錄成純文字的紀錄檔（asciicast），可以重播或轉成 GIF。 |
 | [Base64、進制轉換、endianness 與 bit 操作（base64／printf／bc／xxd／od／python3）](https://www.gnu.org/software/coreutils/manual/html_node/base64-invocation.html) | CLI | 2 | 可使用（GPL-3.0-or-later（coreutils／bc）） | — | 只有搜尋摘要 | base64 -d 解碼；printf '%d' 0xff 與 bc（obase／ibase）做進制轉換；xxd -r／od -t 處理位元組；python3 -c 的 int.from_bytes(...,'little') 解 endianness；位元運算用 shell $(( )) 或 Python。 |
 | [difftastic（difft）](https://github.com/Wilfred/difftastic) | CLI | 2 | 可使用（MIT） | 2026-11-19 | 讀文件 | 依語法樹（tree-sitter）比對的結構化 diff，超過 30 種語言；重新排版或換行不會被當成變更。 |
 | [diff／cmp／git diff（文字與位元組比對）](https://git-scm.com/docs/git-diff) | CLI | 2 | 可使用（GPL-2.0-or-later） | — | 只有搜尋摘要 | diff -u 是統一 diff；cmp 逐位元組比；git diff 另有 --stat、--word-diff、--color-moved、--ignore-all-space 等模式。 |
@@ -19,6 +21,7 @@
 | [qsv](https://github.com/dathere/qsv) | CLI | 2 | 可使用（MIT） | 2026-11-28 | 讀文件 | xsv 的活躍後繼分支：命令數十個（stats、frequency、diff、dedup、sqlp、describegpt 等），README 自稱「neuro-symbolic」資料處理。 |
 | [ripgrep（rg）](https://github.com/BurntSushi/ripgrep) | CLI | 2 | 可使用（Unlicense） | 2026-11-24 | 讀文件 | Rust 寫的遞迴搜尋，預設遵守 .gitignore、略過隱藏檔與二進位檔，速度快。 |
 | [strace](https://strace.io/) | CLI | 2 | 可使用（LGPL-2.1-or-later（官方頁）） | — | 只有搜尋摘要 | 追蹤程序的系統呼叫與訊號。 |
+| [uv（Astral）](https://github.com/astral-sh/uv) | 專案 | 2 | 可使用（Apache-2.0） | 2026-12-24 | 實際執行 | Rust 寫的 Python 套件與版本管理工具；單一執行檔，可以下載一份獨立的 Python，不需要系統先有 Python，也不需要管理員權限。 |
 | [Vale](https://github.com/errata-ai/vale) | CLI | 2 | 可使用（MIT） | — | 讀原始碼 | 可自訂規則的 prose linter，Go 單一執行檔，YAML 規則（existence、substitution、consistency 等），本機執行；`vale sync` 才會下載 style 套件。可把 AI 腔寫成確定性規則。 |
 | [yq（mikefarah，Go）](https://github.com/mikefarah/yq) | CLI | 2 | 可使用（MIT） | 2026-11-27 | 只有搜尋摘要 | Go 單一執行檔，用 jq 風格語法處理 YAML、JSON、XML、CSV、TOML、properties，支援就地編輯並盡量保留註解。 |
 | [awk（gawk／mawk）](https://www.gnu.org/software/gawk/manual/) | CLI | 3 | 可使用（GPL-3.0-or-later） | — | 只有搜尋摘要 | 以欄位為單位的文字處理語言，適合對 log、CSV、固定格式表格做統計與重排。 |

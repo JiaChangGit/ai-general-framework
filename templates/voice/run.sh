@@ -1,6 +1,6 @@
 #!/bin/sh
 # run.sh WORKDIR COMMAND... : a command in the voice container, without network; it can write to WORKDIR only.
-# AGF_VOICE_MODELS names the folder with VoxCPM2/ and whisper/ (docs/tools.md says where they come from).
+# AGF_VOICE_MODELS names the folder with VoxCPM2/ and whisper/ (docs/packs/natural.md says where they come from).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(cd "$1" && pwd); shift

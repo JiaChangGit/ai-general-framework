@@ -1,8 +1,8 @@
 # Optional: run agf check before each commit through pre-commit (MIT, https://github.com/pre-commit/pre-commit).
 # Install pre-commit yourself (it is a Python package), save this file as .pre-commit-config.yaml in the project,
 # replace FRAMEWORK with the framework's path, then run `pre-commit install`. The framework's own git hook
-# (agf integration template git-hook-runner) does the same without pre-commit; use one of the two, not both.
-# The commit-msg check for AI traces stays with `agf traces hook`.
+# (agf install template git-hook-runner) does the same without pre-commit; use one of the two, not both.
+# The commit-msg check for AI traces stays with `agf check traces hook`.
 repos:
   - repo: local
     hooks:
