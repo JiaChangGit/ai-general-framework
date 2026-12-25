@@ -95,6 +95,7 @@ import run_claude  # noqa: E402
 import sandbox  # noqa: E402
 from grading import fingerprint  # noqa: E402
 
+UNATTENDED = {"AGF_UNATTENDED": "1"}  # nobody answers a subject: the hook of agf start step must not tell it to wait
 TOOLS = " ".join(sandbox.SUBJECT_TOOLS)
 CONFINEMENT = "s22"  # change it when the subjects' limits change: such runs are not comparable
 CHECK_IMAGE = "python:3.12-slim"  # where Python-snippet checks run
@@ -605,7 +606,7 @@ def _opencode_session(args, out, work: Path, model: str, prompt: str, name: str)
         # An empty home of its own: the user's OpenCode settings, plugins, MCP servers and sign-ins stay out (Phase 5 review, L7).
         home = Path(private) / "home"
         home.mkdir()
-        env = {key: os.environ[key] for key in ("PATH", "LANG", "TERM") if key in os.environ}
+        env = {key: os.environ[key] for key in ("PATH", "LANG", "TERM") if key in os.environ} | UNATTENDED
         env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
                    XDG_CACHE_HOME=str(home / ".cache"), XDG_STATE_HOME=str(home / ".local/state"),
                    OPENCODE_CONFIG=str(config), OPENCODE_DISABLE_CLAUDE_CODE="1")
@@ -656,7 +657,7 @@ def _agy_session(args, out, work: Path, model: str, prompt: str, name: str) -> t
     stream.parent.mkdir(parents=True, exist_ok=True)
     rules = {"permissions": {"allow": [f"write_file({work}/**)"], "deny": ["command(*)"]}}
     before, started = fingerprint(work), time.time()
-    env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "TERM") if key in os.environ}
+    env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "TERM") if key in os.environ} | UNATTENDED
     try:
         process = subprocess.Popen([shutil.which("agy") or "agy", "-p", prompt, "--model", model, "--output-format", "stream-json",
                                     "--print-timeout", f"{args.timeout}s", "--settings", json.dumps(rules)], cwd=work, env=env,
@@ -733,7 +734,7 @@ def _codex_session(args, out, work: Path, model: str, prompt: str, name: str) ->
     stream = out / "streams" / f"{name}.jsonl"
     stream.parent.mkdir(parents=True, exist_ok=True)
     before, started = fingerprint(work), time.time()
-    env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "TERM", "CODEX_HOME") if key in os.environ}
+    env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "TERM", "CODEX_HOME") if key in os.environ} | UNATTENDED
     argv = [shutil.which("codex") or "codex", "exec", "--json", "--ephemeral", "--skip-git-repo-check", "--sandbox", "workspace-write",
             "-c", "sandbox_workspace_write.network_access=false", "-c", "sandbox_workspace_write.exclude_slash_tmp=true",
             "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true", "-c", "features.unified_exec_tty=false",

@@ -36,6 +36,7 @@ def find_cli(explicit: str | None = None) -> str:
 
 def clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env = {name: os.environ[name] for name in KEEP if name in os.environ}
+    env["AGF_UNATTENDED"] = "1"  # nobody answers a subject: the hook of agf start step must not tell it to wait
     env.setdefault("LANG", "C.UTF-8")
     env.update(extra or {})
     return env

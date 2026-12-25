@@ -23,6 +23,21 @@ Every project in a folder: where it stands and what waits for a person
 |---|---|
 | `FOLDER` | Repositories, or folders that hold them (default: this folder) |
 
+### `agf start step`
+
+Record one finished step and rewrite the page a new conversation reads first; without options, show it
+
+`agf start step`
+
+| Option | What it does |
+|---|---|
+| `--done DONE` | what was done in this step (repeatable) |
+| `--why WHY` | a decision and its reason (repeatable) |
+| `--next NEXT_STEPS` | what comes next, in order (repeatable); replaces the earlier list |
+| `--wait WAIT` | what only the user can decide or do (repeatable); it stays on the page until it is answered |
+| `--answered NUMBER` | the number of a waiting matter that the user has settled (repeatable) |
+| `--root ROOT` | Project folder (default: the current folder) |
+
 ### `agf start handoff`
 
 Leave a hand-off: what is done, in progress and next, with the state of Git
@@ -158,6 +173,20 @@ It only reads and does not use the network, so the distance to the remote is the
 ### Task records, checkpoints and hand-offs
 
 Task records may list any local files and do not depend on Git. `verification`, `next_steps` and `boundaries` are optional string arrays holding verification done and not done, next steps and the scope of operations; verification items should give the actual time and where the results are. `checks` is also an optional string array, with the check commands the next person runs and their expected results; `agf start record-handoff` puts it in the first section. The UTC `recorded_at` the tool adds means only when the record was created, not that the tests were just rerun. The five things needed when another tool (OpenCode, Codex) takes over are in the record too (added 2026-11-29): `task_id` (generated when not given, for example `T-20261129-1530-a1b2`), `task_status` (todo, doing, blocked, review, done; default doing), `done`, `risks`, and `changed_files`: with `--repo`, Git fills in uncommitted paths and also records the branch. A hand-off starts with the task id and status. `agf start record-handoff .agf/task.json --output .agf/handoff.md` checks the evidence and produces the hand-off; old v1 records can still be read, and continuation information that was never recorded is not invented.
+
+After every finished step, use `agf start step`. For example:
+
+```bash
+agf start step --done "The board shows memory use" --why "A bar, because it must be clear at a glance" --next "Lesson five: interrupts"
+```
+
+It keeps the step in `.agf/steps.jsonl` and rewrites the part "現在" (now) of the hand-off file: where the work stands, what comes next, what waits for the user, and why things were decided. That part keeps only the newest entries, so it does not grow; the rest of the file is not touched. Which files changed and how the last check ended is found by the program; it sees a check only when it ran through `agf check run -- COMMAND`.
+
+- Where it writes: the first of `.ai/HANDOFF.md`, `HANDOFF.md` and `docs/HANDOFF.md`, or a new `.ai/HANDOFF.md`. A hand-off that Git tracks is not written, because the page may hold things that are not public; when even `.ai/HANDOFF.md` is tracked, the page goes to `.agf/HANDOFF.md`.
+- `--wait` records what only the user can decide; it stays until `--answered NUMBER` says it was settled.
+- An entry has at most 240 characters; anything that looks like a key is refused.
+- Installing AGF writes one project setting each for Claude Code, Codex and Antigravity (`.claude/settings.json`, `.codex/hooks.json`, `.agents/hooks.json`). A new conversation gets the page at once, says three lines and waits for the user; until then it can only look: the tools that change files, and shell commands that do more than read, are refused; a turn that changed files without recording a step is asked for it once. An existing settings file is not changed; the installer says which tool is not connected and what to add. Once you or Claude Code change a settings file that AGF wrote, it is yours: updating or removing AGF leaves it alone. Codex runs the hook only after you have trusted it on its screen.
+- `.agf/steps.json` may hold `page` (another hand-off file), `repos` (which projects to watch, for a folder that holds several) and `"hooks": "off"`. For runs with nobody present, set the environment variable `AGF_UNATTENDED=1`, and it does not wait.
 
 When a full agf start record at every milestone is too heavy, use `agf start handoff`: it writes only three things, done, in progress and next, each repeatable; `--risk` records a risk the next session must know. `--repo .` adds the branch, HEAD and uncommitted paths, collected by the program rather than from memory; `--append <hand-off file>` appends a "checkpoint" section to the end of that file without touching anything else, and starts the file when there is none. For example:
 

@@ -20031,7 +20031,7 @@
       "urls": {
         "source": "https://github.com/gastownhall/beads"
       },
-      "read_at": "c9d5848（2026-12-05），v1.4.0-rc.4",
+      "read_at": "c9d5848（2026-12-05），v1.4.0-rc.4；2026-12-25 在容器裡試過 v1.4.0",
       "summary": "給 coding agent 的版本化任務圖：以 Dolt（版本化 SQL）存放，hash ID（bd-a1b2，支援 .1 子任務）避免多分支衝突；bd ready 只列沒有未解阻擋的任務，bd update --claim 原子認領，bd remember 存專案記憶，bd prime 在 session 開始輸出工作流與記憶；bd setup/ init 為 Claude Code、Codex、Cursor 裝 hook 與 AGENTS.md 指引；compaction 把舊的已關閉任務摘要化。可 stealth 模式不進專案 repo。",
       "integration": [
         "cli",
@@ -20039,7 +20039,7 @@
         "mcp"
       ],
       "runs": "local",
-      "privacy": "OpenTelemetry 預設關（BD_OTEL_ENABLED=true 才輸出）；Dolt remote 只在使用者 push/pull 時連線。",
+      "privacy": "v1.4.0 的匿名使用統計預設開著（命令名稱、版本、平台），`bd metrics off` 關掉；OpenTelemetry 預設關（BD_OTEL_ENABLED=true 才輸出）；Dolt remote 只在使用者 push/pull 時連線。",
       "security": "npm 版 postinstall 從 GitHub release 下載二進位；install.sh 是 curl|bash。",
       "hosts": {
         "claude_code": "yes",
@@ -20051,8 +20051,8 @@
         "label": "usable",
         "notes": "依賴 Dolt（Apache-2.0，未讀）。"
       },
-      "weaknesses": "倉庫變動快、issue 多；bd init 預設改 AGENTS.md 與 hook；Dolt 相依。",
-      "integration_value": "借依賴感知的 ready 清單、原子 claim、bd prime 的 session 開始輸出給 agf task；不引入 Dolt。",
+      "weaknesses": "倉庫變動快、issue 多；bd init 預設改 AGENTS.md 與 hook；Dolt 相依，程式 163 MB；bd prime 給新對話的 5.2 KB 是操作說明，沒有上次的決定和原因；bd remember 記中文要另外給 key。",
+      "integration_value": "2026-12-25 試過，不採用（studies/records/beads-trial-2026-12-25.md）：換一家 AI 要能直接讀文字檔，它的資料要有 bd 才讀得到。工作多到一頁放不下、好幾個 AI 同時認領時再看。",
       "tier": 1,
       "use": [
         "borrow",

@@ -416,7 +416,8 @@ def main() -> int:
                 saved = saved_message(root, config, event)
                 if private_folder(saved.parent):
                     private_write(saved, clip(masked(event["last_assistant_message"])))
-            if not config["stop_reminder"] or event.get("stop_hook_active"):
+            # Where every step is recorded, templates/step-hook.py asks for the missing one.
+            if not config["stop_reminder"] or event.get("stop_hook_active") or (root / ".agf" / "steps.jsonl").is_file():
                 return 0
             started = session_marker(root, config, event)
             if not started.is_file():

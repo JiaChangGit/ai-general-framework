@@ -518,6 +518,12 @@
   "Also check the packages of this project, in a container": "也查這個專案用到的套件，在容器裡讀",
   "With --target: leave the framework's own tools out": "配合 --target：不查框架自己用的工具",
   "Fetch the pinned image that reads the lists of packages, when it is missing (network)": "沒有讀套件清單的映像檔時下載固定的那一版（會連網）",
-  "Hand-off file to add the Markdown block to; made when there is none": "把這一段接到哪一份交接檔後面；還沒有就建一份"
+  "Hand-off file to add the Markdown block to; made when there is none": "把這一段接到哪一份交接檔後面；還沒有就建一份",
+  "what was done in this step (repeatable)": "這一步做了什麼（可以重複）",
+  "a decision and its reason (repeatable)": "做了什麼決定、為什麼（可以重複）",
+  "what comes next, in order (repeatable); replaces the earlier list": "接著做什麼，照順序（可以重複）；取代之前寫的",
+  "what only the user can decide or do (repeatable); it stays on the page until it is answered": "只有使用者能決定或能做的事（可以重複）；會一直留在那一頁，直到他答了",
+  "the number of a waiting matter that the user has settled (repeatable)": "使用者已經決定的那一件的編號（可以重複）",
+  "Project folder (default: the current folder)": "專案資料夾（預設：目前的資料夾）"
  }
 }

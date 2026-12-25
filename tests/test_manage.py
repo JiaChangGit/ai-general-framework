@@ -150,7 +150,8 @@ class ProjectTests(unittest.TestCase):
         for name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md"):
             (self.root / name).write_bytes(original)
         result = self.run_project("install", True, list(manage.HOSTS))
-        self.assertEqual(len(result["notices"]), 3)
+        self.assertEqual(len(result["notices"]), 4)  # the last: this folder's name has a $, which a hook command cannot hold
+        self.assertIn("a hook command cannot hold safely", result["notices"][-1])
         for name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md"):
             self.assertEqual((self.root / name).read_bytes(), original)
         self.run_project("rollback", True)

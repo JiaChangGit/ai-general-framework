@@ -9,7 +9,7 @@ Usually an AI types these commands; you say what you want done. Each command has
 | Command | When | Example |
 |---|---|---|
 | [`agf install`](cli/install.md) | Put AGF into a project, add a pack, compare with a newer version, remove it | `agf install --add web` |
-| [`agf start`](cli/start.md) | Pick up the work: where each project stands, leave a hand-off, record a lesson | `agf start handoff --done "..." --next "..." --append HANDOFF.md` |
+| [`agf start`](cli/start.md) | Pick up the work: where each project stands, leave a hand-off, record a lesson | `agf start step --done "..." --why "..." --next "..."` |
 | [`agf check`](cli/check.md) | Check a project, run a command and keep the evidence, traces of AI tools, security news | `agf check run --output-dir out -- make test` |
 | [`agf ask`](cli/ask.md) | Hand small work to another vendor's model, or have it review commits | `agf ask --task summary --file notes.md --prompt "..."` |
 | [`agf safe`](cli/safe.md) | Push, delete, Git commands that discard work: back up first, then do it | `agf safe push --repo . -- git push origin main` |

@@ -41,7 +41,9 @@ EVENTS = ".agf/history/events.jsonl"
 HANDOFF_SENTENCE = ("Before continuing earlier work, check each of these four places for a hand-off: `.ai/HANDOFF.md`, `HANDOFF.md`, "
                     "`docs/HANDOFF.md` and `.agf/checkpoints/latest.md`. Most projects have only one, so a missing one is normal: go on to the next "
                     "(no `&&` between them), and open the paths directly, because file listings may leave out hidden folders. "
-                    "Read the newest one found and run the checks it lists first.")
+                    "Read the newest one found and run the checks it lists first. In a new conversation the first reply is three lines (where the work stands, "
+                    "what comes next, whether something waits for the user); then wait for the user's go-ahead, even when the first message already says what to do. "
+                    "A plain question is answered directly.")
 DATA_MODES = ("personal", "commercial")  # agf ask may send project data in personal mode only; "off" sends nothing
 RULES = ".agf/managed/project-rules.md"
 # How to run agf, read on demand; the resident rules only point at it.
@@ -61,6 +63,13 @@ DOORS = {"claude": (".claude/rules/agf.md", f"@../../{RULES}\n"), "codex": ("AGE
          "opencode": ("opencode.json", json.dumps({"$schema": "https://opencode.ai/config.json", "instructions": [START, RULES]}, indent=2) + "\n")}
 # The last section of the rules: which guides are here, and what to do when the work needs one that is not.
 PACKS_HEAD = "## 依工作讀的指引"
+# Each host's own settings file with the hook that hands over between conversations (agf/steps.py). A file that is there
+# already belongs to the person: it is left alone, and the notice says what to add.
+STEP_HOOKS = {"claude": ".claude/settings.json", "codex": ".codex/hooks.json", "gemini": ".agents/hooks.json"}
+EDITS = {"claude": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell", "codex": "apply_patch|Edit|Write|Bash", "gemini": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command"}  # their tools that can change a file
+STEP_COMMAND = re.compile(r'"command": "(.*)",\n')  # the hook's command in the file that step_hook() makes
+STEP_HOOK_NAMES = {"claude": "claude", "codex": "codex", "gemini": "antigravity"}
+LIKES = ".agf/managed/guides/likes.md"
 RUNTIME_SCRIPT = ".agf/managed/runtime/scripts/agf.py"
 HOST_COMMANDS = {"claude": "claude", "codex": "codex", "gemini": "agy", "opencode": "opencode"}
 HOST_NAMES = {"claude": "Claude Code", "gemini": "Antigravity", "codex": "Codex", "opencode": "OpenCode"}
@@ -86,7 +95,7 @@ def _path(root: Path, name: str) -> Path:
 
 
 def _managed_name(name: str) -> bool:
-    return isinstance(name, str) and (name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", LOCK, *(door for door, _ in DOORS.values())) or name.startswith(
+    return isinstance(name, str) and (name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", LOCK, *(door for door, _ in DOORS.values()), *STEP_HOOKS.values()) or name.startswith(
         (".agents/skills/", ".claude/skills/", ".agf/managed/")
     ))
 
@@ -141,6 +150,14 @@ def _no_install(root: Path) -> str:
                 "would reach every project below it. Run the command again with --target set to the project's absolute path.")
     return (f"No managed installation found at {root}. If another project was meant, pass its absolute path with --target; "
             "if this one, look at agf install plan first, then use agf install exact.")
+
+
+def _handed_over(root: Path, manifest: dict | None) -> dict | None:
+    """The manifest without the settings files that changed since: Claude Code itself writes permissions into the one it finds, and
+    that must not stop every later update. From then on such a file belongs to the person."""
+    changed = [name for name in STEP_HOOKS.values() if name in (manifest or {}).get("files", {}) and _path(root, name).is_file()
+               and digest(_path(root, name)) != manifest["files"][name]["sha256"]]
+    return {**manifest, "files": {name: entry for name, entry in manifest["files"].items() if name not in changed}} if changed else manifest
 
 
 def _drift(root: Path, manifest: dict | None) -> list[dict]:
@@ -571,6 +588,12 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
                     "AI 工具檔不要加進版本庫（成為 Git 專案後執行 `agf check traces exclude --apply` 與 `agf check traces hook --apply`）")
         instructions += ("這個專案不留 AI 痕跡：commit 訊息不加 AI 共同作者或「Generated with」一類的字樣；公開文件不提 AI 工具名稱，"
                          f"README 的 AI 使用說明照專案既有的那一段；{excluded}。commit 前用 `agf check traces` 檢查。\n")
+    likes = profiles.user_path().with_name("likes.md")
+    if likes.is_file() and ai_traces == "exclude":
+        add(LIKES, likes.read_bytes(), "user:likes.md")
+        instructions += "做給使用者看的成品（畫面、網頁、文章、教學、影片、程式的操作方式）動手前，先讀 `.agf/managed/guides/likes.md`：他喜歡什麼、不喜歡什麼、為什麼。\n"
+    elif likes.is_file():
+        notices.append("The user's own likes.md was not copied: this project keeps AI files in Git, and that list is private.")
     if section := _pack_section(registry, packs, f'{_interpreter(source)} -B "{script}"'):
         instructions = instructions.rstrip("\n") + "\n\n" + section
     add(RULES, instructions.encode("utf-8"), basic["rules"])
@@ -625,12 +648,30 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
             add(door, text.encode("utf-8"), "generated:rule-entry")
             if host == "opencode":
                 add(START, entries["AGENTS.md"].encode("utf-8"), "generated:rule-entry")
+    unsafe = []
+    for host in hosts:
+        if host not in STEP_HOOKS:
+            continue
+        name, text = STEP_HOOKS[host], step_hook(host, _interpreter(source), Path(script) if tools_mode == "shared" else root / RUNTIME_SCRIPT)
+        if text is None:
+            unsafe.append(HOST_NAMES[host])
+            continue
+        if any((root / part).is_symlink() for part in (name, str(PurePosixPath(name).parent))):
+            continue
+        if name in managed or not _path(root, name).exists():
+            add(name, text.encode("utf-8"), "generated:step-hook")
+        elif STEP_COMMAND.search(text)[1] not in _path(root, name).read_text(encoding="utf-8", errors="replace"):
+            notices.append(f"Preserved existing {name}, so {HOST_NAMES[host]} does not get the hand-off page by itself and is not asked to record a step. "
+                           f"To connect it, add this to the file: {json.dumps(json.loads(text), ensure_ascii=False)}")
     readers = {"AGENTS.md": [host for host in hosts if host not in IMPORT_ENTRIES], "CLAUDE.md": ["claude"]}
     for name in kept:
         if name in doors and len(doors[name]) == len(readers[name]):
             notices.append(f"Preserved existing {name}; existing instructions are not rewritten. The rules load through a file of their own: {', '.join(doors[name])}.")
         else:
             notices.append(_preserved_notice(root, name))
+    if unsafe:
+        notices.append(f"{' and '.join(unsafe)}: no hand-off page at the start of a conversation, because the folder of the framework has a character "
+                       "($, %, a quote) that a hook command cannot hold safely.")
     return files, notices
 
 
@@ -638,6 +679,21 @@ def _interpreter(source: Path) -> str:
     """install.sh puts a Python of its own in .tools/ on a computer that has none new enough."""
     own = source / ".tools/python3"
     return f'"{own}"' if own.exists() else "python" if os.name == "nt" else "python3"
+
+
+def step_hook(host: str, interpreter: str, script: Path) -> str | None:
+    """The settings file that connects templates/step-hook.py for one host; None where a shell could misread the folder's name."""
+    # A missing script must stay silent: Python ends with 2 for it, and 2 is how a hook refuses a tool or holds a turn.
+    file = (script.parents[1] / "templates" / "step-hook.py").as_posix()
+    if any(mark in file for mark in "'\"\\$`%\n"):
+        return None
+    command = (f"{interpreter} -B -c \"import os,runpy,sys; p='{file}'; sys.argv=[p,'{STEP_HOOK_NAMES[host]}']; "
+               "os.path.isfile(p) and runpy.run_path(p,run_name='__main__')\"")
+    handler = {"type": "command", "command": command, "timeout": 20}
+    if host == "gemini":  # a list of handlers under each event, and a name for the whole
+        return json.dumps({"agf-steps": {"SessionStart": [handler], "PreToolUse": [{"matcher": EDITS[host], "hooks": [handler]}], "Stop": [handler]}}, indent=2, ensure_ascii=False) + "\n"
+    return json.dumps({"hooks": {"SessionStart": [{"hooks": [handler]}], "PreToolUse": [{"matcher": EDITS[host], "hooks": [handler]}], "Stop": [{"hooks": [handler]}]}},
+                      indent=2, ensure_ascii=False) + "\n"
 
 
 def _pack_section(registry: dict, packs, command: str) -> str:
@@ -1025,6 +1081,7 @@ def project(args: argparse.Namespace) -> dict:
         raise AgfError(f"Target must be an existing project directory: {root}")
     old = _manifest(root)
     if args.operation == "status":
+        old = _handed_over(root, old)
         drift = _drift(root, old)
         tools_mode = old.get("tools_mode", "copy") if old else None
         entry = Path(old["source"]) / "scripts/agf.py" if tools_mode == "shared" else root / ".agf/managed/runtime/scripts/agf.py"
@@ -1075,6 +1132,7 @@ def project(args: argparse.Namespace) -> dict:
         return _rollback(root, old, args.apply)
     if args.operation == "uninstall":
         return _uninstall(root, old, args.apply)
+    old = _handed_over(root, old)
     removing, drop_third, released = set(), set(), []
     if args.operation == "remove":  # an update without these skills (round 4, 2026-12-19)
         if old is None:

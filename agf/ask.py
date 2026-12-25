@@ -43,7 +43,7 @@ import urllib.error
 import urllib.request
 
 from . import alerts, grants, profiles
-from .common import AgfError, json_text
+from .common import AgfError, FileLock, json_text
 
 SOURCE = Path(__file__).resolve().parents[1]
 MODELS = SOURCE / "adapters" / "models.json"
@@ -590,36 +590,9 @@ def _record_spend(usd: float, model: str, note: str) -> None:
         handle.write(json.dumps({"date": datetime.date.today().isoformat(), "usd": usd, "model": model, "note": note}) + "\n")
 
 
-class _LedgerLock:
-    """Serializes check-and-reserve across processes where the platform allows it (fcntl on POSIX, msvcrt on Windows)."""
-
-    def __enter__(self):
-        path = _ledger().with_suffix(".lock")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.handle = path.open("a+b")
-        try:
-            import fcntl
-            fcntl.flock(self.handle, fcntl.LOCK_EX)
-        except ImportError:
-            import msvcrt
-            self.handle.seek(0)
-            msvcrt.locking(self.handle.fileno(), msvcrt.LK_LOCK, 1)
-        return self
-
-    def __exit__(self, *args):
-        try:
-            import fcntl
-            fcntl.flock(self.handle, fcntl.LOCK_UN)
-        except ImportError:
-            import msvcrt
-            self.handle.seek(0)
-            msvcrt.locking(self.handle.fileno(), msvcrt.LK_UNLCK, 1)
-        self.handle.close()
-
-
 def call_claude_capped(model: str, prompt: str, timeout: int, daily_usd: float) -> dict:
     """call_claude under the daily cap: 0.25 USD is reserved before the call and kept when the cost is unknown."""
-    with _LedgerLock():
+    with FileLock(_ledger().with_suffix(".lock")):
         if spent_today() + PER_CALL_USD > daily_usd + 1e-9:
             return {"ok": False, "error": f"the daily cap of {daily_usd} USD for {model} would be passed; stopping", "cost_usd": 0}
         _record_spend(PER_CALL_USD, model, "reserved")

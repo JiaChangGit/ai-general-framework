@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 
+from . import steps
 from .common import AgfError, json_text, read_json, within, write_text
 
 
@@ -374,6 +375,7 @@ def register(subparsers):
         argv = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
         result = run_command(argv, cwd=args.cwd, timeout=args.timeout, max_chars=args.max_chars, encoding=args.encoding,
                              output_dir=args.output_dir, max_output_bytes=args.max_output_bytes)
+        steps.note_run(args.cwd, argv, result)
         result["_exit_code"] = 0 if result["status"] == "PASS" else 1
         return result
     run.set_defaults(func=execute)

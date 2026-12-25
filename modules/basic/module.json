@@ -584,6 +584,28 @@
       "removal": "從設定檔拿掉 sandbox 這一段"
     },
     {
+      "name": "step page",
+      "kind": "hook",
+      "paths": [
+        "agf/steps.py",
+        "templates/step-hook.py"
+      ],
+      "purpose": "每做完一步記一次，改寫交接檔裡新對話先讀的「現在」；漏記時在那一輪結束前提醒",
+      "trigger": "執行 agf start step；Claude Code、Codex、Antigravity 的 SessionStart 和 Stop",
+      "io": "讀 Git 狀態與檔案的雜湊；寫交接檔的 agf:now 區塊、.agf/steps.jsonl、.agf/steps/、.agf/last-run.json；不連網",
+      "dependencies": [
+        "agf core CLI",
+        "Git"
+      ],
+      "permissions": [
+        "project_files",
+        "run_commands"
+      ],
+      "failure": "出錯時不輸出、不擋對話；AI 補記失敗時，同一輪不再擋第二次",
+      "validation": "tests/test_steps.py；studies/records/takeover-2026-12-25.md",
+      "removal": "在 .agf/steps.json 寫 {\"hooks\": \"off\"} 關掉；agf install uninstall 會拿掉三家的設定檔"
+    },
+    {
       "name": "continuity hook",
       "kind": "hook",
       "paths": [

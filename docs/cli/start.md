@@ -23,6 +23,21 @@ python scripts/agf.py start record-check .agf/task.json
 |---|---|
 | `FOLDER` | 專案，或放了好幾個專案的資料夾（預設：目前的資料夾） |
 
+### `agf start step`
+
+每做完一步記一次，改寫新對話先讀的那一頁；不加選項就看那一頁
+
+`agf start step`
+
+| 選項 | 說明 |
+|---|---|
+| `--done DONE` | 這一步做了什麼（可以重複） |
+| `--why WHY` | 做了什麼決定、為什麼（可以重複） |
+| `--next NEXT_STEPS` | 接著做什麼，照順序（可以重複）；取代之前寫的 |
+| `--wait WAIT` | 只有使用者能決定或能做的事（可以重複）；會一直留在那一頁，直到他答了 |
+| `--answered NUMBER` | 使用者已經決定的那一件的編號（可以重複） |
+| `--root ROOT` | 專案資料夾（預設：目前的資料夾） |
+
 ### `agf start handoff`
 
 留交接：記下完成、正在做、下一步，和 Git 狀態
@@ -158,6 +173,20 @@ python scripts/agf.py start ~/src
 ### 任務紀錄、檢查點與交接
 
 Task 記錄可明列任何本地檔案，不依賴 Git。`verification`、`next_steps`、`boundaries` 是可選的字串陣列，分別保留已做／未做的驗證、下一步及操作範圍；驗證項目應寫實際時間與結果位置。`checks` 也是可選的字串陣列，寫接手者要自己執行的核對命令和預期結果；`agf start record-handoff` 把它放在最前面一節。工具自動加入的 UTC `recorded_at` 只代表建立紀錄的時間，不代表剛重跑過測試。換到另一個工具（OpenCode、Codex）接手時要的五項也在紀錄裡（2026-11-29 加的）：`task_id`（沒給就產生一個，例如 `T-20261129-1530-a1b2`）、`task_status`（todo、doing、blocked、review、done，預設 doing）、`done`、`risks`，以及 `changed_files`：有 `--repo` 時由 git 補上未 commit 的路徑，分支也一併記下。交接的開頭先寫任務編號與狀態。`agf start record-handoff .agf/task.json --output .agf/handoff.md` 會核對證據並產生交接；舊版 v1 紀錄仍可讀取，未記載的續接資訊不會自行補造。
+
+每做完一步，用 `agf start step`。例如：
+
+```bash
+agf start step --done "看板加上記憶體用量" --why "用長條，因為要一眼看懂" --next "第五課：中斷"
+```
+
+它把這一步存進 `.agf/steps.jsonl`，再改寫交接檔裡「現在」那一段：停在哪、接著做什麼、在等使用者什麼、為什麼這樣決定。那一段只留最近的，所以不會越來越長；交接檔的其他部分不動。改了哪些檔、最後一次檢查有沒有過，由程式查，AI 不用自己寫；檢查要用 `agf check run -- 命令` 跑，程式才看得到。
+
+- 寫在哪裡：依序找 `.ai/HANDOFF.md`、`HANDOFF.md`、`docs/HANDOFF.md`，都沒有就建 `.ai/HANDOFF.md`。Git 有追蹤的交接檔不寫，因為裡面可能有不能公開的事；連 `.ai/HANDOFF.md` 都被追蹤時，寫到 `.agf/HANDOFF.md`。
+- `--wait` 記只有使用者能決定的事，會一直留著，直到用 `--answered 編號` 說他答了。
+- 每一條最多 240 個字元；像金鑰的內容不記。
+- 安裝 AGF 時，會替 Claude Code、Codex、Antigravity 各寫一份專案設定（`.claude/settings.json`、`.codex/hooks.json`、`.agents/hooks.json`）。新對話一開始就拿到那一頁，先說三行、等使用者點頭，在那之前只能看檔案，改檔案的工具和不是單純讀取的 shell 命令會被擋；一輪結束時改過檔案卻沒有記，會被要求補一次。已經有設定檔的專案不改，安裝結果會說哪一家沒有接上、要加哪一段。裝好以後設定檔被你或 Claude Code 改過，就算你的：更新和移除 AGF 都不再動它。Codex 要在畫面上信任過這個 hook 才會執行。
+- `.agf/steps.json` 可以寫三件事：`page`（換一個交接檔）、`repos`（一個資料夾管好幾個專案時，要看哪些）、`"hooks": "off"`（關掉）。沒有人在旁邊的自動執行，設環境變數 `AGF_UNATTENDED=1`，就不等點頭。
 
 每個里程碑都寫一份完整的 task 紀錄太重時，用 `agf start handoff`：只寫已完成、進行中、下一步三種，可重複；`--risk` 另外記下一個 session 要知道的風險。加 `--repo .` 會補上分支、HEAD 與未 commit 的路徑，這些由程式收集，不靠記憶；加 `--append <交接檔>` 會把一段「檢查點」接在那個檔案的最後，不改動其他內容；還沒有那個檔就建一個。例如：
 

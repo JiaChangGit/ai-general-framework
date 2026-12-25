@@ -7,7 +7,7 @@
 | 命令 | 什麼時候用 | 例子 |
 |---|---|---|
 | [`agf install`](cli/install.md) | 把 AGF 裝進專案、加裝一包、比較新版、移除 | `agf install --add web` |
-| [`agf start`](cli/start.md) | 接著做：每個專案停在哪裡、留交接、記經驗 | `agf start handoff --done "..." --next "..." --append HANDOFF.md` |
+| [`agf start`](cli/start.md) | 接著做：每個專案停在哪裡、留交接、記經驗 | `agf start step --done "..." --why "..." --next "..."` |
 | [`agf check`](cli/check.md) | 檢查專案、執行命令並留證據、AI 痕跡、資安消息 | `agf check run --output-dir out -- make test` |
 | [`agf ask`](cli/ask.md) | 把瑣事交給別家的模型，或請別家審查 commit | `agf ask --task summary --file notes.md --prompt "..."` |
 | [`agf safe`](cli/safe.md) | 推送、刪除、會丟掉東西的 Git 命令：先備份再做 | `agf safe push --repo . -- git push origin main` |

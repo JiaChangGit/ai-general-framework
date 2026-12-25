@@ -58,3 +58,32 @@ def write_text(path: str | Path, text: str, *, overwrite: bool = False) -> Path:
     except OSError as exc:
         raise AgfError(f"Cannot write {target}: {exc}") from exc
     return target
+
+
+class FileLock:
+    """One process at a time between reading and writing (fcntl on POSIX, msvcrt on Windows); the system frees it when a process ends."""
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.handle = self.path.open("a+b")
+        try:
+            import fcntl
+            fcntl.flock(self.handle, fcntl.LOCK_EX)
+        except ImportError:
+            import msvcrt
+            self.handle.seek(0)
+            msvcrt.locking(self.handle.fileno(), msvcrt.LK_LOCK, 1)
+        return self
+
+    def __exit__(self, *args):
+        try:
+            import fcntl
+            fcntl.flock(self.handle, fcntl.LOCK_UN)
+        except ImportError:
+            import msvcrt
+            self.handle.seek(0)
+            msvcrt.locking(self.handle.fileno(), msvcrt.LK_UNLCK, 1)
+        self.handle.close()

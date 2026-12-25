@@ -198,9 +198,15 @@ def _first(root: Path, registry: dict, args) -> dict:
     done = _engine(root, "install", True, **choices)
     place = _command(root).removeprefix("agf install ")
     return {**result, "status": "INSTALLED", "question": None, "summary": f"裝好了：核心，加上{_titles(registry, packs)}。你原本的檔案一個都沒改。",
-            "transaction": done.get("transaction"), "notices": [text for text in (done.get("event_warning"), done.get("ai_traces_warning")) if text],
+            "transaction": done.get("transaction"), "notices": [text for text in (done.get("event_warning"), done.get("ai_traces_warning")) if text] + _not_connected(plan, root),
             "next_steps": [f"在 {place} 開一個新對話，照平常交代工作就好。",
                            f"不想要了：agf install uninstall --target {place}（先預覽，加 --apply 才移除）"]}
+
+
+def _not_connected(plan: dict, root: Path) -> list[str]:
+    """Settings files of the person that were left alone: without a word they would think that the hand-off runs there too."""
+    return [f"{name} 是你原本的，沒有動，所以 {manage.HOST_NAMES[host]} 不會自動讀交接、也不會提醒記錄。要接上，把 agf install plan --target {_command(root).removeprefix('agf install ')} 列出的那一段加進去"
+            for host, name in manage.STEP_HOOKS.items() if any(text.startswith(f"Preserved existing {name},") for text in plan.get("notices", []))]
 
 
 def _headings(before: list[str], after: list[str]) -> tuple[list[str], list[str], int, int]:

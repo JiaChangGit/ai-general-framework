@@ -22,7 +22,7 @@ from .common import AgfError
 # group: (Chinese, English, example)
 GROUPS = {
     "install": ("把 AGF 裝進專案、加裝一包、比較新版、移除", "Put AGF into a project, add a pack, compare with a newer version, remove it", "agf install --add web"),
-    "start": ("接著做：每個專案停在哪裡、留交接、記經驗", "Pick up the work: where each project stands, leave a hand-off, record a lesson", "agf start handoff --done \"...\" --next \"...\" --append HANDOFF.md"),
+    "start": ("接著做：每個專案停在哪裡、留交接、記經驗", "Pick up the work: where each project stands, leave a hand-off, record a lesson", "agf start step --done \"...\" --why \"...\" --next \"...\""),
     "check": ("檢查專案、執行命令並留證據、AI 痕跡、資安消息", "Check a project, run a command and keep the evidence, traces of AI tools, security news", "agf check run --output-dir out -- make test"),
     "ask": ("把瑣事交給別家的模型，或請別家審查 commit", "Hand small work to another vendor's model, or have it review commits", "agf ask --task summary --file notes.md --prompt \"...\""),
     "safe": ("推送、刪除、會丟掉東西的 Git 命令：先備份再做", "Push, delete, Git commands that discard work: back up first, then do it", "agf safe push --repo . -- git push origin main"),
@@ -55,6 +55,7 @@ install templates | integration list | 列出可以拿來用的範本 | List the
 install template | integration template | 印出或寫出一份範本，例如守衛的設定 | Show or write one template, such as the guard's settings
 install hook | integration hook | 產生 Git 或 AI 工具的 hook | Prepare a hook for Git or for an AI tool
 start | overview | 一次看完資料夾裡每個專案停在哪裡、什麼在等人 | Every project in a folder: where it stands and what waits for a person
+start step | step | 每做完一步記一次，改寫新對話先讀的那一頁；不加選項就看那一頁 | Record one finished step and rewrite the page a new conversation reads first; without options, show it
 start handoff | task checkpoint | 留交接：記下完成、正在做、下一步，和 Git 狀態 | Leave a hand-off: what is done, in progress and next, with the state of Git
 start tidy | task tidy | 把交接檔的舊進度移到旁邊的檔，太長時用 | Move old progress notes out of a long hand-off file
 start record | task record | 記錄一個任務的範圍、決定和證據 | Record the scope, decisions and evidence of a task
