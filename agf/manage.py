@@ -39,11 +39,11 @@ LOCK = ".agf/agf.lock"
 POLICY = ".agf/policy.json"
 # Append-only record of what agf did; history is not part of rollback.
 EVENTS = ".agf/history/events.jsonl"
-HANDOFF_SENTENCE = ("Before continuing earlier work, check each of these four places for a hand-off: `.ai/HANDOFF.md`, `HANDOFF.md`, "
-                    "`docs/HANDOFF.md` and `.agf/checkpoints/latest.md`. Most projects have only one, so a missing one is normal: go on to the next "
-                    "(no `&&` between them), and open the paths directly, because file listings may leave out hidden folders. "
-                    "Read the newest one found and run the checks it lists first. In a new conversation the first reply is three lines (where the work stands, "
-                    "what comes next, whether something waits for the user); then wait for the user's go-ahead, even when the first message already says what to do. "
+HANDOFF_SENTENCE = ("Before continuing earlier work, open each of these four paths directly (listings may hide folders; most projects have only one, "
+                    "so a missing one is normal, and no `&&` between them): `.ai/HANDOFF.md`, `HANDOFF.md`, `docs/HANDOFF.md`, "
+                    "`.agf/checkpoints/latest.md`. None of them there: nothing to continue, so start on the request at once. "
+                    "Otherwise read the newest one and run the checks it lists first; in a new conversation the first reply is then three lines (where the work stands, "
+                    "what comes next, whether something waits for the user), and you wait for the user's go-ahead, even when the first message already says what to do. "
                     "A plain question is answered directly.")
 DATA_MODES = ("personal", "commercial")  # agf ask may send project data in personal mode only; "off" sends nothing
 RULES = ".agf/managed/project-rules.md"
@@ -559,8 +559,7 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
     cli_note = (f"# 執行 agf\n\n工具模式：`{tools_mode}`（{mode_note}）。執行 `agf`：{where}用 Python 跑 `\"{script}\"`（`{_interpreter(source)} -B`；沒有這個命令時用 `python` 或 `py -3`）；"
                 "skill 與指引裡的 `scripts/agf.py` 換成這個路徑，其餘參數不變。\n\n"
                 "指引說的「框架根目錄」是這個路徑中 `scripts/` 的上一層。\n\n" + commands.note(data_mode in DATA_MODES) + "\n"
-                "## 經驗紀錄\n\n碰到這些情況時，當下記一筆：同一件事卡住兩次以上、工具的結果誤導了判斷、規則互相衝突、使用者糾正了做法、花費明顯超出預期。"
-                "每個 Phase 結束再記一筆總結。只記「沒有紀錄的話，之後很可能重犯或要重查」的事。"
+                "## 經驗紀錄\n\n同一件事卡住兩次以上、工具的結果誤導了判斷、規則互相衝突、使用者糾正了做法、花費明顯超出預期，當下記一筆；一個階段結束再記一筆總結。"
                 "寫成 JSON（topics；context：project、task、environment、reproduce；evidence：observed、cause、evidence、confidence；"
                 "suggestion：target、form、change、expected_effect、verify），執行 `agf start lesson add --input 檔案 --root 專案`。"
                 "同一件事再發生時加 `--same-as 舊的 id`。紀錄只留在本機的 `.agf/lessons/`，不寫路徑、帳號、金鑰或對話原文。\n")
@@ -569,12 +568,10 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
         # and no small chore was handed over.
         level = ("公開資料與專案資料（還沒 push 的改動、交接檔、筆記）可以送 `adapters/models.json` 裡量過的模型" if data_mode == "personal"
                  else "外部模型只收公開資料（已 push 到公開 repo 的檔、公開網頁）；專案資料只給 Claude")
-        cli_note += ("\n## agf ask\n\n機械性的工作（公開 repo 的快查、較長文件的摘要、大量連結與格式核對、改動的第二意見初審）"
-                     "可以用 `agf ask --task 類別` 交給量過的免費模型。審查改動的便宜初審：把 diff 存成檔，"
-                     "`agf ask --task review --deadline 900 --file 那個檔 --prompt \"列出真正的缺陷，每項附行號與後果\"`；意見逐條驗證，不能取代正式審查。"
+        cli_note += ("\n## agf ask\n\n這台電腦沒有架模型閘道就略過這一段。快查公開的 repo、長文件的摘要、大量連結與格式核對，可以用 `agf ask --task 類別` 交給量過的免費模型；"
+                     "改動的初審用 `agf ask --task review --deadline 900 --file 存成檔的diff --prompt \"列出真正的缺陷，每項附行號與後果\"`，意見逐條驗證，不能取代正式審查。"
                      f"這個專案的資料模式是「{'個人' if data_mode == 'personal' else '商用'}」：{level}；"
-                     "私人資料（金鑰、`.env`、個人資料、對話紀錄、記憶檔）一律不送。"
-                     "這台電腦沒有架模型閘道時它不能用：略過這一段，工作照常自己做。\n")
+                     "私人資料（金鑰、`.env`、個人資料、對話紀錄、記憶檔）一律不送。\n")
     add(CLI_NOTE, cli_note.encode("utf-8"), "generated:agf-cli")
     if data_mode == "commercial":  # the user, 2026-12-15: in a commercial product every licence is pointed out
         instructions += ("這是商用產品：加入或使用任何第三方的程式碼、套件、skill、素材、模型或資料集之前，先列出它的授權與商用要注意的義務，"

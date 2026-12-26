@@ -952,6 +952,14 @@ class SpendTests(unittest.TestCase):
         self.assertIn("above the 500 USD", refusal, "never suggest a grant agf-grant refuses (review 2026-12-06)")
         self.assertNotIn("agf-grant add", refusal)
 
+    def test_the_report_says_which_guides_each_group_opened(self):
+        """2026-12-25: shorter rules saved nothing, and only the raw recordings showed that the guides had eaten the difference."""
+        part = lambda *names: {"files_read": list(names)}
+        rows = [{"group": "with", "parts": [part("./a.c", "./.agf/managed/guides/firmware.md"), part("./.agf/managed/guides/firmware.md")]},
+                {"group": "with", "parts": [part(".\\.agf\\managed\\agf-cli.md", "./.agf/managed/guides/firmware.md")]},
+                {"group": "without", "parts": [part("./a.c"), {}]}]
+        self.assertEqual(impact.guides_read(rows), {"with": {"guides/firmware.md": 2, "agf-cli.md": 1}, "without": {}})
+
 
 if __name__ == "__main__":
     unittest.main()

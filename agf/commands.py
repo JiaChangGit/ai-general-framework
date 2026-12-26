@@ -286,6 +286,10 @@ def group_help(group: str, tongue: str) -> str:
 OWN = ("check framework", "check package")  # for work on AGF itself; no project needs them
 
 
+# Names that do not say by themselves what they do; `agf GROUP` explains the others.
+UNCLEAR = {"exact", "tidy", "pack", "unpack", "names", "quotes", "give-back", "fresh", "bug"}
+
+
 def note(ask: bool = True) -> str:
     """The list for .agf/managed/agf-cli.md, which every AI tool reads before it runs agf: enough to choose without --help.
     Without `ask` when the project sends nothing to other vendors."""
@@ -298,12 +302,12 @@ def note(ask: bool = True) -> str:
         for row in TABLE:
             words = row[0].split()
             if words[0] == group and len(words) > 1 and row[0] not in OWN:
-                short = re.split("[，：；（]", row[2])[0] if len(words) == 2 else ""
+                short = re.split("[，：；（]", row[2])[0] if len(words) == 2 and words[1] in UNCLEAR else ""
                 below[words[1]] = below.get(words[1]) or short
         below = [f"{word}（{short}）" if short else word for word, short in below.items()]
-        rows.append(f"- `agf {group}`：{zh}。例：`{example}`" + (f"\n  底下還有：{'、'.join(below)}" if below else ""))
-    return "\n".join([f"## {len(rows)} 個命令", "", "`agf` 代表上面那個路徑。拿不準時不用猜：`agf safe` 列出那一個命令底下的全部，`agf safe push --help` 列出選項；"
-                      "名字打錯會列出最接近的。會改東西的命令先預覽，加 `--apply` 才做。專案一律用 `--root 資料夾` 指定，不寫就是目前的資料夾。", "", *rows, "",
+        rows.append(f"- `agf {group}`：{zh}。例：`{example}`" + (f"。底下還有 {'、'.join(below)}" if below else ""))
+    return "\n".join([f"## {len(rows)} 個命令", "", "`agf` 代表上面那個路徑。拿不準時不用猜：`agf safe` 列出底下的每一個是做什麼的，`agf safe push --help` 列出選項。"
+                      "會改東西的命令先預覽，加 `--apply` 才做。專案一律用 `--root 資料夾` 指定，不寫就是目前的資料夾。", "", *rows, "",
                       "結果是 JSON：先看 `status`、`summary`、`next_steps`。退出碼：0 完成、1 檢查發現問題、2 用法錯誤、3 缺工具（不算通過）、5 被擋下（不要換方法繞過，告訴使用者）。"]) + "\n"
 
 

@@ -28,7 +28,7 @@
     ],
     "read": {
       "docs/learning.md": "寫教學，或帶人讀程式、規格",
-      "docs/teaching-page.md": "寫教學，或帶人讀程式、規格",
+      "docs/teaching-page.md": "把教材做成網頁，有圖、有出處、要給人反覆看",
       "docs/step-page.md": "做網頁讓人一步一步看程式怎麼跑、事情怎麼出錯",
       "docs/packs/spec-reading.md": "從 PDF 規格或論文找答案、寫引用"
     }

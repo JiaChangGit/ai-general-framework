@@ -1014,6 +1014,19 @@ def _sum(row: dict, key: str) -> float:
     return sum(part.get(key) or 0 for part in row["parts"])
 
 
+def guides_read(rows: list[dict]) -> dict:
+    """Which of the framework's own texts the runs opened, by group: {guide: runs that opened it}. Rules that got shorter
+    saved nothing on 2026-12-25, because they sent the model to guides that the task did not need."""
+    found = {}
+    for row in rows:
+        names = {name.replace("\\", "/").split(".agf/managed/")[1] for part in row["parts"] for name in part.get("files_read") or []
+                 if ".agf/managed/" in name.replace("\\", "/")}
+        group = found.setdefault(row["group"], {})
+        for name in names:
+            group[name] = group.get(name, 0) + 1
+    return {group: dict(sorted(names.items(), key=lambda item: (-item[1], item[0]))) for group, names in found.items()}
+
+
 def summarize_runs(data: dict) -> dict:
     """Per group and per task: pass rate, median and total cost, tokens and turns over completed runs."""
     done = [row for row in data["runs"] if "passed" in row]
@@ -1059,7 +1072,7 @@ def summarize_runs(data: dict) -> dict:
                             **({"used_agf_ask": f"{cell['ask_runs']}/{cell['runs']}"} if data.get("agf_shell") else {})}
                     for group, cell in cells.items()} for task, cells in table.items()}
     return {"model": data["model"], "switch_model": data.get("switch_model"), "framework_commit": data["framework_commit"],
-            "spent_usd": data["spent_usd"], "stopped": data["stopped"], "groups": groups, "tasks": tasks,
+            "spent_usd": data["spent_usd"], "stopped": data["stopped"], "groups": groups, "guides_read": guides_read(done), "tasks": tasks,
             "incomplete_runs": len(data["runs"]) - len(done)}
 
 
@@ -1121,6 +1134,8 @@ def report(args: argparse.Namespace) -> int:
         for group, cell in sorted(cells.items()):
             lines.append(f"| {task} | {group} | {cell['passed']} | {cell['median_cost_usd']} | {cell['median_tokens']} | {cell['median_turns']} "
                          f"| {cell['median_last_part_tokens']} | {cell['median_first_context_tokens']} | {cell.get('cuts', '—')} | {cell['outside_reads']} |")
+    lines += ["", *(f"Guides opened by {group} (runs): " + (", ".join(f"{name} {count}" for name, count in names.items()) or "none") + "."
+                    for group, names in summary["guides_read"].items())]
     target = args.md or (args.out[0] / "report.md" if len(args.out) == 1 else None)
     if target:
         target.write_text("\n".join(lines) + "\n", encoding="utf-8")

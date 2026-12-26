@@ -63,6 +63,7 @@
 
 - 掃描工具和試跑用的映像檔，版本只寫在 `adapters/scanners.json` 一個地方。換版本時到官方來源核對內容的指紋、授權和版本。
 - GitHub Actions 用完整的 commit 編號固定。更新時，實際的 workflow 和 `templates/github-actions.yml` 一起改。
+- 說明裡印的命令，在空的家目錄照順序走一遍。跳過的步驟要另外補走；沒有輸出，或說檔案不存在，也算沒過。只看結束碼是 0，漏掉過一個不存在的檔。
 - 第一次推送新的 workflow 以前，用 `agf limits fresh --workflow .github/workflows/檔名.yml` 在乾淨的容器裡照順序跑一次。它做不到的會直接說，那種改用開源的 act。
 
 ## 文件

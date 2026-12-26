@@ -40,7 +40,7 @@ ls ~/micro-os/.agf/managed ~/micro-os/.agf/managed/guides
 它讀的是這一頁，你也可以自己打開：
 
 ```console
-cat ~/micro-os/HANDOFF.md
+cat ~/micro-os/.ai/HANDOFF.md
 ```
 
 ## 5. 拿掉
@@ -49,12 +49,12 @@ cat ~/micro-os/HANDOFF.md
 sh ~/ai-general-framework/scripts/agf.sh install uninstall --target ~/micro-os --apply
 ```
 
-`HANDOFF.md` 是你們的工作紀錄，會留著。
+`.ai/HANDOFF.md` 是你們的工作紀錄，會留著。
 
 ## 不順的時候
 
 | 看到什麼 | 怎麼辦 |
 |---|---|
 | 說有同名的檔，停下來了 | 照它列的路徑打開看，是你要留的就改名，再裝一次 |
-| 新對話沒有先說三行 | 打「先讀 HANDOFF.md」。會動的話，是你的 AI 工具沒有接上開場的提醒，照[安裝](../setup.md)再裝一次 |
+| 新對話沒有先說三行 | 打「先讀 .ai/HANDOFF.md」。會動的話，是你的 AI 工具沒有接上開場的提醒，照[安裝](../setup.md)再裝一次 |
 | 不知道裝好了沒 | `sh ~/ai-general-framework/scripts/agf.sh install status --target ~/micro-os` |

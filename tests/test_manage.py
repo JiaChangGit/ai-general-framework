@@ -1159,6 +1159,8 @@ class ProjectTests(unittest.TestCase):
         self.assertIn(manage.HANDOFF_SENTENCE, (self.root / "AGENTS.md").read_text(encoding="utf-8"))
         # 2026-12-13: Codex read latest.md first, chained with &&; it was missing, so .ai/HANDOFF.md was never read (1 of 6 tasks lost).
         self.assertIn("a missing one is normal", manage.HANDOFF_SENTENCE)
+        # 2026-12-26: 3 of 14 new tasks stopped after three lines to wait for a yes, in projects where nothing was under way.
+        self.assertLess(manage.HANDOFF_SENTENCE.index("start on the request at once"), manage.HANDOFF_SENTENCE.index("wait for the user's go-ahead"))
         self.assertEqual(self.run_project("status")["handoff_notices"], [])
         other = Path(self.tmp.name) / "own-entry"
         other.mkdir()
