@@ -344,7 +344,7 @@ class InstallTests(unittest.TestCase):
             self.assertIsNone(manage.step_hook("claude", "python3", Path(folder)))
 
     def install(self, root, *argv):
-        env = {**os.environ, "XDG_CONFIG_HOME": str(root.parent / "config"), "APPDATA": str(root.parent / "config")}
+        env = {**os.environ, "AGF_LANG": "zh", "XDG_CONFIG_HOME": str(root.parent / "config"), "APPDATA": str(root.parent / "config")}
         done = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/agf.py"), "install", *argv], capture_output=True, text=True, encoding="utf-8", env=env)
         return json.loads(done.stdout) if done.stdout.strip().startswith("{") else {"error": done.stdout + done.stderr}
 

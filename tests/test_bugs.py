@@ -61,7 +61,7 @@ class ProofTests(Project):
         seen = self.begin()
         self.assertEqual((seen["status"], seen["id"], seen["_exit_code"]), ("SEEN", 1, 0))
         self.program(0, False)
-        done = self.fixed()
+        done = self.fixed(limit=120)  # it stops after 12 runs; a busy Windows managed only 6 in 20 s (2026-12-26)
         self.assertEqual((done["status"], done["_exit_code"]), ("FIXED", 0))
         self.assertEqual(done["tell_the_user"], ["哪裡錯：餘額變成負的", "為什麼：兩個人同時領錢", "怎麼確定修好：修正前 6 次錯 6 次，修正後 12 次都沒錯；沒有跑其他測試：沒有測試"])
         page = (self.root / ".ai/bugs/001.md").read_text(encoding="utf-8")

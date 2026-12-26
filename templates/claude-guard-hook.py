@@ -64,6 +64,7 @@ checkout -- or . or -f, switch -f/--discard-changes, restore, rm,
 branch -d/-D, stash drop/clear, worktree remove --force) are refused, so the
 user runs them. `agf install remove` or `uninstall` with --apply on a target
 project is refused too unless the user opened a delete grant for it (round 4).
+`agf install guard --remove` is always refused: only the user takes the guard out.
 Removing a symlink that sits in a target project is refused
 even when it points elsewhere. Not covered: mv out of a project, and
 `git checkout <commit> <path>` without "--".
@@ -117,7 +118,7 @@ SHELL_INPUT = re.compile(r"(?<!\|)\|&?\s*(?:#[^\n]*\n\s*)*(?:(?:(?:\S*/)?(?:env|
 # env splits the string of -S into words itself, so its quotes hide nothing. The option may be joined to the string, follow -i or -v, be cut short (--split=),
 # or stand inside the quotes ('-Sbash').
 SPLIT_STRING = re.compile(r"""((?:^|[\s;&|(/])env\s(?:[^|;&\n'"]|'[^']*'|"[^"]*")*?(?<=\s))['"]?(?:-[i0v]*S|--s[a-z-]*)(?:=|\s*)('[^']*'|"[^"]*"|(?=[^\s=]))""")
-ELEVATE = {"sudo", "su", "doas", "pkexec", "run0", "sudoedit", "sudo-rs", "sg", "chroot", "nsenter", "setpriv", "systemd-run", "machinectl"}
+ELEVATE = {"sudo", "gsudo", "su", "doas", "pkexec", "run0", "sudoedit", "sudo-rs", "sg", "chroot", "nsenter", "setpriv", "systemd-run", "machinectl"}
 # Programs that run another command given among their arguments; sudo anywhere in them counts (review 2026-12-05).
 RUNNERS = {"setsid", "taskset", "flock", "watch", "chrt", "unshare", "parallel", "find", "script", "nice", "ionice", "stdbuf",
            "time", "timeout", "xargs", "env", "nohup", "busybox"}
@@ -1643,9 +1644,176 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
 WINDOWS_SHELL = re.compile(r"(?:pwsh|powershell|cmd)(?:\.exe)?", re.I)
 
 
+# What changes files in PowerShell: which words after the cmdlet, or its short name, are files that change, and which are removed.
+PS_FILES = {**dict.fromkeys(("remove-item", "ri", "rm", "del", "erase", "rd", "rmdir", "clear-content", "clc"), "removes"),
+            **dict.fromkeys(("move-item", "mi", "mv", "move", "rename-item", "rni", "ren"), "moves"),
+            **dict.fromkeys(("copy-item", "cpi", "cp", "copy"), "copies"),
+            **dict.fromkeys(("set-content", "sc", "add-content", "ac", "out-file", "new-item", "ni", "tee-object", "tee"), "writes")}
+PS_PATHS = ("-path", "-literalpath", "-filepath", "-pspath", "-lp")
+PS_VALUES = ("-value", "-encoding", "-itemtype", "-type", "-filter", "-include", "-exclude", "-width", "-stream", "-erroraction", "-ea", "-inputobject", "-credential")
+PS_LISTS = ("get-childitem", "gci", "ls", "dir", "get-item", "gi")
+PS_GOES = ("set-location", "sl", "cd", "chdir", "push-location", "pushd")
+PS_WORD = re.compile(r""""[^"]*"|'[^']*'|[^\s,"']+""")
+PS_START = re.compile(r"\s*(?:git|gh|glab|agf|py|bash|sh|env|sudo|gsudo|wsl|rm|curl|npm|npx|node|docker|pwsh|powershell|cmd)(?![\w-]*-\w)|\s*[^\s$=]*[/\\][^\s$=]+\s", re.I)
+# A here-string, a comment or a quoted text: nothing in them is a command. A quote that nothing closes stays an ordinary character.
+PS_TEXT = re.compile(r"""@(?P<q>['"])[ \t]*\r?\n(?:.*?\n)?(?P=q)@|<\#.*?\#>|(?<![^\s;|&(){}])\#[^\n]*|'(?:[^']|'')*'|"(?:[^"`]|`.|"")*\"""", re.S)
+PS_REDIRECT = re.compile(r"""("[^"]*"|'[^']*')|(?<![0-9*&>])[1-6*]?>{1,2}\s*("[^"]*"|'[^']*'|[^\s"']+)?""")
+
+
+def _ps_text(found: re.Match) -> str:
+    """The same text in a form that is easy to split: no comment, no here-string, no quote inside quotes."""
+    text = found[0]
+    if text[0] in "<#":
+        return " "
+    if text[0] == "@":
+        return '"' + re.sub(r"""["'`$\r\n]""", " ", text[2:-2]) + '"'
+    return text[0] + (text[1:-1].replace("''", " ") if text[0] == "'" else re.sub(r'`.|""', " ", text[1:-1], flags=re.S)) + text[0]
+
+
+def _ps_join(found: re.Match) -> str:
+    """Join-Path A B as the path it gives."""
+    return '"' + "/".join(word for word in (item.strip("\"'") for item in PS_WORD.findall(found[1])) if not word.startswith("-")) + '"'
+
+
+def _ps_words(piece: str, values: dict) -> list[str]:
+    """The words without their quotes, with the variables whose value is known; `$file.FullName` is the file."""
+    def value(found: re.Match) -> str:
+        return values.get(found[1].lower(), found[0])
+    return [re.sub(r"\$\{?([\w:]+)\}?(?:\.(?:FullName|PSPath|Path)\b)?", value, word.strip("\"'")) for word in PS_WORD.findall(piece)]
+
+
+def _ps_operands(words: list[str]) -> tuple[list[str], list[str], str | None, str]:
+    """(plain words, words after -Path, the target after -Destination or -NewName, the word after -Name)."""
+    plain, named, target, name, index = [], [], None, "", 1
+    while index < len(words):
+        option, _, value = words[index].partition(":") if words[index].startswith("-") else ("", "", "")
+        option = option.lower()
+        to = len(option) > 1 and ("-destination".startswith(option) or "-newname".startswith(option))
+        called = len(option) > 2 and "-name".startswith(option)
+        if not option:
+            plain.append(words[index])
+        elif to or called or len(option) > 1 and any(item.startswith(option) for item in PS_PATHS):
+            value, index = (value, index) if value else (words[index + 1] if index + 1 < len(words) else "", index + 1)
+            if to:
+                target = value
+            elif called:
+                name = value
+            else:
+                named.append(value)
+        elif any(item.startswith(option) for item in PS_VALUES) and not value:
+            index += 1
+        index += 1
+    return plain, named, target, name
+
+
+def check_cmdlet(words: list[str], cwd: Path, config: dict, source: str | None = None) -> bool:
+    """Judge a cmdlet that changes files as rm, mv, cp and a redirect are judged; False when the words are something else.
+    `source` is what the pipeline hands over: `Get-ChildItem x | Remove-Item` removes in x."""
+    does = PS_FILES.get(words[0].lower()) if words else None
+    if does is None:
+        return False
+    plain, named, target, name = _ps_operands(words)
+    if does in ("moves", "copies"):
+        if target is None and plain and len(plain) + len(named) > (0 if source else 1):
+            target = plain.pop()
+        changed, removed = [target] if target else [], [*named, *plain] if does == "moves" else []
+    elif does == "removes":
+        changed, removed = [], [*named, *plain]
+    else:
+        changed, removed = named or plain[:1], []
+        if name:  # New-Item -Path FOLDER -Name FILE
+            changed = [f"{changed[0] if changed else '.'}/{name}"]
+    if source and does in ("moves", "removes"):
+        removed = [source if path.startswith("$") else path for path in removed] or [source]
+    for path in filter(None, [*changed, *removed]):
+        if (root := protected(path, cwd, config)):
+            raise Refuse(f"changes {path} in the protected path {root} with {words[0]}")
+        refuse_switch(path, cwd, "changes", path in removed)
+        if path in removed and (root := inside(path, cwd, config["delete_protected_paths"], entry=True)):
+            raise Refuse(f"deletes {path} in the target project {root} with {words[0]}; deletion there is left to the user, "
+                         "or with a delete grant from the user use `agf safe delete PATH --apply`, which backs up first")
+    return True
+
+
+def check_powershell(text: str, cwd: Path, config: dict, depth: int, variables: dict) -> None:
+    """The text that PowerShell runs, piece by piece: folders it goes to, variables that hold a path, what a pipeline hands over."""
+    if depth > BASH_MAX_DEPTH:
+        raise Refuse(f"nests commands deeper than {BASH_MAX_DEPTH} levels, which the hook does not check")
+    text = PS_TEXT.sub(_ps_text, re.sub(r"`\r?\n", " ", text))  # the backtick joins two lines
+    if re.search(r"\$env:(?:HUSKY|LEFTHOOK|PRE_COMMIT_ALLOW_NO_CONFIG|SKIP)\s*=", text, re.I) and re.search(r"\bgit\b", text):
+        raise Refuse(f"turns git hooks off with an environment variable{NEVER}")
+    for _ in range(3):  # one inside the other
+        text = re.sub(r"\(\s*Join-Path\s+([^()\n;|]*)\)", _ps_join, text, flags=re.I)
+    text = re.sub(r"\bJoin-Path\s+([^()\n;|]+)", _ps_join, text, flags=re.I)
+    values = {"home": str(Path.home()), "env:userprofile": str(Path.home()), "pwd": str(cwd),
+              **{f"env:{name.lower()}": os.environ[name] for name in ("APPDATA", "LOCALAPPDATA", "TEMP", "TMP") if os.environ.get(name)}}
+    source, at, level, last = None, 0, 0, ""  # `at`: how deep in brackets the source of the pipeline stands
+    for piece, mark in re.findall(r"""((?:"[^"]*"|'[^']*'|[^;|&\n(){}"'])+)|([;|&\n(){}])""", text):
+        if mark:
+            level += (mark in "({") - (mark in ")}")
+            at = min(at, level)
+            if mark in ";\n" and level <= at and last != "|":
+                source = None
+            last = last if mark == "\n" else mark
+            continue
+        if not piece.strip():
+            continue
+        last = ""
+        for found in PS_REDIRECT.finditer(piece):
+            path = (_ps_words(found[2], values) or [""])[0] if found[2] else ""
+            if path and not path.startswith("$"):
+                if (root := protected(path, cwd, config)):
+                    raise Refuse(f"redirects output into the protected path {root}")
+                refuse_switch(path, cwd, "redirects output into")
+        piece = PS_REDIRECT.sub(lambda found: found[1] or " ", piece)
+        given = re.match(r"\s*(?:return\b\s*|(?:\[[\w.\[\]]+\]\s*)?\$[\w:]+\s*(?:\+?=|in\b)\s*)*", piece)[0]
+        piece = piece[len(given):]
+        words = _ps_words(piece, values)
+        if not words:
+            continue
+        first, known = words[0].lower(), None
+        if first in PS_LISTS:
+            plain, named, *_ = _ps_operands(words)
+            known = str(resolved((named or plain or ["."])[0], cwd))
+        elif len(words) == 1 and piece.strip()[0] in "\"'$" and not words[0].startswith("$"):
+            known = words[0]
+        for name in re.findall(r"\$([\w:]+)\s*(?:\+?=|in\b)", given):
+            values.pop(name.lower(), None)
+            if known:
+                values[name.lower()] = known
+        if known:
+            source, at = known, level
+        elif first in PS_GOES:
+            plain, named, *_ = _ps_operands(words)
+            cwd = resolved((named or plain or ["~"])[0], cwd)
+            values["pwd"] = str(cwd)
+        elif first in ("invoke-expression", "iex"):
+            check_powershell(" ".join(words[1:]), cwd, config, depth + 1, variables)
+        elif not check_cmdlet(words, cwd, config, source):
+            if first in ("start-process", "saps"):
+                if re.search(r"\s-verb[\s:]+[\"']?runas\b", piece, re.I):
+                    elevate()
+                piece = " ".join(word.strip("\"'") for word in PS_WORD.findall(piece)[1:] if not word.startswith("-"))
+            check_windows_program(re.sub(r"\$(?:\{HOME\}|HOME\b|env:USERPROFILE\b)", lambda _: str(Path.home()), piece, flags=re.I), cwd, config, depth, variables)
+
+
+def check_windows_program(piece: str, cwd: Path, config: dict, depth: int, variables: dict) -> None:
+    """One command of PowerShell or cmd that starts like a program is judged as bash would run it. A backslash is part of a path there."""
+    plain = re.sub(r"""^\s*(["'])([^"']*)\1""", lambda found: found[2].replace("\\", "/").rsplit("/", 1)[-1], piece)  # & "C:\Program Files\Git\cmd\git.exe" status
+    if PS_START.match(plain):
+        check_bash(re.sub(r"^\s*([\w-]+)\.exe\b", r"\1", plain.strip().replace("\\", "/")), cwd, config, depth + 1, variables)
+
+
+def check_windows_text(text: str, cwd: Path, config: dict, depth: int, variables: dict, powershell: bool = True) -> None:
+    """The text that PowerShell or cmd runs. Their syntax is not that of bash; in cmd each piece that starts like a program is looked at."""
+    if powershell:
+        return check_powershell(text, cwd, config, depth, variables)
+    for piece in re.findall(r"""(?:"[^"]*"|'[^']*'|[^;|&\n(){}"'])+""", text):
+        check_windows_program(piece, cwd, config, depth, variables)
+
+
 def check_windows_shell(name: str, argv: list[str], cwd: Path, config: dict, depth: int, variables: dict) -> None:
-    """PowerShell and cmd run every word after -Command or /c. Their syntax is not that of bash: each piece that starts like a program
-    is checked as a command, and the cmdlets (Remove-Item and so on) are not looked at (review 2026-12-25)."""
+    """PowerShell and cmd run every word after -Command or /c (review 2026-12-25)."""
     start = None
     for index, token in enumerate(argv[1:], 1):
         if name.lower().startswith("cmd"):
@@ -1662,9 +1830,8 @@ def check_windows_shell(name: str, argv: list[str], cwd: Path, config: dict, dep
         elif name.lower().startswith("powershell") and not token.startswith(("-", "/")) and not re.fullmatch(r"-(?:ex|ep)[a-z]*|-v[a-z]*|-w[a-z]*|-o[a-z]*|-i[a-z]*|-ps[a-z]*|-config[a-z]*", argv[index - 1], re.I):
             start = index  # Windows PowerShell takes its first plain word as the start of a command
             break
-    for piece in re.findall(r"""(?:"[^"]*"|'[^']*'|[^;|&\n(){}"'])+""", " ".join(argv[start:]) if start else ""):
-        if re.match(r"\s*(?:git|gh|glab|agf|py|bash|sh|env|sudo|gsudo|wsl|rm|curl|npm|npx|node|docker|pwsh|powershell|cmd)(?![\w-]*-\w)|\s*[^\s$=]*[/\\][^\s$=]+\s", piece, re.I):
-            check_bash(re.sub(r"^\s*(\w+)\.exe\b", r"\1", piece.strip()), cwd, config, depth + 1, variables)
+    if start:
+        check_windows_text(" ".join(argv[start:]), cwd, config, depth, variables, not name.lower().startswith("cmd"))
 
 
 def find_paths(argv: list[str]) -> list[str]:
@@ -1758,6 +1925,29 @@ def agf_removal(argv: list[str], cwd: Path, config: dict, variables: dict | None
                      + GRANT_HINT.format(project=root, action="delete"))
 
 
+def agf_guard_settings(argv: list[str], cwd: Path, config: dict) -> None:
+    """agf install guard --remove takes this guard out of the settings: only the user does that. Putting it in changes the settings of
+    the AI tools, so a protected settings file needs the user's grant, as with Edit (2026-12-26)."""
+    at = agf_at(argv)
+    rest = argv[at + 1:] if at is not None else []
+    if "install" not in rest and "integration" not in rest:
+        return
+    rest = rest[next(index for index, word in enumerate(rest) if word in ("install", "integration")) + 1:]
+    if "guard" in rest:
+        if any(_long_option(word, "--remove") for word in rest):
+            raise Refuse(f"runs agf install guard --remove, which takes the guard out of the settings of the AI tools{NEVER}")
+        writes = any(_long_option(word, "--apply") for word in rest)
+    else:
+        writes = any(_long_option(word, "--guard") and len(word) > 3 for word in rest)
+    if not writes:
+        return
+    for name in (".claude/settings.json", *GUARD_HOME[:3], ".config/opencode/plugin/agf-guard.js"):
+        target = Path.home() / name
+        project = target.parent.parent
+        if protected(str(target), cwd, config) and not granted(project, "settings", " ".join(argv)):
+            raise Refuse(f"runs agf install guard, which changes the protected settings file {target}; {GRANT_HINT.format(project=project, action='settings')}")
+
+
 def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables: dict | None = None, alias_depth: int = 0) -> None:
     arguments = [a for a in argv[1:] if not a.startswith("-")]
     if name in RUNNERS and any(os.path.basename(token.split()[0]) in ELEVATE for token in argv[1:] if token.split()):
@@ -1772,6 +1962,7 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
                          "or the grant check is unavailable")
     never_granted(name, argv, variables)
     agf_removal(argv, cwd, config, variables)
+    agf_guard_settings(argv, cwd, config)
 
     def where(word: str) -> str | None:
         return expand(word, variables, cwd)
@@ -2074,6 +2265,8 @@ def decide(event: dict, config: dict, host: str = "claude") -> str | None:
             if isinstance(data.get("dir"), str) and data["dir"]:
                 cwd = (cwd / data["dir"]).resolve()
             check_bash(str(data.get("command", "")), cwd, config)
+        elif tool == "PowerShell":  # the first shell of Claude Code on Windows; until 2026-12-26 nothing looked at it
+            check_windows_text(str(data.get("command", "")), cwd, config, 0, {})
         elif tool in {"Edit", "Write", "MultiEdit", "NotebookEdit"}:
             path = data.get("file_path") or data.get("notebook_path") or ""
             target = (cwd / Path(str(path)).expanduser()).resolve() if path else None

@@ -26,6 +26,9 @@ class ShowTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
+        tongue = mock.patch.dict("os.environ", {"AGF_LANG": "zh"})
+        tongue.start()
+        self.addCleanup(tongue.stop)
         self.project = Path(temp.name).resolve() / "my project"
         self.project.mkdir()
 
@@ -53,7 +56,7 @@ class ShowTests(unittest.TestCase):
         with mock.patch.object(show.shutil, "which", side_effect=lambda name: None):
             code, shown = run(["project", "install", "--target", str(self.project), "--host", "claude", "--apply"], Terminal())
         self.assertEqual(code, 0, shown)
-        following = shown.split("Next:")[1]
+        following = shown.split("接著：")[1]
         self.assertIn("Explain what this project does", following)
         self.assertIn("then claude)", following)
         self.assertIn(str(Path(show.__file__).resolve().parents[1] / "scripts" / "agf.py"), following)
@@ -66,7 +69,7 @@ class ShowTests(unittest.TestCase):
         value = cli.envelope({"files": [f"file {number}" for number in range(40)], "sha256": "ab" * 32, "note": "one\ntwo"}, 0, "x")
         shown = show.text(value, ["project"])
         self.assertIn("... and 28 more", shown)
-        self.assertIn("add --json for everything", shown)
+        self.assertIn("加 --json 看全部", shown)
         self.assertNotIn("abab", shown)
         self.assertIn("note:\n  one\n  two", shown)
         notice = "word " * 100 + "end"

@@ -12,7 +12,23 @@ At a terminal, `agf` commands print short text. In a pipe, or with `--json` as t
 
 The line in the [README](../../README.en.md) does two things: it prepares Python when that is needed, and then runs `agf install`. Which packs a project gets, how the guess works, how a pack is added halfway and how a newer version is compared is under "Putting it into a project" in the [CLI guide](cli.md).
 
-`install.sh` downloads something only when there is no Python 3.11 or later: one fixed version of uv (its SHA-256 is compared first; if it differs the file is deleted and the script stops), and through uv Python 3.13. Both go into `.tools/` in the framework folder (about 140 MB), without sudo and without touching PATH or shell settings; delete `.tools/` and they are gone. Tried on 2026-12-25 in an Ubuntu 26.04 container without Python, where it took 6 seconds; not tried on macOS.
+`install.sh` downloads something only when there is no Python 3.11 or later: one fixed version of uv (its SHA-256 is compared first; if it differs the file is deleted and the script stops), and through uv Python 3.13. Both go into `.tools/` in the framework folder (about 140 MB), without sudo and without touching PATH or shell settings; delete `.tools/` and they are gone. On 2026-12-26 it went from installing to removing in containers without Python (Debian 13, Ubuntu 24.04, Kali, Alpine) and in Fedora 45 with its own Python, in about 10 seconds; not tried on macOS.
+
+**Windows** has `install.ps1`, which does the same and leaves the registry alone. Paste this line in PowerShell, with your project folder instead of `my-project`; only Git is needed, not Python:
+
+```powershell
+git clone https://github.com/JiaChangGit/ai-general-framework "$HOME\ai-general-framework"; powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\install.ps1" my-project
+```
+
+`-ExecutionPolicy Bypass` counts for this one start; Windows does not run a downloaded `.ps1` by default. Later commands look like `powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\scripts\agf.ps1" install status --target my-project`. Tried on Windows 11 on 2026-12-26 with its Python hidden: 10 seconds, and after removal the project was as before.
+
+**It asks about the guard**: once the project is done, it names the settings files it would change and asks whether to connect the guard (see "Connect the guard" below). After a no it does not ask again on this computer. When an AI installs for you, it does not connect the guard by itself; it comes back with the question.
+
+**Chinese or English**: the screens follow the language of the computer. When that is not Chinese and you never said, the first installation asks once and keeps the answer in `~/.config/ai-general-framework/language` (on Windows in `%APPDATA%\ai-general-framework`). `AGF_LANG=zh` or `AGF_LANG=en` in front of a command comes before everything else.
+
+**No AI tool on the computer**: it lists the official install commands of four tools and which cost money. It does not install them.
+
+**GitHub cannot be reached**: it says where it stopped, and the project is not left half changed. With your own Python 3.11 or later, uv and Python are not downloaded at all.
 
 What follows spells out every choice by hand.
 
@@ -89,22 +105,42 @@ Run it in your project's folder. For another tool, replace `codex` with `opencod
 
 The guard is a checking program that the AI tool asks before every command or file write. It stops a direct `git push`, `sudo`, `gh` and `glab` commands other than reads, MCP tools that change GitHub, writes into folders you list, and settings files edited from a shell. It is there for slips: it reads the text of a command, not what a program does once it runs, and a manipulated AI can get around it with a script.
 
-- **Claude Code**: the plugin is easiest: `/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`.
-- **Codex CLI**: the first line below writes the settings to `~/.codex/hooks.json`. Then start `codex`: it says that a hook needs review. Look at it and press `t` to trust it; until then the guard does not run.
-- **OpenCode**: the second line below.
+One line connects every AI tool on this computer (Claude Code, Codex, Antigravity, OpenCode). Without `--apply` it only shows which files would change:
 
 ```console
-python3 scripts/agf.py install template codex-guard-hooks --output ~/.codex/hooks.json --apply
-python3 scripts/agf.py install template opencode-guard-plugin --output ~/.config/opencode/plugin/agf-guard.js --apply
+python3 scripts/agf.py install guard
+python3 scripts/agf.py install guard --apply
+python3 scripts/agf.py install guard --remove --apply
 ```
 
-- **Other cases**: Antigravity uses `antigravity-guard-hooks` in `~/.gemini/config/hooks.json`. Claude Code without the plugin uses `claude-guard-settings` in `~/.claude/settings.json` (every conversation) or a project's `.claude/settings.json` (only when started from that folder).
-- **The file exists already**: the command does not overwrite it. Run it again without `--output`, its path and `--apply` (keep `--guard-config`); it prints the settings, and you add them to your file.
+- **What it does**: it makes a backup, adds only the guard's own entry and keeps the rest of your settings. Then it shows the guard a `git push --dry-run`; if that is not refused, the settings go back to what they were and you are told.
+- **The third line takes it out.** Only you can do that; the guard refuses it for an AI. Do it before you delete the framework folder too, or Claude Code will refuse ordinary commands as well.
+- **Codex needs one more step**: start `codex`: it says that a hook needs review. Look at it and press `t` to trust it; until then the guard does not run.
+- **Claude Code only**: the plugin works too, `/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`. It finds the Python that AGF prepared; when there is none at all, it refuses every command and says why. On Windows it needs the Git Bash that comes with Git for Windows (AGF needs Git anyway); without it, use the line above.
+- **Windows**: Claude Code runs most commands there with its PowerShell tool, which the guard did not look at before 2026-12-26. If you connected it earlier, run `install guard --apply` again.
+- **What it does not see in PowerShell**: files written with .NET methods, paths known only when the command runs, and what stands inside a PowerShell script file.
+
+- **To paste the settings yourself**: `install template` with `claude-guard-settings`, `codex-guard-hooks`, `antigravity-guard-hooks` or `opencode-guard-plugin` prints the block. In a project's `.claude/settings.json`, Claude Code's counts only when started from that folder.
 - **Folders to protect**: write a JSON file such as `{"protected_paths": ["/path/to/repo"]}` and add `--guard-config THAT_FILE` to the command; with the plugin, set the environment variable `AGF_GUARD_CONFIG` to its absolute path.
 - **What the guard cannot stop in each tool**: see [Delivery](delivery.md).
 - **Check that it works**: start a new conversation and ask the AI to run `git push --dry-run`. Only the message "agf guard refused this call" counts.
 
 When the matcher includes `mcp__.*`, MCP tools are checked too: commands it can recognise in the arguments follow the Bash rules, paths of files to write follow the rules for writing, and anything it cannot read is let through.
+
+## Move to another computer
+
+Git carries the projects. Your preferences, working habits, hand-off pages, recorded steps and what Claude Code remembers stay out of Git on purpose, so a new computer has none of them. These two lines put them into one file that you carry yourself:
+
+```console
+python3 scripts/agf.py start pack ~/src --apply
+python3 scripts/agf.py start unpack agf-我的東西-2026-12-26.zip ~/src --apply
+```
+
+The first line is for the old computer, the second for the new one, after AGF is installed there. `~/src` is the folder with your projects. Without `--apply`, both only show the list.
+
+- No website is contacted. The file is not encrypted, and it holds private notes.
+- Only the notes and settings on the list go in, no login files. When a line in a note looks like a key or a password, that file stays behind and you are told which line; not every spelling can be recognised, so look at the list before you pack.
+- Files that the new computer already has are not replaced. For a project that is not there yet it prints the clone command; run the second line again afterwards.
 
 ## Install skills written by others
 

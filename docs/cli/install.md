@@ -25,6 +25,7 @@
 | `--skill SKILL` | 也裝這個 skill（可以重複） |
 | `--data-mode {personal,commercial,off}` | agf ask 可以送什麼；commercial 還會提醒每一樣東西的授權 |
 | `--keep-ai-traces` | 讓 AI 工具的檔進 Git |
+| `--guard, --no-guard` | 也接上守衛，或不要問；它會改 AI 工具的個人設定，影響所有專案 |
 | `--source SOURCE` | 框架的資料夾；預設是這一份，或專案紀錄的那一份 |
 
 ### `agf install status`
@@ -230,6 +231,19 @@
 |---|---|
 | `--output OUTPUT` | 把結果寫進這個檔 |
 | `--from-file FROM_FILE` | 從這個檔開始 |
+| `--apply` | 真的做；沒寫就只列出會做什麼 |
+
+### `agf install guard`
+
+接上或拿掉守衛；影響這台電腦的所有專案
+
+`agf install guard`
+
+| 選項 | 說明 |
+|---|---|
+| `--host {codex,claude,gemini,opencode}` | 只處理這個 AI 工具（可以重複；預設：這台電腦找得到的都處理） |
+| `--guard-config FILE` | 給守衛用：寫著要保護哪些資料夾的 JSON 檔 |
+| `--remove` | 把守衛拿掉 |
 | `--apply` | 真的做；沒寫就只列出會做什麼 |
 
 ### `agf install templates`

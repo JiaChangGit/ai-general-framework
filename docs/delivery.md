@@ -103,6 +103,8 @@ Git push、建立／更新 PR、寄送 patch、部署及其他遠端寫入，確
 - **獨立審查（2026-12-05，Sonnet 兩輪；Codex 與 Gemini 暫時不能用）**：找到 agf safe git 可以被指到別的 repo、拿來 push 或用 `rebase --exec` 執行任意命令；git alias、`GIT_DIR`、`GIT_CONFIG_*`、裝在變數裡的命令、`echo ... | sh` 可以繞過 push 的檢查；PATH 與啟動檔可以拿來騙密碼；偽造的備份紀錄可以把檔案還原到任何地方。都已修正並加了測試。
 - **限制**：
   - guard 只看命令列，看不到程式執行後做的事（例如 `python -c` 裡呼叫 sudo）。擋 sudo 只是減速，真正的保護是授權檔只有 root 寫得到、開授權要密碼。
+  - Windows 的 PowerShell 工具（2026-12-26 起會看）：認得 `git`、`gh` 這類程式、重導向，和 `Set-Content`、`Remove-Item`、`Move-Item`、`Copy-Item`、`Out-File`、`New-Item` 與它們的短名字，也會跟著 `cd`、變數裡的路徑、`Get-ChildItem … | Remove-Item` 和 `Start-Process` 走；看不到 .NET 的寫檔方法、執行到那裡才算得出來的路徑，和 PowerShell 腳本檔裡面的內容。
+  - `agf install guard --remove` 一律拒絕：拿掉守衛只能由使用者做。
   - 授權只認路徑：把別的 repo 搬進已授權的專案資料夾，也會被涵蓋。
   - sudo 計次與使用紀錄放在使用者自己的目錄；Claude Code 的 guard 保護得到，其他工具下 AI 可能改得到。
   - 「改 main 要授權」預設只套用在框架自己的 repo；其他專案要列進 guard 設定的 `main_protected_paths`。

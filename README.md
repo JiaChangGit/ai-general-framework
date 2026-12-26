@@ -22,7 +22,13 @@ ai-general-framework（簡稱 AGF）是裝進專案裡的一組規則和小工�
    git clone https://github.com/JiaChangGit/ai-general-framework.git ~/ai-general-framework && sh ~/ai-general-framework/install.sh my-project
    ```
 
-   這台電腦沒有 Python 3.11 以上時，它會自己準備一份放在 `~/ai-general-framework/.tools`，不改系統。Windows 的 PowerShell 要先有 Python，改用：`git clone https://github.com/JiaChangGit/ai-general-framework.git; python ai-general-framework/scripts/agf.py install my-project`。
+   Windows 在 PowerShell 貼這一行：
+
+   ```console
+   git clone https://github.com/JiaChangGit/ai-general-framework "$HOME\ai-general-framework"; powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\install.ps1" my-project
+   ```
+
+   不用先裝 Python：電腦沒有 3.11 以上時，它會自己準備一份放在 AGF 的資料夾裡，不改系統。
 
 2. 它先看專案裡有什麼檔、猜是哪一類，再問你對不對。按 Enter 才會寫檔案：
 
@@ -42,9 +48,15 @@ ai-general-framework（簡稱 AGF）是裝進專案裡的一組規則和小工�
    my-project 會裝核心，加上「韌體與系統程式」，對嗎？ [Y/n]
    ```
 
-3. 到專案資料夾開一個新對話，給它一件小事，例如「審查我最後一個 commit」。想知道規則有沒有載入，看工具自己的紀錄，不要只聽 AI 說。
+   接著它會問要不要接上守衛（guard）。守衛改的是 AI 工具的個人設定，所有專案都算；拿不定就先按 `n`，以後一行就能接上。
 
-4. 不想要了就移除。你改過的檔案會留下來，並列出是哪些：
+3. 到專案資料夾開一個新對話，試一件現在就看得出差別的事。裝完的畫面會照你的專案舉例，每個專案都能試的是這一件：
+
+   > 先做一件小事，做完說「記下來，明天接著做」。再開一個新對話，隨便說一句話。
+
+   新對話會先用三行告訴你停在哪、接著做什麼、有沒有事在等你，不用你重講一次。
+
+4. 不想要了就移除。你改過的檔案和工作紀錄會留下來，並列出是哪些；拿掉的檔都有備份：
 
    ```console
    sh ~/ai-general-framework/scripts/agf.sh install uninstall --target my-project --apply
@@ -53,6 +65,20 @@ ai-general-framework（簡稱 AGF）是裝進專案裡的一組規則和小工�
 AGF 出了新版也不會自己更新。更新 `~/ai-general-framework` 以後，再執行一次第 1 步後半段的 `install.sh`，它會列出新版影響這個專案的哪些部分、建議要不要更新，你答應才改。
 
 想看每一步的說明和更新、回復的做法，照[逐步教學](docs/micro-os-guide.md)走一次。
+
+### 常見問題
+
+**要裝第二個專案，或貼第一行時它說資料夾已經存在。** AGF 已經下載過了，只貼後半段：
+
+```console
+sh ~/ai-general-framework/install.sh another-project
+```
+
+**畫面想換成英文（或換回中文）。** 在命令前面加 `AGF_LANG=en`（或 `AGF_LANG=zh`）再執行一次安裝，之後的命令都會照著。
+
+**這台電腦還沒有 AI 工具。** AGF 自己不會做事，要有一個 AI 工具才有作用。安裝的畫面會列出各家官方的安裝命令和大概的費用，AGF 不會替你裝。
+
+**會不會動到我原本的檔案？** 不會。同名的檔案已經存在時，它會停下來告訴你是哪一個，不會蓋過去。
 
 哪一步卡住了，[告訴我們](https://github.com/JiaChangGit/ai-general-framework/issues/new?template=stuck.yml)：寫下你輸入了什麼、看到了什麼就好，不用找原因。
 

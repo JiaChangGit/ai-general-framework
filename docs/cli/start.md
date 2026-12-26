@@ -53,6 +53,30 @@ python scripts/agf.py start record-check .agf/task.json
 | `--append APPEND` | 把這一段接到哪一份交接檔後面；還沒有就建一份 |
 | `--risk RISKS` | 下一個 session 要知道的風險（可以重複） |
 
+### `agf start pack`
+
+換電腦：把喜好、習慣和交接打包成一個檔，自己帶過去
+
+`agf start pack [FOLDER]`
+
+| 選項 | 說明 |
+|---|---|
+| `FOLDER` | 一個專案，或放了好幾個專案的資料夾（預設：目前的資料夾） |
+| `--output FILE` | 要寫的檔（預設：放在家目錄，檔名有日期） |
+| `--apply` | 真的做；沒寫就只列出會做什麼 |
+
+### `agf start unpack`
+
+在新電腦打開；已經有的不會蓋掉
+
+`agf start unpack FILE [FOLDER]`
+
+| 選項 | 說明 |
+|---|---|
+| `FILE` | `agf start pack` 做的那個檔 |
+| `FOLDER` | 一個專案，或放了好幾個專案的資料夾（預設：目前的資料夾） |
+| `--apply` | 真的做；沒寫就只列出會做什麼 |
+
 ### `agf start tidy`
 
 把交接檔的舊進度移到旁邊的檔，太長時用

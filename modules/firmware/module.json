@@ -4,6 +4,11 @@
   "summary": "二進位、規格、呼叫關係與 QEMU 除錯的指引；寫韌體、驅動、kernel 這類程式的專案才裝。",
   "pack": {
     "title": "韌體與系統程式",
+    "title_en": "Firmware and systems",
+    "try": {
+      "zh": ["這個暫存器的每個位元是什麼意思？規格書在 docs 裡", "它會附上規格的頁碼，而且先用程式核對過那一頁真的有這句話"],
+      "en": ["What does each bit of this register mean? The specification is in docs", "it gives the page, and a program has checked that the sentence is really on it"]
+    },
     "when": "寫韌體、驅動、kernel、模擬器，讀二進位檔或規格",
     "signs": [
       "*.S",

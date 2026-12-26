@@ -783,6 +783,46 @@
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
+      "name": "connect",
+      "kind": "cli",
+      "paths": [
+        "agf/connect.py"
+      ],
+      "purpose": "把守衛接到這台電腦的 AI 工具，看它有沒有真的在擋，或把它拿掉",
+      "trigger": "第一次安裝時使用者說要接，或執行 agf install guard 時",
+      "io": "讀寫各家 AI 工具的個人設定檔；改以前先備份，不連網路",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "run_commands",
+        "project_files"
+      ],
+      "failure": "接好以後沒有擋下試的那一句，就把設定改回原樣，退出碼 1；讀不懂的設定檔不動它",
+      "validation": "tests/test_connect.py",
+      "removal": "agf install guard --remove --apply；只有使用者能做"
+    },
+    {
+      "name": "carry",
+      "kind": "cli",
+      "paths": [
+        "agf/carry.py"
+      ],
+      "purpose": "換電腦：把喜好、工作習慣、交接和筆記打包成一個檔，在新電腦打開",
+      "trigger": "使用者要換電腦，執行 agf start pack 或 unpack 時",
+      "io": "讀個人設定、Git 沒有收的筆記和 Claude Code 的記憶檔；--apply 才寫，不連網路",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "run_commands",
+        "project_files"
+      ],
+      "failure": "像金鑰的檔不放進去並列出；檔案被改過就整個不寫；已經有的檔不蓋掉",
+      "validation": "tests/test_carry.py",
+      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
+    },
+    {
       "name": "film",
       "kind": "cli",
       "paths": [

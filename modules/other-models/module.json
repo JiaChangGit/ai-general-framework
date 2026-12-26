@@ -4,6 +4,7 @@
   "summary": "別家模型和工具實際試過的注意事項，以及把機械性的工作交給量過的免費模型；用到別家模型時才裝，私人資料一律不送。",
   "pack": {
     "title": "別家的模型",
+    "title_en": "Other vendors' models",
     "when": "你不是 Claude，或要把工作交給別家的模型",
     "signs": []
   },

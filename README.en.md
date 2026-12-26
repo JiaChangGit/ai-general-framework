@@ -24,13 +24,23 @@ You need Git and an AI tool (Claude Code, Codex CLI, OpenCode or Antigravity).
    git clone https://github.com/JiaChangGit/ai-general-framework.git ~/ai-general-framework && sh ~/ai-general-framework/install.sh my-project
    ```
 
-   When this computer has no Python 3.11 or later, it prepares one of its own in `~/ai-general-framework/.tools` and leaves the system alone. PowerShell on Windows needs Python first; there, use `git clone https://github.com/JiaChangGit/ai-general-framework.git; python ai-general-framework/scripts/agf.py install my-project`.
+   When this computer has no Python 3.11 or later, it prepares one of its own in `~/ai-general-framework/.tools` and leaves the system alone. On Windows, paste this line in PowerShell; it needs no Python either:
 
-2. It looks at the files in the project, guesses what kind of product it is, and asks you (in Chinese) whether that is right. Nothing is written until you press Enter. The guess names the packs: firmware and systems, web, teaching, film and writing, other vendors' models, adopting open-source tools. A pack that is left out is added by the AI when the work needs it. It also says that small work may go to other vendors' models, unpublished files included; add `--data-mode off` if you do not want that, or `--data-mode commercial` for a product you sell. To choose yourself, add `--product web` (or `firmware`, `teaching`, `creative`) to the line.
+   ```console
+   git clone https://github.com/JiaChangGit/ai-general-framework "$HOME\ai-general-framework"; powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\install.ps1" my-project
+   ```
 
-3. Start a new conversation in the project folder and give it something small, such as "Review my last commit". To know whether the rules were loaded, look at the tool's own record, not only at what the AI says.
+2. It looks at the files in the project, guesses what kind of product it is, and asks you whether that is right. The first time it also asks for your language. Nothing is written until you press Enter. The guess names the packs: firmware and systems, web, teaching, film and writing, other vendors' models, adopting open-source tools. A pack that is left out is added by the AI when the work needs it. It also says that small work may go to other vendors' models, unpublished files included; add `--data-mode off` if you do not want that, or `--data-mode commercial` for a product you sell. To choose yourself, add `--product web` (or `firmware`, `teaching`, `creative`) to the line.
 
-4. Remove it when you no longer want it. Files you changed stay, and are listed:
+   It then asks about the guard. That one changes the personal settings of your AI tools, for every project; if you are not sure, answer `n`, one line connects it later.
+
+3. Start a new conversation in the project folder and try something that shows the difference at once. The end of the installation names examples for your kind of project; this one works everywhere:
+
+   > Do something small and say "write this down, I will go on tomorrow". Then start a new conversation and say anything.
+
+   The new conversation first tells you in three lines where the work stands, what comes next and what waits for you.
+
+4. Remove it when you no longer want it. Files you changed and the records of your work stay, and are listed; there is a copy of everything it takes out:
 
    ```console
    sh ~/ai-general-framework/scripts/agf.sh install uninstall --target my-project --apply
@@ -39,6 +49,20 @@ You need Git and an AI tool (Claude Code, Codex CLI, OpenCode or Antigravity).
 AGF never updates a project by itself. After you update `~/ai-general-framework`, run the `install.sh` half of step 1 again: it lists what the new version changes for this project, says whether updating is worth it, and changes nothing until you agree.
 
 The [step-by-step guide](docs/micro-os-guide.md) (Chinese) explains each step, updating and rolling back.
+
+### Common questions
+
+**A second project, or the first line says that the folder already exists.** AGF is already there; paste only the second half:
+
+```console
+sh ~/ai-general-framework/install.sh another-project
+```
+
+**The screen should be in Chinese (or English again).** Put `AGF_LANG=zh` (or `AGF_LANG=en`) before the install command once; later commands follow it.
+
+**There is no AI tool on this computer yet.** AGF does nothing by itself. The installer lists the official command of each vendor and roughly what it costs; AGF does not install them for you.
+
+**Will it change my own files?** No. When a file of the same name is already there, it stops and says which one.
 
 Stuck at some step? [Tell us](https://github.com/JiaChangGit/ai-general-framework/issues/new?template=stuck.yml): what you typed and what you saw is enough; you do not need to find the cause.
 

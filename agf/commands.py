@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 import re
 
-from .common import AgfError
+from .common import AgfError, write_text
 
 # group: (Chinese, English, example)
 GROUPS = {
@@ -51,6 +51,7 @@ install profile pending | profile pending | 還在等使用者確認的要求 | 
 install profile accept | profile accept | 使用者確認了，留下 | Keep requests the user confirmed
 install profile drop | profile drop | 使用者沒有確認，忘掉 | Forget requests the user did not confirm
 install profile init | profile init | 建立一份個人設定檔 | Write a first profile file
+install guard | integration guard | 接上或拿掉守衛；影響這台電腦的所有專案 | Connect the guard, see whether it works, take it out; it counts for every project on this computer
 install templates | integration list | 列出可以拿來用的範本 | List the templates
 install template | integration template | 印出或寫出一份範本，例如守衛的設定 | Show or write one template, such as the guard's settings
 install hook | integration hook | 產生 Git 或 AI 工具的 hook | Prepare a hook for Git or for an AI tool
@@ -58,6 +59,8 @@ start | overview | 一次看完資料夾裡每個專案停在哪裡、什麼在�
 check bug | bug | 修錯前後各證明一次：先看到它出錯，改完重跑到夠多次才算修好；不加選項就列出已知的錯 | Prove a mistake before and after its repair; without options, list the known ones
 start step | step | 每做完一步記一次，改寫新對話先讀的那一頁；不加選項就看那一頁 | Record one finished step and rewrite the page a new conversation reads first; without options, show it
 start handoff | task checkpoint | 留交接：記下完成、正在做、下一步，和 Git 狀態 | Leave a hand-off: what is done, in progress and next, with the state of Git
+start pack | pack | 換電腦：把喜好、習慣和交接打包成一個檔，自己帶過去 | For another computer: put preferences, habits and hand-offs into one file that you carry yourself
+start unpack | unpack | 在新電腦打開；已經有的不會蓋掉 | Open that file on the new computer; nothing there is overwritten
 start tidy | task tidy | 把交接檔的舊進度移到旁邊的檔，太長時用 | Move old progress notes out of a long hand-off file
 start record | task record | 記錄一個任務的範圍、決定和證據 | Record the scope, decisions and evidence of a task
 start record-check | task check | 檢查任務紀錄有沒有缺欄位、過期 | Check a task record for missing fields and age
@@ -131,21 +134,46 @@ HELP = Path(__file__).with_name("help.json")
 WORD = {"zh": {"options": "選項", "positional arguments": "要寫的內容", "show this help message and exit": "顯示這份說明"}, "en": {}}
 
 
-def language() -> str:
-    """zh or en: AGF_LANG, then the user's profile, then the computer's own setting."""
-    chosen = os.environ.get("AGF_LANG")
-    if not chosen:
-        from . import profiles
-        try:
-            chosen = json.loads(profiles.user_path().read_text(encoding="utf-8-sig")).get("language")
-        except (OSError, ValueError, AttributeError, AgfError):
-            chosen = None
+def _language_file() -> Path:
+    from . import profiles
+    return profiles.user_path().parent / "language"
+
+
+def chosen_language() -> str | None:
+    """What a person said: AGF_LANG, then their profile, then the answer they once gave the installer. None when nobody said anything."""
+    from . import profiles
+    if os.environ.get("AGF_LANG"):
+        return os.environ["AGF_LANG"]
+    try:
+        chosen = json.loads(profiles.user_path().read_text(encoding="utf-8-sig")).get("language")
+    except (OSError, ValueError, AttributeError, AgfError):
+        chosen = None
     if not isinstance(chosen, str) or not chosen:
+        try:
+            chosen = _language_file().read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            chosen = None
+    return chosen or None
+
+
+def remember_language(tongue: str) -> None:
+    write_text(_language_file(), tongue + "\n", overwrite=True)
+
+
+def language() -> str:
+    """zh or en: what the person chose, or else the computer's own setting."""
+    chosen = chosen_language()
+    if not chosen:
         chosen = next((os.environ[name] for name in ("LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(name)), "")
         if os.name == "nt" and not chosen:
             import ctypes
             chosen = "zh" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x04 else "en"
     return "zh" if chosen.lower().startswith("zh") else "en"
+
+
+def say(chinese: str, english: str) -> str:
+    """A text for a person, in their language. The two stand side by side in the code, so that neither is forgotten when one changes."""
+    return chinese if language() == "zh" else english
 
 
 def _longest(words: list[str], names: dict) -> tuple | None:

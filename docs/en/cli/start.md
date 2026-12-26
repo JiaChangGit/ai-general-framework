@@ -53,6 +53,30 @@ Leave a hand-off: what is done, in progress and next, with the state of Git
 | `--append APPEND` | Hand-off file to add the Markdown block to; made when there is none |
 | `--risk RISKS` | a risk the next session should know (repeatable) |
 
+### `agf start pack`
+
+For another computer: put preferences, habits and hand-offs into one file that you carry yourself
+
+`agf start pack [FOLDER]`
+
+| Option | What it does |
+|---|---|
+| `FOLDER` | One project, or a folder with several projects in it (default: this folder) |
+| `--output FILE` | The file to write (default: in your home folder, with the date in its name) |
+| `--apply` | Do it; without this it only shows what would happen |
+
+### `agf start unpack`
+
+Open that file on the new computer; nothing there is overwritten
+
+`agf start unpack FILE [FOLDER]`
+
+| Option | What it does |
+|---|---|
+| `FILE` | The file that `agf start pack` made |
+| `FOLDER` | One project, or a folder with several projects in it (default: this folder) |
+| `--apply` | Do it; without this it only shows what would happen |
+
 ### `agf start tidy`
 
 Move old progress notes out of a long hand-off file

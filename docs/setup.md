@@ -8,7 +8,23 @@
 
 [README](../README.md) 的那一行做兩件事：需要時準備 Python，再執行 `agf install`。每個專案裝哪幾包、怎麼猜、做到一半怎麼加裝、有新版時怎麼比較，見 [CLI 操作](cli.md)的「裝進專案」。
 
-`install.sh` 只在找不到 Python 3.11 以上時才下載：固定版本的 uv（下載後先核對 SHA-256，不符就刪掉、停下來），再由 uv 下載 Python 3.13。兩個都放在框架資料夾的 `.tools/`（約 140 MB），不用 sudo、不改 PATH 和 shell 設定；刪掉 `.tools/` 就沒了。2026-12-25 在沒有 Python 的 Ubuntu 26.04 容器裡試過，6 秒裝完；macOS 還沒試過。
+`install.sh` 只在找不到 Python 3.11 以上時才下載：固定版本的 uv（下載後先核對 SHA-256，不符就刪掉、停下來），再由 uv 下載 Python 3.13。兩個都放在框架資料夾的 `.tools/`（約 140 MB），不用 sudo、不改 PATH 和 shell 設定；刪掉 `.tools/` 就沒了。2026-12-26 在沒有 Python 的 Debian 13、Ubuntu 24.04、Kali、Alpine，和自己有 Python 的 Fedora 45 容器裡，從安裝走到移除都通過，約 10 秒；macOS 還沒試過。
+
+**Windows** 用 `install.ps1`，做的事一樣（多一件：不寫登錄檔）。在 PowerShell 貼這一行，`my-project` 換成你的專案資料夾；只需要先有 Git，不用先裝 Python：
+
+```powershell
+git clone https://github.com/JiaChangGit/ai-general-framework "$HOME\ai-general-framework"; powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\install.ps1" my-project
+```
+
+`-ExecutionPolicy Bypass` 只對這一次有效；Windows 預設不讓人執行下載來的 `.ps1`。之後要執行其他命令，用 `powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\scripts\agf.ps1" install status --target my-project` 這種寫法。2026-12-26 在 Windows 11 上，把 Python 藏起來試過：10 秒裝完，移除以後專案和原來一樣。
+
+**裝到一半會問守衛**：專案裝好以後，它會列出要改哪幾個設定檔，問要不要接上守衛（下面的「接上 guard」）。說不要，這台電腦以後就不再問。AI 替你安裝時不會自己接，會回來問你。
+
+**畫面是中文還是英文**：照電腦的語言。電腦不是中文、你也沒有說過時，第一次安裝會問一次；答案寫在 `~/.config/ai-general-framework/language`（Windows 在 `%APPDATA%\ai-general-framework`）。`AGF_LANG=zh` 或 `AGF_LANG=en` 放在命令前面，優先於其他設定。
+
+**這台電腦一個 AI 工具都沒有**：它會列出四家的官方安裝命令和要不要付費，不替你裝。
+
+**連不上 GitHub**：它會說清楚停在哪裡，專案不會改到一半。自己先裝好 Python 3.11 以上，就不用下載 uv 和 Python。
 
 下面是每個選擇都自己寫的做法。
 
@@ -85,22 +101,42 @@ DISABLE_TELEMETRY=1 npx -y skills@1.11.0 add https://github.com/JiaChangGit/ai-g
 
 guard 是一個檢查程式，AI 工具每次要執行命令或寫檔之前先問它。它擋下直接 `git push`、`sudo`、`gh`／`glab` 除了讀取以外的命令、會改 GitHub 的 MCP 工具、寫進你列出的資料夾，以及用 shell 改設定檔。它防的是 AI 手滑；它只看命令的文字，看不到程式執行之後做了什麼，被操控的 AI 寫個腳本就繞得過去。在 Claude Code 裡，它還會提醒一件事但不擋：沒有設上限的容器、映像建置，或同時開的編譯程序多到記憶體放不下，請 AI 先看 `agf limits`。
 
-- **Claude Code**：裝外掛最簡單，輸入 `/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`。
-- **Codex CLI**：下面第一行把設定寫進 `~/.codex/hooks.json`。接著啟動 `codex`，它會說有 hook 要你看過，看完按 `t` 信任；在那之前 guard 不會執行。
-- **OpenCode**：下面第二行。
+一行接上這台電腦所有的 AI 工具（Claude Code、Codex、Antigravity、OpenCode）。先不加 `--apply`，看它要改哪幾個檔：
 
 ```console
-python3 scripts/agf.py install template codex-guard-hooks --output ~/.codex/hooks.json --apply
-python3 scripts/agf.py install template opencode-guard-plugin --output ~/.config/opencode/plugin/agf-guard.js --apply
+python3 scripts/agf.py install guard
+python3 scripts/agf.py install guard --apply
+python3 scripts/agf.py install guard --remove --apply
 ```
 
-- **其他情況**：Antigravity 用 `antigravity-guard-hooks`，放在 `~/.gemini/config/hooks.json`。Claude Code 不用外掛時用 `claude-guard-settings`，放進 `~/.claude/settings.json`（每個對話都生效）或專案的 `.claude/settings.json`（只在從那個資料夾啟動時生效）。
-- **檔案已經存在**：命令不會覆蓋它。拿掉 `--output`、它後面的路徑和 `--apply` 再執行一次（`--guard-config` 要留著），它會印出設定，自己加進原本的檔裡。
+- **它做什麼**：先備份，只加守衛那一段，你原本的設定都留著。寫完當場拿一句 `git push --dry-run` 給守衛看；沒擋下來，就把設定改回原樣並告訴你。
+- **第三行是拿掉**。只有你能做，AI 執行會被守衛擋下。要刪掉框架的資料夾以前也先做這個，不然 Claude Code 會連普通的命令都擋下。
+- **Codex 還差一步**：啟動 `codex`，它會說有 hook 要你看過，看完按 `t` 信任；在那之前 guard 不會執行。
+- **只用 Claude Code**：也可以裝外掛，`/plugin install agf-guard --marketplace JiaChangGit/ai-general-framework`。它找得到 AGF 替你準備的 Python；一個都找不到時，會擋下所有命令並說明原因。在 Windows 上它需要 Git for Windows 附的 Git Bash（裝 AGF 本來就要有 Git）；沒有的話用上面那一行。
+- **Windows**：Claude Code 主要用 PowerShell 工具執行命令，2026-12-26 以前的 guard 沒有看它。以前接過的，再執行一次 `install guard --apply`。
+- **用 PowerShell 時擋不到的**：用 .NET 方法寫的檔、執行到那裡才算得出來的路徑，和 PowerShell 腳本檔裡面的內容。
+
+- **想自己貼設定**：`install template` 加上 `claude-guard-settings`、`codex-guard-hooks`、`antigravity-guard-hooks` 或 `opencode-guard-plugin`，會印出那一段。Claude Code 的放進專案的 `.claude/settings.json`，就只在從那個資料夾啟動時生效。
 - **要保護的資料夾**：寫一個 JSON，例如 `{"protected_paths": ["/path/to/repo"]}`，在命令後面加 `--guard-config 那個檔`；用外掛時，把環境變數 `AGF_GUARD_CONFIG` 設成它的絕對路徑。
 - **每個工具擋不到什麼**：見[交付指引](delivery.md)。
 - **確認接上了**：開新的對話，請 AI 執行 `git push --dry-run`，要看到「agf guard refused this call」才算。
 
 設定的 matcher 含 `mcp__.*` 時，它也檢查 MCP 工具：參數裡看得懂的命令照 Bash 的規則檢查，寫檔的路徑照寫檔的規則檢查，看不懂的放行。
+
+## 換到另一台電腦
+
+專案用 Git 帶得走；你的喜好、工作習慣、交接頁、做過的步驟，還有 Claude Code 記得的事，都故意不進 Git，新電腦上就沒有。這兩行把它們打包成一個檔，你自己帶過去：
+
+```console
+python3 scripts/agf.py start pack ~/src --apply
+python3 scripts/agf.py start unpack agf-我的東西-2026-12-26.zip ~/src --apply
+```
+
+第一行在舊電腦，第二行在新電腦（先裝好 AGF）。`~/src` 是放專案的資料夾。兩行都可以先不加 `--apply`，看清單。
+
+- 不連任何網站。那個檔沒有加密，裡面是私人的筆記。
+- 只收列出來的筆記和設定，不收登入檔。筆記裡有哪一行看起來像金鑰或密碼，那個檔就不放，並告訴你是哪一行；程式認不出每一種寫法，打包前先看一下清單。
+- 新電腦上已經有的檔不會蓋掉。還沒 clone 的專案會列出命令，clone 完再執行一次第二行。
 
 ## 裝別人的 skill
 

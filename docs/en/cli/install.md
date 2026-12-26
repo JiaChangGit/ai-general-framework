@@ -25,6 +25,7 @@ Install into a project; in an installed one, compare with the newer version and 
 | `--skill SKILL` | Also install this skill (repeatable) |
 | `--data-mode {personal,commercial,off}` | What agf ask may send; commercial also asks about the licence of everything added |
 | `--keep-ai-traces` | Let the files of AI tools into Git |
+| `--guard, --no-guard` | Connect the guard too, or do not ask about it; it changes the settings of your AI tools for every project |
 | `--source SOURCE` | Framework checkout; defaults to this one, or the one recorded in the project |
 
 ### `agf install status`
@@ -230,6 +231,19 @@ Write a first profile file
 |---|---|
 | `--output OUTPUT` | Write the result to this file |
 | `--from-file FROM_FILE` | Start from this file |
+| `--apply` | Do it; without this it only shows what would happen |
+
+### `agf install guard`
+
+Connect the guard, see whether it works, take it out; it counts for every project on this computer
+
+`agf install guard`
+
+| Option | What it does |
+|---|---|
+| `--host {codex,claude,gemini,opencode}` | Only this AI tool (repeatable; default: every one found on this computer) |
+| `--guard-config FILE` | For a guard: the JSON file with the folders to protect |
+| `--remove` | Take the guard out again |
 | `--apply` | Do it; without this it only shows what would happen |
 
 ### `agf install templates`

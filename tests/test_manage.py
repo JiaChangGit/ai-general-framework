@@ -1433,10 +1433,17 @@ class RemoveTests(unittest.TestCase):
         (self.root / ".agf/lessons/L-1.json").write_text("{}\n", encoding="utf-8")
         (self.root / ".claude/skills/peer/SKILL.md").write_text("my change\n", encoding="utf-8")
         (self.root / "GEMINI.md").write_text("Read .agf/managed/project-rules.md first.\n", encoding="utf-8")  # the user's own entry file
+        (self.root / ".agf/steps").mkdir()  # what the step hook keeps for itself: seen left behind in the user's own trial on 2026-12-26
+        for name in ("first.json", "last.json", "session-0a1b.json", "session-0a1b.turn", "session-0a1b.waiting"):
+            (self.root / ".agf/steps" / name).write_text("{}\n", encoding="utf-8")
         preview = self.op("uninstall")
         self.assertEqual(preview["status"], "PREVIEW")
         self.assertEqual(preview["kept_changed"], [".claude/skills/peer/SKILL.md"])
-        self.assertIn("GEMINI.md still points at .agf/managed", " ".join(preview["notices"]))
+        self.assertEqual((preview["yours"], preview["yours_seen_by_git"]), ([".agf/lessons/"], [".agf/lessons/"]))
+        shown = "\n".join(manage._uninstall_view(preview))
+        for part in (".claude/skills/peer/SKILL.md", ".agf/lessons/", "Git 就看得到"):
+            self.assertIn(part, shown)
+        self.assertIn("GEMINI.md 裡還有一行指到 .agf/managed", " ".join(preview["notices"]))
         self.assertTrue((self.root / ".agf/manifest.json").exists(), "a preview changes nothing")
         result = self.op("uninstall", apply=True)
         self.assertEqual(result["status"], "UNINSTALLED")

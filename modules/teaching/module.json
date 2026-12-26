@@ -4,6 +4,11 @@
   "summary": "帶人讀程式和規格、做有圖有出處的教學頁；要教人的專案才裝。",
   "pack": {
     "title": "教學與讀規格",
+    "title_en": "Teaching and specifications",
+    "try": {
+      "zh": ["把這個檔案講給第一次看的人聽", "它會從一個真實情況講起，一次只用一兩個新名詞，每個說法都附出處"],
+      "en": ["Explain this file to somebody who sees it for the first time", "it starts from a real situation, brings one or two new terms at a time, and names the source of each statement"]
+    },
     "when": "寫教學，或帶人讀程式、規格",
     "signs": [
       "*.ipynb",

@@ -4,6 +4,11 @@
   "summary": "畫面檢查、資料與後端、部署的指引，附聊天機器人的安全邊界；做網站、App 或伺服器的專案才裝。",
   "pack": {
     "title": "網頁、App 與部署",
+    "title_en": "Web pages, apps and deployment",
+    "try": {
+      "zh": ["看一下這個網站在手機上哪裡有問題", "它會真的打開網頁、縮到手機的寬度截圖，再告訴你，而不是只讀程式碼"],
+      "en": ["Where does this site have problems on a phone?", "it really opens the page at the width of a phone and takes a picture, instead of only reading the code"]
+    },
     "when": "做網頁、App、伺服器或部署",
     "signs": [
       "*.html",

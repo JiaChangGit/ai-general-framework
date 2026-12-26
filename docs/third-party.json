@@ -677,14 +677,14 @@
       "name": "uv",
       "url": "https://github.com/astral-sh/uv",
       "version": "0.14.0 (release binaries)",
-      "pin": "version and SHA-256 per platform in install.sh; first gate PASS (94k stars, commit 2026-12-24; no Scorecard result)",
+      "pin": "version and SHA-256 per platform in install.sh and install.ps1; first gate PASS (94k stars, commit 2026-12-24; no Scorecard result)",
       "license": {
         "spdx": "Apache-2.0",
         "basis": "GitHub metadata"
       },
       "use": "tool",
       "tier": 2,
-      "where": "install.sh (only on a computer without Python 3.11 or later; kept in .tools/ of the framework folder, with the Python 3.13 it downloads)",
+      "where": "install.sh and install.ps1 (only on a computer without Python 3.11 or later; kept in .tools/ of the framework folder, with the Python 3.13 it downloads)",
       "obligations": "Apache-2.0: running it as a separate program has no obligation; keep license and notices if it is ever redistributed.",
       "checked": "2026-12-25",
       "status": "optional",

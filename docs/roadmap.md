@@ -10,7 +10,8 @@
 
 | 功能 | 入口 |
 |---|---|
-| 一行裝好：看檔案猜是哪一類產品，只裝核心和需要的包；做到一半缺哪一包，AI 自己加；有新版時先比較、給建議 | `install.sh`、`agf install` |
+| 一行裝好：看檔案猜是哪一類產品，只裝核心和需要的包；做到一半缺哪一包，AI 自己加；有新版時先比較、給建議 | `install.sh`（Windows 是 `install.ps1`）、`agf install` |
+| 接上守衛：第一次安裝時問一次，寫完當場試它有沒有擋；一行可以拿掉 | `agf install guard` |
 | 預覽、安裝、更新、回復；你改過的檔案不會被蓋掉 | `agf install plan／install／update／rollback` |
 | 拿掉一個 skill 或整個框架；你改過的檔留著並列出 | `agf install remove --skill`、`agf install uninstall` |
 | 審查、核准、安裝別人的 skill，沒有 `module.json` 也可以；核准要使用者的授權 | `agf install module vet／approve`、`--module` |
@@ -20,7 +21,7 @@
 | 只用 Claude Code 的人用外掛裝 skill；guard 是另一個外掛 | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | 你自己的工作習慣放在個人設定，安裝時附在專案規則最後 | 使用者設定的 `rules` |
 
-安裝只寫規則、skill 與指引。預設的「不留 AI 痕跡」另外在 Git 專案寫 `.git/info/exclude` 的一段與 commit-msg hook，預覽的 `outside_managed_files` 會列出來，`--keep-ai-traces` 不寫。guard 與續接 hook **不會**由安裝寫入，要照 [交付指引](delivery.md) 自己接。
+安裝只寫規則、skill 與指引。預設的「不留 AI 痕跡」另外在 Git 專案寫 `.git/info/exclude` 的一段與 commit-msg hook，預覽的 `outside_managed_files` 會列出來，`--keep-ai-traces` 不寫。guard 會先問過使用者才接，AI 替人安裝時不會自己接；續接 hook 要照 [交付指引](delivery.md) 自己接。
 
 ### 幫 AI 把事情做對
 
@@ -43,6 +44,7 @@
 - 交接檔的規則、`agf start handoff`、額度用完或對話壓縮時自動留紀錄的 hook（存檔前會遮掉看起來像金鑰的內容）。
 - `agf ask review`：請 Codex CLI 正式審查一段 commit；它讀一份乾淨的複本，可以執行測試，沒有真的審到會說沒有。
 - `agf ask`：把初審、摘要、快查交給其他模型，依資料等級決定能不能送。看得出形狀的私人資料不送（金鑰、密碼、e-mail、電話、卡號、身分證字號）；姓名、地址與客戶名單認不出來。開發商用產品時用 `--data-mode commercial`。
+- `agf start pack`、`agf start unpack`：換電腦時，把喜好、工作習慣、交接和筆記打包成一個檔自己帶過去。
 - `agf start lesson`：把踩過的坑記成別人看得懂的紀錄，核准後才寫進規則。
 
 ### 讀資料與留證據
@@ -106,6 +108,6 @@
 | 7 | 瘦身和省 token：逐一看每個命令、指引、範本有沒有人用、有沒有效，沒用的拿掉或合併 | 每次開工讀進來的變少，短任務的花費低於現在的 1.57 倍，「先問再動」與「接手」的分數沒有變差（2026-12-25 做完四輪：分數沒有變差、寫的文字變好，但花費還是 1.6 倍，這一項沒有達到，見[紀錄](../studies/records/three-kinds-2026-12-25.md)） |
 | 8 | 隔天接手更順：交接、經驗、使用者的習慣整理成接手要讀的一頁 | 換一個對話、換一家的 AI，只讀那一頁就接得上，不用使用者重講（2026-12-25 做好 `agf start step` 和三家的 hook；Claude Code、Codex、Antigravity 在一個公開的小專案上輪流接手，都接得上，每種情況只試一次，見[紀錄](../studies/records/takeover-2026-12-25.md)） |
 | 9 | 除錯和找根本原因：先重現、先寫下證據再修 | 用幾個真的錯誤比過：修的是原因，不是症狀（2026-12-25 做好 `agf check bug`，分得出假修正和真修正；三家的模型在一個真的專案上試過，見[紀錄](../studies/records/bug-proof-2026-12-25.md)；和不用它比了 18 對，沒有修對更多、還比較慢，所以改成想用才用，只留一句提醒，見[比較](../studies/records/bug-compare-2026-12-26.md)） |
-| 10 | 好安裝、別台也能用 | 使用者自己在 Kali 上照 README 裝起來並用到，卡住的地方都改了 |
+| 10 | 好安裝、別台也能用 | 使用者自己在 Kali 上照 README 裝起來並用到，卡住的地方都改了（2026-12-26 做完：使用者在 Kali 照 README 裝、用、移除都成功，卡住的地方改了；空白的 Linux 五種和 Windows 都裝得起來、安裝時問要不要接守衛、個人的東西打包成一個檔） |
 
 不打算做的：自己的模型調度器、每個領域各一套重複的 skill、讓 AI 自動產生 skill，以及用沒有量過的數字宣稱省了多少。理由在[設計說明](design.md)與[能力取捨](../studies/records/capability-decisions.md)。

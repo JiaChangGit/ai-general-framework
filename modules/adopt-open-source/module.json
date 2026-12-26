@@ -4,6 +4,11 @@
   "summary": "採用第三方之前的安全與授權檢查；要加新的第三方時才裝，商用專案一開始就裝。",
   "pack": {
     "title": "採用開源工具",
+    "title_en": "Adopting open-source tools",
+    "try": {
+      "zh": ["幫我找一個現成的工具來做○○，先不要自己寫", "它會列出找過哪些、授權能不能用、有沒有資安公告，問過你才加進來"],
+      "en": ["Find an existing tool for ..., do not write one yet", "it lists what it looked at, whether the licence fits and what security notices there are, and asks before adding anything"]
+    },
     "when": "要加入第三方的程式、套件、skill、MCP、模型或素材",
     "signs": []
   },

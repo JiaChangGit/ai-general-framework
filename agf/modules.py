@@ -53,7 +53,7 @@ NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 # "signs" are file or folder names that show a project is of this kind (agf install looks for them); a pack without signs
 # is only added when the work needs it. "read" says for each guide of an installed pack when to open it: with one line for the whole
 # pack, a model opened a guide about GDB and PDF tables to write one C file, paid for it, and did no better (measured 2026-12-25).
-PACK_FIELDS = {"title", "when", "signs", "read"}
+PACK_FIELDS = {"title", "title_en", "when", "signs", "read", "try"}
 
 
 def _relative(value, where: str, field: str) -> str:
@@ -177,11 +177,22 @@ def _validate(source: Path, path: Path, version: str | None, require_files: bool
     return module
 
 
+def title(module: dict) -> str:
+    """The name of a pack for a person."""
+    from .commands import say
+    return say(module["pack"]["title"], module["pack"]["title_en"])
+
+
 def _pack(module: dict, where: str) -> None:
     pack = module["pack"]
     if not isinstance(pack, dict) or set(pack) - PACK_FIELDS or not all(isinstance(pack.get(key), str) and pack[key].strip() and len(pack[key].splitlines()) == 1
                                                                         for key in ("title", "when")):
-        raise AgfError(f"{where}: pack needs one-line texts title and when, and may have signs and read; allowed: {sorted(PACK_FIELDS)}")
+        raise AgfError(f"{where}: pack needs one-line texts title and when, and may have title_en, signs, read and try; allowed: {sorted(PACK_FIELDS)}")
+    pack.setdefault("title_en", module.get("name") or pack["title"])
+    trial = pack.setdefault("try", {})  # one thing to ask an AI right after installing, and what it does differently now
+    if not isinstance(trial, dict) or trial and (set(trial) != {"zh", "en"} or not all(isinstance(pair, list) and len(pair) == 2 and all(isinstance(text, str) and text.strip() for text in pair)
+                                                                                      for pair in trial.values())):
+        raise AgfError(f"{where}: pack try needs zh and en, each [what to ask, what one sees]")
     read = pack.setdefault("read", {})
     if not isinstance(read, dict) or read and set(read) != set(module["guides"]) or not all(isinstance(text, str) and text.strip() and len(text.splitlines()) == 1 for text in read.values()):
         raise AgfError(f"{where}: pack read needs one line for each of its guides")

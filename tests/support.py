@@ -50,12 +50,21 @@ def isolate_user_settings(case):
     """Point the user settings folder at an empty temporary folder for one test (2026-12-15).
 
     Installs append the rules from the user's own profile; without this, a developer's real profile
-    changes install results, and a malformed one fails every install test."""
+    changes install results, and a malformed one fails every install test.
+
+    The home folder and the backups are temporary too: on 2026-12-26 a test that answers yes at a pretended terminal reached the
+    new question about the guard, and wrote it into the developer's real settings of Claude Code and OpenCode. The language is fixed, so
+    that a test does not depend on the computer it runs on."""
     import os
     import tempfile
     from unittest import mock
+    from agf import backup
     folder = tempfile.TemporaryDirectory()
     case.addCleanup(folder.cleanup)
-    patcher = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder.name, "APPDATA": folder.name})
-    patcher.start()
-    case.addCleanup(patcher.stop)
+    home = Path(folder.name).resolve() / "home"
+    home.mkdir()
+    for patcher in (mock.patch.dict(os.environ, {"AGF_LANG": "zh", "XDG_CONFIG_HOME": folder.name, "APPDATA": folder.name, "HOME": str(home), "USERPROFILE": str(home)}),
+                    mock.patch.object(backup, "BACKUPS", home / "backups")):
+        patcher.start()
+        case.addCleanup(patcher.stop)
+    return home

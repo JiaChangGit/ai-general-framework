@@ -21,6 +21,7 @@ import unicodedata
 import uuid
 
 from . import commands, grants, modules as catalog, profiles, thirdparty, traces
+from .commands import say
 from .common import AgfError, PolicyError, digest, json_text, read_json, within
 from .modules import BASIC, HOSTS, host_name
 
@@ -1493,6 +1494,46 @@ def _removal(root: Path, old: dict, names: list[str]) -> tuple[set, set, list[st
     return set(names), drop_third, sorted(released)
 
 
+def _notes_of_the_hook(root: Path) -> list[str]:
+    """What the step hook keeps for itself: which files a conversation began with. Nobody reads it afterwards; until 2026-12-26 it stayed behind without a word."""
+    folder = _path(root, ".agf/steps")
+    names = [item.name for item in folder.glob("*") if item.is_file() and (item.name in ("first.json", "last.json") or item.name.startswith("session-"))] if folder.is_dir() else []
+    return [f".agf/steps/{name}" for name in sorted(names)] + ([".agf/last-run.json"] if _path(root, ".agf/last-run.json").is_file() else [])
+
+
+def _yours(root: Path) -> list[str]:
+    """Records of the work that people and models wrote while the framework was here. They are the project's, so they stay, and are named."""
+    from . import steps
+    found = []
+    try:
+        page = steps.page_path(root, steps.config(root))
+        if page.is_file() and steps.BLOCK.search(page.read_text(encoding="utf-8", errors="replace")):
+            found.append(page.relative_to(root).as_posix())
+    except (AgfError, OSError, ValueError):
+        pass
+    folder = _path(root, ".agf")
+    for item in sorted(folder.iterdir()) if folder.is_dir() else []:
+        name = f".agf/{item.name}"
+        if item.name not in ("managed", "history", "steps", "manifest.json", "last-run.json") and name != MANIFEST and name not in found:
+            found.append(name + ("/" if item.is_dir() else ""))
+    return found
+
+
+def _uninstall_view(value: dict) -> list[str]:
+    done, rows = value["applied"], []
+    if value["kept_changed"]:
+        rows += [say("你改過的檔，留著：", "Files you changed; they stay:"), *(f"  {name}" for name in value["kept_changed"][:12]), *(["  …"] if len(value["kept_changed"]) > 12 else [])]
+    if value["yours"]:
+        rows += [say("你的工作紀錄，留著（不想要就自己刪）：", "Records of your work; they stay (delete them yourself if you do not want them):"), *(f"  {name}" for name in value["yours"])]
+        if value["yours_seen_by_git"]:
+            rows.append(say("  注意：AGF 原本讓 Git 看不到這些檔，移除以後 Git 就看得到。不想公開的話，commit 以前先看一下。",
+                            "  Note: AGF kept these out of Git, and after the removal Git sees them. Look before you commit if they should not become public."))
+    rows += value["notices"]
+    if done:
+        rows += ["", say(f"拿掉的檔都有備份：{value['backup']}", f"Copies of what was taken out: {value['backup']}")]
+    return rows
+
+
 def _uninstall(root: Path, old: dict | None, apply: bool) -> dict:
     """Remove the framework from a project: every managed file still as installed, the manifest and history, and the
     no-trace exclude block and hook this mode wrote. Files the user changed stay and are listed. Everything removed is
@@ -1510,7 +1551,8 @@ def _uninstall(root: Path, old: dict | None, apply: bool) -> dict:
         else:
             kept.append(name)
     history = sorted(item.relative_to(root).as_posix() for item in _path(root, ".agf/history").glob("*") if item.is_file()) if _path(root, ".agf/history").is_dir() else []
-    state = [MANIFEST] + history
+    state = [MANIFEST] + history + _notes_of_the_hook(root)
+    yours = [name for name in _yours(root) if name not in remove + state]
     entries = []
     for host in old.get("hosts", []):
         for entry in IMPORT_ENTRIES.get(host, ()) + ("AGENTS.md", "GEMINI.md"):
@@ -1522,13 +1564,12 @@ def _uninstall(root: Path, old: dict | None, apply: bool) -> dict:
     report = {"command": "project uninstall", "target": str(root), "applied": False, "status": "PREVIEW",
               "remove": remove + state, "kept_changed": kept, "missing": missing,
               "ai_traces": "removes the exclude block and commit-msg hook it wrote" if traced else "nothing to undo",
-              "notices": [f"{entry} still points at .agf/managed; remove that line yourself" for entry in entries],
-              "summary": f"Uninstall: {len(remove)} managed files, the manifest and {len(history)} history files; {len(kept)} files you changed stay.",
+              "notices": [say(f"{entry} 裡還有一行指到 .agf/managed，那是你的檔，所以沒有改；請自己刪掉那一行", f"{entry} still points at .agf/managed; it is your file, so remove that line yourself") for entry in entries],
+              "yours": yours, "yours_seen_by_git": yours if traced else [],
+              "summary": say(f"會拿掉 AGF 裝的 {len(remove) + len(state)} 個檔。現在只是列出來，還沒有動任何檔案。", f"This would take out the {len(remove) + len(state)} files that AGF put here. It is only a list; nothing was touched yet."),
               "meaning": "Nothing was copied or deleted; add --apply." if not apply else ""}
-    if kept:
-        report["notices"].append(f"Kept {len(kept)} files you changed: {', '.join(kept[:8])}" + (" ..." if len(kept) > 8 else ""))
     if not apply:
-        report["next_steps"] = [f"agf install uninstall --target {_quote(root)} --apply"]
+        report["next_steps"] = [say("確定要移除：", "To remove it: ") + f"agf install uninstall --target {_quote(root)} --apply"]
         return report
     destination = backup._destination(root)
     manifest = {"schema": 1, "command": "project-uninstall", "project": str(root), "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "paths": []}
@@ -1551,10 +1592,13 @@ def _uninstall(root: Path, old: dict | None, apply: bool) -> dict:
     _prune(root, parents)
     if traced:
         report.update(_sync_traces(root, "keep", "exclude"))
-    report.update(applied=True, status="UNINSTALLED", backup=str(destination), restore=f"agf safe restore {destination} --apply",
+    report.update(applied=True, status="UNINSTALLED", summary=say(f"移除好了：AGF 裝的 {len(remove) + len(state)} 個檔都拿掉了，你自己的檔案都沒有動。", f"Removed: the {len(remove) + len(state)} files that AGF put here are gone. None of your own files was touched."), backup=str(destination), restore=f"agf safe restore {destination} --apply",
                   meaning="Restoring the backup needs a delete grant for the project, or copy the files back by hand."
                           + (f" The exclude block and commit-msg hook are copied under {destination / 'git'}; agf check traces exclude --apply and "
                              "agf check traces hook --apply write them again." if traced else ""))
+    from . import connect  # it uses this module
+    if left := connect.still_there():
+        report["next_steps"] = [left]
     return report
 
 
@@ -1729,5 +1773,5 @@ def register(subparsers) -> None:
                                  help="Do not exclude AI tool files or add the no-trace rule (new installs exclude by default)")
         traces_mode.add_argument("--exclude-ai-traces", dest="ai_traces", action="store_const", const="exclude",
                                  help="Keep AI tool files out of Git via .git/info/exclude and add the no-trace rule")
-        parser.set_defaults(func=project, terminal_view=("target", "hosts", "refresh_skills", "modules", "data_mode", "notices", "outside_managed_files",
+        parser.set_defaults(func=project, terminal_view=_uninstall_view if operation == "uninstall" else ("target", "hosts", "refresh_skills", "modules", "data_mode", "notices", "outside_managed_files",
                                                        "warnings", "launch_notices", "handoff_notices"))

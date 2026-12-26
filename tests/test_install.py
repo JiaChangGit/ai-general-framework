@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -249,8 +250,13 @@ class FirstInstallTests(Project):
     def test_without_an_ai_tool_on_the_computer_every_tool_is_connected(self):
         self.hosts.return_value = []
         self.write("index.html")
-        self.assertFalse(self.agf("--yes")["ai_tools_found"])
+        result = self.agf("--yes")
+        self.assertFalse(result["ai_tools_found"])
         self.assertEqual(manage._manifest(self.root)["hosts"], sorted(manage.HOSTS))
+        told = "\n".join(result["notices"])  # AGF alone does nothing: which tools there are, what they cost, the official command
+        for text in ("Claude Code：要付費", "Codex", "Antigravity", "OpenCode", "claude.ai/install"):
+            self.assertIn(text, told)
+        self.assertNotIn("guard", result)
 
     @unittest.skipUnless(shutil.which("git"), "Git")
     def test_git_sees_none_of_the_frameworks_files(self):
@@ -280,6 +286,80 @@ class FirstInstallTests(Project):
                 self.assertIn(f"agf install: {status}", out.getvalue())
                 self.assertIn("韌體與系統程式（看到 boot.S）", out.getvalue())
         self.assertEqual(self.packs(), {"firmware", "other-models"})
+
+
+class LanguageTests(Project):
+    """A computer that runs in English can belong to someone who reads Chinese: its setting alone would pick the wrong one (2026-12-26)."""
+
+    CHINESE = re.compile("[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")
+
+    def person(self, answers, *words, **environment):
+        """Run the command as a person at a terminal who types these answers; returns what was on the screen and what was asked."""
+        asked, answers = [], iter(answers)
+        def answer(question=""):
+            asked.append(question)
+            return next(answers)
+        with patch.dict(os.environ, {"LANG": "en_US.UTF-8", **environment}), patch("sys.stdin.isatty", return_value=True, create=True), patch("builtins.input", answer), \
+                patch("sys.stdout", type("Terminal", (io.StringIO,), {"isatty": lambda self: True})()) as out:
+            for name in ("AGF_LANG", "LC_ALL", "LC_MESSAGES"):
+                if name not in environment:
+                    os.environ.pop(name, None)
+            self.assertEqual(cli.main(["install", *words]), 0)
+        return out.getvalue(), asked
+
+    def test_a_person_is_asked_once_and_the_answer_counts_for_every_command(self):
+        screen, asked = self.person(["1", "y"], str(self.root), "--no-guard")
+        self.assertIn("中文", asked[0])
+        self.assertIn("裝好了", screen)
+        screen, asked = self.person([], "uninstall", "--target", str(self.root), "--apply")
+        self.assertEqual(asked, [])
+        self.assertIn("移除好了", screen)
+
+    def test_nobody_is_asked_when_the_language_is_known_or_nobody_is_there(self):
+        self.assertEqual(len(self.person(["y"], str(self.root), "--no-guard", LANG="zh_TW.UTF-8")[1]), 1)
+        self.assertEqual(self.person([], str(self.root), "--yes")[1], [])
+
+    def test_an_english_screen_holds_no_chinese(self):
+        self.write("boot/start.S")
+        from agf import connect
+        with patch.object(connect, "hosts", return_value=["claude"]):
+            screens = [self.person(["", "y", "n"], str(self.root))]
+            self.assertEqual(len(screens[0][1]), 3, "the language, the packs, the guard")
+            screens.append(self.person([], str(self.root)))
+            rules = self.root / manage.RULES
+            rules.write_text(rules.read_text(encoding="utf-8") + "one line of my own\n", encoding="utf-8")
+            with patch.dict(os.environ, {"AGF_LANG": "en"}):
+                self.assertEqual(self.CHINESE.findall("\n".join(str(text) for text in install.install(self.args()).values())), [])
+            (self.root / "HANDOFF.md").write_text("<!-- agf-now -->\n", encoding="utf-8")
+            screens += [self.person([], "uninstall", "--target", str(self.root)), self.person([], "uninstall", "--target", str(self.root), "--apply")]
+        for screen, asked in screens:
+            for line in (*screen.splitlines(), *asked[1:]):
+                self.assertEqual(self.CHINESE.findall(line), [], line)
+
+    def args(self):
+        return argparse.Namespace(folder=str(self.root), yes=False, product=None, add=None, remove=None, host=None, skill=None, data_mode=None, ai_traces=None, guard=None, source=None, as_json=True)
+
+
+class TryTests(Project):
+    """After his own trial he did not know what the framework was good for: say what to ask an AI now, and what one will see."""
+
+    def test_the_end_of_an_installation_names_things_to_try(self):
+        self.write("boot/start.S")
+        done = self.agf("--yes")
+        self.assertEqual(len(done["try_now"]), 2)
+        self.assertIn("明天接著做", done["try_now"][0]["ask"])
+        self.assertIn("暫存器", done["try_now"][1]["ask"], "the second one is about this kind of project")
+        shown = "\n".join(install._view(done))
+        self.assertIn(done["try_now"][1]["you_see"], shown)
+
+    def test_a_project_without_a_known_kind_gets_the_general_ones(self):
+        self.assertIn("commit", install._try(modules.load(SOURCE), {"other-models"})[1]["ask"])
+
+    def test_every_pack_a_project_shows_signs_of_has_one(self):
+        for name, module in modules.packs(modules.load(SOURCE)).items():
+            if module["pack"]["signs"]:
+                self.assertEqual(set(module["pack"]["try"]), {"zh", "en"}, name)
+                self.assertNotRegex(module["pack"]["title_en"] + "".join(module["pack"]["try"]["en"]), "[\u4e00-\u9fff]")
 
 
 class MidwayTests(Project):

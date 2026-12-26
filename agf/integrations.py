@@ -72,20 +72,35 @@ def list_integrations(args: argparse.Namespace) -> dict:
             "scope": "Template availability is not native host execution or authentication evidence."}
 
 
+def interpreter() -> str:
+    """The Python that a hook starts with. The plain name when it runs here and is new enough, because it outlives an upgrade; else the
+    one agf runs on now: a computer that got its Python from install.sh has no `python3`, and on a new Windows `python` is only a
+    shortcut to the Microsoft Store. A guard that names one of those never runs, and nobody notices (found 2026-12-26)."""
+    name = "python" if os.name == "nt" else "python3"
+    if found := shutil.which(name):
+        try:
+            if subprocess.run([found, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"], capture_output=True, timeout=20, check=False).returncode == 0:
+                return name
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return Path(sys.executable).as_posix()
+
+
 def _guard(name: str, content: str, config: str | None) -> tuple[str, list[str]]:
     """The settings of a guard, ready to use, and how they get into place. A new user pasted them with a word left in
     that they should have replaced, and the guard then refused every command (tried in a new container, 2026-12-23)."""
     program = (SOURCE / "templates/claude-guard-hook.py").as_posix()
-    paths, python = [program], "python" if os.name == "nt" else "python3"
+    paths, python = [program], interpreter()
     if config:
         path = Path(config).expanduser().absolute()
         if not isinstance(read_json(path), dict):
             raise AgfError(f"A guard configuration is one JSON object, such as {{\"protected_paths\": [\"/path/to/a/folder\"]}}: {path}")
         paths.append(path.as_posix())
-    if any(re.search(r"[\"'$`\\\n]", path) for path in paths):
+    if any(re.search(r"[\"'$`\\\n]", path) for path in [*paths, python]):
         raise AgfError(f"A path with a quote, $, ` or \\ in it does not fit into the settings: {', '.join(paths)}")
     if name.endswith("plugin"):
         content = content.replace("FRAMEWORK/templates/claude-guard-hook.py", program)
+        content = content.replace('(process.platform === "win32" ? "python" : "python3")', f'"{python}"')
         content = content.replace('const CONFIG = "";', f'const CONFIG = "{paths[1]}";') if config else content
     else:
         data = json.loads(content)
@@ -243,6 +258,16 @@ def hook(args: argparse.Namespace) -> dict:
     return result
 
 
+def _connect(args: argparse.Namespace) -> dict:
+    from . import connect  # it uses this module
+    return connect.guard(args)
+
+
+def _connect_view(value: dict) -> list[str]:
+    from . import connect
+    return connect.view(value)
+
+
 def register(subparsers) -> None:
     command = subparsers.add_parser("integration", help="Review templates and hook plans")
     actions = command.add_subparsers(dest="integration_action", required=True)
@@ -254,6 +279,12 @@ def register(subparsers) -> None:
     copy.add_argument("--guard-config", metavar="FILE", help="For a guard: the JSON file with the folders to protect")
     copy.add_argument("--apply", action="store_true")
     copy.set_defaults(func=template, terminal_view=("content", "output"))
+    guard = actions.add_parser("guard")
+    guard.add_argument("--host", type=host_name, choices=HOSTS, action="append", help="Only this AI tool (repeatable; default: every one found on this computer)")
+    guard.add_argument("--guard-config", metavar="FILE", help="For a guard: the JSON file with the folders to protect")
+    guard.add_argument("--remove", action="store_true", help="Take the guard out again")
+    guard.add_argument("--apply", action="store_true")
+    guard.set_defaults(func=_connect, terminal_view=_connect_view)
     hooks = actions.add_parser("hook")
     hooks.add_argument("--target", default=".")
     hooks.add_argument("--kind", choices=("git", "ai"), default="git")

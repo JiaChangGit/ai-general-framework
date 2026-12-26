@@ -547,6 +547,12 @@
   "Folder the command and --tests run in (default: the current folder)": "命令和 --tests 在哪個資料夾執行（預設：目前的資料夾）",
   "after --: the command that goes wrong, or with --witness the check": "放在 -- 後面：會出錯的命令；配合 --witness 時是那個檢查",
   "with --fixed: what showed that this is the cause; with --drop: what showed that it is no mistake": "配合 --fixed：怎麼確定原因就是它；配合 --drop：怎麼知道這不是錯",
-  "it was no mistake of the program, for example the sandbox: withdraw the record, with --how": "這不是程式的錯，例如是沙箱擋住的：撤回這筆紀錄，要寫 --how"
+  "it was no mistake of the program, for example the sandbox: withdraw the record, with --how": "這不是程式的錯，例如是沙箱擋住的：撤回這筆紀錄，要寫 --how",
+  "Connect the guard too, or do not ask about it; it changes the settings of your AI tools for every project": "也接上守衛，或不要問；它會改 AI 工具的個人設定，影響所有專案",
+  "Only this AI tool (repeatable; default: every one found on this computer)": "只處理這個 AI 工具（可以重複；預設：這台電腦找得到的都處理）",
+  "Take the guard out again": "把守衛拿掉",
+  "The file that `agf start pack` made": "`agf start pack` 做的那個檔",
+  "One project, or a folder with several projects in it (default: this folder)": "一個專案，或放了好幾個專案的資料夾（預設：目前的資料夾）",
+  "The file to write (default: in your home folder, with the date in its name)": "要寫的檔（預設：放在家目錄，檔名有日期）"
  }
 }

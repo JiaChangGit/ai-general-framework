@@ -4,6 +4,11 @@
   "summary": "影片、小說、音樂的工具與授權、做的順序、成品像不像 AI 做的；創作的專案才裝。",
   "pack": {
     "title": "影片、小說與音樂",
+    "title_en": "Films, novels and music",
+    "try": {
+      "zh": ["這份稿子哪幾句像機器寫的？", "它會指出是哪幾句、為什麼，不打分數，也不替你改掉"],
+      "en": ["Which sentences of this text sound machine-made?", "it points at the sentences and says why; it gives no marks and changes nothing by itself"]
+    },
     "when": "做影片、旁白、小說、音樂或圖像",
     "signs": [
       "film.json",

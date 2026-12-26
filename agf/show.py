@@ -13,6 +13,8 @@ import shlex
 import shutil
 import sys
 
+from .commands import say
+
 ITEMS = 12          # entries shown of a list
 LINE = 200          # characters of an entry that is squeezed into one line
 WHOLE = {"findings", "blocked", "drift", "conflicts", "warnings"}  # problems: the end of a sentence can be what matters
@@ -105,11 +107,11 @@ def text(value: dict, commands, name: str | None = None, view=None) -> str:
             if key not in skip and not _empty(value.get(key)) and not NOISE.search(key):
                 body += _lines(key, value[key], 0, cut)
     if body:
-        rows += ["", *body]
+        rows += [*([] if body[0] == "" else [""]), *body]
     if value["next_steps"]:
         start = launcher()
         spelled = re.compile(r"(?<![\w/.-])agf (?=(?:" + "|".join(map(re.escape, sorted(commands))) + r")\b)")
-        rows += ["", "Next:", *(f"  {number}. {spelled.sub(lambda _: start + ' ', str(step))}" for number, step in enumerate(value["next_steps"], 1))]
+        rows += ["", say("接著：", "Next:"), *(f"  {number}. {spelled.sub(lambda _: start + ' ', str(step))}" for number, step in enumerate(value["next_steps"], 1))]
     if cut:
-        rows += ["", "Long lists are shortened; add --json for everything."]
+        rows += ["", say("太長的清單只列出前面幾個；加 --json 看全部。", "Long lists are shortened; add --json for everything.")]
     return "\n".join(rows) + "\n"

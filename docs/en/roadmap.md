@@ -12,7 +12,8 @@ The framework is made of three things: rules and skills for the AI to read, hook
 
 | Feature | Entry point |
 |---|---|
-| One line installs it: the files show what kind of product it is, and only the core and the packs it needs go in; the AI adds a missing pack halfway; a newer version is compared first, with advice | `install.sh`, `agf install` |
+| One line installs it: the files show what kind of product it is, and only the core and the packs it needs go in; the AI adds a missing pack halfway; a newer version is compared first, with advice | `install.sh` (`install.ps1` on Windows), `agf install` |
+| Connects the guard: asked once at the first install, tried right after it is written; one line takes it out | `agf install guard` |
 | Preview, install, update, roll back; files you edited are never overwritten | `agf install plan / install / update / rollback` |
 | Take out one skill or the whole framework; files you changed stay and are listed | `agf install remove --skill`, `agf install uninstall` |
 | Vet, approve and install skills by others, also without `module.json`; approval needs the user's grant | `agf install module vet / approve`, `--module` |
@@ -22,7 +23,7 @@ The framework is made of three things: rules and skills for the AI to read, hook
 | People who use only Claude Code can install the skills as a plugin; the guard is a second plugin | `/plugin install agf-skills --marketplace JiaChangGit/ai-general-framework` |
 | Your own working habits live in your personal profile and are appended to the project rules at install time | `rules` in the user profile |
 
-An install writes only rules, skills and guides. The default "no AI traces" mode also writes a block into `.git/info/exclude` and a commit-msg hook in Git projects; the preview lists them under `outside_managed_files`, and `--keep-ai-traces` writes neither. The guard and continuity hooks are **not** written by an install; connect them yourself following the [delivery guide](delivery.md).
+An install writes only rules, skills and guides. The default "no AI traces" mode also writes a block into `.git/info/exclude` and a commit-msg hook in Git projects; the preview lists them under `outside_managed_files`, and `--keep-ai-traces` writes neither. The guard is connected only after the user says yes, and never by an AI that installs for someone; connect the continuity hook yourself following the [delivery guide](delivery.md).
 
 ### Helping the AI get things right
 
@@ -45,6 +46,7 @@ An install writes only rules, skills and guides. The default "no AI traces" mode
 - Hand-off rules, `agf start handoff`, and a hook that keeps a record when quota runs out or the conversation is compacted (content that looks like a key is masked before saving).
 - `agf ask review`: a formal review of commits by the Codex CLI, which reads a clean copy, may run the tests, and says when no review took place.
 - `agf ask`: hands first-pass reviews, summaries and quick lookups to other models, deciding by data class what may be sent. Private data with a recognisable shape is never sent (keys, passwords, e-mail addresses, phone numbers, card numbers, Taiwanese ID numbers); names, addresses and customer lists cannot be recognised. Use `--data-mode commercial` for commercial products.
+- `agf start pack`, `agf start unpack`: for a new computer, preferences, working habits, hand-offs and notes go into one file that you carry yourself.
 - `agf start lesson`: records mistakes so others can understand them; they enter the rules only after approval.
 
 ### Reading material and keeping evidence
@@ -108,6 +110,6 @@ These are ordered directions, not promised dates; each step says what counts as 
 | 7 | Get smaller and save tokens: look at every command, guide and template, whether anyone uses it and whether it helps; remove or merge the rest | Less is read at the start of every session, short tasks cost less than the present 1.57 times, and the "ask before acting" and "takeover" scores do not get worse (four rounds done 2026-12-25: the scores held and the texts got better, but the cost is still 1.6 times, so that part was not reached; see the [record](../../studies/records/three-kinds-2026-12-25.md), Chinese) |
 | 8 | Easier to take over the next day: hand-off, lessons and the user's habits on one page | A new session, or another vendor's AI, continues after reading that page only (`agf start step` and the hook for three hosts done 2026-12-25; Claude Code, Codex and Antigravity took over from one another in a small public project and all could go on, each case tried once; see the [record](../../studies/records/takeover-2026-12-25.md), Chinese) |
 | 9 | Debugging and root causes: reproduce first, write the evidence down, then fix | Compared on a few real bugs: the cause is fixed, not the symptom (`agf check bug` done 2026-12-25; it tells a false repair from a real one; compared with not using it in 18 pairs on a real project, it repaired no more and was slower, so it is optional now and one reminder stays, see the [record](../../studies/records/bug-compare-2026-12-26.md), Chinese) |
-| 10 | Easy to install, on other computers too | The user installs it on Kali from the README and uses it, and what stopped them is fixed |
+| 10 | Easy to install, on other computers too | The user installs it on Kali from the README and uses it, and what stopped them is fixed (done 2026-12-26: the user followed the README on Kali, installing, using and removing it all worked, and what stopped them is fixed; five blank Linux systems and Windows install, the installer asks about the guard, personal things go into one file) |
 
 Not planned: a model orchestrator of our own, a duplicate skill set per domain, skills generated automatically by the AI, and claims of savings based on unmeasured numbers. Reasons are in the [design notes](../design.md) and [capability decisions](../../studies/records/capability-decisions.md) (Chinese).
