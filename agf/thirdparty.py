@@ -346,7 +346,7 @@ def skillspector(copy: Path, paths: dict) -> dict:
     for skill in sorted(paths):
         folder = copy / skill
         try:
-            # The invocation docs/details/security-process.md verified on 2026-12-15.
+            # The invocation verified on 2026-12-15, see studies/records/vetting-2026-12-15.md.
             process = subprocess.run([docker, "run", "--rm", "--pull", "never", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--tmpfs", "/home/skillspector",
                                       "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-v", f"{folder}:/scan/target:ro", image,
                                       "scan", "/scan/target", "--no-llm", "--format", "json"],

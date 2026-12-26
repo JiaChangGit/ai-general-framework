@@ -971,8 +971,8 @@ class ProjectTests(unittest.TestCase):
 
     def test_a_false_positive_in_the_push_scan_has_narrow_steps(self):
         text = (manage.SOURCE / "docs/details/delivery.md").read_text(encoding="utf-8")
-        rule = next(line for line in text.splitlines() if line.startswith("- **掃描擋下推送時**"))
-        for part in ("證明", "先問使用者", ".gitleaksignore", "假金鑰", "不放行整個檔案或規則"):
+        rule = text[text.index("## 推送被掃描擋下來"):].split("\n## ")[0]
+        for part in ("證明", "再問你", ".gitleaksignore", "假金鑰", "不放行整個檔案或規則"):
             self.assertIn(part, rule)
 
     def test_the_resident_rules_hold_only_what_was_shown_to_help_and_what_protects(self):

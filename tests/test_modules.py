@@ -218,8 +218,8 @@ class ComponentTests(unittest.TestCase):
     def test_the_roadmap_counts_modules_and_skills_right(self):
         # 2026-12-23: it still said 17 and 11 after skills had been retired twice.
         registry, skills = modules.load(SOURCE), len(list((SOURCE / "skills").glob("*/SKILL.md")))
-        self.assertIn(f"| {len(registry)} 個模組、{skills} 個 skill，", (SOURCE / "docs/details/roadmap.md").read_text(encoding="utf-8"))
-        self.assertIn(f"| {len(registry)} modules and {skills} skills,", (SOURCE / "docs/en/details/roadmap.md").read_text(encoding="utf-8"))
+        self.assertIn(f"| {len(registry)} 個模組、{skills} 個 skill |", (SOURCE / "docs/details/roadmap.md").read_text(encoding="utf-8"))
+        self.assertIn(f"| {len(registry)} modules and {skills} skills |", (SOURCE / "docs/en/details/roadmap.md").read_text(encoding="utf-8"))
 
     def test_framework_scope_modules_are_not_installable(self):
         self.basic()

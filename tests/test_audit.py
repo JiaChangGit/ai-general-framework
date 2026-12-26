@@ -38,8 +38,11 @@ class AuditTests(unittest.TestCase):
             skill = root / "skills" / "demo" / "SKILL.md"
             skill.parent.mkdir(parents=True)
             skill.write_text("---\nname: demo\ndescription: Demo.\n---\nBody\n")
-            (root / "README.md").write_text("[Usage](docs/missing.md)\n")
-            self.assertEqual(audit(root)["status"], "FAIL")
+            for name in ("README.md", "HANDOFF.md", "CHANGELOG.md"):  # the last two kept links to moved pages, 2026-12-26
+                (root / name).write_text("[Usage](docs/missing.md)\n")
+                self.assertEqual(audit(root)["status"], "FAIL", name)
+                (root / name).unlink()
+            self.assertEqual(audit(root)["status"], "PASS")
 
     def test_nested_template_reference_is_checked_and_can_be_repaired(self):
         with tempfile.TemporaryDirectory() as temp:
