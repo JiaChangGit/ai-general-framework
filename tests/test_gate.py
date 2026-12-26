@@ -44,7 +44,7 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(findings[0]["level"], "WARNING")
 
     def test_trivy_also_checks_dependencies_for_known_vulnerabilities(self):
-        # docs/security-process.md, 2026-12-15: OpenSSF items 10 and 18 use Trivy's own vulnerability scanner,
+        # docs/details/security-process.md, 2026-12-15: OpenSSF items 10 and 18 use Trivy's own vulnerability scanner,
         # so no second tool (OSV-Scanner) does the same job.
         argv = gate._argv("trivy", False)
         scanners = argv[argv.index("--scanners") + 1].split(",")

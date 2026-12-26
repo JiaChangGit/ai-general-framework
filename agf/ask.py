@@ -1014,7 +1014,7 @@ def _ask_in_pieces(report: dict, plan: dict, prompt: str, order: list, models: d
 
 
 NO_GATEWAY = ("this machine has no gateway for free models. That is fine: agf ask is optional, and the work can be done in the conversation "
-              "itself. To set one up, see docs/setup.md in the framework folder.")
+              "itself. To set one up, see docs/details/setup.md in the framework folder.")
 
 
 def _has_key(models: dict) -> bool:

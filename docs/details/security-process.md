@@ -8,21 +8,21 @@
 
 | 步驟 | 做什麼 | 怎樣算過 |
 |---|---|---|
-| 0. 要不要 | 先查[外部資源資料庫](ecosystem/README.md)與已經在用的工具；現有的能做就不加 | 寫得出「為什麼現有的不夠」 |
+| 0. 要不要 | 先查[外部資源資料庫](../ecosystem/README.md)與已經在用的工具；現有的能做就不加 | 寫得出「為什麼現有的不夠」 |
 | 1. 第一道門檻 | `python -m agf.ecosystem candidate OWNER/NAME` 抓事實並判斷 | `PASS`；同類沒有 `PASS` 時才用 `RELAXED` |
 | 2. 依用法決定等級 | 下一節的三個等級 | 那一級的檢查全部做完 |
 | 3. 效果 | 功能試跑；同類前 1～2 名做配對量測 | 和不用比，有比較好 |
 | 4. 核准與安裝 | 見「核准」 | 照使用者 2026-12-15 的規則 |
-| 5. 記錄與追蹤 | [third-party.json](third-party.json)、資料庫；升版重跑 | 每一筆有版本、日期與結果 |
+| 5. 記錄與追蹤 | [third-party.json](../third-party.json)、資料庫；升版重跑 | 每一筆有版本、日期與結果 |
 
-第一次照這份流程做的完整例子（掃描工具一個、去 AI 味的 skill 兩個）在 [studies/records/vetting-2026-12-15.md](../studies/records/vetting-2026-12-15.md)。它也說明了第 0 步為什麼要先量：英文 README 原本就幾乎沒有 AI 寫作的痕跡，兩個 skill 都沒有比不用好。
+第一次照這份流程做的完整例子（掃描工具一個、去 AI 味的 skill 兩個）在 [studies/records/vetting-2026-12-15.md](../../studies/records/vetting-2026-12-15.md)。它也說明了第 0 步為什麼要先量：英文 README 原本就幾乎沒有 AI 寫作的痕跡，兩個 skill 都沒有比不用好。
 
 ## 0. 先問要不要
 
 每多一個相依，就多一份攻擊面，連它自己的相依也算進來（OpenSSF 第 1 項）。先確認：
 
 - 框架或已經裝的工具做不做得到。例如 Trivy 本身就會比對相依的已知漏洞，要加漏洞掃描時先開它的這個功能，不另外裝一個做同樣事的工具。
-- [外部資源資料庫](ecosystem/README.md)有沒有研究過，當時為什麼沒採用。用 `python -m agf.ecosystem find 關鍵字` 查。
+- [外部資源資料庫](../ecosystem/README.md)有沒有研究過，當時為什麼沒採用。用 `python -m agf.ecosystem find 關鍵字` 查。
 - 同一件事有幾個候選時，全部列出來一起走第 1 步，不先挑一個。
 
 ## 1. 第一道門檻
@@ -52,11 +52,11 @@ python -m agf.ecosystem candidate blader/humanizer conorbronsdon/avoid-ai-writin
 | 2 | 在容器裡執行 | 第 1 級，加上固定版本、掃描、隔離試跑 |
 | 3 | 裝到主機、在主機上執行、被 AI 工具載入，或把程式碼、文字、素材放進框架 | 第 2 級，加上讀完會執行的程式與使用統計的檢查 |
 
-skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3 級；skill 走 `agf install module vet` 與 `agf install module approve`（見 [CLI 操作](cli.md)的「資安關卡與第三方模組」）。沒有 `module.json` 的 skill 專案也可以直接 vet：它自己找 skill、檢查授權在不在名單、比對 `allowed-tools` 和實際帶的腳本與命令；大專案用 `--skill` 只審查要裝的那幾個。核准要使用者開那個 checkout 的 install 授權。
+skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3 級；skill 走 `agf install module vet` 與 `agf install module approve`（見 [CLI 操作](../cli.md)的「資安關卡與第三方模組」）。沒有 `module.json` 的 skill 專案也可以直接 vet：它自己找 skill、檢查授權在不在名單、比對 `allowed-tools` 和實際帶的腳本與命令；大專案用 `--skill` 只審查要裝的那幾個。核准要使用者開那個 checkout 的 install 授權。
 
 ### 第 1 級：只參考設計
 
-1. **授權**：讀根目錄與子目錄的 LICENSE、COPYING、NOTICE 原文，記下 SPDX 名稱與依據。GitHub 偵測到的授權只是參考，常常是 `NOASSERTION` 或偵測錯（例如 LiteLLM 的主體是 MIT，`enterprise/` 目錄另有授權）。判讀方式見[授權判讀](ecosystem/license.md)。
+1. **授權**：讀根目錄與子目錄的 LICENSE、COPYING、NOTICE 原文，記下 SPDX 名稱與依據。GitHub 偵測到的授權只是參考，常常是 `NOASSERTION` 或偵測錯（例如 LiteLLM 的主體是 MIT，`enterprise/` 目錄另有授權）。判讀方式見[授權判讀](../ecosystem/license.md)。
 2. **已知事件**：GitHub Security Advisories、issue 裡的資安回報、套件庫的惡意套件公告。
 3. **安全回報管道**：有沒有寫怎麼回報漏洞（OpenSSF 第 23 項）。沒有不擋，但要記下。
 
@@ -78,7 +78,7 @@ skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3
    - 預設斷網；需要連網時只開必要的網域，並記下開了哪些。
    - 專案用唯讀掛載。
    - 跑它自己的測試，確認會過（OpenSSF 第 36 項）。
-5. **記錄**：寫進 [third-party.json](third-party.json)。
+5. **記錄**：寫進 [third-party.json](../third-party.json)。
 
 ### 第 3 級：裝到主機、被 AI 載入或放進框架
 
@@ -124,8 +124,8 @@ skill、MCP server、plugin、hook 會被 AI 工具載入執行，一律算第 3
 
 ## 紀錄放哪裡
 
-- [third-party.json](third-party.json)：框架實際用到的第三方。`agf check package` 檢查 `adapters/scanners.json` 裡的映像檔與 CI 用到的 GitHub Action 都有登記。
-- [研究資料庫](ecosystem/README.md)：研究過的候選，包括沒採用的。
+- [third-party.json](../third-party.json)：框架實際用到的第三方。`agf check package` 檢查 `adapters/scanners.json` 裡的映像檔與 CI 用到的 GitHub Action 都有登記。
+- [研究資料庫](../ecosystem/README.md)：研究過的候選，包括沒採用的。
 - 專案裡用到的第三方，記在那個專案自己的文件裡，照同一套等級。
 
 ## 對照 OpenSSF 的 36 項

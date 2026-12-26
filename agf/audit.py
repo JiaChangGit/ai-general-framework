@@ -32,7 +32,7 @@ def third_party_errors(directory):
     """docs/third-party.json must list, with license and tier, every third party the repository runs:
     the scanners and runtime image in adapters/scanners.json, the programs in adapters/tools.json, what
     templates/site asks npm for, and the GitHub Actions in workflows
-    (docs/security-process.md, Phase 6)."""
+    (docs/details/security-process.md, Phase 6)."""
     path = directory / "docs/third-party.json"
     errors, covered, items = [], set(), []
     if path.is_file():

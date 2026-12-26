@@ -35,7 +35,7 @@ def _options() -> dict[str, set[str]]:
 def _documents(root: Path) -> list[Path]:
     files = [root / "README.md", root / "README.en.md", root / "AGENTS.md"]
     files += sorted((root / "docs").glob("*.md")) + sorted((root / "docs/en").glob("*.md"))
-    files += [file for folder in ("docs/packs", "docs/cli", "docs/en/cli") for file in sorted((root / folder).glob("*.md"))]
+    files += [file for folder in ("docs/details", "docs/en/details", "docs/packs", "docs/cli", "docs/en/cli") for file in sorted((root / folder).glob("*.md"))]
     for folder in ("skills", "templates"):
         files += sorted((root / folder).rglob("*.md"))
     return [path for path in files if path.is_file()]

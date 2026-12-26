@@ -86,6 +86,16 @@ Write a small example to start from
 |---|---|
 | `FOLDER` | A new folder |
 
+### `agf make page steps`
+
+Write a page that shows a recorded run one step at a time
+
+`agf make page steps FOLDER`
+
+| Option | What it does |
+|---|---|
+| `FOLDER` | A new folder |
+
 ### `agf make diagram`
 
 Write a Mermaid or draw.io diagram from a short description
@@ -231,6 +241,8 @@ It can run before anything is drawn: without a film file, the plan, captions and
 `agf make page FOLDER` turns a folder of Markdown and drawings into a site: [VitePress](https://vitepress.dev/) makes the pages and [D2](https://d2lang.com/) draws the figures. Light and dark themes and phone widths are covered, and nothing is loaded from elsewhere. The first use downloads both tools (fixed versions, kept only when the checksum on the list matches); without a recent Node.js on the computer it downloads one for AGF alone. `--base /PROJECT/` is for GitHub Pages, and `--base ./` makes pages that open without a server. An `--out` folder that holds something else stops the build, because VitePress empties it first. The folder's own configuration is run, so use it only for folders you trust.
 
 `agf make page check` compares every source with its PDF: section, page, caption of a figure or table, and the words in `<!-- -->`. A source it cannot read is listed. Something wrong gives `PROBLEMS`, a source without a PDF `INCOMPLETE` (both exit 1); without text from the PDF it never says that all is well. It cannot tell whether a figure or a sentence means the right thing. `agf make page example` writes a small site to change. The format is described in [teaching-page.md](../../teaching-page.md) (Chinese).
+
+`agf make page steps` writes a page that is read with a Next button: a small program really runs once, every step is kept in `steps.json`, and the page plays it back. `python record.py --check` compares what is kept with a new run; `node walk.mjs .` goes through every step at three widths (it needs Node.js 22 or later and Chrome or Chromium; without a browser it says that nothing was checked, which is no pass).
 
 `agf make page site` finds broken links and missing anchors with [lychee](https://lychee.cli.rs/) and lists the pages that no other page links to. It takes a built folder or an address; for an address it reads every page of `sitemap.xml`, and without that file only the first page, with `INCOMPLETE`. Links to other sites are followed only with `--outside`.
 

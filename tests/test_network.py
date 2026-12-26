@@ -1,4 +1,4 @@
-"""The list in docs/network.md stays true: a new command, program start or network library that nobody classified fails here."""
+"""The list in docs/details/network.md stays true: a new command, program start or network library that nobody classified fails here."""
 import ast
 import json
 from pathlib import Path
@@ -16,7 +16,7 @@ STARTERS = {"run", "Popen", "call", "check_call", "check_output", "system", "pop
 LIBRARIES = {"socket", "ssl", "http", "http.client", "urllib", "urllib.request", "ftplib", "smtplib", "imaplib", "poplib", "xmlrpc", "xmlrpc.client", "webbrowser",
              "asyncio", "requests", "httpx", "aiohttp", "websocket", "websockets"}
 LOCAL = "local"
-DOCUMENT = (ROOT / "docs" / "network.md").read_text(encoding="utf-8")
+DOCUMENT = (ROOT / "docs/details/network.md").read_text(encoding="utf-8")
 # The first column of the table: every command that contacts another computer.
 LISTED = {name.removeprefix("agf ") for line in DOCUMENT.splitlines() if line.startswith("| `") for name in re.findall(r"`([^`]+)`", line.split("|")[1])}
 OFFLINE = {"install", "start", "read", "make", "limits", "check tools", "check framework", "check package", "check traces", "safe delete", "safe backups", "safe restore",
@@ -35,6 +35,7 @@ KNOWN = {
     "agf/natural.py:page": LOCAL, "agf/thirdparty.py:_git": LOCAL, "agf/thirdparty.py:skillspector": LOCAL, "agf/traces.py:_git": LOCAL,
     "agf/trial_harness.py:run_python": LOCAL, "agf/trial_harness.py:run_shell": LOCAL,
     "scripts/run_tests.py:git": LOCAL, "scripts/run_tests.py:one": LOCAL, "scripts/run_tests.py:main.run": LOCAL, "templates/claude-continuity-hook.py:git": LOCAL,
+    "templates/steps/record.py:record": LOCAL,
     "templates/claude-guard-hook.py:judge_apart": LOCAL,  # itself, for a long command
 }
 NETWORK_WORDS = {"push", "pull", "fetch", "clone", "ls-remote", "submodule"}
@@ -103,7 +104,7 @@ class ListTest(unittest.TestCase):
         self.assertEqual([name for name in names - LISTED if not any(f"{name} ".startswith(f"{known} ") for known in OFFLINE)], [])
 
     def test_every_start_and_library_is_classified(self):
-        self.assertEqual(set(found()), set(KNOWN), "classify the new place in KNOWN; when it can contact another computer, describe it in docs/network.md")
+        self.assertEqual(set(found()), set(KNOWN), "classify the new place in KNOWN; when it can contact another computer, describe it in docs/details/network.md")
         self.assertLessEqual(set(KNOWN.values()) - {LOCAL}, LISTED)
 
     def test_a_new_connection_would_be_seen(self):

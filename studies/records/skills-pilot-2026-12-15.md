@@ -4,7 +4,7 @@
 
 ## 比什麼
 
-| 框架的 skill | 對手（照 [資安流程](../../docs/security-process.md) 審過） | 為什麼挑它 |
+| 框架的 skill | 對手（照 [資安流程](../../docs/details/security-process.md) 審過） | 為什麼挑它 |
 |---|---|---|
 | test-first | obra/superpowers 的 `test-driven-development`（commit `522986da`） | 不依賴同一套的其他 skill；框架的版本原本就參考它 |
 | debug-root-cause | mattpocock/skills 的 `diagnosing-bugs`（commit `4cf254eb`） | superpowers 的那個會叫用另外兩個 skill，單獨拿出來不完整 |

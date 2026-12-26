@@ -2,6 +2,32 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-26：說明改短，寫給第一次裝的人
+
+使用者決定的：說明先給第一次裝的人看，用不到的細節另放一區，英文也一樣改短。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| README 從 4,348 字改成大約 1,900 字：先說裝了會多什麼，再說怎麼裝、怎麼試、怎麼拿掉。「還沒公開的檔案也可能送給別家模型」留在裝之前就看得到的地方 | 原本要讀到後面才知道怎麼移除、會送出什麼 | 手機寬度讀過；命令和選項由 `agf check package` 核對 |
+| [安裝](docs/setup.md)和[哪些事會先問你](docs/delivery.md)各一頁，都不到 1,700 字 | 原本分別是 14,600 和 18,100 字 | 同上 |
+| 其他給人看的說明搬到 [docs/details/](docs/details/README.md)，用到才看。安裝的細節另外刪掉兩節，內容是能力清單，別處都有，有一句已經不對了（說不能單獨移除一個 skill） | 放在一起時，不知道該先看哪一份 | 所有連結和程式裡寫的位置一起改；`agf check package` 和全部測試 |
+| 英文的 README 和這兩頁內容跟中文一樣長 | 原本的英文是舊版的逐句翻譯 | 同上 |
+| 裝進專案的「交付」指引跟著變短 | AI 每次要讀的字少了；少見的情況（掃描擋下推送、許可的種類）留在框架資料夾的細節裡 | 測試；沒有量過 AI 照做的程度有沒有變 |
+
+## 2026-12-26：做一步一步看的網頁
+
+同一天在兩個專案各做了一頁：一頁讓人決定兩個程式誰先走，一頁把 C 程式一行一行走給人看。兩頁都從頭寫，踩到的坑也重複。這一節把做法留下來。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 新的[指引](docs/step-page.md)，放在教學的選裝包：先讓事情真的發生並錄下來，再畫、再寫每一步的那句話，最後檢查 | 畫面上的內容要來自真的跑過的結果；先後固定，同樣的錯每次都看得到 | 下面的試做 |
+| `agf make page steps 資料夾` 寫出一個做好的小例子（店家改營業時間，存到一半程式突然結束） | 看得到成品，比只讀說明快 | `tests/test_pages.py` |
+| 範本裡的 `record.py --check` 和 `walk.mjs`：重跑一次比對；用三種寬度把每一步走過，找程式錯誤、超出畫面、`undefined`、被擋住的那一行 | 這幾種錯，兩個專案都發生過，而且只看第一個畫面看不出來 | 故意弄壞三份，三種錯都抓到；第一次漏掉超出畫面的那種，因為手機模式的瀏覽器會自己把畫面撐寬，改成和設定的寬度比 |
+| 範本改成先走錯的、再走對的，最後一步把兩邊放在一起，標出差在哪一步；每一步只放一句短的，原因收在「為什麼」裡 | 使用者選中的兩頁，都是因為錯的和對的好比較；另外三章照舊寫法做的頁面，他說字太多 | shm_ipc 的三章改成這樣，57 步用三種寬度走過 |
+| 修好一打開就捲走標題的錯；`walk.mjs` 多查兩件事，一打開有沒有自己往下捲，一步有沒有說超過一句 | 試做時有一頁因此看不到標題，而舊的檢查會先捲回最上面，所以沒發現 | 故意放回這兩種錯，都抓到（`tests/test_pages.py`） |
+
+試做：同一個題目（最後一張票賣給兩個人），Claude Sonnet 和 Codex 各做一頁有範本的、一頁沒有的，使用者不知道哪頁是誰做的。他選了 Claude 有範本的，和 Codex 沒有範本的，一比一。Codex 有範本的那一頁帶著上面那個捲動的錯。兩家都繼續用範本，是使用者的決定，不是量出來的結果；修好以後沒有再比。
+
 ## 2026-12-26：解釋名詞的文字，先讓沒學過的人看得懂
 
 使用者在手機上點開一個名詞，看到「是什麼：兩段編譯好的程式要怎麼交接：哪個暫存器放什麼。」一句話有兩個冒號，像排版壞掉；解釋用的詞（暫存器）也沒有人解釋過。原因有兩個：標籤和冒號是網頁自己加上去的，看原始檔看不到；這些說明要點了才出現，交出去之前沒有逐一打開來讀。
@@ -164,7 +190,7 @@
 
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
-| 同一批 864 種寫法，讓 AGF 的守衛和 CC Safety Net 各判一次，把「誰擋什麼」寫進 [delivery](docs/delivery.md)；`agf check tools` 說出 Claude Code 少裝了哪一個 | 兩個都裝著，沒有人知道重疊多少。結果：推送只有 AGF 擋，清掉磁碟和讀金鑰只有 CC 擋，丟掉 Git 裡還沒存的工作兩個都擋 | `evals/guard_side_by_side.py` 可以重跑 |
+| 同一批 864 種寫法，讓 AGF 的守衛和 CC Safety Net 各判一次，把「誰擋什麼」寫進 [delivery](docs/details/delivery.md)；`agf check tools` 說出 Claude Code 少裝了哪一個 | 兩個都裝著，沒有人知道重疊多少。結果：推送只有 AGF 擋，清掉磁碟和讀金鑰只有 CC 擋，丟掉 Git 裡還沒存的工作兩個都擋 | `evals/guard_side_by_side.py` 可以重跑 |
 | 重疊的那一塊**兩個都留** | 省下的只有每個命令 0.3 毫秒，另一個守衛壞掉時卻沒有人擋 | 同上 |
 | 新範本 `agf install template cc-safety-net-policy`：AI 讀不到 `~/.config/agf` 的金鑰，被擋時告訴它改用 `agf safe git` | 那個資料夾原本兩個守衛都不擋 | 用 CC Safety Net 自己的檢查跑過，在另外的資料夾試過 |
 | 守衛讀長命令的時間不再跟長度的平方成長；8 秒內判不完就擋。超過 4,000 個字元的命令交給另一個程序判，時間到可以真的停掉它 | GitHub 的 Windows 測試失敗，是因為 28 KB 的命令要判 1.7 秒以上。Claude Code 等 10 秒沒有答案就會放行 | 新測試；真的啟動守衛跑過 9 種長命令，最久 8.1 秒 |
@@ -322,7 +348,7 @@
 | 有新版時先比較：每次對話都讀的規則改了哪幾行、哪幾份指引的哪一節，附上建議；答應才更新 | 使用者選的：提醒並比較，不要自己更新 | 測試；提交前檢查、專案總覽和 `project status` 各多一行提醒 |
 | 專案自己的 `AGENTS.md`、`CLAUDE.md` 完全不碰，每一家另外讀一個 Git 看不到的檔 | 以前要使用者自己加一行，忘了就等於沒裝 | 四家的命令列各實際問一次有沒有讀到；裝、加、減、移除之後，原本的檔一個 byte 都沒變 |
 | `install.sh`：新電腦貼一行。沒有 Python 3.11 以上時，準備一份只給 AGF 用的 | 使用者選的：什麼語言都可以，條件是一行裝好。「核心只用 Python 標準函式庫」這條規則拿掉了，已有的程式不重寫 | 沒有 Python 的 Ubuntu 26.04 容器，照 README 貼，6 秒裝完；雜湊故意改錯時會停下來。macOS 沒試過 |
-| 拿掉 `agf network` 命令和三個空的模組 | 名單放在 [docs/network.md](docs/network.md) 就好；「沒列出來就連網會失敗」的測試照舊 | `tests/test_network.py` |
+| 拿掉 `agf network` 命令和三個空的模組 | 名單放在 [docs/details/network.md](docs/details/network.md) 就好；「沒列出來就連網會失敗」的測試照舊 | `tests/test_network.py` |
 | `agf fresh`：`git clone 網址 資料夾 && 命令` 這種一行的寫法，也換成本機的版本 | 照 README 走時抓到 GitHub 上的舊版 | 1 個測試 |
 
 **試過、不採用**：[Ruler](https://github.com/intellectronica/ruler) 和 [rulesync](https://github.com/dyoshikawa/rulesync) 可以把一份規則寫給很多家工具。在沒有網路的容器裡各跑一次：兩個都會改掉專案原有的 `AGENTS.md` 和 `CLAUDE.md`；Ruler 下一次執行會蓋掉使用者後來加的字，還原時把 `AGENTS.md` 整個刪掉。所以寫入的部分照舊用自己的。
@@ -330,7 +356,7 @@
 | 舊的 | 新的 |
 |---|---|
 | `agf project plan`、再 `project install --host … --skill …` | `agf install 資料夾`（`project` 還在，要每個選項自己寫時用） |
-| `agf network` | [docs/network.md](docs/network.md) |
+| `agf network` | [docs/details/network.md](docs/details/network.md) |
 | `templates/domains/*.md` | `docs/packs/*.md` |
 | 模組 `model-routing` | `other-models` |
 | 模組 `app-web`、`devops` | `web` |
@@ -427,7 +453,7 @@ README 說沒有使用統計，但沒有一個地方能一次看到哪些命令�
 
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
-| 新命令 `agf network` 和 [docs/network.md](docs/network.md)：每個會連網的命令連到哪裡、送出什麼、不想連要怎麼做 | 別人敢不敢裝，先看這個 | 逐一對過程式 |
+| 新命令 `agf network` 和 [docs/details/network.md](docs/details/network.md)：每個會連網的命令連到哪裡、送出什麼、不想連要怎麼做 | 別人敢不敢裝，先看這個 | 逐一對過程式 |
 | `tests/test_network.py`：多了命令、多了執行外部程式的地方、載入會連網的函式庫，沒有歸類就失敗；常用的 12 個命令在禁止連線的情況下真的執行一次 | 手寫的清單會過期 | 把 `urlopen` 偷偷加進 `agf network`，測試會失敗；拿掉就通過 |
 | 執行 Trivy 時加 `--disable-telemetry --skip-version-check --offline-scan`；Semgrep 加 `--disable-version-check` | Trivy 的紀錄寫著 `Running version check and sending anonymous telemetry`；`--offline-scan` 讓它不去問套件伺服器 | 真的跑過：紀錄變成 `Version check and telemetry are disabled, skipping request`，仍然找得到舊套件的 5 個已知弱點 |
 | 所有 `docker run` 都加 `--pull never` | 映像不在時，Docker 會自己去下載；規則是加了 `--pull` 才能下載 | 測試逐行檢查 |
@@ -498,7 +524,7 @@ Codex 的額度用完，照 `AGENTS.md` 第 4 條由 Claude Sonnet 子代理審 
 | guard 的設定：路徑裡有 `&`、`;`、括號等字元時加上引號 | 框架或保護清單放在 `R&D` 這種資料夾時，shell 會把命令拆開，guard 沒有執行，也沒有擋 | 設定交給真的 `sh` 執行，`git push` 被擋下 |
 | guard：選項整個包在引號裡（`env '-Sbash'`）、選項合在一起又帶值（`env -iu FOO git push`）也看得懂；引號裡只是提到 `env -S`，不再讓後面真的那一個被略過 | 前兩種是審查找到的；第三種審查猜是誤擋，試了才知道是漏擋 | `evals/guard_combinations.py` 加上這些寫法：687 種真的會推送的，修正前放行、修正後擋下，沒有多放行的；14,470 個以前的命令判斷都沒有變 |
 | `agf review` 列出可疑的行時，e-mail 和跨行的金鑰一起列 | 檔案有 e-mail 時只列那一行，使用者可能沒看到金鑰就放行 | 新測試在修正前失敗 |
-| `docs/setup.md`（中英）：設定檔已經存在時，只拿掉 `--output`、路徑和 `--apply` | 原本寫「和後面的字」，照做會把 `--guard-config` 也拿掉，保護的資料夾就沒有生效 | 讀過兩種語言 |
+| `docs/details/setup.md`（中英）：設定檔已經存在時，只拿掉 `--output`、路徑和 `--apply` | 原本寫「和後面的字」，照做會把 `--guard-config` 也拿掉，保護的資料夾就沒有生效 | 讀過兩種語言 |
 
 沒有改的一項：頁面已經含整份來源時，印出頁面就算讀過來源。那時來源的每個字真的都印出來了。
 
@@ -514,7 +540,7 @@ Codex 的額度用完，照 `AGENTS.md` 第 4 條由 Claude Sonnet 子代理審 
 |---|---|---|
 | `evals/guard_combinations.py` 多了 `env -S` 的 3600 種組合，包含把命令用管線餵給 shell；電腦上有幾種 `env` 就都試 | 上一次的缺口是 Codex 審查找到的，這個程式沒有這些寫法 | 拿修正前後的守衛比：2347 種真的會推送的寫法，舊版放行、新版擋下，沒有新版多放行的；兩版對調時退出碼是 1。多擋的 129 種都是 `-S=`，本來就執行不了 |
 | 新的 `--history`：以前對話裡的命令，讓新舊兩版各判斷一次 | 只看組合出來的寫法，看不到平常的命令會不會被誤擋 | 14,426 個命令，`env -S` 的修正沒有改變任何一個判斷 |
-| `docs/maintenance.md` 寫明兩種用法 | 之前「拿用過的命令比對」只有文字，每次都要重寫程式 | 照文件的命令執行過 |
+| `docs/details/maintenance.md` 寫明兩種用法 | 之前「拿用過的命令比對」只有文字，每次都要重寫程式 | 照文件的命令執行過 |
 
 ## 2026-12-23：`review-sql` 的說法在真的 PostgreSQL 上跑過
 
@@ -579,8 +605,8 @@ Codex 的額度用完，照 `AGENTS.md` 第 4 條由 Claude Sonnet 子代理審 
 | README 的五分鐘步驟不再選 skill，「先選一兩個 skill」改成「要不要加 skill」；安裝說明、逐步教學、總覽、外掛的說明一起改 | 新手第一步就要選的東西，量起來沒有幫助 | `agf audit`；測試不准退役的名字出現在 README、常駐規則、情境檔與模組 |
 | 有用的句子搬進指引：審查與收到意見、教學交出去之前、讀規格與論文（practices）；`agf source` 的順序、C 的呼叫關係工具看不到什麼（tools）；請沒看過的讀者照著做（learning）；教學頁的格式（`docs/teaching-page.md`） | 內容來自真的出過的問題，不必為了它們裝一個 skill | `agf audit`；沒有另外量效果 |
 | 守衛：`||` 不再被當成管線；`|&` 接到 shell、管線接到下一行的 shell 現在會擋；`command -v 名稱` 只是查程式在哪裡，放行 | 第一個和第三個都是同一天真的碰到的：`./run.sh || bash run.sh` 和 `command -v "$t"` 被擋；查第一個時發現 `|&` 漏掉了；Codex 審查再找到一種：管線符號後面換行，下一行才寫 `bash`；順著查到 `curl … \| NAME=值 sh`（安裝說明常見的寫法）也漏掉 | 新測試在舊版失敗、新版通過；`evals/guard_combinations.py` 比對舊版，沒有多放行任何推送；12,000 個真的用過的命令，只有 4 個判斷改變，都是原本誤擋的 |
-| `docs/delivery.md`：Claude Code 沙箱補試一次，記下擋得住腳本寫 Git hook 和設定、寫死 `/tmp` 的命令會失敗 | 2026-12-15 的試驗沒有量到這兩項 | 在一個真實專案的複本裡，用真的 Claude Code 執行 12 個命令 |
-| `docs/maintenance.md`：付錢比較前先跑一次沒有 skill 的那組，滿分的題目換掉；評審先拿寫錯的作答試過；評分程式說某一組錯很多時，先看它有沒有照作答的方式執行 | 十題有六題兩組都滿分；評分程式沒照課文把程式存成檔，差點冤枉沒有 skill 的那一組 | 改好後四份課文重跑 |
+| `docs/details/delivery.md`：Claude Code 沙箱補試一次，記下擋得住腳本寫 Git hook 和設定、寫死 `/tmp` 的命令會失敗 | 2026-12-15 的試驗沒有量到這兩項 | 在一個真實專案的複本裡，用真的 Claude Code 執行 12 個命令 |
+| `docs/details/maintenance.md`：付錢比較前先跑一次沒有 skill 的那組，滿分的題目換掉；評審先拿寫錯的作答試過；評分程式說某一組錯很多時，先看它有沒有照作答的方式執行 | 十題有六題兩組都滿分；評分程式沒照課文把程式存成檔，差點冤枉沒有 skill 的那一組 | 改好後四份課文重跑 |
 
 ## 2026-12-23：最後五個預設關閉的 skill 退役
 
@@ -591,7 +617,7 @@ Codex 的額度用完，照 `AGENTS.md` 第 4 條由 Claude Sonnet 子代理審 
 | 刪掉五個 skill 和它們的四個模組（`engineering-workflow`、`web-ui`、`writing-plus`、`skill-authoring`） | Sonnet 5.6 每題每組 2 到 3 次，加上補量共 68 次：主要成果不裝時就有 5/6 到 6/6，有 skill 時最多多 1 次；標準在開跑前寫定 | [紀錄](studies/records/default-off-skills-2026-12-23.md)；裝著這五個的專案實際執行 `project update`，會收走它們，其他檔案不變 |
 | `test-first` 拿掉前補量一次「沒有規則」的情況 | 五天前在 Sonnet 5.5 上它有用（8/8 對 0/8），兩次結果相反 | 有、沒有都是 6/6：差別來自模型，換模型要重量 |
 | 有用的幾句留在指引：收尾時給三個選擇、移除 worktree 前先列出被忽略的檔案（delivery）；證明測試抓得到錯、次數上限要真的碰到（practices）；每一種頁面都打開看（workflow） | 內容來自真的出過的問題，不必為了它們裝一個 skill | 測試確認這幾句在；沒有另外量效果 |
-| `docs/maintenance.md`：量 skill 要寫明模型和裝了哪些規則；新的 workflow 第一次推送前，先在乾淨的容器裡照順序跑 | 前者就是 `test-first` 的教訓；後者在四個專案加 GitHub 檢查時，找到一步只有作者的電腦過得了 | 四份 workflow 照這樣跑到完 |
+| `docs/details/maintenance.md`：量 skill 要寫明模型和裝了哪些規則；新的 workflow 第一次推送前，先在乾淨的容器裡照順序跑 | 前者就是 `test-first` 的教訓；後者在四個專案加 GitHub 檢查時，找到一步只有作者的電腦過得了 | 四份 workflow 照這樣跑到完 |
 | 測試：退役的 skill 不能再出現在 README、常駐規則、情境檔與模組 | 名字散在十幾個檔案，漏掉一處就會叫人用不存在的東西 | 把名字放回 README，測試會失敗 |
 | `agf fresh`：引號、註解和算式裡的 `<<` 不再當成 here-document；關掉終端機時容器也會收走 | Codex 審查找到：`echo '<<EOF'` 之後的內容會被跳過不檢查，關錯誤陷阱的命令因此看不到；只處理了結束訊號，沒處理斷線 | 26 種寫法和真的 bash 的判斷一致，舊的程式有 9 種不同；真的跑一次、中途送斷線訊號，容器沒有留下 |
 | 路線圖上的模組和 skill 數量改成 13 與 6，加一個測試核對 | 退役過兩次 skill，它還寫著 17 與 11 | 測試直接數檔案 |
@@ -606,7 +632,7 @@ Codex 的額度用完，照 `AGENTS.md` 第 4 條由 Claude Sonnet 子代理審 
 
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
-| README 從 204 行縮成 104 行：是什麼、五分鐘試一次、怎麼移除、會送出什麼；細節搬到新的 `docs/setup.md`（英文版同步） | 開頭沒說清楚它是什麼，中間夾著內部的量測紀錄 | 在 Kali 的新資料夾照新的 README 逐條執行，每一步都成功；`agf audit` 查過連結和命令 |
+| README 從 204 行縮成 104 行：是什麼、五分鐘試一次、怎麼移除、會送出什麼；細節搬到新的 `docs/details/setup.md`（英文版同步） | 開頭沒說清楚它是什麼，中間夾著內部的量測紀錄 | 在 Kali 的新資料夾照新的 README 逐條執行，每一步都成功；`agf audit` 查過連結和命令 |
 | 在終端機直接打命令時印短文字；接到管線或加 `--json` 時仍是完整 JSON（`agf/show.py`） | 每個命令都印出一百多行 JSON，人找不到重點 | 測試：管線的輸出不變、兩種的退出碼一樣、長的提醒不截斷 |
 | `project install` 裝完列出下一步：檢查、開新對話和第一件小事、怎麼移除、guard 要另外接；命令用這台電腦的真實路徑，可以直接貼 | 裝完什麼都沒說；而且訊息裡寫 `agf ...`，新電腦上沒有這個命令 | 測試：路徑有空白也能貼 |
 | `integration template` 的 guard 設定先填好程式的位置，並說明下一步 | 要自己從 JSON 裡挖出程式存檔，再改兩個路徑 | Kali 上用它印出的位置執行 guard：擋下 push 和 sudo，放行 `git status` |
@@ -621,12 +647,12 @@ Codex 的額度用完，照 `AGENTS.md` 第 4 條由 Claude Sonnet 子代理審 
 | README 加「哪一步卡住了」，GitHub 上有對應的回報表 | 準備請別人試用，他們卡住時要有地方說，而且不必先懂原因 | 檢查過表單的格式；還沒有人真的填過 |
 | `design-ui`：每一種頁面都實際打開看一次，不只查連結 | 一個網站的 390 頁沒有一條斷掉的連結，但標籤頁整頁空白，截圖才看出來 | 只加一句規則，沒有另外量過效果 |
 | 測試：總時限的測試在忙的電腦上不再誤報 | Windows 上差 0.14 秒沒過，單獨跑三次都過 | 拿掉時限的程式仍會被這個測試抓到（8.0 秒，上限 6 秒） |
-| `docs/maintenance.md`：背景檢查的退出碼不能被後面的命令蓋掉；完整檢查至少從乾淨的 checkout 跑過一次 | 一個專案的完整驗收失敗了，背景卻回報成功；而且它在作者的資料夾以外從來跑不完 | 照這個做法重跑：19 個階段都過，結果檔和退出碼一致 |
+| `docs/details/maintenance.md`：背景檢查的退出碼不能被後面的命令蓋掉；完整檢查至少從乾淨的 checkout 跑過一次 | 一個專案的完整驗收失敗了，背景卻回報成功；而且它在作者的資料夾以外從來跑不完 | 照這個做法重跑：19 個階段都過，結果檔和退出碼一致 |
 | 記下第一次「像不像 AI」的盲測 | 要知道分數和人的感覺合不合。結果多半不合，照分數改寫也沒有更自然 | 限制在 [研究紀錄](studies/records/natural-2026-12-22.md)；`docs/tools.md` 改成以使用者說的為準 |
 
 全部測試在 Linux（1,002 個）和 Kali（審查修正前的 1,000 個）上沒有失敗。原生 Windows 上有一個量時間的測試，在電腦同時跑四批測試時慢了 0.03 秒而失敗，單獨重跑就通過，其他都通過。Codex 審過這一節的程式和文件，找到三個問題，都已修正：幾處簡短說明寫商用模式「只送公開的檔案」，漏了備援的 Claude 也會收到專案檔；終端機的短文字會截掉長的問題說明；Windows 上 Python 的路徑有空白時，印出的命令在 PowerShell 貼上不會執行。這三個修正沒有再送審。
 
-還沒驗證：真的陌生人試用、在 Kali 上由 AI 工具實際載入 skill（那裡沒有裝也沒有登入任何 AI 工具）、外掛和 `npx skills` 在那裡的安裝。免費模型的閘道沒有一鍵安裝，`docs/setup.md` 照實寫著。
+還沒驗證：真的陌生人試用、在 Kali 上由 AI 工具實際載入 skill（那裡沒有裝也沒有登入任何 AI 工具）、外掛和 `npx skills` 在那裡的安裝。免費模型的閘道沒有一鍵安裝，`docs/details/setup.md` 照實寫著。
 
 ## 2026-12-22：一次看完所有專案，守衛看懂 `$(...)`
 
@@ -887,7 +913,7 @@ macOS 第一次在 CI 上跑有 96 個測試沒過，同一天修到只剩一個
 
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
-| `docs/security-process.md` 改寫：骨架是 OpenSSF 的 Concise Guide for Evaluating Open Source Software（36 項，逐項對照這裡怎麼做），另外補上 AI 工具才有的部分：skill 裡藏的指令、使用統計、效果量測；寫進使用者定的門檻與核准方式 | 原本的三個等級只管資安，沒有入選門檻，也不看有沒有用 | `agf audit` |
+| `docs/details/security-process.md` 改寫：骨架是 OpenSSF 的 Concise Guide for Evaluating Open Source Software（36 項，逐項對照這裡怎麼做），另外補上 AI 工具才有的部分：skill 裡藏的指令、使用統計、效果量測；寫進使用者定的門檻與核准方式 | 原本的三個等級只管資安，沒有入選門檻，也不看有沒有用 | `agf audit` |
 | `python -m agf.ecosystem candidate OWNER/NAME`：用唯讀的 API 抓星數、預設分支最後一次 commit、授權、封存、fork 與 OpenSSF Scorecard，套用門檻（5,000 星、90 天；同類找不到才放寬到 1,000 星、180 天；官方廠商的專案不看星數） | 門檻要由程式抓到的事實判斷，不靠模型的印象 | 測試；Codex 審查找到 commit 日期寫成未來也算「最近有更新」，已修 |
 | Trivy 也掃相依套件的已知漏洞 | 要加漏洞掃描時，先用已經在用的工具，不另外裝一個 | 釘住版本的 Trivy 在放了舊版 requests、urllib3 的樣本裡找到 18 個 |
 | NVIDIA SkillSpector 照新流程審過（第 2 級），記進 `third-party.json`；流程文件寫明怎麼從審過的 commit 建置、斷網執行 | 掃 skill、MCP server 與 plugin 裡藏的指令 | 故意寫的惡意 skill 判成 CRITICAL、建議不要安裝；框架的 16 個 skill 只有 1 個 LOW；沒有單獨標出 base64 解碼後執行 |
@@ -899,7 +925,7 @@ macOS 第一次在 CI 上跑有 96 個測試沒過，同一天修到只剩一個
 
 ## 2026-12-15：Claude Code 沙箱範本的試驗
 
-在一個真實專案只在本機生效的設定裡開沙箱範本與 guard，從專案目錄開無頭 session 逐項試：讀不到 GitHub 的登入、git 拿不到登入資料、只連得到 GitHub 的 443 埠、寫不了專案外與 `/tmp`；專案的測試、建置與 smoke 測試正常；被排除的命令不能拿來夾帶別的命令。逐項結果在 `docs/delivery.md` 的「把推送的憑證和模型隔開」。還沒驗證：單獨執行的 `safe-remote` 在沙箱外實際推送。
+在一個真實專案只在本機生效的設定裡開沙箱範本與 guard，從專案目錄開無頭 session 逐項試：讀不到 GitHub 的登入、git 拿不到登入資料、只連得到 GitHub 的 443 埠、寫不了專案外與 `/tmp`；專案的測試、建置與 smoke 測試正常；被排除的命令不能拿來夾帶別的命令。逐項結果在 `docs/details/delivery.md` 的「把推送的憑證和模型隔開」。還沒驗證：單獨執行的 `safe-remote` 在沙箱外實際推送。
 
 ## 2026-12-15：讓別人裝得起來（分支 `round3`）
 
@@ -930,7 +956,7 @@ guard 只防手滑；這一輪處理被操控的模型：讓它執行的程式�
 |---|---|---|
 | `agf-grant` 開推送授權時，把各 remote 當下的推送網址寫進授權檔並印出來；`safe-remote` 推到別的網址就拒絕，推送前一刻再核對一次；沒有記網址的舊授權一律拒絕 | 有推送授權時，可以先把 remote 換成別的網址再推 | 測試：記下的網址不含登入資料；換網址後、或在掃描期間換網址，都拒絕且另一個網址沒收到東西；root 讀設定時不跟隨 include |
 | 新範本 `claude-sandbox-settings`（Claude Code）與 `srt-settings`（其他工具）：讀不到 GitHub 的登入、只開 GitHub 的 443 埠、`safe-remote` 在沙箱外執行；srt 的範本另外擋 `.git/hooks` 與 `.git/config` | guard 看不到程式執行後做的事 | 用 sandbox-runtime 0.0.83 在真實專案的可丟副本裡試：登入讀不到、git 拿不到密碼、連不到 GitHub 的 22 與 443 埠、寫不了專案外與 `~/.bashrc`；commit、C++ 建置與兩套測試正常。開放資料夾時 srt 不會自己保護 hooks 與 config，所以範本明確擋住 |
-| `docs/delivery.md` 新增「把推送的憑證和模型隔開」：各工具怎麼設、試驗結果、還沒驗證的事 | 原本只寫了 guard 的限制，沒有做法 | `agf audit` |
+| `docs/details/delivery.md` 新增「把推送的憑證和模型隔開」：各工具怎麼設、試驗結果、還沒驗證的事 | 原本只寫了 guard 的限制，沒有做法 | `agf audit` |
 | `docs/third-party.json` 記下 sandbox-runtime 與 ripgrep | 第 3 級：裝在主機上 | 套件完整性、簽章與來源證明、固定版本掃描都通過；沒有安裝腳本、使用統計或自動更新 |
 
 審查：Codex（gpt-6-luna）唯讀審查 4 點，3 點成立已修（舊授權不限網址、掃描期間換網址、root 跟隨 include）；`git@github.com` 的帳號名稱不遮，GitHub 的 SSH 帳號一律是 `git`。
@@ -961,9 +987,9 @@ guard 只防手滑；這一輪處理被操控的模型：讓它執行的程式�
 
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
-| 新的 [docs/roadmap.md](docs/roadmap.md)：現有功能、量到的證據、還沒做或沒驗證的、改進順序與怎樣算做到 | 這些資訊散在各處，第一次看的人拼不起來 | 數字對過程式、模組設定與研究報告；另一家的模型對照 README 審過，找到的 3 點已修正 |
+| 新的 [docs/details/roadmap.md](docs/details/roadmap.md)：現有功能、量到的證據、還沒做或沒驗證的、改進順序與怎樣算做到 | 這些資訊散在各處，第一次看的人拼不起來 | 數字對過程式、模組設定與研究報告；另一家的模型對照 README 審過，找到的 3 點已修正 |
 | `agf safe-remote` 被密鑰掃描擋下時，列出規則、檔案、行號與 commit，不列內容；掃描沒跑起來時寫原因 | 原本只有一個數字，要另外掃一次才知道是哪一行 | 單元測試；用釘住版本的 Gitleaks 掃一個放了假金鑰的歷史 |
-| `docs/delivery.md` 寫明誤判的處理：先證明、先問人、只放行那一筆，再確認假金鑰仍然擋得住 | 兩個檔案雜湊因為檔名含 `api` 被當成金鑰 | 在副本上實際做過一次 |
+| `docs/details/delivery.md` 寫明誤判的處理：先證明、先問人、只放行那一筆，再確認假金鑰仍然擋得住 | 兩個檔案雜湊因為檔名含 `api` 被當成金鑰 | 在副本上實際做過一次 |
 | `docs/practices.md`：說別人也能建置之前，在空的系統上照文件做一次，最低版本也要做 | 一個專案的套件清單漏了 3 個；另一個寫 GCC 12 以上可以，實際在 12 編不過。作者的電腦都看不出來 | 兩個專案修好後，在空的 Ubuntu 26.04 或 Debian 12 容器裡從頭建置、測試都通過 |
 | `docs/practices.md`：請人在工具的畫面上操作之前，照抄那個版本實際顯示的字 | 照設定檔推測的名稱，畫面上不會顯示 | 還沒量過別的 session 會不會照做 |
 | README 的外部資源筆數改成三百多 | 原本寫兩百多，實際 365 筆 | 數過資料檔 |
@@ -979,7 +1005,7 @@ guard 只防手滑；這一輪處理被操控的模型：讓它執行的程式�
 | 修改 | 為什麼 | 驗證 |
 |---|---|---|
 | `codex-guard-hooks` 範本加上 `onFailure: "block"` 與 30 秒逾時 | hook 找不到檔案、出錯或逾時時，Codex 預設放行 | Codex 0.177.4 接本機的假模型：hook 檔不存在時 `git push` 被擋 |
-| `docs/delivery.md` 寫明三個條件：hook 要信任、壞掉要擋、關掉互動終端機；也寫明沙箱裡做不到的事 | 沒信任的 hook 會被跳過；打進執行中終端機的字不經過 hook | 同一個測試：沒信任時 push 真的推到測試用的遠端，開終端機被 Codex 拒絕。信任之後接真的模型（gpt-6-luna），push 被 guard 擋下、`git status` 照常執行 |
+| `docs/details/delivery.md` 寫明三個條件：hook 要信任、壞掉要擋、關掉互動終端機；也寫明沙箱裡做不到的事 | 沒信任的 hook 會被跳過；打進執行中終端機的字不經過 hook | 同一個測試：沒信任時 push 真的推到測試用的遠端，開終端機被 Codex 拒絕。信任之後接真的模型（gpt-6-luna），push 被 guard 擋下、`git status` 照常執行 |
 | 量 gpt-6-luna，記進 `adapters/models.json`；`evals/models/run.py` 把指定的模型名稱傳給 Codex | 要知道它能不能做審查；原本不管指定哪個模型都用帳號的預設模型 | README 引用 11/12、埋好的 bug 5/5（[模型量測](evals/models/README.md)）。不排進 `agf ask` 的自動順序 |
 | 需要檔案擁有者或 socket 的測試，在沙箱裡標成略過並寫明原因 | Codex 的沙箱裡有 102 個測試因此不過，看起來像程式壞了 | 沙箱裡通過、略過 105 個；沙箱外照樣全跑 |
 
@@ -1036,7 +1062,7 @@ guard 只防手滑；這一輪處理被操控的模型：讓它執行的程式�
 | `agf gate scan`：Gitleaks、Trivy、Semgrep、Zizmor，版本用 digest 固定；CI 加 Gitleaks 與 Zizmor | CI 與本機用同一個命令 | 四個掃描器都真的跑過；CI 的這一項到公開之前還沒在 GitHub 上跑過 |
 | `.gitleaks.toml`：研究資料庫 `docs/ecosystem/entries.json` 裡，整行只有一個 GitHub 連結時，網址中的 commit 編號不算 Sourcegraph token；其他規則不變 | `agf safe-remote` 推送前要求 Gitleaks 零發現，這個檔有 9 行被誤判 | 9 個編號都向 GitHub 查過是公開的 commit；在暫存的 repo 放假金鑰：單獨的 40 位十六進位、`sgp_` 開頭的、和連結同一行的、AWS 的，以及放在別的檔案裡的同樣連結，都還是抓得到 |
 | `module vet`、`approve`、`verify` 與隔離試跑 | 第三方模組使用前要有資安檢查與核准紀錄 | 拼字串組出的連線也抓得到 |
-| [三級資安流程](docs/security-process.md)與[第三方清單](docs/third-party.json) | 用開源專案之前有固定流程，並記錄授權 | `audit` 檢查欄位 |
+| [三級資安流程](docs/details/security-process.md)與[第三方清單](docs/third-party.json) | 用開源專案之前有固定流程，並記錄授權 | `audit` 檢查欄位 |
 | guard hook：只准在指定目錄建 worktree、保護 main、刪除命令的路徑看不懂就擋、代入 shell 變數、設定檔不能拿來放寬 guard；支援 Claude Code、Codex CLI、OpenCode 與 Antigravity 的格式 | 模型改得到的地方，不能拿來拆掉保護 | 單元測試；Claude Code 與 Antigravity 用暫存的 repo 實機測過，OpenCode 只實測了 push，Codex CLI 還沒有實機測 |
 | 六種臨時授權（git、push、delete、settings、install、spend），由人用 sudo 開、到期自動失效；`agf safe-git`、`safe-remote`、`safe-delete` 先備份再動作；列出永遠不能授權的動作 | 人不在時也能做事，但救不回來、或會繞過檢查的動作一律不行。設計在 [Z8](studies/research-2026-11/Z8-grant-kinds.md) | 單元測試與實機測試，包括強制 push 之後從備份找回被覆蓋的 commit |
 
@@ -1429,7 +1455,7 @@ guard 只防手滑；這一輪處理被操控的模型：讓它執行的程式�
 | `templates/claude-guard-hook.py`、`templates/claude-guard-settings.example.json`，登記為 `integration template` | 文字規則與 deny 規則擋不住 `git -C . push`、`sh -c`、從上層目錄啟動的 session；hook 可以裝在使用者層級 | `tests/test_guard_hook.py` 17 個測試；Claude Code 2.1.325 無頭 session 實測一次：`git -C <dir> push` 與 Write 進受保護目錄都被擋下（2026-11-17，花費約 0.004 美元）。審查後修正的版本再實測一次：`bash -lc '... push'` 與重導向進受保護目錄被擋、`git log` 照常執行；模型自己拒絕改用 `rtk proxy git push` 繞過，所以那一種只有單元測試 |
 | `adapters/claude.json` 新增 `guard_hook` | 記下 guard hook 實測過與沒測過的情況；原本「跑品質檢查的 Stop hook」那一筆仍標示未測試 | 同上 |
 | `docs/workflow.md` 新增「續接、換模型與用量」 | 這次 4 個平行子代理撞到 5 小時上限、使用者換模型後要求重試；原本沒有任何指引 | 文字修改，未量測 |
-| `docs/delivery.md` 的暫存規則 | 這次重設 index 後，先前暫存的刪除跟著進了錯的 commit | 文字修改 |
+| `docs/details/delivery.md` 的暫存規則 | 這次重設 index 後，先前暫存的刪除跟著進了錯的 commit | 文字修改 |
 | `docs/writing.md` 的七項校閱清單 | 使用者的 AI 味標準散在各段；附上實際改過的例子 | 文字修改 |
 | `studies/records/analysis-2026-11.md` | 依使用者的 11 項標準寫優缺點與建議 | — |
 | `studies/`：S7、S8 的研究搬自 Raft 專案；這次的四份研究報告 | 框架的研究應該跟著框架 | 內容未改 |

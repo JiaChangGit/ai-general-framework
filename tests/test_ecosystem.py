@@ -175,7 +175,7 @@ if __name__ == "__main__":
 
 
 class CandidateTests(unittest.TestCase):
-    """The first gate of docs/security-process.md (2026-12-15): thresholds the user chose, from facts fetched by programs."""
+    """The first gate of docs/details/security-process.md (2026-12-15): thresholds the user chose, from facts fetched by programs."""
 
     TODAY = "2026-12-15"
 

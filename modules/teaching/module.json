@@ -29,12 +29,14 @@
     "read": {
       "docs/learning.md": "寫教學，或帶人讀程式、規格",
       "docs/teaching-page.md": "寫教學，或帶人讀程式、規格",
+      "docs/step-page.md": "做網頁讓人一步一步看程式怎麼跑、事情怎麼出錯",
       "docs/packs/spec-reading.md": "從 PDF 規格或論文找答案、寫引用"
     }
   },
   "guides": [
     "docs/learning.md",
     "docs/teaching-page.md",
+    "docs/step-page.md",
     "docs/packs/spec-reading.md"
   ],
   "requires": [
@@ -52,7 +54,8 @@
       "kind": "reference",
       "paths": [
         "docs/learning.md",
-        "docs/teaching-page.md"
+        "docs/teaching-page.md",
+        "docs/step-page.md"
       ],
       "purpose": "教學與讀規格要讀的指引",
       "trigger": "寫教學，或帶人讀程式、規格時，常駐規則指到它",

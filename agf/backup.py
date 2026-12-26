@@ -1,4 +1,4 @@
-"""Act under the user's grants only after a backup (Phase 6 and the six kinds of 2026-12-06; docs/delivery.md).
+"""Act under the user's grants only after a backup (Phase 6 and the six kinds of 2026-12-06; docs/details/delivery.md).
 
 `agf safe delete PATH... --apply` (delete grant) copies the paths into BACKUPS/<project>/<time>/files/, checks the
 copies, then deletes. `agf safe git --repo R --apply -- ARGS` (git grant) stores every ref in a git bundle, the
@@ -361,7 +361,7 @@ def _scan_push(root: Path, commits: list[str] | None, listed: bytes) -> tuple[di
         if not strict or problem["not_run"]:
             return {"status": "SCAN_FAILED", "_exit_code": 5, "verdict": scanned["verdict"], "summary": scanned["summary"], **problem,
                     "meaning": "gitleaks must run and find nothing before a push; nothing was pushed. Look at each finding; "
-                               "the steps for a false positive are in the framework's docs/delivery.md."}, []
+                               "the steps for a false positive are in the framework's docs/details/delivery.md."}, []
         if not _grant(root, "settings"):
             return {"status": "EXCEPTION_NEEDS_USER", "_exit_code": 5, "needs": ["settings"], "findings": problem["findings"],
                     "meaning": "These pass only because of an exception in the project (.gitleaksignore, .gitleaks.toml, a gitleaks:allow comment, or a "

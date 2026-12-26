@@ -1,7 +1,7 @@
 """Ways around the guard that three outside reviews and our own check found on 2026-12-15.
 
 Only what a model does by slip or after a refusal is covered: another gh command, an MCP tool, a shell write into a
-settings file. Aliases, busybox and xargs spellings stay known limits (docs/delivery.md)."""
+settings file. Aliases, busybox and xargs spellings stay known limits (docs/details/delivery.md)."""
 import json
 import os
 import subprocess

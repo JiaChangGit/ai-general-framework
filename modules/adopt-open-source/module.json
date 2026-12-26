@@ -14,7 +14,7 @@
   },
   "guides": [
     "docs/packs/adopting.md",
-    "docs/security-process.md"
+    "docs/details/security-process.md"
   ],
   "requires": [
     "basic"

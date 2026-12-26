@@ -44,7 +44,7 @@ if ! sh "$here/scripts/agf.sh" --version >/dev/null 2>&1; then
   tar -xzf "$file" -C "$tools" --strip-components=1
   rm -f "$file"
   export UV_PYTHON_INSTALL_DIR="$tools/python" UV_CACHE_DIR="$tools/cache"
-  # Without this uv asks releases.astral.sh first; GitHub is then the only computer contacted (docs/network.md).
+  # Without this uv asks releases.astral.sh first; GitHub is then the only computer contacted (docs/details/network.md).
   export UV_PYTHON_INSTALL_MIRROR=https://github.com/astral-sh/python-build-standalone/releases/download
   "$tools/uv" python install --quiet --no-config --no-bin 3.13 || offline
   ln -sf "$("$tools/uv" python find --no-config --managed-python 3.13)" "$tools/python3"

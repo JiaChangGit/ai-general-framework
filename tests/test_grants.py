@@ -1,4 +1,4 @@
-"""Temporary grants that only the user can open with sudo (Phase 6, docs/delivery.md)."""
+"""Temporary grants that only the user can open with sudo (Phase 6, docs/details/delivery.md)."""
 import json
 import os
 from pathlib import Path

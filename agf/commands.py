@@ -103,6 +103,7 @@ make page check | page check | 拿 PDF 核對頁面上的每一個出處 | Compa
 make page review | page review | 請 Codex 拿來源逐句核對教學頁 | The Codex CLI compares pages with their sources
 make page site | page site | 找整個網站斷掉的連結（lychee） | List the broken links of a site (lychee)
 make page example | page example | 寫出一份可以照著改的範例 | Write a small example to start from
+make page steps | page steps | 寫出一個按「下一步」看的網頁，內容是程式真的跑過的紀錄 | Write a page that shows a recorded run one step at a time
 make diagram | diagram create | 從簡單的描述產生 Mermaid 或 draw.io 圖 | Write a Mermaid or draw.io diagram from a short description
 make text compare | draft compare | 新的一段和寫好的部分有沒有前後不一 | Compare a new part with the finished ones
 make text tone | draft tone | 和使用者認可的文字比，哪裡像 AI 寫的 | Compare the tone with a text the user approved

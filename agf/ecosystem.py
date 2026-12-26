@@ -364,7 +364,7 @@ def refresh(root, only=None, runner=_gh, today=None):
             "_exit_code": 0 if not failed else 1}
 
 
-# The first gate of docs/security-process.md, with the thresholds the user chose on 2026-12-15.
+# The first gate of docs/details/security-process.md, with the thresholds the user chose on 2026-12-15.
 BARS = (("PASS", 5000, 90), ("RELAXED", 1000, 180))
 VENDORS = {"anthropics", "github", "google", "ossf"}  # official projects may have fewer stars (same day)
 LICENCES = re.compile(r"(MIT|MIT-0|Apache-2\.0|BSD-[0-9]-Clause|0BSD|ISC|(?:A|L)?GPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|CC0-1\.0)$")  # MPL, CC0: 2026-12-15

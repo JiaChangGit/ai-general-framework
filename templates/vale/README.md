@@ -1,6 +1,6 @@
 # Vale：英文用語檢查
 
-文件用的英文規則，由框架自帶，不用 `vale sync` 下載。Vale 是 MIT 授權，在固定 digest 的容器裡斷網、唯讀、以一般使用者身分執行（[資安流程](../../docs/security-process.md)第 2 級；映像檔的底層套件有已知漏洞，斷網使用時碰不到，見 [third-party.json](../../docs/third-party.json)）。
+文件用的英文規則，由框架自帶，不用 `vale sync` 下載。Vale 是 MIT 授權，在固定 digest 的容器裡斷網、唯讀、以一般使用者身分執行（[資安流程](../../docs/details/security-process.md)第 2 級；映像檔的底層套件有已知漏洞，斷網使用時碰不到，見 [third-party.json](../../docs/third-party.json)）。
 
 在要檢查的資料夾執行，`FRAMEWORK` 換成框架的路徑：
 

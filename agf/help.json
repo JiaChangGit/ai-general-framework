@@ -248,6 +248,10 @@
    "A new folder",
    "新的資料夾"
   ],
+  "make page steps:folder": [
+   "A new folder",
+   "新的資料夾"
+  ],
   "make diagram:input": [
    "JSON that describes the nodes and lines",
    "描述方塊和連線的 JSON"

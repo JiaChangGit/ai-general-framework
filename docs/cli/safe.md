@@ -94,6 +94,6 @@ python scripts/agf.py safe scan --root ../some-checkout --third-party
 
 ### 掃描與第三方模組
 
-什麼情況要做到哪一級檢查、授權怎麼判斷，見[資安流程](../security-process.md)；這裡只說明命令。
+什麼情況要做到哪一級檢查、授權怎麼判斷，見[資安流程](../details/security-process.md)；這裡只說明命令。
 
 `agf safe scan` 用 Docker 跑 `adapters/scanners.json` 列的掃描器：Gitleaks（祕密；`--history` 改讀 Git 歷史）、Trivy（祕密、設定錯誤與相依套件的已知漏洞；嚴重度 HIGH 以上是 WARNING）、Semgrep（程式樣式，會列出它解析不了、所以沒掃到的檔）、Zizmor（GitHub Actions）。映像檔都用 digest 固定，本機沒有就不跑，加 `--pull` 才下載。Trivy 與 Semgrep 要上網抓規則，不會送出被掃的檔；Gitleaks 與 Zizmor 斷網跑。結果分 PASS、INFO（只是註記）、WARNING（可以接受但要記下的風險）、BLOCK（重大風險，不能裝），BLOCK 時退出碼 1；不確定的重大風險不會判 PASS。掃描器沒跑時，加了 `--third-party` 算 BLOCK，否則算 WARNING（框架自己的內容）。每一項結果都標上 `where`（`ci`、`tests-examples-docs`、`shipped`），`groups` 依位置計數；加了 `--third-party` 時，不在會發佈的程式裡的 BLOCK 改成 WARNING，原本的等級留在 `original_level`。`agf install module vet` 以「安裝會不會複製這個檔」判斷是不是會發佈的程式。CI 的 `security` 工作就是用這個命令跑 Gitleaks 與 Zizmor。

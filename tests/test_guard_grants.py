@@ -1,5 +1,5 @@
 """The guard serves Claude Code, Codex CLI, Gemini CLI and OpenCode, counts sudo attempts and honours the user's
-temporary grants (Phase 6, docs/delivery.md)."""
+temporary grants (Phase 6, docs/details/delivery.md)."""
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 import json

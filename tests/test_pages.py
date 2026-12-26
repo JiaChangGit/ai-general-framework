@@ -4,6 +4,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -191,6 +194,64 @@ class BuildTests(Case):
             with self.subTest(said=said), mock.patch.object(pages.shutil, "which", return_value="/usr/bin/node"), mock.patch.object(pages, "_npm", return_value=Path("npm-cli.js")), \
                     mock.patch.object(pages.subprocess, "run", return_value=mock.Mock(stdout=said)), mock.patch.object(pages.outside, "program", return_value=os.sep + "own"):
                 self.assertEqual(pages._node()[0] == "/usr/bin/node", use)
+
+
+NODE_22 = bool(shutil.which("node")) and int(subprocess.run(["node", "-p", "process.versions.node.split('.')[0]"], capture_output=True, text=True).stdout or 0) >= 22
+
+
+class StepPageTests(unittest.TestCase):
+    """agf make page steps: a page that plays back what a program really did."""
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name).resolve() / "一步一步"
+        pages.steps(argparse.Namespace(folder=str(self.folder)))
+
+    def record(self, *words):
+        return subprocess.run([sys.executable, "-B", self.folder / "record.py", *words], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
+
+    def test_the_steps_on_the_page_are_those_of_a_real_run(self):
+        self.assertEqual(self.record("--check").returncode, 0)
+        runs = json.loads((self.folder / "steps.json").read_text(encoding="utf-8"))
+        self.assertEqual([(run["steps"][-1]["files"]["hours.txt"], run["steps"][-1]["end"]) for run in runs], [("10:00", "bad"), ("09:00", "good")])
+        program = self.folder / "save.py"
+        program.write_text(program.read_text(encoding="utf-8").replace('"10:30"', '"11:30"'), encoding="utf-8")
+        self.assertEqual(self.record("--check").returncode, 1, "the program changed and the page did not")
+
+    def test_nothing_that_is_there_is_replaced(self):
+        with self.assertRaisesRegex(AgfError, "already there"):
+            pages.steps(argparse.Namespace(folder=str(self.folder)))
+
+    def walk(self):
+        done = subprocess.run(["node", self.folder / "walk.mjs", self.folder], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        if done.returncode == 2:
+            self.skipTest("no Chrome or Chromium")
+        return done
+
+    @unittest.skipUnless(NODE_22, "needs Node.js 22")
+    def test_every_step_is_walked_and_a_step_that_cannot_be_seen_is_found(self):
+        done = self.walk()
+        self.assertEqual((done.returncode, done.stdout.count("走了 9 步，沒有問題")), (0, 3), done.stdout + done.stderr)
+        style = self.folder / "style.css"
+        style.write_text(style.read_text(encoding="utf-8").replace("max-width: 1000px", "min-width: 900px"), encoding="utf-8")
+        draw = self.folder / "draw.js"
+        draw.write_text(draw.read_text(encoding="utf-8").replace("[`${did}。`]);", "[`${undefined}。`]);"), encoding="utf-8")
+        done = self.walk()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("比畫面寬", done.stdout)
+        self.assertIn("undefined", done.stdout)
+
+    @unittest.skipUnless(NODE_22, "needs Node.js 22")
+    def test_a_page_that_scrolls_its_title_away_or_talks_too_long_is_found(self):
+        page, draw = self.folder / "steps.js", self.folder / "draw.js"
+        text = draw.read_text(encoding="utf-8")
+        draw.write_text(text.replace("box.append(title, letters);", "box.append(title, letters);\n    box.dataset.now = '';\n    box.style.minHeight = '400px';"), encoding="utf-8")
+        self.assertNotIn("一打開就自己往下捲", self.walk().stdout)
+        page.write_text(page.read_text(encoding="utf-8").replace("choose(0, 0, false);", "choose(0);"), encoding="utf-8")
+        draw.write_text(draw.read_text(encoding="utf-8").replace("[`${did}。`]);", "[`${did}。${did}。`]);"), encoding="utf-8")
+        said = self.walk().stdout
+        self.assertIn("一打開就自己往下捲", said)
+        self.assertIn("話太長", said)
 
 
 class TemplateTests(unittest.TestCase):

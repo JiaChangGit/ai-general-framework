@@ -33,7 +33,7 @@
 
 ## 值得借的
 
-- **pstack `correct` 與「把教訓寫進結構」**：框架分析報告一再看到「寫在文字裡的提醒照樣重犯」，這兩個 skill 給了具體的升級順序。可以用在 `docs/maintenance.md`。
+- **pstack `correct` 與「把教訓寫進結構」**：框架分析報告一再看到「寫在文字裡的提醒照樣重犯」，這兩個 skill 給了具體的升級順序。可以用在 `docs/details/maintenance.md`。
 - **pstack `why`**：從 commit、PR 討論回答「為什麼」，推論標成推論，並說出紀錄沒回答的部分。和框架的證據規則一致，可以補進 `trace-code` 或 `guide-learning` 的 reference。
 - **pstack `arena` 的評審方式**：rubric 只給評審看、評審要用不同廠商的模型、主 session 和評審意見不同時回頭看 rubric。框架的「換模型審查」可以借。
 - **Trail of Bits second-opinion**：讓 Claude Code 交給 Codex 或 Gemini CLI 審查未提交的變更，契約寫得最完整。授權是 CC-BY-SA-4.0，借做法、不複製文字。

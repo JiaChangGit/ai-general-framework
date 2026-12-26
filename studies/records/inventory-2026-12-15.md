@@ -1,6 +1,6 @@
 # 自製元件與開源專案的對照（2026-12-15）
 
-使用者 2026-12-15 決定：框架自己寫的元件逐項和開源專案比，換得掉的就換、換掉的就刪；先列表，使用者核准哪幾項才動。這份是那張表。門檻結果來自 `python -m agf.ecosystem candidate`（5,000 星、90 天內有 commit；同類沒有合格的才放寬到 1,000 星、180 天；授權只收 MIT、Apache-2.0、BSD、ISC 與 GPL 類）。還沒有任何一項做過效果量測，所以「換」也要先照 [docs/security-process.md](../../docs/security-process.md) 走完資安與效果兩步。
+使用者 2026-12-15 決定：框架自己寫的元件逐項和開源專案比，換得掉的就換、換掉的就刪；先列表，使用者核准哪幾項才動。這份是那張表。門檻結果來自 `python -m agf.ecosystem candidate`（5,000 星、90 天內有 commit；同類沒有合格的才放寬到 1,000 星、180 天；授權只收 MIT、Apache-2.0、BSD、ISC 與 GPL 類）。還沒有任何一項做過效果量測，所以「換」也要先照 [docs/security-process.md](../../docs/details/security-process.md) 走完資安與效果兩步。
 
 ## 建議的分類
 

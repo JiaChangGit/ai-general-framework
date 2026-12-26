@@ -18,6 +18,7 @@ from . import outside
 from .common import AgfError, read_json, write_text
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "templates/site"
+STEPS = TEMPLATE.parent / "steps"
 NODE = ((20, 19), (22, 12))  # VitePress 2: 20.19 or later in the 20.x line, or anything from 22.12 on
 SOURCES = "sources.json"
 # - 範例規格 1.0 §2.1 圖 4 第 3-4 頁：what to look for <!-- words on that page -->
@@ -127,15 +128,23 @@ def build(args) -> dict:
             "limitation": "Nobody has looked at the pages yet. Look at every figure once in a wide and once in a narrow window: D2 places the boxes, it does not know whether the figure is right."}
 
 
-def example(args) -> dict:
-    """A small site with one chapter, one figure and one source, to start from."""
-    target = Path(args.folder)
-    files = {target / (".gitignore" if name.name == "gitignore" else name): path for path in sorted(TEMPLATE.rglob("*"))
-             if (name := path.relative_to(TEMPLATE)) and path.is_file() and not {"node_modules", "dist", "cache"} & set(name.parts)}
+def _start(target: Path, template: Path) -> list[str]:
+    files = {target / (".gitignore" if name.name == "gitignore" else name): path for path in sorted(template.rglob("*"))
+             if (name := path.relative_to(template)) and path.is_file() and not {"node_modules", "dist", "cache", "__pycache__"} & set(name.parts)}
     if there := [str(name) for name in files if name.exists() or name.is_symlink()]:
         raise AgfError(f"Nothing was written, because these files are already there: {', '.join(there)}")
-    made = [str(write_text(name, path.read_text(encoding="utf-8"))) for name, path in files.items()]
-    return {"status": "CREATED", "files": made, "next_steps": [f"agf make page {target}"]}
+    return [str(write_text(name, path.read_text(encoding="utf-8"))) for name, path in files.items()]
+
+
+def example(args) -> dict:
+    """A small site with one chapter, one figure and one source, to start from."""
+    return {"status": "CREATED", "files": _start(Path(args.folder), TEMPLATE), "next_steps": [f"agf make page {args.folder}"]}
+
+
+def steps(args) -> dict:
+    """A page that shows a recorded run one step at a time. How to make one: docs/step-page.md."""
+    return {"status": "CREATED", "files": _start(Path(args.folder), STEPS),
+            "next_steps": [f"cd {args.folder}", "python record.py", "python -m http.server --bind 127.0.0.1 8000", "node walk.mjs ."]}
 
 
 # ---- the sources --------------------------------------------------------------------------------------------------
@@ -274,3 +283,6 @@ def register(subparsers) -> None:
     item = commands.add_parser("example", help="Write a small site to start from into a folder")
     item.add_argument("folder")
     item.set_defaults(func=example)
+    item = commands.add_parser("steps", help="Write a small page that shows a recorded run one step at a time, to start from")
+    item.add_argument("folder")
+    item.set_defaults(func=steps)

@@ -41,7 +41,7 @@ if ($LASTEXITCODE -ne 0) {
     Remove-Item -LiteralPath $zip -Force
     $env:UV_PYTHON_INSTALL_DIR = Join-Path $tools 'python'
     $env:UV_CACHE_DIR = Join-Path $tools 'cache'
-    # Without this uv asks releases.astral.sh first; GitHub is then the only computer contacted (docs/network.md).
+    # Without this uv asks releases.astral.sh first; GitHub is then the only computer contacted (docs/details/network.md).
     $env:UV_PYTHON_INSTALL_MIRROR = 'https://github.com/astral-sh/python-build-standalone/releases/download'
     & (Join-Path $tools 'uv.exe') python install --quiet --no-config --no-bin --no-registry 3.13
     if ($LASTEXITCODE -ne 0) {

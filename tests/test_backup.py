@@ -485,7 +485,7 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(refused["status"], "SCAN_FAILED")
         self.assertEqual(refused["findings"], [{"rule": "generic-api-key", "path": "docs/hashes.json", "line": 70, "commit": "5d43ab0"}])
         self.assertNotIn("the value", json.dumps(refused))
-        self.assertIn("docs/delivery.md", refused["meaning"])
+        self.assertIn("docs/details/delivery.md", refused["meaning"])
         answer = {"verdict": "WARNING", "summary": "WARNING", "findings": [],
                   "tools": [{"tool": "gitleaks", "status": "unavailable", "reason": "Docker is not running"}]}
         with mock.patch("agf.gate.scan", lambda *args, **kwargs: answer):

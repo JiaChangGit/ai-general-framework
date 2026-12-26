@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "updated": "2026-12-26",
-  "meaning": "Third-party projects this framework actually uses, with license and security tier (docs/security-process.md). Candidates that were only studied are in docs/ecosystem/entries.json. use: reference, container, tool (runs on the host), ci, vendored. covers: the places agf check package derives from the repository (scanner:<name> and runtime:<image> from adapters/scanners.json, action:<owner/repo> from the GitHub workflows); each must be covered by an item in use.",
+  "meaning": "Third-party projects this framework actually uses, with license and security tier (docs/details/security-process.md). Candidates that were only studied are in docs/ecosystem/entries.json. use: reference, container, tool (runs on the host), ci, vendored. covers: the places agf check package derives from the repository (scanner:<name> and runtime:<image> from adapters/scanners.json, action:<owner/repo> from the GitHub workflows); each must be covered by an item in use.",
   "items": [
     {
       "name": "Gitleaks",
@@ -534,7 +534,7 @@
       },
       "use": "container",
       "tier": 2,
-      "where": "docs/security-process.md, level 2 step 3: static scan (--no-llm) of skills, MCP servers and plugins for hidden instructions. Not wired into agf safe scan: NVIDIA publishes no image to pin by digest, and its Dockerfile installs dependencies without the lock file.",
+      "where": "docs/details/security-process.md, level 2 step 3: static scan (--no-llm) of skills, MCP servers and plugins for hidden instructions. Not wired into agf safe scan: NVIDIA publishes no image to pin by digest, and its Dockerfile installs dependencies without the lock file.",
       "obligations": "Apache-2.0: keep LICENSE and NOTICE if code is ever copied. Development status Alpha. The PyPI package named skillspector is not NVIDIA's (its README says releases are not on PyPI yet): never install it with pip.",
       "checked": "2026-12-15",
       "status": "vetted",

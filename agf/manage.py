@@ -317,7 +317,7 @@ def _push_rule_notices(root: Path, parents: list[dict]) -> list[str]:
         listed = "; ".join(f"{rule['rule']} in {rule['file']}" for rule in rules)
         notices.append(f"Sessions started in {start} stop git push only with {listed}, and no guard hook runs there. Such a rule "
                        "matches the start of the command, so `git -C . push` passes it. Add the guard hook "
-                       "(templates/claude-guard-settings.example.json); see docs/delivery.md.")
+                       "(templates/claude-guard-settings.example.json); see docs/details/delivery.md.")
     return notices
 
 
@@ -447,9 +447,9 @@ def doctor(args: argparse.Namespace) -> dict:
         hosts["claude"]["guards"] = guards
         if not guards["cc_safety_net"]:
             missing.append("claude: CC Safety Net is not in its settings. The agf guard leaves to it: erasing a disk, reading keys and password files, and part of "
-                           "deleting outside the project and of running scripts from the internet (docs/delivery.md).")
+                           "deleting outside the project and of running scripts from the internet (docs/details/delivery.md).")
         if not guards["agf"]:
-            missing.append("claude: the agf guard is not in its settings, so nothing stops a push, a pull request or a change to main (docs/delivery.md).")
+            missing.append("claude: the agf guard is not in its settings, so nothing stops a push, a pull request or a change to main (docs/details/delivery.md).")
     return {
         "command": "doctor", "platform": sys.platform, "status": "OK",
         "summary": f"{count} of {len(hosts)} hosts found on PATH or in known per-user install locations; none was run.",

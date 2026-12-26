@@ -1,0 +1,80 @@
+[
+ {
+  "name": "直接改原來的檔",
+  "steps": [
+   {
+    "line": "",
+    "did": "還沒開始改",
+    "files": {
+     "hours.txt": "09:00",
+     "hours.new": null
+    }
+   },
+   {
+    "line": "file.write(letter)",
+    "did": "寫進第 1 個字「1」",
+    "files": {
+     "hours.txt": "19:00",
+     "hours.new": null
+    }
+   },
+   {
+    "line": "file.write(letter)",
+    "did": "寫進第 2 個字「0」",
+    "files": {
+     "hours.txt": "10:00",
+     "hours.new": null
+    }
+   },
+   {
+    "line": "",
+    "did": "電腦沒電了，客人看到 10:00",
+    "why": "螢幕照著正式的檔顯示，裡面是什麼就顯示什麼。",
+    "files": {
+     "hours.txt": "10:00",
+     "hours.new": null
+    },
+    "end": "bad"
+   }
+  ]
+ },
+ {
+  "name": "先寫另一個檔再換",
+  "steps": [
+   {
+    "line": "",
+    "did": "還沒開始改",
+    "files": {
+     "hours.txt": "09:00",
+     "hours.new": null
+    }
+   },
+   {
+    "line": "file.write(letter)",
+    "did": "寫進第 1 個字「1」",
+    "files": {
+     "hours.txt": "09:00",
+     "hours.new": "1"
+    }
+   },
+   {
+    "line": "file.write(letter)",
+    "did": "寫進第 2 個字「0」",
+    "files": {
+     "hours.txt": "09:00",
+     "hours.new": "10"
+    }
+   },
+   {
+    "line": "",
+    "did": "電腦沒電了，客人看到 09:00",
+    "why": "螢幕照著正式的檔顯示，裡面是什麼就顯示什麼。",
+    "files": {
+     "hours.txt": "09:00",
+     "hours.new": "10"
+    },
+    "end": "good"
+   }
+  ]
+ }
+]

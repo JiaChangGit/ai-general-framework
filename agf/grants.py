@@ -1,5 +1,5 @@
 """Temporary grants that only the user can open (Phase 6; the six kinds since 2026-12-06 are in
-studies/research-2026-11/Z8-grant-kinds.md, how to use them in docs/delivery.md).
+studies/research-2026-11/Z8-grant-kinds.md, how to use them in docs/details/delivery.md).
 
 The user runs `sudo agf-grant add <path> <kind> <duration> [USD]` in their own terminal. The grant is a JSON file
 in GRANT_DIR, owned by root and writable by nobody else, so a model that runs as the user cannot forge one; the

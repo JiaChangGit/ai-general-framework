@@ -93,10 +93,13 @@
       "paths": [
         "docs/cli.md",
         "docs/setup.md",
-        "docs/design.md",
-        "docs/maintenance.md",
-        "docs/roadmap.md",
-        "docs/micro-os-guide.md"
+        "docs/details/README.md",
+        "docs/details/setup.md",
+        "docs/details/delivery.md",
+        "docs/details/design.md",
+        "docs/details/maintenance.md",
+        "docs/details/roadmap.md",
+        "docs/details/micro-os-guide.md"
       ],
       "purpose": "框架的設計、研究、驗證紀錄與 CLI 手冊",
       "trigger": "維護者修改框架或查依據時",
@@ -111,7 +114,7 @@
       "name": "security-process",
       "kind": "reference",
       "paths": [
-        "docs/security-process.md",
+        "docs/details/security-process.md",
         "docs/third-party.json"
       ],
       "purpose": "用第三方開源專案前的三級資安流程、授權規則，以及框架實際用到的第三方清單",

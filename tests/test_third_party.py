@@ -1,4 +1,4 @@
-"""The license list covers every third party the repository runs (Phase 6, docs/security-process.md)."""
+"""The license list covers every third party the repository runs (Phase 6, docs/details/security-process.md)."""
 import json
 from pathlib import Path
 import tempfile

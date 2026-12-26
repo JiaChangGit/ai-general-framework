@@ -10,7 +10,7 @@
 
 修正一個錯誤之後，用 `python scripts/run_tests.py --prove 修正前的commit` 確認新測試真的抓得到它：它把新增和改過的測試拿去跑舊程式，舊程式也通過的測試沒有證明任何事。看每一行最後的錯誤訊息；只說找不到新函式的，證明的只是功能是新的。
 
-改框架的某項能力或引入外部工具之前，先查 `docs/ecosystem/` 有沒有研究過（`python -m agf.ecosystem find 關鍵字`），沿用已查過的結論，只補新資訊。做新功能先看[各主題先看哪個](ecosystem/README.md#各主題先看哪個)。每一輪開始時跑 `python -m agf.ecosystem due --news`，回去讀到期的好專案：學到的東西要嘛改進框架，要嘛寫一句為什麼不用。文件裡寫的命令與行為會悄悄過期：`agf check package` 會檢查文件提到的 `agf` 子命令、選項與框架內路徑是否還存在（`agf/doccheck.py`；分析報告、驗證紀錄這類有日期的紀錄不檢查）；行為的描述要靠 `check --profile periodic` 重跑命令，或改框架時順手核對相關段落。
+改框架的某項能力或引入外部工具之前，先查 `docs/ecosystem/` 有沒有研究過（`python -m agf.ecosystem find 關鍵字`），沿用已查過的結論，只補新資訊。做新功能先看[各主題先看哪個](../ecosystem/README.md#各主題先看哪個)。每一輪開始時跑 `python -m agf.ecosystem due --news`，回去讀到期的好專案：學到的東西要嘛改進框架，要嘛寫一句為什麼不用。文件裡寫的命令與行為會悄悄過期：`agf check package` 會檢查文件提到的 `agf` 子命令、選項與框架內路徑是否還存在（`agf/doccheck.py`；分析報告、驗證紀錄這類有日期的紀錄不檢查）；行為的描述要靠 `check --profile periodic` 重跑命令，或改框架時順手核對相關段落。
 
 掃描器與試跑用的映像檔只記在 `adapters/scanners.json`（CI 的 `security` 工作也讀這裡）；換版本時到官方來源核對 digest、授權與版本，再改這一處。
 
@@ -22,9 +22,9 @@
 
 修改配置或技能包時，在隔離目標核對部署的是本地修改版，且單項 skill 及 shared／copy 所需的 references、scripts 與相對路徑可用；不能拿遠端舊版或僅來源目錄可讀當作驗證。另從宿主可取得的紀錄確認實際載入，沒有載入紀錄時保留未知，不從回答風格推定。
 
-需要判斷 skill 增益時，固定 host、model、材料和工具，先看沒有該 skill 的基準表現，再比較缺陷、返工、必要互動與可取得的實際用量。沒有 skill 時已經幾乎全過，題目就太簡單，量不出差別；結果旁邊寫明模型和裝了哪些規則，這兩樣一變，舊的結論就不能沿用（test-first 就是這樣，見[紀錄](../studies/records/default-off-skills-2026-12-23.md)）。付錢比較之前，每題先用沒有 skill 的那組跑一次，已經滿分的換掉（2026-12-23 十題裡有六題兩組都滿分，看不出差別）；花費上限要用「已經花的，加上下一批最多會花的」來比。評審先拿故意寫錯的作答試過再用；評分程式說某一組錯很多時，先看它有沒有照作答寫的方式執行（2026-12-23 一份課文請讀者先存成檔再跑，評分程式沒有存，十段就全錯）。不用總字數、skill 數量或 AI 自評宣稱省 token。新依賴與共用 script 也要指出它比原生方法增加的實際價值。
+需要判斷 skill 增益時，固定 host、model、材料和工具，先看沒有該 skill 的基準表現，再比較缺陷、返工、必要互動與可取得的實際用量。沒有 skill 時已經幾乎全過，題目就太簡單，量不出差別；結果旁邊寫明模型和裝了哪些規則，這兩樣一變，舊的結論就不能沿用（test-first 就是這樣，見[紀錄](../../studies/records/default-off-skills-2026-12-23.md)）。付錢比較之前，每題先用沒有 skill 的那組跑一次，已經滿分的換掉（2026-12-23 十題裡有六題兩組都滿分，看不出差別）；花費上限要用「已經花的，加上下一批最多會花的」來比。評審先拿故意寫錯的作答試過再用；評分程式說某一組錯很多時，先看它有沒有照作答寫的方式執行（2026-12-23 一份課文請讀者先存成檔再跑，評分程式沒有存，十段就全錯）。不用總字數、skill 數量或 AI 自評宣稱省 token。新依賴與共用 script 也要指出它比原生方法增加的實際價值。
 
-保留有用的原始失敗與修正後結果，少量可續接的紀錄即可。評估案例見 [evals](../evals/README.md)；來源採納與未照搬處見 [research.md](../studies/records/research.md)。
+保留有用的原始失敗與修正後結果，少量可續接的紀錄即可。評估案例見 [evals](../../evals/README.md)；來源採納與未照搬處見 [research.md](../../studies/records/research.md)。
 
 更新 GitHub Actions 時，到官方倉庫核對版本標籤對應的完整 commit SHA，審查更新內容後，同步修改實際 workflow 與 `templates/github-actions.yml` 的固定值及版本註解；固定值不會自動取得安全修補。第一次推送新的 workflow 之前，在乾淨的容器裡只用已 commit 的檔案，照順序跑一次它的步驟：作者的電腦什麼都有，看不出哪一步在別處過不了。`agf limits fresh --workflow .github/workflows/檔名.yml` 就是做這件事；它做不到的（matrix、services、`${{ }}`）會直說，那種用開源的 act。記錄本機能驗證的部分，遠端 runner 未執行就保留未知。
 

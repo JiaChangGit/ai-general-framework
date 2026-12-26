@@ -46,7 +46,7 @@ SCOPES = ("project", "framework")
 COMPONENT_FIELDS = ("name", "kind", "paths", "purpose", "trigger", "io", "dependencies", "permissions", "failure", "validation", "removal")
 COMPONENT_KINDS = ("rules", "reference", "skill", "cli", "script", "adapter", "hook", "config", "ci", "data", "test")
 # Files that must belong to some component (checked by agf check framework and the tests).
-COVERED = ("skills/*/SKILL.md", "docs/*.md", "docs/packs/*.md", "agf/*.py", "adapters/*.json", "templates/*", ".github/workflows/*", "scripts/*",
+COVERED = ("skills/*/SKILL.md", "docs/*.md", "docs/details/*.md", "docs/packs/*.md", "agf/*.py", "adapters/*.json", "templates/*", ".github/workflows/*", "scripts/*",
            "profiles/*", "modules/*/module.json")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 # A pack is a module with guides that only some projects need. "when" finishes the sentence "read these when you ...";

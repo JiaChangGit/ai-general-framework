@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>存到一半，程式突然結束</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+<header>
+  <h1>存到一半，程式突然結束</h1>
+  <p>一家店要把開門時間從 09:00 改成 10:30。才寫了兩個字，電腦就沒電了。</p>
+</header>
+<nav id="runs"></nav>
+<main>
+  <div id="picture"></div>
+  <section id="panel">
+    <p id="where"></p>
+    <p id="say" aria-live="polite"></p>
+    <details id="why"><summary>為什麼</summary><div id="reason"></div></details>
+    <button id="back">上一步</button> <button id="next" class="main">下一步</button>
+    <input id="seek" type="range" min="0" value="0" aria-label="跳到第幾步">
+  </section>
+</main>
+<footer><p>每一步都是程式真的跑的時候記下來的，由 <code>record.py</code> 產生。</p></footer>
+<script type="module" src="steps.js"></script>
+</html>

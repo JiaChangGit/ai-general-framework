@@ -1,6 +1,6 @@
 # 加一個別人的工具之前
 
-要裝、執行或複製第三方的程式、套件、skill、MCP、模型或素材時讀。三個等級的完整流程在 [security-process.md](../security-process.md)；這一頁是平常用得到的部分。
+要裝、執行或複製第三方的程式、套件、skill、MCP、模型或素材時讀。三個等級的完整流程在 [security-process.md](../details/security-process.md)；這一頁是平常用得到的部分。
 
 ## 選用前先查品質與安全
 

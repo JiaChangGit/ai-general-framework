@@ -7,6 +7,7 @@ import os
 import re
 from pathlib import Path
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -300,7 +301,11 @@ class AskTests(unittest.TestCase):
 
     def test_a_gateway_that_is_down_is_named_as_the_reason(self):
         models = self.models(["openrouter/a:free", "gemini/b"])
+        port = self.gateway.server.server_port
         self.gateway.close()
+        held = socket.socket()  # bound and not listening: without it another test running side by side can get this port and answer
+        self.addCleanup(held.close)
+        held.bind(("127.0.0.1", port))
         answer = {"ok": True, "text": "haiku answer", "cost_usd": 0.01, "tokens": {}}
         with mock.patch.object(ask, "call_claude", return_value=answer):
             fell_back = ask.run_ask("summary", [], "x", self.project(), models_path=models)

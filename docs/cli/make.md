@@ -87,6 +87,16 @@ python scripts/agf.py make diagram examples/diagrams/files-transaction.json --fo
 |---|---|
 | `FOLDER` | 新的資料夾 |
 
+### `agf make page steps`
+
+寫出一個按「下一步」看的網頁，內容是程式真的跑過的紀錄
+
+`agf make page steps FOLDER`
+
+| 選項 | 說明 |
+|---|---|
+| `FOLDER` | 新的資料夾 |
+
 ### `agf make diagram`
 
 從簡單的描述產生 Mermaid 或 draw.io 圖
@@ -232,6 +242,8 @@ python scripts/agf.py make film check my-film --image 有ffmpeg的映像
 `agf make page 資料夾` 把一個資料夾的 Markdown 和圖做成網站：網頁由 [VitePress](https://vitepress.dev/) 產生，圖由 [D2](https://d2lang.com/) 畫，亮色、暗色和手機寬度都有，不從別的網站載入東西。第一次用時下載兩個工具（固定版本，和清單上的雜湊一樣才留下）；電腦上沒有夠新的 Node.js 也會下載一份，只給 AGF 用。`--base /專案名/` 給 GitHub Pages，`--base ./` 讓網頁不用伺服器就能打開。`--out` 指到放著別的東西的資料夾會停下來，因為 VitePress 會先清空它。它會執行那個資料夾自己的設定檔，只用在信得過的資料夾。
 
 `agf make page check` 拿 PDF 核對每一個出處：章節、頁碼、圖或表的標題，和 `<!-- -->` 裡的那段原文。看不懂的出處會列出來。有不對的是 `PROBLEMS`，有出處沒有給 PDF 是 `INCOMPLETE`（退出碼都是 1）；沒有讀出 PDF 的內容，不會說通過。它看不出圖或文字的意思對不對。`agf make page example` 寫出一個可以照著改的小網站。格式見 [teaching-page.md](../teaching-page.md)。
+
+`agf make page steps` 寫出一個按「下一步」看的網頁：小程式真的跑一次，每一步存成 `steps.json`，網頁照著播。`python record.py --check` 看存著的和重跑的一樣不一樣，`node walk.mjs .` 用三種寬度走過每一步（要 Node.js 22 以上，和 Chrome 或 Chromium；沒有瀏覽器時會說還沒檢查，不算通過）。做法見 [step-page.md](../step-page.md)。
 
 `agf make page site` 用 [lychee](https://lychee.cli.rs/) 找斷掉的連結和不見的錨點，另外列出沒有別頁連到的頁。給組好的資料夾或網址都可以；給網址時照 `sitemap.xml` 讀每一頁，網站沒有這個檔就只讀開頭那一頁，並回 `INCOMPLETE`。別的網站的連結平常不看，加 `--outside` 才會。
 

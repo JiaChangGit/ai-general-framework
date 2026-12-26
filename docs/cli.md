@@ -17,7 +17,7 @@
 
 <!-- agf commands: end -->
 
-另外兩頁：[審查別人的 skill](cli/third-party.md)、[hooks、守衛與範本](cli/hooks.md)。哪些命令會連網、送出什麼、怎麼關：[連網一覽](network.md)。
+另外兩頁：[審查別人的 skill](cli/third-party.md)、[hooks、守衛與範本](cli/hooks.md)。哪些命令會連網、送出什麼、怎麼關：[連網一覽](details/network.md)。
 
 ## 怎麼執行
 

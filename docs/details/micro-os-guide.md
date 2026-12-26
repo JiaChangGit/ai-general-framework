@@ -115,7 +115,7 @@ agf install status --target "$TARGET"
 
 既有 `AGENTS.md` 不會被自動改寫。如果預覽提示保留了它，配置後在新對話中明確請 AI「先讀專案 `AGENTS.md` 和 `.agf/managed/project-rules.md`」，或由你檢視後手動將後者的引用加入適當的專案規則。不要假設規則因檔案存在就一定被宿主讀取；衝突時以目前使用者指示和目標專案要求為準，請 AI 指出影響結果的差異。
 
-既有 scripts、MCP 設定及其他未受框架管理的 skill 不因配置而自動整合或驗證。使用前仍檢查 MCP 的來源、版本、資料去向、權限及實際使用者回饋；新安裝、帳號連接及傳出私有資料依當次授權。[選工具指引](tools.md)有具體判斷方式。
+既有 scripts、MCP 設定及其他未受框架管理的 skill 不因配置而自動整合或驗證。使用前仍檢查 MCP 的來源、版本、資料去向、權限及實際使用者回饋；新安裝、帳號連接及傳出私有資料依當次授權。[選工具指引](../tools.md)有具體判斷方式。
 
 `status` 的 `clean` 表示受管理檔案沒有偵測到漂移；`tools_available` 表示工具入口可讀；`ready` 合併呈現配置可用狀態。它們都不表示 AI 宿主實際載入技能。框架在目標的 `.agf/` 可能保存本機路徑、備份及紀錄；在分享或 commit 前先確認是否排除。若用 Git，可檢查該專案既有 `.gitignore` 或本機 exclude 的做法；不確定時先查看 `git status --short --untracked-files=all`，不要把 `.agf/` 整包上傳。
 
@@ -143,7 +143,7 @@ agf start record-handoff "$TARGET/.agf/task-queue.json" --output "$TARGET/.agf/h
 
 在接手的新對話提供交接檔位置，請 AI「先讀交接，再核對目前版本、差異及相關來源；過期的測試重驗，尚未確認的事保留未知」。來源改變後，`agf start record-check` 會指出證據過期，`handoff` 會拒絕產生新的交接；不要只更新雜湊便沿用舊結論。舊交接本身不會新增授權；要核對目前指示與可查證的原始授權，不能只靠摘要執行部署或外傳。
 
-長期記憶則只留後續工作會重用、已確認的內容。先用 `agf install profile show --root "$TARGET"` 查現有偏好；個人偏好在原使用者設定更正，專案偏好在既有 `.agf/profile.json` 更正，團隊決策及原因放專案既有規則或決策文件。記下來源、適用範圍及確認日期；找不到原紀錄才考慮新增，不另存互相矛盾的副本。例如「這次追程式只用文字」先留在任務交接，只有使用者確認日後都要沿用，才成為對應範圍的偏好。舊決定失效時更正或標明被哪項決定取代；接手先搜尋相關項目，再回查來源。詳細取捨見[分工與續接指引](workflow.md)。
+長期記憶則只留後續工作會重用、已確認的內容。先用 `agf install profile show --root "$TARGET"` 查現有偏好；個人偏好在原使用者設定更正，專案偏好在既有 `.agf/profile.json` 更正，團隊決策及原因放專案既有規則或決策文件。記下來源、適用範圍及確認日期；找不到原紀錄才考慮新增，不另存互相矛盾的副本。例如「這次追程式只用文字」先留在任務交接，只有使用者確認日後都要沿用，才成為對應範圍的偏好。舊決定失效時更正或標明被哪項決定取代；接手先搜尋相關項目，再回查來源。詳細取捨見[分工與續接指引](../workflow.md)。
 
 ## 4. 更新框架，然後更新目標配置
 
@@ -254,7 +254,7 @@ agf read lines "$TARGET/kernel/task.c" --start 1 --end 40
 agf make diagram "$AGF/examples/diagrams/files-transaction.json" --format mermaid
 ```
 
-依序是查看有效偏好、只取來源指定行、預覽由框架附帶模型產生的 Mermaid 圖文字。`profile` 是偏好設定，不等於操作授權；來源摘錄與圖解有各自的來源及截斷資訊。最後一個圖是框架檔案操作的範例，不是 micro-os 的執行軌跡；預覽圖文字也不代表已渲染或驗證圖的語意。更多預覽與 draw.io 命令見 [CLI 操作](cli.md)及[圖解範例](../examples/diagrams/README.md)。
+依序是查看有效偏好、只取來源指定行、預覽由框架附帶模型產生的 Mermaid 圖文字。`profile` 是偏好設定，不等於操作授權；來源摘錄與圖解有各自的來源及截斷資訊。最後一個圖是框架檔案操作的範例，不是 micro-os 的執行軌跡；預覽圖文字也不代表已渲染或驗證圖的語意。更多預覽與 draw.io 命令見 [CLI 操作](../cli.md)及[圖解範例](../../examples/diagrams/README.md)。
 
 ## 7. 出錯時先看哪裡
 
@@ -266,4 +266,4 @@ agf make diagram "$AGF/examples/diagrams/files-transaction.json" --format mermai
 | `rg` 不可用 | 先用系統原生搜尋定位，再用 `context extract` 讀確定的範圍；需要時由你評估是否安裝 ripgrep。 |
 | 執行輸出被截斷 | 縮小查詢；需要診斷時，可事先用 `run --output-dir` 保存擷取到的原始輸出。若設有 byte 上限，超限時輸出可能不完整，應核對結果狀態；原始輸出未自動去識別。已完成的寫入不要只為取回輸出重跑。 |
 
-本文件的框架配置流程曾在隔離的空目標與含既有規則、skill、script 和模擬 MCP 設定的目標測試 `plan/install/status/update/rollback`；未對真實 micro-os 工作目錄套用，也未驗證各 AI 宿主實際載入或模型訓練。其他 CLI 操作見 [CLI 操作](cli.md)，最新驗證範圍見 [驗證紀錄](../studies/records/verification.md)。
+本文件的框架配置流程曾在隔離的空目標與含既有規則、skill、script 和模擬 MCP 設定的目標測試 `plan/install/status/update/rollback`；未對真實 micro-os 工作目錄套用，也未驗證各 AI 宿主實際載入或模型訓練。其他 CLI 操作見 [CLI 操作](../cli.md)，最新驗證範圍見 [驗證紀錄](../../studies/records/verification.md)。

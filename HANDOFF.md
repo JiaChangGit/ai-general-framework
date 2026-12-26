@@ -34,7 +34,7 @@ python3 -B scripts/run_tests.py
 
 ## 目前的位置
 
-- 版本 0.3.0。功能、證據、缺口與改進順序的總覽在 [docs/roadmap.md](docs/roadmap.md)；改了什麼、為什麼、怎麼驗證在 [CHANGELOG.md](CHANGELOG.md)；研究與量測在 [studies/](studies/README.md)；外部資源資料庫在 [docs/ecosystem/](docs/ecosystem/README.md)。
+- 版本 0.3.0。功能、證據、缺口與改進順序的總覽在 [docs/details/roadmap.md](docs/details/roadmap.md)；改了什麼、為什麼、怎麼驗證在 [CHANGELOG.md](CHANGELOG.md)；研究與量測在 [studies/](studies/README.md)；外部資源資料庫在 [docs/ecosystem/](docs/ecosystem/README.md)。
 - **量得到好處的地方**：S22 benchmark（Opus 5.5）裝了框架多答對 17.9 個百分點，由另一家的模型逐項覆核之後是 15.8（區間 +1.0～+30.7）。好處集中在「先問再動」與「跨 session 接手」兩類；短任務的花費是 1.57 倍，Haiku 5.5 上沒有好處（[R](studies/research-2026-11/R-s22-results.md)、[V](studies/research-2026-11/V-s22-review.md)）。
 - **換工具接手**：Claude Code 做到一半、換 Antigravity 的 `agy` 或 Codex CLI 接手，裝了框架的多半接得上（6/6；Codex 第一輪 5/6，修正後 11/12），沒裝的都是 1/6（[S25](studies/research-2026-11/W-s25-result.md)、[Codex](studies/research-2026-11/W-codex-result.md)）。樣本小，只當方向。
 - **量不到的地方**：C 與 kernel 的程式追蹤（[S23 結論](studies/research-2026-11/W-s23-result.md)）、分段審查附索引（[Z9](studies/research-2026-11/Z9-split-index.md)）。
@@ -54,15 +54,15 @@ python3 -B scripts/run_tests.py
 
 ## 還沒做的事
 
-完整的清單與建議順序在 [docs/roadmap.md](docs/roadmap.md)。接手時特別要知道的：
+完整的清單與建議順序在 [docs/details/roadmap.md](docs/details/roadmap.md)。接手時特別要知道的：
 
 1. **研究文件**：英文的長篇規格量過了（[S24](studies/research-2026-11/W-s24-result.md)），雙欄論文、中文公文和 OCR 過的檔案也量過（[驗證紀錄](studies/records/verification.md)）；真的掃描件還沒有。
 2. **已經配置過的專案**：交接那句話改過，`AGENTS.md` 裡的舊句子要更新專案或手動換。
 3. **Windows 工具呼叫 WSL 的命令邊界**：用 `wsl.exe -e` 直接執行、不經過 bash，轉換路徑；`agf check tools` 分開回報「PATH 上找不到」與「沒有檢查」。
 4. 其他領域各用一個真實任務驗收，一次一個。規格與教材這一類做過了（第 6 輪，改寫一個教學網站的 NVMe 題庫和 20 章 PCIe 教材，studies/records/round6-site-comparison-2026-12-19.md）；雙欄論文只帶讀過一篇，其他領域還沒開始。第 5 輪（常駐規則瘦身）估算後沒有開跑，規則不動（studies/records/round5-spec-2026-12-19.md）。
-5. **推送的憑證和 AI 隔開**：推送授權記下網址、兩份沙箱範本已經做了（2026-12-15）；兩份都在真實專案的複本裡試過。見 [docs/delivery.md](docs/delivery.md) 的「把推送的憑證和模型隔開」。
-6. **別人裝得起來**：Claude Code 外掛、英文版文件、macOS 的 CI 已經加上（2026-12-15）；macOS 還不支援，CI 只跑 Linux 與 Windows（見 docs/roadmap.md）。英文版沒有請別人讀過。改 guard 或四份主要文件時要同步的副本，見 [docs/maintenance.md](docs/maintenance.md)。
-7. **用開源專案，不重複造輪子**：流程在 [docs/security-process.md](docs/security-process.md)，第一道門檻用 `python -m agf.ecosystem candidate OWNER/NAME`。框架自己的元件和開源專案的對照在 [studies/records/inventory-2026-12-15.md](studies/records/inventory-2026-12-15.md)，第一批（第 4、14、18 項）做完了；第 17 項先量了 3 個 skill（studies/records/skills-pilot-2026-12-15.md）：write-plan 與 debug-root-cause 比不過不裝而退役，test-first 當時留下；2026-12-23 換新的模型重量，它和其他四個預設關閉的 skill 也都退役（studies/records/default-off-skills-2026-12-23.md）；同一天也量了原本推薦的五個，只留 review-sql（studies/records/default-on-skills-2026-12-23.md）。2026-12-18（studies/records/measurements-2026-12-18.md）：觸發量測改用 `claude plugin eval`（第 16 項）；README 加上 `npx skills` 的裝法（第 6 項）；交接留框架的做法（第 3 項）；align-with-me 留。第 17 項其餘 5 個也量完：receive-review、isolate-work、delegate-work 和不裝一樣而退役，finish-branch 留，write-skill 的題目逾時、資料不夠，先維持原狀；review-change 的描述已改寫（使用者採用）。盤點第 1 項（guard 對 CC Safety Net）與第 5 項（module vet 對 SkillSpector）比過，都留。第 4 輪（2026-12-19，studies/records/round4-spec-2026-12-19.md）做完：沒有 `module.json` 的 skill 專案也能審查與安裝，核准要使用者的 install 授權，也有移除單一 skill（`project remove`）與整個框架（`project uninstall`）的命令。
+5. **推送的憑證和 AI 隔開**：推送授權記下網址、兩份沙箱範本已經做了（2026-12-15）；兩份都在真實專案的複本裡試過。見 [docs/details/delivery.md](docs/details/delivery.md) 的「把推送的憑證和模型隔開」。
+6. **別人裝得起來**：Claude Code 外掛、英文版文件、macOS 的 CI 已經加上（2026-12-15）；macOS 還不支援，CI 只跑 Linux 與 Windows（見 docs/details/roadmap.md）。英文版沒有請別人讀過。改 guard 或四份主要文件時要同步的副本，見 [docs/details/maintenance.md](docs/details/maintenance.md)。
+7. **用開源專案，不重複造輪子**：流程在 [docs/details/security-process.md](docs/details/security-process.md)，第一道門檻用 `python -m agf.ecosystem candidate OWNER/NAME`。框架自己的元件和開源專案的對照在 [studies/records/inventory-2026-12-15.md](studies/records/inventory-2026-12-15.md)，第一批（第 4、14、18 項）做完了；第 17 項先量了 3 個 skill（studies/records/skills-pilot-2026-12-15.md）：write-plan 與 debug-root-cause 比不過不裝而退役，test-first 當時留下；2026-12-23 換新的模型重量，它和其他四個預設關閉的 skill 也都退役（studies/records/default-off-skills-2026-12-23.md）；同一天也量了原本推薦的五個，只留 review-sql（studies/records/default-on-skills-2026-12-23.md）。2026-12-18（studies/records/measurements-2026-12-18.md）：觸發量測改用 `claude plugin eval`（第 16 項）；README 加上 `npx skills` 的裝法（第 6 項）；交接留框架的做法（第 3 項）；align-with-me 留。第 17 項其餘 5 個也量完：receive-review、isolate-work、delegate-work 和不裝一樣而退役，finish-branch 留，write-skill 的題目逾時、資料不夠，先維持原狀；review-change 的描述已改寫（使用者採用）。盤點第 1 項（guard 對 CC Safety Net）與第 5 項（module vet 對 SkillSpector）比過，都留。第 4 輪（2026-12-19，studies/records/round4-spec-2026-12-19.md）做完：沒有 `module.json` 的 skill 專案也能審查與安裝，核准要使用者的 install 授權，也有移除單一 skill（`project remove`）與整個框架（`project uninstall`）的命令。
 
 續接 hook 的 PreCompact、PostCompact、StopFailure、PreModelSwitch 在真的 Claude Code 裡各觸發過一次（2026-12-23，手動壓縮）；自動壓縮沒有看過。`skill-triggers.yml` 沒有在 GitHub 上跑過（會花錢、要 API key）。
 
@@ -86,6 +86,6 @@ python3 -B scripts/run_tests.py
 
 ## 操作範圍
 
-- 推送、建立 PR、部署都要先得到明確的授權，規則在 [AGENTS.md](AGENTS.md) 與 [docs/delivery.md](docs/delivery.md)。
+- 推送、建立 PR、部署都要先得到明確的授權，規則在 [AGENTS.md](AGENTS.md) 與 [docs/details/delivery.md](docs/details/delivery.md)。
 - 改完寫進 CHANGELOG，並更新這份文件。
 - 與框架有關的經驗，在使用它的專案裡當下記錄，不要事後憑印象補寫。

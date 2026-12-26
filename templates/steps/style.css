@@ -1,0 +1,37 @@
+/* 只有讓它能用的部分。字、顏色和版面照題目重新設計，不要原封不動交出去。 */
+* { box-sizing: border-box; }
+body { max-width: 1000px; margin: 0 auto; padding: 0 20px 40px; font: 17px/1.7 system-ui, sans-serif; color: #1c1c1a; background: #fff; }
+button { font: inherit; padding: 6px 16px; border: 1px solid; background: none; color: inherit; cursor: pointer; }
+button[aria-pressed="true"], .main { background: #1c1c1a; color: #fff; }
+button:disabled { opacity: .4; cursor: default; }
+main { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; margin-top: 18px; align-items: start; }
+#picture h2 { font-size: 16px; margin: 0 0 4px; }
+#picture section { border: 2px solid; padding: 12px 14px; margin-bottom: 14px; min-height: 104px; }
+.letters { margin: 0; }
+.letters b { display: inline-block; width: 1.5em; font: 700 28px/1.5 monospace; text-align: center; }
+.changed { background: #cfe3ff; }
+#picture .bad { border-color: #b3261e; background: #fbe6e4; }
+#picture .good { border-color: #1c7040; background: #e2f2e8; }
+#say { font-size: 22px; font-weight: 700; line-height: 1.5; min-height: 3em; margin: 0 0 6px; }
+#why { margin-bottom: 10px; }
+#why summary { cursor: pointer; }
+#why p { margin: 2px 0; }
+#where { margin: 0; color: #595955; }
+#seek { width: 100%; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { padding: 10px 8px; text-align: left; border-top: 1px solid #c9c9c4; overflow-wrap: anywhere; }
+tbody th { font-weight: 400; }
+tbody td { font: 700 19px/1.4 monospace; }
+small { display: block; font-weight: 700; }
+.key .wrong { background: #fbe6e4; }
+.key .right { background: #e2f2e8; }
+@media (max-width: 760px) {
+  main { display: block; }
+  h1 { font-size: 25px; line-height: 1.4; margin: 14px 0 6px; }
+  header p { margin: 0 0 10px; }
+  #runs button { padding: 5px 9px; }
+  tbody td { font-size: 15px; }
+  th, td { padding: 8px 6px; }
+  #panel { position: sticky; bottom: 0; background: #fff; border-top: 2px solid; padding: 8px 0 12px; }
+  #say { font-size: 19px; min-height: 3em; }
+}

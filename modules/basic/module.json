@@ -833,7 +833,7 @@
       "name": "network list",
       "kind": "reference",
       "paths": [
-        "docs/network.md"
+        "docs/details/network.md"
       ],
       "purpose": "列出哪些命令會連到別的電腦、連到哪裡、送出什麼，以及不想連的話怎麼做",
       "trigger": "安裝前想知道 AGF 會送出什麼時",
@@ -844,7 +844,7 @@
       "permissions": [],
       "failure": "沒有會失敗的外部步驟；參數錯誤時退出碼 2",
       "validation": "tests/test_network.py",
-      "removal": "刪掉 docs/network.md 和 tests/test_network.py"
+      "removal": "刪掉 docs/details/network.md 和 tests/test_network.py"
     },
     {
       "name": "limits",

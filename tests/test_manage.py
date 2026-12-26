@@ -970,7 +970,7 @@ class ProjectTests(unittest.TestCase):
             self.assertIn(part, rule)
 
     def test_a_false_positive_in_the_push_scan_has_narrow_steps(self):
-        text = (manage.SOURCE / "docs/delivery.md").read_text(encoding="utf-8")
+        text = (manage.SOURCE / "docs/details/delivery.md").read_text(encoding="utf-8")
         rule = next(line for line in text.splitlines() if line.startswith("- **掃描擋下推送時**"))
         for part in ("證明", "先問使用者", ".gitleaksignore", "假金鑰", "不放行整個檔案或規則"):
             self.assertIn(part, rule)

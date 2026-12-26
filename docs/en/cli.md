@@ -19,7 +19,7 @@ Usually an AI types these commands; you say what you want done. Each command has
 
 <!-- agf commands: end -->
 
-Two more pages: [reviewing the skills of others](cli/third-party.md) and [hooks, the guard and templates](cli/hooks.md). Which commands contact another computer, what they send and how to turn it off: [network list](../network.md) (Chinese).
+Two more pages: [reviewing the skills of others](cli/third-party.md) and [hooks, the guard and templates](cli/hooks.md). Which commands contact another computer, what they send and how to turn it off: [network list](../details/network.md) (Chinese).
 
 ## Running them
 
