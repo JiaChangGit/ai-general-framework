@@ -40,15 +40,23 @@ def half_width(text: str) -> list[str]:
     return [text[max(0, hit.start() - 6):hit.end() + 6].replace("\n", " ") for hit in re.finditer(r"(?<=[\u4e00-\u9fff」』）》”’])[,;:?!](?=\s*[\u4e00-\u9fff「『（《“‘」』）》”’])", text)]
 
 
+def two_colons(text: str) -> list[str]:
+    """A label, its colon, and a sentence that has its own: 「是什麼：…怎麼交接：哪個…」 looks like broken layout (a reader, 2026-12-26)."""
+    parts = [part.strip() for part in re.split(r"[。？！；\n]", re.sub(r"「[^」\n]*」|『[^』\n]*』", "「」", text))]
+    return [part[:80] for part in parts if part.count("：") > 1]
+
+
 def text(args) -> dict:
     results, wrong = {}, 0
     for name in args.files:
         body = clean(Path(name).read_text(encoding="utf-8-sig"))
-        marks = half_width(body)
+        marks, colons = half_width(body), two_colons(body)
         places = {habit: [sentence[:80] for sentence in sentences(body) if re.search(pattern, sentence)] for habit, pattern in PLACES.items()}
         results[name] = {"habits": {habit: {"count": len(found), "places": found[:args.limit]} for habit, found in places.items() if found}}
+        wrong += bool(marks or colons)
+        if colons:
+            results[name]["two_colons"] = {"count": len(colons), "what": "一句話裡有兩個冒號，讀起來像排版壞掉。拿掉標籤，或把後半寫成另一句", "places": colons[:args.limit]}
         if marks:
-            wrong += 1
             results[name]["half_width_marks"] = {"count": len(marks), "what": "半形標點夾在中文字中間，要改成全形（，；：？！）", "places": marks[:args.limit]}
     return {"status": "WARN" if wrong else "OK", "files": results, "meaning": MEANING}
 
@@ -176,7 +184,7 @@ def page(args) -> dict:
 def register(subparsers) -> None:
     group = subparsers.add_parser("natural", help="Point at the places in a text, an animation, a narration or a page that look made by a machine")
     commands = group.add_subparsers(dest="natural_operation", required=True)
-    item = commands.add_parser("text", help="Traditional Chinese text: sentences with three habits of models, and half-width punctuation")
+    item = commands.add_parser("text", help="Traditional Chinese text: sentences with three habits of models, two colons in one sentence, and half-width punctuation")
     item.add_argument("files", nargs="+")
     item.add_argument("--limit", type=int, default=12, help="How many sentences to show")
     item.set_defaults(func=text)

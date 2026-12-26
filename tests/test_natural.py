@@ -41,6 +41,13 @@ class TextTests(unittest.TestCase):
         self.assertIn("起來,走到", found["half_width_marks"]["places"][0])
         self.assertNotIn("half_width_marks", self.run_on("他站起來，走到窗邊。")[1])
 
+    def test_a_label_and_a_sentence_with_its_own_colon(self):
+        result, found = self.run_on("是什麼：兩段編譯好的程式要怎麼交接：哪個暫存器放什麼。\n例子：x8 放編號。")
+        self.assertEqual((result["status"], found["two_colons"]["count"]), ("WARN", 1))
+        self.assertIn("怎麼交接", found["two_colons"]["places"][0])
+        for fine in ("他說：「我問過：沒有。」", "甲：先做；乙：後做。", "只有一個：這樣。\n下一行：也是。"):
+            self.assertNotIn("two_colons", self.run_on(fine)[1], fine)
+
 class MotionTests(unittest.TestCase):
     @staticmethod
     def moves(starts, lengths):

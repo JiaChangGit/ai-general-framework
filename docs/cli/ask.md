@@ -77,7 +77,7 @@ python scripts/agf.py install update --target ../my-project --data-mode commerci
 - **Codex**：經 `ask` 只收公開資料。它的唯讀 sandbox 只擋寫入、不擋讀取，送出的檔裡若藏了指令，可能讓它去讀私人檔。階段的正式審查直接叫 Codex CLI 看 repo，不經過 `ask`。
 - **OpenRouter**：只准 `:free` 的模型，不會動到儲值。
 - **只收公開資料的模型**：models.json 裡標了 `public_only` 的（例如會記錄提示文字的 preview 模型），碰到專案資料就跳過、換下一個。
-- **輸入大小**：models.json 記了上限（`limit`：每次或每分鐘最多多少 token）的模型，估計的輸入超過上限就不送，直接換下一個，並在 attempts 寫明原因。
+- **輸入大小**：models.json 記了上限（`limit`，每次或每分鐘最多多少 token）的模型，估計的輸入超過上限就不送，直接換下一個，並在 attempts 寫明原因。
   - 估計刻意偏高：ASCII 每 3 個字元算 1 個 token，其他字元每個算 1.5 個。2026-12-05 那份 59 KB 的 Rust 與 diff，Groq 算出 16,381 個 token，估計值約多兩成。
   - 只記實際看過的上限。目前只有 Groq 免費方案的 gpt-oss-120b：每分鐘 8,000。
 - **逾時**：`--timeout`（預設 300 秒）是每個模型整個回答的期限。以前它只管單次讀取，回答一點一點傳回來時永遠不會逾時：2026-12-05 設了 600 秒，結果等了 20 多分鐘。

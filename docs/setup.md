@@ -39,7 +39,7 @@ python3 scripts/agf.py install plan --target ../my-project --host opencode --ski
 python3 scripts/agf.py install exact --target ../my-project --host opencode --skill review-sql --apply
 ```
 
-**私人專案與商用產品**：預設是 `personal`：`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品；沒有架閘道時，`agf ask` 只剩備援的 Claude Haiku（用你自己的 Claude Code 登入，每天最多 1 美元）。你執行 `agf ask review` 時，要審的 commit 會交給 Codex（OpenAI），另外兩種模式不會送。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（免費模型只收已公開的檔，還沒公開的只可能送到備援的 Claude Haiku；專案規則也會要求用到任何第三方之前先列出它的授權與義務），或 `--data-mode off`（什麼都不送）：
+**私人專案與商用產品**：預設是 `personal`，`agf ask` 可以把還沒公開的專案內容送給 `adapters/models.json` 裡的免費模型，其中幾家的條款允許拿去改進產品；沒有架閘道時，`agf ask` 只剩備援的 Claude Haiku（用你自己的 Claude Code 登入，每天最多 1 美元）。你執行 `agf ask review` 時，要審的 commit 會交給 Codex（OpenAI），另外兩種模式不會送。開發商用產品或處理別人的資料時，加 `--data-mode commercial`（免費模型只收已公開的檔，還沒公開的只可能送到備援的 Claude Haiku；專案規則也會要求用到任何第三方之前先列出它的授權與義務），或 `--data-mode off`（什麼都不送）：
 
 ```console
 python3 scripts/agf.py install exact --target ../my-product --host opencode --data-mode commercial --apply
@@ -173,7 +173,7 @@ python3 scripts/agf.py install remove --target ../my-project --skill SKILL_NAME 
 | `align-with-me` | 只由你叫用（Claude Code 打 `/align-with-me`）：動手前一輪一輪把會改變成果的決定講定，每題附建議。模型不能自己叫用它：S14 量測裡模型看到它的檔案、試著叫用一次，Claude Code 照設定擋下 |
 
 
-2026-11-29 加過 9 個預設關閉的 skill，都已退役：最近一次和不裝比的量測裡，沒有一個比較好（2026-12-18 拿掉 4 個，2026-12-23 拿掉最後 5 個：`test-first`、`finish-branch`、`design-ui`、`humanize-text`、`write-skill`，[紀錄](../studies/records/default-off-skills-2026-12-23.md)）。同一天也量了原本推薦的五個，`trace-code`、`review-change`、`read-research`、`guide-learning` 一樣退役（[紀錄](../studies/records/default-on-skills-2026-12-23.md)）。裝過的專案執行 `agf install update` 時會收走它們。
+2026-11-29 加過 9 個預設關閉的 skill，都已退役。最近一次和不裝比的量測裡，沒有一個比較好（2026-12-18 拿掉 4 個，2026-12-23 拿掉最後 5 個：`test-first`、`finish-branch`、`design-ui`、`humanize-text`、`write-skill`，[紀錄](../studies/records/default-off-skills-2026-12-23.md)）。同一天也量了原本推薦的五個，`trace-code`、`review-change`、`read-research`、`guide-learning` 一樣退役（[紀錄](../studies/records/default-on-skills-2026-12-23.md)）。裝過的專案執行 `agf install update` 時會收走它們。
 
 `other-models` 這一包裝了以後（Draft），用 `agf ask` 把快查、摘要、連結與格式核對、第二意見初審交給量過的免費模型；`--data-mode` 設定能送什麼（personal：公開與專案資料；commercial：免費模型只收公開資料，專案資料只給 Claude；off：關閉）。看得出形狀的私人資料不送：金鑰、密碼、e-mail、電話、卡號、身分證字號；姓名、地址與客戶名單靠規則認不出來。開發商用產品時用 commercial。說明在 [agf ask](cli/ask.md)。
 

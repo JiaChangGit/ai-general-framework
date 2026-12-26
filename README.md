@@ -84,7 +84,7 @@ sh ~/ai-general-framework/install.sh another-project
 
 ## 要不要加 skill
 
-skill 是一份寫好的做事方法，AI 碰到對應的工作才會讀。先不加就好：AGF 曾經有十幾個，和不裝比過成果，看不出幫助的都拿掉了，剩兩個：
+skill 是一份寫好的做事方法，AI 碰到對應的工作才會讀。先不加就好。AGF 曾經有十幾個，和不裝比過成果，看不出幫助的都拿掉了，剩下這兩個：
 
 | 你想做的事 | skill |
 |---|---|
