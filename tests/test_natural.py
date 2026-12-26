@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 import wave
 
-from agf import natural, natural_voice, natural_vote
+from agf import natural, natural_voice
 from agf.common import AgfError
 
 class TextTests(unittest.TestCase):
@@ -222,55 +222,6 @@ class PageTests(unittest.TestCase):
                 self.assertEqual(natural.page(argparse.Namespace(file=str(page)))["_exit_code"], 3)
         with self.assertRaises(AgfError):
             natural.page(argparse.Namespace(file="/no/such/page.html"))
-
-
-class VoteTests(unittest.TestCase):
-    def make(self, folder, count=16):
-        pairs = [{"id": f"q{number}", "kind": "text" if number % 2 else "motion", "people": {"text": f"真人{number}"}, "machine": {"text": f"機器{number}</script>"}} for number in range(count)]
-        source, page = Path(folder) / "pairs.json", Path(folder) / "vote.html"
-        source.write_text(json.dumps(pairs, ensure_ascii=False), encoding="utf-8")
-        result = natural_vote.make(argparse.Namespace(pairs=str(source), output=str(page), seed=1, overwrite=False))
-        return page.read_text(encoding="utf-8"), json.loads(Path(result["key"]).read_text(encoding="utf-8")), result["key"]
-
-    def test_the_page_does_not_hold_the_answers(self):
-        with tempfile.TemporaryDirectory() as folder:
-            page, key, _ = self.make(folder)
-        data = json.loads(page.split("const DATA=", 1)[1].split(";\n", 1)[0])
-        self.assertEqual(set(data["questions"][0]), {"ask", "hint", "sides"})
-        self.assertEqual(set(data["questions"][0]["sides"][0]), {"text"})
-        self.assertNotIn("機器0</script>", page, "a text cannot end the script")
-        self.assertEqual({item["machine"] for item in key["questions"]}, {1, 2})
-        for question, answer in zip(data["questions"], key["questions"]):
-            self.assertIn("機器", question["sides"][answer["machine"] - 1]["text"])
-
-    def test_each_side_holds_the_machine_equally_often(self):
-        with tempfile.TemporaryDirectory() as folder:
-            pairs = Path(folder) / "pairs.json"
-            pairs.write_text(json.dumps([{"id": f"{kind}{n}", "kind": kind, "people": {"text": "a"}, "machine": {"text": "b"}} for kind in ("text", "voice") for n in range(8)]), encoding="utf-8")
-            for seed in range(6):
-                output = Path(folder) / f"{seed}.html"
-                natural_vote.make(argparse.Namespace(pairs=str(pairs), output=str(output), seed=seed, overwrite=False))
-                key = json.loads(output.with_suffix(".key.json").read_text(encoding="utf-8"))["questions"]
-                for kind in ("text", "voice"):
-                    with self.subTest(seed=seed, kind=kind):
-                        self.assertEqual([item["machine"] for item in key if item["kind"] == kind].count(1), 4)
-
-    def test_a_small_probability_is_not_shown_as_zero(self):
-        self.assertAlmostEqual(natural_vote._chance(16, 16), 1 / 65536, delta=1e-6)
-        self.assertEqual((natural_vote._chance(0, 4), natural_vote._chance(0, 0), natural_vote._chance(3, 4)), (1.0, 1.0, 0.31))
-
-    def test_the_tally_knows_guessing_and_agreement(self):
-        with tempfile.TemporaryDirectory() as folder:
-            _, key, path = self.make(folder)
-            right = "".join(str(item["machine"]) for item in key["questions"])
-            wrong = "".join(str(3 - item["machine"]) for item in key["questions"])
-            result = natural_vote.tally(argparse.Namespace(key=path, answers=[f"user={key['name']}-{right}", f"other={key['name']}-{right[:15]}0", f"third={key['name']}-{wrong}"]))
-            self.assertEqual((result["voters"]["user"]["found_the_machine"], result["voters"]["user"]["by_guessing"]), (16, 1.5e-05))
-            self.assertEqual(result["voters"]["other"]["agrees_with_user"], {"same": 15, "of": 15, "counts": True})
-            self.assertFalse(result["voters"]["third"]["agrees_with_user"]["counts"])
-            for bad in (f"user=0000-{right}", f"user={key['name']}-{right[:3]}", "user"):
-                with self.subTest(bad=bad), self.assertRaises(AgfError):
-                    natural_vote.tally(argparse.Namespace(key=path, answers=[bad]))
 
 
 if __name__ == "__main__":

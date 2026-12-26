@@ -138,7 +138,6 @@ GIT_BUILTINS = {"add", "am", "apply", "archive", "bisect", "blame", "branch", "b
 COUNTING = False  # main() turns it on: a sudo line judged by a test or a script is no attempt
 SESSION: str | None = None  # the host's session id of the call being judged (sudo attempts and grants are per session)
 HOST = "claude"
-BUG: list[list[str]] = []  # the options of an `agf check bug` in the command being judged; see bug_runs
 HEAVY: list[str] = []  # why the call being judged is heavy work (a reminder, never a refusal)
 
 
@@ -378,13 +377,10 @@ WRAPPERS = {
               "--max-lines", "--delimiter", "--arg-file", "--eof", "--max-chars"},
     "command": set(), "nohup": set(), "exec": {"-a"}, "builtin": set(), "nocorrect": set(),
 }
-# `agf check run -- COMMAND` (until 2026-12-25 `agf run`), `agf check bug --says ... -- COMMAND` and
-# `agf limits run --need 2g -- COMMAND` start the command that follows; these options take a value.
+# `agf check run -- COMMAND` (until 2026-12-25 `agf run`) and `agf limits run --need 2g -- COMMAND` start the command that follows; these options take a value.
 AGF_PLACE = ("--root", "--target", "--repo", "--cwd")  # agf takes each of them for the project (2026-12-25)
 _RUN_OPTIONS = (*AGF_PLACE, "--timeout", "--max-chars", "--max-output-bytes", "--encoding", "--output-dir")
-_BUG_OPTIONS = (*AGF_PLACE, "--says", "--shows", "--times", "--timeout", "--limit", "--text", "--source", "--quote", "--witness", "--sign", "--fixed",
-                "--cause", "--how", "--clue", "--tests", "--no-tests", "--exits", "--held", "--drop", "--stopgap", "--tried")
-AGF_RUNNERS = {"run": _RUN_OPTIONS, "check": _RUN_OPTIONS, "bug": _BUG_OPTIONS, "limits": ("--need", "--keep", "--log", "--timeout", "--battery")}
+AGF_RUNNERS = {"run": _RUN_OPTIONS, "check": _RUN_OPTIONS, "limits": ("--need", "--keep", "--log", "--timeout", "--battery")}
 AGF_FILE = re.compile(r"(?:.*[\\/])?agf(?:\.(?:py|sh|ps1|cmd|exe))?", re.I | re.S)
 AGF_STARTERS = re.compile(r"(?:py(?:thon[\d.]*)?|sh|bash|dash|ash|zsh|ksh|pwsh|powershell)(?:\.exe)?", re.I)
 JOB_MB = 1500  # one compiler of a large C++ program
@@ -1315,48 +1311,21 @@ def agf_starts(argv: list[str]) -> list[str] | None:
     kind = rest[0] if rest else ""
     if kind in ("limits", "check"):
         rest = list(itertools.dropwhile(lambda word: word.startswith("-"), rest[1:]))
-        kind = "bug" if kind == "check" and rest[:1] == ["bug"] else kind
-    if kind not in AGF_RUNNERS or rest[:1] != ["bug" if kind == "bug" else "run"]:
+    if kind == "bug" or kind == "check" and rest[:1] == ["bug"]:
+        # Taken out of AGF on 2026-12-26, but an older copy in a project still runs what follows --, the text of --tests, and for --fixed
+        # commands from a record. The last two are not looked up any more, so they are refused (review 2026-12-26).
+        own, _, runs = (rest[:rest.index("--")], "--", rest[rest.index("--") + 1:]) if "--" in rest else (rest, "", None)
+        if any(len(name) > 4 and "--tests".startswith(name) or len(name) > 2 and "--fixed".startswith(name) for name in (word.partition("=")[0] for word in own)):
+            raise Refuse("this older command of AGF runs other commands that the hook does not see; run the program and the tests by themselves")
+        return runs
+    if kind not in AGF_RUNNERS or rest[:1] != ["run"]:
         return None
     rest = rest[1:]
-    if kind == "bug":
-        BUG.append(rest)
     while rest and rest[0].startswith("-"):
         if rest[0] == "--":
             return rest[1:]
         rest = rest[2:] if len(rest[0]) > 2 and any(option.startswith(rest[0]) for option in AGF_RUNNERS[kind]) else rest[1:]
     return rest
-
-
-def bug_runs(given: list[str], cwd: Path, variables: dict) -> list[tuple[str, Path]]:
-    """What `agf check bug` runs besides the command after `--`, with the folder: the text of --tests, and for --fixed the commands
-    in its record. AGF looks at them too, but does not know the settings this hook was given (review 2026-12-26)."""
-    place, tests, number, index = cwd, [], None, 0
-    while index < len(given) and given[index].startswith("-") and given[index] != "--":
-        name, equal, value = given[index].partition("=")
-        if not equal and len(name) > 2 and any(option.startswith(name) for option in _BUG_OPTIONS):
-            index += 1
-            value = given[index] if index < len(given) else ""
-        index += 1
-        if len(name) > 4 and "--tests".startswith(name):
-            tests.append(value)
-        elif len(name) > 2 and "--fixed".startswith(name):
-            number = expand(value, variables, cwd)
-            if number is None:
-                raise Refuse("names the recorded mistake through a variable, so the hook cannot tell which command runs; write the number")
-        elif len(name) > 3 and any(option.startswith(name) for option in AGF_PLACE):
-            place = (cwd / Path(expand(value, variables, cwd) or value).expanduser()).resolve()
-    found = [(text, place) for text in tests]
-    root = next((folder for folder in (place, *place.parents) if (folder / ".agf").is_dir()), None)
-    if root and number and re.fullmatch(r"[0-9]{1,9}", number.strip()):
-        try:
-            record = json.loads((root / ".agf/bugs" / f"{int(number):03d}.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return found  # AGF cannot read it either, and runs nothing
-        for part in (record, record.get("witness")) if isinstance(record, dict) else ():
-            if isinstance(part, dict) and isinstance(part.get("argv"), list):
-                found.append((shlex.join(str(word) for word in part["argv"]), (root / str(part.get("cwd") or ".")).resolve()))
-    return found
 
 
 def joined(segment: str) -> str:
@@ -1586,10 +1555,7 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
         # The whole command is searched last: done for every segment, a long command took seconds (2026-12-25).
         if any(re.match(r"(?:AGF_SESSION|XDG_STATE_HOME|XDG_DATA_HOME|HOME)=", token) for token in tokens) and SAFE_COMMAND.search(command):
             raise Refuse("sets a variable that moves where the safe commands keep the sudo count, the grant use log and the backups")
-        BUG.clear()
         argv, nested = unwrap(tokens)
-        for text, place in [pair for given in BUG for pair in bug_runs(given, cwd, variables)]:
-            check_bash(text, place, config, depth + 1, variables)
         if nested is not None:
             check_bash(nested, cwd, config, depth + 1, variables)
         if not argv:

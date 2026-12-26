@@ -1,0 +1,9 @@
+...@_look
+direction: right
+sender: "1 寄件人\n手上有包裹"
+counter: "2 櫃台\n看架子有沒有空位" { class: main }
+shelf: "3 架子\n放得下兩件"
+
+sender -> counter: 交出包裹
+counter -> shelf: 放上去
+shelf -> sender: 有空位了，可以交下一件 { class: back }

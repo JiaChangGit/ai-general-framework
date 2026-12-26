@@ -25,7 +25,7 @@ from .common import AgfError, json_text, write_text
 from .gittools import git
 
 SETTINGS = ("profile.json", "likes.md", "pending.json")
-RECORDS = ("steps.jsonl", "steps.json", "bugs/*.json", "bugs/*.md", "lessons/*.json", "lessons/*.md", "lessons.jsonl")
+RECORDS = ("steps.jsonl", "steps.json", "lessons/*.json", "lessons/*.md", "lessons.jsonl")
 # What a person writes in a note and agf/ask.py does not know: a name in Chinese or with a space in it, and a value with letters and digits.
 NOTE_SECRET = re.compile(r"(?im)^.{0,40}(?:密碼|金鑰|權杖|password|passwd|token|secret|key)[ \t]*[:：=][ \t]*[`'\"]?(?=[!-~]*[0-9])(?=[!-~]*[a-z])[!-~]{8,}[ \t]*\r?$")
 MOST = 2_000_000  # bytes of one file; these are notes, and what is larger is something else

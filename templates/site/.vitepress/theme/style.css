@@ -1,0 +1,51 @@
+/* 字、顏色和寬度。先照內容改這裡，不要留著範例的樣子。 */
+:root {
+  --vp-font-family-base: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --vp-c-bg: #fbfaf7;
+  --vp-c-bg-alt: #f3f1ea;
+  --vp-c-bg-soft: #f3f1ea;
+  --vp-c-text-1: #22201b;
+  --vp-c-text-2: #5b564b;
+  --vp-c-brand-1: #8a3b12;
+  --vp-c-brand-2: #a34a1a;
+  --vp-c-brand-3: #8a3b12;
+  --vp-c-divider: #d9d4c7;
+  --vp-c-gutter: #d9d4c7;
+  --vp-layout-max-width: 1360px;
+  --vp-custom-block-details-bg: #f3f1ea;
+}
+
+.dark {
+  --vp-c-bg: #1a1917;
+  --vp-c-bg-alt: #211f1c;
+  --vp-c-bg-soft: #262420;
+  --vp-c-text-1: #ece7dc;
+  --vp-c-text-2: #b3ab9b;
+  --vp-c-brand-1: #e8a077;
+  --vp-c-brand-2: #f0b592;
+  --vp-c-brand-3: #e8a077;
+  --vp-c-divider: #3b3831;
+  --vp-c-gutter: #3b3831;
+  --vp-custom-block-details-bg: #262420;
+}
+
+.vp-doc p,
+.vp-doc li {
+  line-height: 1.95;
+}
+
+.vp-doc h2 {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* 圖：電腦上可以比文字寬一點，手機上放不下就往旁邊滑，字不會縮到看不見。 */
+.vp-doc p:has(> img[src$='.svg']) {
+  overflow-x: auto;
+  margin: 28px 0 8px;
+}
+
+.vp-doc img[src$='.svg'] {
+  min-width: 640px;
+  width: 100%;
+}

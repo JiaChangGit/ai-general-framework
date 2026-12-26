@@ -27,7 +27,7 @@ GROUPS = {
     "ask": ("把瑣事交給別家的模型，或請別家審查 commit", "Hand small work to another vendor's model, or have it review commits", "agf ask --task summary --file notes.md --prompt \"...\""),
     "safe": ("推送、刪除、會丟掉東西的 Git 命令：先備份再做", "Push, delete, Git commands that discard work: back up first, then do it", "agf safe push --repo . -- git push origin main"),
     "read": ("讀規格和大檔案的一小段，核對引用", "Read a small part of a specification or a large file, check a citation", "agf read outline spec.pdf"),
-    "make": ("做教學頁、圖、文章、影片，做完檢查", "Make a teaching page, a diagram, a text or a film, and check it", "agf make page page.txt --out page.html"),
+    "make": ("做教學頁、圖、文章、影片，做完檢查", "Make a teaching page, a diagram, a text or a film, and check it", "agf make page FOLDER"),
     "limits": ("這台電腦還能承受多少；跑很重的命令；在乾淨的容器裡照 README 走", "What this computer can take; run heavy work; follow a README in a clean container", "agf limits run --need 4g -- make -j2"),
 }
 
@@ -56,7 +56,6 @@ install templates | integration list | 列出可以拿來用的範本 | List the
 install template | integration template | 印出或寫出一份範本，例如守衛的設定 | Show or write one template, such as the guard's settings
 install hook | integration hook | 產生 Git 或 AI 工具的 hook | Prepare a hook for Git or for an AI tool
 start | overview | 一次看完資料夾裡每個專案停在哪裡、什麼在等人 | Every project in a folder: where it stands and what waits for a person
-check bug | bug | 修錯前後各證明一次：先看到它出錯，改完重跑到夠多次才算修好；不加選項就列出已知的錯 | Prove a mistake before and after its repair; without options, list the known ones
 start step | step | 每做完一步記一次，改寫新對話先讀的那一頁；不加選項就看那一頁 | Record one finished step and rewrite the page a new conversation reads first; without options, show it
 start handoff | task checkpoint | 留交接：記下完成、正在做、下一步，和 Git 狀態 | Leave a hand-off: what is done, in progress and next, with the state of Git
 start pack | pack | 換電腦：把喜好、習慣和交接打包成一個檔，自己帶過去 | For another computer: put preferences, habits and hand-offs into one file that you carry yourself
@@ -99,27 +98,18 @@ read names | source names | 同一個縮寫有幾種全名，這一頁用哪個 
 read diff | source diff | 兩版文件差在哪裡 | What changed between two versions of a document
 read lines | context extract | 讀檔案的某幾行 | Read some lines of a file
 read search | context search | 在程式碼裡找字，結果有上限 | Search source files, with a bounded result
-read bytes | binary bytes | 二進位檔某個位置的數值 | A number at an offset of a binary file
-read bits | binary bits | 二進位檔的某幾個 bit | Some bits of a binary file
-read dump | binary dump | 二進位檔一段的 hex dump | A hex dump of a range
-make page | page build | 從一份文字檔做出教學頁 | Build a teaching page from one text file
-make page check | page check | 檢查圖、圖號和每一個出處 | Check the drawings, figure numbers and every source
+make page | page build | 把一個資料夾的 Markdown 和圖做成教學網頁（VitePress、D2） | Build teaching pages from a folder of Markdown and drawings (VitePress, D2)
+make page check | page check | 拿 PDF 核對頁面上的每一個出處 | Compare every source on the pages with its PDF
 make page review | page review | 請 Codex 拿來源逐句核對教學頁 | The Codex CLI compares pages with their sources
-make page site | page site | 走過整個網站，找斷掉的連結 | Follow every link of a site and list the broken ones
+make page site | page site | 找整個網站斷掉的連結（lychee） | List the broken links of a site (lychee)
 make page example | page example | 寫出一份可以照著改的範例 | Write a small example to start from
 make diagram | diagram create | 從簡單的描述產生 Mermaid 或 draw.io 圖 | Write a Mermaid or draw.io diagram from a short description
-make diagram validate | diagram validate | 檢查圖的內容 | Check a diagram's content
-make diagram render | diagram render | 用裝好的工具把圖轉成圖片 | Render a diagram with an installed tool
-make diagram transitions | diagram transitions | 從紀錄數出狀態怎麼轉換 | Count the state transitions in a log
-make diagram trace | diagram trace | 把 GDB 或 ftrace 的紀錄變成圖 | Turn a GDB or ftrace log into a diagram
 make text compare | draft compare | 新的一段和寫好的部分有沒有前後不一 | Compare a new part with the finished ones
 make text tone | draft tone | 和使用者認可的文字比，哪裡像 AI 寫的 | Compare the tone with a text the user approved
 make natural text | natural text | 中文裡像 AI 寫的句子 | Sentences in a Chinese text that read as machine-written
 make natural motion | natural motion | 動畫的節奏 | The timing of an animation
 make natural voice | natural voice | 旁白念錯的字、停頓、速度 | Misread words, pauses and speed of a narration
 make natural page | natural page | 網頁有哪些 AI 常見的樣子 | Habits of machine-made web pages
-make natural vote | natural vote | 做一份盲選問卷 | Write a blind vote
-make natural tally | natural tally | 統計盲選的結果 | Count the answers of a blind vote
 make film | film start | 寫下影片計畫，列出還要決定的事 | Write the plan of a film and list what is still open
 make film check | film check | 對照計畫檢查做好的影片 | Compare the finished film with its plan
 limits | limits | 現在還有多少記憶體、磁碟、電力 | Memory, disk and power left now
@@ -189,9 +179,28 @@ def resolve(argv: list[str]) -> tuple[tuple | None, list[str], bool]:
     return (BY_OLD[found], argv[len(found):], True) if found else (None, argv, False)
 
 
+# Taken out on 2026-12-26, because other programs do it better or it helped nobody: old or new name -> what to use now.
+GONE = {
+    ("read bytes", "read bits", "read dump", "binary"): ("用 xxd 看位元組，用 readelf 或 objdump 看執行檔", "use xxd for bytes, readelf or objdump for programs"),
+    ("make diagram validate", "make diagram render", "diagram validate", "diagram render"): ("用 mermaid-cli：mmdc -i 圖.mmd -o 圖.svg，畫不出來就會說哪一行錯", "use mermaid-cli: mmdc -i x.mmd -o x.svg; it names the line that is wrong"),
+    ("make diagram transitions", "make diagram trace", "diagram transitions", "diagram trace"): ("紀錄檔用 trace-cmd、KernelShark 或 GDB 自己的工具看", "read such logs with trace-cmd, KernelShark or GDB itself"),
+    ("make natural vote", "make natural tally", "natural vote", "natural tally"): ("盲選投票拿掉了：猜不出使用者的喜好，直接問他", "the blind vote is gone: it did not foretell what the user likes, so ask them"),
+    ("check bug", "bug"): ("照 docs/debugging.md 的四步做，用 agf check run 重跑出錯的命令，紀錄就會留下", "follow the four steps in docs/debugging.md, and run the failing command again with agf check run, which keeps the record"),
+}
+
+
+def gone(argv: list[str], tongue: str) -> str | None:
+    """What to use instead of a command that was taken out; None for every other one."""
+    typed = " ".join(argv[:3]) + " "
+    for names, (zh, en) in GONE.items():
+        if name := next((name for name in names if typed.startswith(name + " ")), None):
+            return f"`agf {name}` 已經拿掉了：{zh}。\n" if tongue == "zh" else f"`agf {name}` was taken out: {en}.\n"
+    return None
+
+
 # An old first word alone, as in "`agf source` reads a PDF", and where its commands are now.
 FAMILIES = {"project": "install", "module": "install module", "integration": "install template", "profile": "install profile", "task": "start", "lessons": "start lesson",
-            "traces": "check traces", "backup": "safe backups", "gate": "safe scan", "source": "read", "context": "read", "binary": "read", "page": "make page",
+            "traces": "check traces", "backup": "safe backups", "gate": "safe scan", "source": "read", "context": "read", "page": "make page",
             "diagram": "make diagram", "draft": "make text", "natural": "make natural", "film": "make film"}
 
 

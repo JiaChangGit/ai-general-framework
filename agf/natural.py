@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from . import natural_voice, natural_vote
+from . import natural_voice
 from .common import AgfError, read_json
 from .drafts import HABITS, own_language, sentences
 
@@ -192,13 +192,3 @@ def register(subparsers) -> None:
     item = commands.add_parser("page", help="An HTML page, with Impeccable in a container without network")
     item.add_argument("file")
     item.set_defaults(func=page)
-    item = commands.add_parser("vote", help="Write a blind vote as one HTML page that works offline, and its key")
-    item.add_argument("pairs", help='JSON list of questions with "id", "kind", "people" and "machine"; a side holds text, html, audio or image')
-    item.add_argument("--output", required=True)
-    item.add_argument("--seed", type=int, default=1, help="Another number shuffles the questions and sides another way")
-    item.add_argument("--overwrite", action="store_true")
-    item.set_defaults(func=natural_vote.make)
-    item = commands.add_parser("tally", help="Read the answers of a blind vote against its key")
-    item.add_argument("key")
-    item.add_argument("--answers", nargs="+", required=True, metavar="NAME=CODE", help="The first voter is the one the others are compared with")
-    item.set_defaults(func=natural_vote.tally)

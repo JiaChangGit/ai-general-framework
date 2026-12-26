@@ -8,7 +8,7 @@ import threading
 import unittest
 from unittest import mock
 
-from agf import film, web
+from agf import film, outside, web
 from agf.common import AgfError
 
 PAGE = "<html><body><p>The leopard cat weighs <b>3 to 6</b>\nkilograms &amp; sleeps by day.</p></body></html>"
@@ -115,17 +115,27 @@ class SourcesTest(unittest.TestCase):
 
 
 class SiteTest(unittest.TestCase):
+    """The links are followed by lychee; what is AGF's own is where the site is, and how the answer is told."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            outside.program("lychee")
+        except outside.Unavailable as exc:
+            raise unittest.SkipTest(str(exc))
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name).resolve()
+        self.root = Path(folder.name).resolve() / "a (b)+[中]" / "dist"  # characters that a pattern or an address writes in its own way
+        self.root.mkdir(parents=True)
 
-    def look(self, base=None, public=None, most=5000, **files):
+    def look(self, base=None, public=None, others=False, **files):
         for name, text in files.items():
             path = self.root / (name.replace("__", "/") + ".html")
             path.parent.mkdir(exist_ok=True)
             path.write_text(text, encoding="utf-8")
-        return web.site(Namespace(base=base or str(self.root), public=public, most=most, show=40))
+        return web.site(Namespace(base=base or str(self.root), public=public, outside=others, show=40))
 
     def test_a_whole_site(self):
         result = self.look(index='<a href="a#two">x</a> <a href=\'https://me.example/sub/\'>y</a> <a href="https://other.example/">z</a> <a href="mailto:a@b.c">m</a>',
@@ -133,54 +143,68 @@ class SiteTest(unittest.TestCase):
         self.assertEqual((result["status"], result["pages"], result["links_to_other_sites_not_opened"], result["nobody_links_to"]), ("CLEAN", 3, 1, []))
 
     def test_what_is_broken_is_named_with_the_page_it_is_on(self):
-        (self.root / "sitemap.xml").write_text("<loc>http://folder.invalid/lost</loc>", encoding="utf-8")
-        result = self.look(index='<a href="a#gone">x</a><a href="nowhere">y</a>', a='<h2 id="two">t</h2>', lost="<p>")
-        self.assertEqual(result["broken"], [{"to": "/nowhere", "answer": "404", "on": "/"}])
-        (self.root / "sitemap.xml").write_text("<loc>http://folder.invalid/lost</loc><loc>https://a:abc/</loc><loc>http://folder.invalid/away</loc>", encoding="utf-8")
-        self.assertEqual([(row["answer"], row["on"]) for row in self.look(index="<p>")["broken"]], [("404", "/sitemap.xml"), ("not a web address", "/sitemap.xml")])
-        self.assertEqual((result["anchors_missing"], result["nobody_links_to"], result["_exit_code"]), ([{"to": "/a#gone", "on": "/"}], ["/lost"], 1))
+        result = self.look(index='<a href="a#gone">x</a><a href="nowhere">y</a><a href="圖#沒有">z</a>', a='<h2 id="two">t</h2>', 圖="<p>", lost="<p>")
+        self.assertEqual(result["broken"], [{"to": "/nowhere", "answer": "no such file", "on": "/index.html"}])
+        self.assertEqual(result["anchors_missing"], [{"to": "/a#gone", "on": "/index.html"}, {"to": "/圖#沒有", "on": "/index.html"}])
+        self.assertEqual((result["nobody_links_to"], result["status"], result["_exit_code"]), (["/lost.html"], "PROBLEMS", 1))
 
-    def test_a_folder_without_a_site_is_refused_and_a_limit_is_told(self):
+    def test_a_site_that_gets_an_address_below_another(self):  # https://name.github.io/project
+        pages = {"index": '<a href="/sub/a">1</a><a href="/sub/gone">2</a><a href="//me.example/sub/a#x">3</a><a href="https://me.example/sub/a#no">4</a><a href="https://me.example/subway">5</a>', "a": '<p id="x">'}
+        result = self.look(public="https://me.example/sub/", **pages)
+        self.assertEqual(([row["to"] for row in result["broken"]], [row["to"] for row in result["anchors_missing"]], result["links_to_other_sites_not_opened"]), (["/gone"], ["/a#no"], 1))
+        with self.assertRaisesRegex(AgfError, "--public"):
+            self.look(public="me.example")
+
+    def test_a_link_out_of_the_folder_is_broken_on_the_web(self):
+        (self.root.parent / "secret.html").write_text("<p>", encoding="utf-8")
+        self.assertEqual([row["answer"] for row in self.look(index='<a href="../secret.html">x</a>')["broken"]], ["leads out of the folder"])
+
+    def test_settings_that_lie_in_the_site_change_nothing(self):
+        for name in ("lychee.toml", ".lycheeignore", ".gitignore"):
+            (self.root / name).write_text("exclude = ['.*']\n" if name == "lychee.toml" else ".*\n*\n", encoding="utf-8")
+        self.assertEqual(self.look(index='<a href="gone">x</a>')["broken"][0]["to"], "/gone")
+
+    def test_a_page_that_lychee_cannot_read_is_named(self):  # Sonnet review, 2026-12-26: it came out clean, unread
+        (self.root / "big5.html").write_bytes("<a href='gone.html'>中文</a>".encode("big5"))
+        found = self.look(index='<a href="big5.html">x</a>')
+        self.assertEqual((found["status"], found["pages"], found["_exit_code"]), ("INCOMPLETE", 1, 1))
+        self.assertIn("1 pages are not UTF-8, and their links were not read: /big5.html", found["summary"])
+
+    def test_a_folder_without_a_site_or_without_links_is_not_clean(self):
         with self.assertRaisesRegex(AgfError, "index.html"):
             self.look()
-        result = self.look(index='<a href="a">x</a><a href="nowhere">y</a>', a="", most=2)
-        self.assertEqual((result["status"], result["stopped_at"], result["_exit_code"]), ("INCOMPLETE", 2, 1))
+        result = self.look(index="<p>nothing</p>")
+        self.assertEqual((result["status"], result["_exit_code"]), ("INCOMPLETE", 1))
 
-    def test_links_count_from_the_address_that_answered(self):  # a server sends /docs on to /docs/
-        result = self.look(index='<a href="docs">x</a><a href="docs/">x</a>', docs__index='<a href="page">y</a>', docs__page="<p>")
-        self.assertEqual((result["status"], result["nobody_links_to"], result["pages"]), ("CLEAN", [], 3))
-        self.assertEqual(self.look(index='<a href="docs">x</a>', docs__index='<a href="other">y</a>', other="<p>")["broken"], [{"to": "/docs/other", "answer": "404", "on": "/docs/"}])
+    def test_without_lychee_nothing_is_said_to_be_checked(self):
+        with mock.patch.object(outside, "program", side_effect=outside.Unavailable("no network")):
+            result = self.look(index='<a href="gone">x</a>')
+        self.assertEqual((result["status"], result["_exit_code"]), ("UNAVAILABLE", 3))
 
     def test_one_place_written_in_several_ways_is_one_place(self):  # Sonnet's second look, 2026-12-25: a site with Chinese in its address came out clean, unread
         self.assertEqual(web._written("HTTP://Example.org:80/圖/%e5%9c%96?a=%20#b"), "http://example.org/%E5%9C%96/%E5%9C%96?a=%20#b")
+        self.assertEqual(web._written("https://example.org/AC%2fDC/%7Ex"), "https://example.org/AC%2FDC/~x")
         self.assertTrue(web._belongs("https://example.org/a", "http://example.org"))
         self.assertFalse(web._belongs("https://example.org.evil/a", "https://example.org"))
-        port = served(self, {"/%E5%9C%96/": '<a href="有">1</a><a href="沒有">2</a><a href="轉">3</a>'.encode(), "/%E5%9C%96/%E6%9C%89": b"<p>", "/%E5%9C%96/%E8%BD%89": "/%E5%9C%96/%E6%9C%89"})
-        for name in ("圖", "%E5%9C%96"):
-            result = self.look(base=f"http://127.0.0.1:{port}/{name}")
-            self.assertEqual((result["pages"], result["broken"], result["links_to_other_sites_not_opened"]), (2, [{"to": "/沒有", "answer": "404", "on": "/"}], 0))
 
-    def test_only_real_anchors_count_and_a_malformed_link_is_named(self):
-        result = self.look(index='<a href="a#x">1</a><a href="a#y">2</a><a href="a#z">3</a><a href="a#w">4</a><a href="http://[x">5</a><a href="a#v">6</a>', a='<p data-id="x">id="w"</p><meta name="y"><a name="z"></a><p title="a > b" id="v">')
-        self.assertEqual([row["to"] for row in result["anchors_missing"]], ["/a#w", "/a#x", "/a#y"])
-        self.assertEqual(result["broken"], [{"to": "/http://[x", "answer": "not a web address", "on": "/"}])
+    def test_a_live_site_is_read_through_its_site_map(self):
+        answers = {"/s/": '<a href="/s/有">1</a><a href="/s/no">2</a><a href="/other">3</a><a href="https://other.example/">4</a>'.encode(), "/s/%E6%9C%89": b'<p id="x"><a href="/s/">up</a>'}
+        port = served(self, answers)
+        base = f"http://127.0.0.1:{port}/s"
+        self.assertEqual(self.look(base=base)["status"], "PROBLEMS")
+        answers["/s/sitemap.xml"] = f"<sitemapindex><loc>{base}/more.xml</loc><loc>https://other.example/x.xml</loc></sitemapindex>".encode()
+        answers["/s/more.xml"] = f"<urlset><loc>{base}/有</loc><loc>{base}/lost</loc><loc>https://a:abc/</loc></urlset>".encode()
+        result = self.look(base=base)
+        self.assertEqual([(row["to"], row["on"]) for row in result["broken"]], [("/lost", "/sitemap.xml"), ("/no", "/")])
+        self.assertEqual((result["pages"], result["links_to_other_sites_not_opened"], result["broken"][0]["answer"]), (2, 2, "404 Not Found"))
 
-    def test_a_slash_written_as_2f_is_not_a_folder(self):
-        self.assertEqual(web._written("https://example.org/AC%2fDC/%7Ex"), "https://example.org/AC%2FDC/~x")
-        self.assertEqual(self.look(index='<a href="a%2Fb">x</a>', a__b="<p>")["broken"], [{"to": "/a/b", "answer": "404", "on": "/"}])
-
-    def test_a_site_that_was_not_read_is_not_clean(self):  # Sonnet review, 2026-12-25
-        for kind, status in (("TEXT/HTML", "PROBLEMS"), ("", "PROBLEMS"), ("application/octet-stream", "INCOMPLETE")):
-            port = served(self, {"/": b'<!DOCTYPE html><a href="/no">x</a>'}, kind)
-            self.assertEqual(self.look(base=f"http://127.0.0.1:{port}")["status"], status, kind)
-        port = served(self, {"/": b"<p>" + b" " * 20})
-        with mock.patch.object(web, "MOST", 10):
-            self.assertEqual(self.look(base=f"http://127.0.0.1:{port}")["status"], "INCOMPLETE")
-
-    def test_over_http(self):
-        port = served(self, {"/": b'<a href="/ok">x</a><a href="/no">y</a><a href="/away">z</a>', "/ok": b"<p>", "/away": "https://other.example/"})
+    def test_a_live_site_without_a_map_says_that_only_the_start_was_read(self):
+        port = served(self, {"/": b'<a href="/ok">x</a>', "/ok": b'<a href="/no">x</a>'})
         result = self.look(base=f"http://127.0.0.1:{port}")
-        self.assertEqual((result["pages"], [row["to"] for row in result["broken"]], result["links_to_other_sites_not_opened"]), (2, ["/no"], 1))
+        self.assertEqual((result["status"], result["pages"], result["_exit_code"]), ("INCOMPLETE", 1, 1))
+        self.assertIn("sitemap.xml", result["summary"])
+        port = served(self, {})
+        self.assertEqual(self.look(base=f"http://127.0.0.1:{port}")["status"], "PROBLEMS")
 
 
 if __name__ == "__main__":

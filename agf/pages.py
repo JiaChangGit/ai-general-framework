@@ -1,704 +1,276 @@
-"""Turn one text file into a teaching page: situation, numbered drawings, sections with their sources, questions.
+"""agf make page: a folder of Markdown becomes teaching pages, and every source on them is compared with its document.
 
-Drawings stay text (boxes and lines on a small grid), so a chapter can be reviewed and changed like any other text. Nearly
-every mistake in such a drawing is geometric: a text wider than its box, a line through a word, two labels on top of each
-other. `layout` finds those by arithmetic, before anyone looks at a screenshot.
+VitePress builds the pages and D2 draws the figures from text; templates/site is a plain VitePress project that also builds without
+AGF. What is AGF's own is the check of the sources, which neither of them has. The way to write is in docs/teaching-page.md.
 
-The format is described in docs/teaching-page.md. Standard library only."""
+Until 2026-12-26 AGF had a page format, a drawing language and a builder of its own here (700 lines)."""
 
 from __future__ import annotations
 
-import html
-import json
+import hashlib
+import os
 from pathlib import Path
 import re
-import shlex
+import shutil
+import subprocess
 
-from .common import AgfError, json_text, write_text
+from . import outside
+from .common import AgfError, read_json, write_text
 
-E = html.escape
-CJK = "\u3400-\u9fff"
-WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u2018-\u201d\u2026]")
-ROW = 20  # units between the lines of one text in a drawing
-SIZES = {"": 14, "strong": 15, "small": 12}
-WORDS = {
-    "zh": {"before": "", "story": "情境", "confuse": "容易搞混", "check": "檢查自己", "next": "接下來", "contents": "本頁內容", "sources": "想看原文",
-           "assume": "容易以為", "fact": "其實", "theme": "切換明暗", "scroll": "可橫向捲動", "pages": "（{} 頁）", "colon": "：", "comma": "，"},
-    "en": {"before": "", "story": "The situation", "confuse": "Easily confused", "check": "Check yourself", "next": "Next", "contents": "On this page",
-           "sources": "Where to read it", "assume": "People assume", "fact": "What is true", "theme": "Light or dark", "scroll": "Scrollable", "pages": " (p. {})",
-           "colon": ": ", "comma": ", "}}
-PAIRS = ("confuse", "check")  # blocks of two cells per line
-SOURCE = re.compile(r"([A-Za-z]\w*)(?: §(\S+))?(?: ([FT])([0-9A-Z][0-9A-Z.-]*))? (\d+)(?:-(\d+))?")
-COLOURS = {"paper": ("#f6f7f7", "#14191d"), "surface": ("#ffffff", "#1c2329"), "ink": ("#1d2a33", "#e6ecf0"), "muted": ("#51626e", "#aebcc6"),
-           "line": ("#cdd6db", "#3e4d57"), "accent": ("#145f9d", "#81bdf0"), "soft": ("#eaf2f9", "#1b354b")}
+TEMPLATE = Path(__file__).resolve().parents[1] / "templates/site"
+NODE = ((20, 19), (22, 12))  # VitePress 2: 20.19 or later in the 20.x line, or anything from 22.12 on
+SOURCES = "sources.json"
+# - 範例規格 1.0 §2.1 圖 4 第 3-4 頁：what to look for <!-- words on that page -->
+PLACE = re.compile(r"(?:§\s*(?P<section>[\w.-]*\w))|(?:(?P<kind>圖|表|Figure|Fig\.?|Table)\s*(?P<number>[0-9A-Z](?:[0-9A-Za-z.-]*[0-9A-Za-z])?))"
+                   r"|(?:第\s*(?P<a>\d+)(?:\s*[-–~至到]\s*(?P<b>\d+))?\s*頁)|(?:pp?\.\s*(?P<c>\d+)(?:\s*[-–]\s*(?P<d>\d+))?)", re.I)
+BLOCK = re.compile(r"^:::\s*details\s+.*(?:原文|出處|source|where to read)", re.I)
+FALLBACK = ',"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif'  # D2 brings letters of its own, and none for Chinese
 
 
-class PageError(AgfError):
-    def __init__(self, line: int, message: str):
-        super().__init__(f"line {line}: {message}")
-        self.line, self.message = line, message
+# ---- building -----------------------------------------------------------------------------------------------------
+
+def _run(words: list[str], folder: Path, what: str, seconds: int = 900, **settings: str) -> str:
+    try:
+        done = subprocess.run(words, cwd=folder, env=outside.environment(**settings), stdin=subprocess.DEVNULL, capture_output=True, timeout=seconds)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise AgfError(f"{what} did not finish: {exc}") from exc
+    said = re.sub(r"\x1b\[[0-9;]*m", "", (done.stdout + done.stderr).decode("utf-8", "replace")).strip()
+    if done.returncode:
+        said = "\n".join(line for line in said.splitlines() if not re.match(r"\s+at ", line))  # where in its own code it stopped helps nobody
+        raise AgfError(f"{what} stopped with {done.returncode}:\n{said[-2000:]}")
+    return said
 
 
-# ---- the file -----------------------------------------------------------------------------------------------------
-
-def settings(path: Path | None) -> dict:
-    """The series file: what all pages of one series share. Every key is optional."""
-    found = json.loads(path.read_text(encoding="utf-8-sig")) if path else {}
-    known = {"lang", "edition", "sources", "links", "labels", "editions", "require", "limits", "avoid", "colours", "noindex"}
-    if not isinstance(found, dict) or set(found) - known:
-        raise AgfError(f"{path}: a series file is an object with these keys: {', '.join(sorted(known))}")
-    lang = found.get("lang", "zh")
-    if lang not in WORDS:
-        raise AgfError(f"lang is one of {', '.join(WORDS)}, not {lang!r}")
-    colours = {name: tuple(found.get("colours", {}).get(name, pair)) for name, pair in COLOURS.items()}
-    if set(found.get("colours", {})) - set(COLOURS) or any(len(pair) != 2 or not all(re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in pair) for pair in colours.values()):
-        raise AgfError(f"colours takes {', '.join(COLOURS)}, each as two values such as [\"#145f9d\", \"#81bdf0\"], light and dark")
-    return {"edition": "", "sources": {}, "links": {}, "editions": {}, "require": [], "limits": {}, "avoid": {}, "noindex": False, **found,
-            "lang": lang, "labels": {**WORDS[lang], **found.get("labels", {})}, "colours": colours}
+def _npm(node: Path) -> Path | None:
+    """npm as a JavaScript file: on Windows `npm` itself is a batch file, which is not started here."""
+    found = shutil.which("npm")
+    places = [node.parent / "node_modules/npm/bin/npm-cli.js", node.parent.parent / "lib/node_modules/npm/bin/npm-cli.js", *([Path(found).resolve()] if found else [])]
+    return next((place for place in places if place.name == "npm-cli.js" and place.is_file()), None)
 
 
-def _source(text: str, line: int, series: dict) -> dict:
-    place, *rest = (cell.strip() for cell in text.split(" | "))
-    match = SOURCE.fullmatch(place)
-    if not match or not rest:
-        raise PageError(line, f"a source line reads \"@ B §7.5.1 T7-4 918-919 | what to look for | words on that page\", not {text!r}")
-    name, section, kind, number, start, end = match.groups()
-    if name not in series["sources"]:
-        raise PageError(line, f"source {name} is not in the series file")
-    if end and int(end) < int(start):
-        raise PageError(line, f"pages {start}-{end} run backwards")
-    return {"line": line, "source": name, "section": section or "", "figure": f"{'Figure' if kind == 'F' else 'Table'} {number}" if kind else "",
-            "pages": (int(start), int(end or start)), "look": rest[0], "words": " | ".join(rest[1:])}
-
-
-def load(text: str, series: dict) -> dict:
-    """The page's header, blocks and sections in the order they were written, each with the number of its first line."""
-    head, blocks, fence = {}, [], False
-    for number, line in enumerate(text.lstrip("\ufeff").splitlines(), 1):
-        if "\ufffd" in line:
-            raise PageError(number, "a character is broken (U+FFFD); write it again")
-        if line.startswith("```"):
-            fence = not fence
-        mark = None if fence else re.match(r"(---|===) (.+)", line)
-        if mark:
-            blocks.append({"kind": "block" if mark[1] == "---" else "section", "name": mark[2].strip(), "line": number + 1, "lines": [], "at": number})
-        elif blocks:
-            if blocks[-1]["kind"] == "block" and not fence and line.startswith("@ ") and line[2:].split(" ")[0] in series["sources"]:
-                raise PageError(number, f"a source line belongs to a section (=== title); under --- {blocks[-1]['name']} it would be printed as text")
-            blocks[-1]["lines"].append(line)
-        elif line.strip():
-            name, colon, value = line.partition(": ")
-            if not colon:
-                raise PageError(number, f"the header takes \"name: value\" lines, not {line!r}")
-            head[name.strip()] = value.strip()
-    if fence:
-        raise PageError(number, "a ``` block is not closed")
-    if "title" not in head:
-        raise PageError(1, "the header needs a title")
-    page = {"head": head, "body": [], "editions": {}}
-    known = {*("before", "story", "next"), *PAIRS, *(set(series["labels"]) - set(WORDS["zh"]))}
-    for block in blocks:
-        name = block["name"]
-        if block["kind"] == "section":
-            block["sources"], kept = [], []
-            for offset, line in enumerate(block["lines"]):
-                if line.startswith("@ "):
-                    block["sources"].append(_source(line[2:], block["line"] + offset, series))
-                    line = ""
-                kept.append(line)
-            block["lines"] = kept
-        elif name in PAIRS:
-            block["pairs"] = [(block["line"] + offset, [cell.strip() for cell in line.split(" | ")]) for offset, line in enumerate(block["lines"]) if line.strip()]
-            wrong = next((line for line, cells in block["pairs"] if len(cells) != 2), None)
-            if wrong:
-                raise PageError(wrong, f"every line of {name} takes two cells with \" | \" between them")
-        elif name in series["editions"]:
-            page["editions"][name] = block
-            continue
-        elif name not in known:
-            raise PageError(block["at"], f"unknown block {name!r}; known: {', '.join(sorted(known | set(series['editions'])))}")
-        page["body"].append(block)
-    written = {block["name"] for block in page["body"] if block["kind"] == "block"} | set(page["editions"])
-    if missing := [name for name in series["require"] if name not in written]:
-        raise PageError(1, f"missing: {', '.join(missing)}")
-    return page
-
-
-# ---- drawings -----------------------------------------------------------------------------------------------------
-
-def _drawing(header: str, body: list[str], line: int) -> dict:
-    """`draw WIDTH HEIGHT | ALT TEXT` and its commands, as shapes."""
-    size, bar, alt = header.partition("|")
-    found = re.fullmatch(r"\s*(\d+)\s+(\d+)\s*", size)
-    if not found or not alt.strip():
-        raise PageError(line, "a drawing starts with ```draw WIDTH HEIGHT | what it shows")
-    shape = {"width": int(found[1]), "height": int(found[2]), "alt": alt.strip(), "caption": "", "boxes": [], "lines": [], "texts": []}
-    for number, text in enumerate(body, line + 1):
-        if not text.strip():
-            continue
-        if text.startswith("caption "):
-            shape["caption"] = text[8:].strip()
-            continue
+def _node() -> tuple[str, str]:
+    """(node, npm-cli.js): the ones of this computer when they are new enough, else a copy of AGF's own."""
+    if found := shutil.which("node"):
         try:
-            lexer = shlex.shlex(text, posix=True)
-            lexer.whitespace_split, lexer.escape, lexer.commenters, lexer.quotes = True, "", "", '"'
-            kind, *args = list(lexer)
-            if kind == "box":
-                _, x, y, w, h, label, *style = args
-                x, y, w, h = map(float, (x, y, w, h))
-                _styles(style, ("soft", "accent", "dash", "over"))
-                if w <= 0 or h <= 0:
-                    raise ValueError("a box takes X Y WIDTH HEIGHT, and both sizes are more than 0")
-                shape["boxes"].append({"at": (x, y, x + w, y + h), "text": label, "style": style, "line": number})
-                if label:
-                    rows = label.split("\\n")
-                    shape["texts"].append({"x": x + w / 2, "y": y + h / 2 - (len(rows) - 1) * ROW / 2 + 5, "rows": rows, "anchor": "middle", "tone": "", "line": number,
-                                           "box": len(shape["boxes"]) - 1})
-            elif kind == "line":
-                points = [float(value) for value in args if re.fullmatch(r"-?\d+(?:\.\d+)?", value)]
-                style = args[len(points):]
-                _styles(style, ("arrow", "both", "dash", "accent", "muted"))
-                if len(points) < 4 or len(points) % 2:
-                    raise ValueError("a line takes two or more points")
-                shape["lines"].append({"points": list(zip(points[::2], points[1::2])), "style": style, "line": number})
-            elif kind == "text":
-                x, y, label, *style = args
-                _styles(style, ("start", "middle", "end", "muted", "strong", "accent", "small"))
-                shape["texts"].append({"x": float(x), "y": float(y), "rows": label.split("\\n"), "anchor": next((s for s in style if s in ("start", "middle", "end")), "start"),
-                                       "tone": " ".join(s for s in style if s in ("muted", "strong", "accent", "small")), "line": number, "box": None})
-            else:
-                raise ValueError("a drawing knows box, line, text and caption")
-        except ValueError as exc:
-            raise PageError(number, f"cannot read {text!r}: {exc}") from exc
-    return shape
+            said = subprocess.run([found, "--version"], capture_output=True, text=True, timeout=30).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            said = ""
+        version = tuple(int(part) for part in re.findall(r"\d+", said)[:2])
+        npm = _npm(Path(found).resolve())
+        if npm and version and (version >= NODE[1] or version[0] == NODE[0][0] and version >= NODE[0]):
+            return found, str(npm)
+    own = Path(outside.program("node"))
+    return str(own), str(_npm(own))
 
 
-def _styles(given: list[str], known: tuple) -> None:
-    if unknown := [name for name in given if name not in known]:
-        raise ValueError(f"unknown style {unknown[0]!r}; known: {', '.join(known)}")
-
-
-def _width(text: str, size: float) -> float:
-    """About how wide a line of text is. Fonts differ by a few percent, so the checks leave room."""
-    return size * sum(1 if WIDE.match(c) else .3 if c in " .,:;'|!()[]ijlIt" else .68 if c.isupper() or c in "mw%@" else .56 for c in text)
-
-
-def _area(text: dict, lang: str) -> tuple:
-    size = max((SIZES[tone] for tone in text["tone"].split() if tone in SIZES), default=14)
-    size = 12 if "small" in text["tone"].split() else size
-    width = max(_width(spaced(row, lang), size) for row in text["rows"])
-    left = text["x"] - {"start": 0, "middle": width / 2, "end": width}[text["anchor"]]
-    return left, text["y"] - .8 * size, left + width, text["y"] + ROW * (len(text["rows"]) - 1) + .2 * size
-
-
-def _shared(a: tuple, b: tuple) -> tuple[float, float]:
-    """How far two areas reach into each other, across and down; not positive means they do not."""
-    return min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
-
-
-def _inside(a: tuple, b: tuple, slack: float = 1) -> bool:
-    return a[0] >= b[0] - slack and a[1] >= b[1] - slack and a[2] <= b[2] + slack and a[3] <= b[3] + slack
-
-
-def _crosses(start: tuple, end: tuple, area: tuple) -> bool:
-    """Whether the segment has a piece inside the area (Liang and Barsky's clipping)."""
-    low, high = 0.0, 1.0
-    for axis in (0, 1):
-        step = end[axis] - start[axis]
-        for near, sign in ((area[axis], -1), (area[axis + 2], 1)):
-            p, q = sign * step, sign * (near - start[axis])
-            if p == 0:
-                if q <= 0:
-                    return False
-            elif p < 0:
-                low = max(low, q / p)
-            else:
-                high = min(high, q / p)
-    return high - low > 1e-6
-
-
-def layout(shape: dict, lang: str = "zh") -> list[tuple[int, str]]:
-    """What would look wrong in a drawing: (line, message). Distances are in the drawing's own units."""
-    problems, canvas = [], (0, 0, shape["width"], shape["height"])
-    say = lambda line, message: problems.append((line, message))
-    named = lambda text: "「" + "".join(text["rows"])[:24] + "」"
-    areas = [_area(text, lang) for text in shape["texts"]]
-    for text, area in zip(shape["texts"], areas):
-        if text["box"] is not None:
-            box = shape["boxes"][text["box"]]["at"]
-            wide, high = area[2] - area[0], ROW * (len(text["rows"]) - 1) + 14
-            if wide > box[2] - box[0] - 6:
-                say(text["line"], f"{named(text)} is about {wide:.0f} wide and its box {box[2] - box[0]:.0f}")
-            if high > box[3] - box[1] - 4:
-                say(text["line"], f"{named(text)} needs about {high:.0f} of height and its box has {box[3] - box[1]:.0f}")
-        elif not _inside(area, canvas):
-            say(text["line"], f"{named(text)} runs out of the drawing: it reaches {area[2]:.0f},{area[3]:.0f} of {shape['width']},{shape['height']}")
-    for box in shape["boxes"]:
-        if not _inside(box["at"], canvas):
-            say(box["line"], "the box runs out of the drawing")
-    for line in shape["lines"]:
-        if any(not _inside((*point, *point), canvas) for point in line["points"]):
-            say(line["line"], "the line runs out of the drawing")
-        tips = line["points"][-1:] * bool({"arrow", "both"} & set(line["style"])) + line["points"][:1] * ("both" in line["style"])
-        cover = next((box for box in shape["boxes"] if box["line"] > line["line"] and any(_inside((*tip, *tip), box["at"], -2) for tip in tips)), None)
-        if cover:
-            say(line["line"], f"the arrow's tip is hidden under the box in line {cover['line']}; write the line after that box")
-    for n, (text, area) in enumerate(zip(shape["texts"], areas)):
-        for other, there in zip(shape["texts"][n + 1:], areas[n + 1:]):
-            across, down = _shared(area, there)
-            if across > 3 and down > 3:
-                say(other["line"], f"{named(other)} lies on {named(text)}")
-        if text["box"] is None:
-            for box in shape["boxes"]:
-                across, down = _shared(area, box["at"])
-                if across > 3 and down > 3 and not _inside(area, box["at"], 3):
-                    say(text["line"], f"{named(text)} crosses the edge of the box in line {box['line']}")
-        core = (area[0] + 2, area[1] + 2, area[2] - 2, area[3] - 2)
-        for line in shape["lines"]:
-            covered = text["box"] is not None and shape["boxes"][text["box"]]["line"] > line["line"]  # a box drawn later hides the line
-            if not covered and any(_crosses(a, b, core) for a, b in zip(line["points"], line["points"][1:])):
-                say(line["line"], f"the line runs through {named(text)}")
-    for n, box in enumerate(shape["boxes"]):
-        for other in shape["boxes"][n + 1:]:
-            if "over" in other["style"]:  # the writer says that it overlaps on purpose
-                continue
-            across, down = _shared(box["at"], other["at"])
-            if across > 2 and down > 2 and not _inside(box["at"], other["at"]) and not _inside(other["at"], box["at"]):
-                say(other["line"], f"the box overlaps the one in line {box['line']}")
-    return problems
-
-
-def _text(text: dict, lang: str) -> str:
-    spans = "".join(f'<tspan x="{text["x"]:g}" dy="{ROW if n else 0}">{E(spaced(row, lang))}</tspan>' for n, row in enumerate(text["rows"]))
-    tone = "".join(f" ap-{name}" for name in text["tone"].split())
-    return f'<text x="{text["x"]:g}" y="{text["y"]:g}" text-anchor="{text["anchor"]}" class="ap-text{tone}">{spans}</text>'
-
-
-def _svg(shape: dict, parts: list[str], key: str, words: dict, lang: str) -> str:
-    heads = "".join(f'<marker id="{key}-{tone}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
-                    f'<path d="M0 0 L10 5 L0 10 z" class="ap-head-{tone}"/></marker>' for tone in ("ink", "accent", "muted")) if shape.get("lines") else ""
-    caption = f'<figcaption>{E(spaced(shape["caption"], lang))}</figcaption>' if shape["caption"] else ""
-    return (f'<figure class="ap-figure"><div class="ap-scroll" tabindex="0" role="group" aria-label="{E(words["scroll"], quote=True)}">'
-            f'<svg viewBox="0 0 {shape["width"]} {shape["height"]}" role="img" aria-labelledby="{key}-t"><title id="{key}-t">{E(spaced(shape["alt"], lang))}</title>'
-            f'{f"<defs>{heads}</defs>" if heads else ""}{"".join(parts)}</svg></div>{caption}</figure>')
-
-
-def draw(shape: dict, key: str, words: dict, lang: str) -> str:
-    parts = []  # in the order they were written: a box covers the lines above it in the file
-    for box in shape["boxes"]:
-        left, top, right, bottom = box["at"]
-        parts.append((box["line"], f'<rect x="{left:g}" y="{top:g}" width="{right - left:g}" height="{bottom - top:g}" rx="4" class="ap-box{"".join(" ap-" + s for s in box["style"] if s != "over")}"/>'))
-    for line in shape["lines"]:
-        tone = next((s for s in line["style"] if s in ("accent", "muted")), "ink")
-        path = " L".join(f"{x:g} {y:g}" for x, y in line["points"])
-        end = f' marker-end="url(#{key}-{tone})"' if {"arrow", "both"} & set(line["style"]) else ""
-        end += f' marker-start="url(#{key}-{tone})"' if "both" in line["style"] else ""
-        parts.append((line["line"], f'<path d="M{path}" class="ap-line ap-line-{tone}{" ap-dashed" if "dash" in line["style"] else ""}"{end}/>'))
-    return _svg(shape, [part for _, part in sorted(parts, key=lambda part: part[0])] + [_text(text, lang) for text in shape["texts"]], key, words, lang)
-
-
-def bits(caption: str, body: list[str], line: int, key: str, words: dict, lang: str) -> str:
-    """One register row: every line is "31:24 NAME VALUE" or "0 NAME VALUE", from the highest bit down."""
-    fields = []
-    for number, text in enumerate(body, line + 1):
-        found = re.fullmatch(r"(\d+)(?::(\d+))? (\S+) (\S+)", text.strip())
-        if not found:
-            raise PageError(number, f"a bits line reads \"31:24 NAME VALUE\", not {text!r}")
-        high, low = int(found[1]), int(found[2] or found[1])
-        if low > high or fields and fields[-1][1] != high + 1:
-            raise PageError(number, f"bit {high} does not follow" + (f" bit {fields[-1][1]}" if fields else ""))
-        fields.append((high, low, found[3], found[4]))
-    width, need = 756, [max(_width(name, 15), _width(value, 15), _width(f"{high}:{low}", 12)) + 12 for high, low, name, value in fields]
-    extra = [(high - low) ** .5 for high, low, *_ in fields]
-    spare = max(0, width - sum(need))
-    sizes = [n + spare * e / (sum(extra) or 1) for n, e in zip(need, extra)]
-    scale, parts, x = min(1, width / sum(sizes)), [], 2.0
-    for (high, low, name, value), size in zip(fields, sizes):
-        w = size * scale
-        quiet = name in ("保留", "其他", "Reserved", "Other")
-        parts.append(f'<rect x="{x:.1f}" y="24" width="{w:.1f}" height="58" class="ap-box{"" if quiet else " ap-soft"}"/>')
-        for y, text, tone in ((16, f"{high}:{low}" if high != low else str(high), "small muted"), (48, name, "muted" if quiet else "strong"), (70, value, "mono muted" if quiet else "mono")):
-            parts.append(_text({"x": round(x + w / 2, 1), "y": y, "rows": [text], "anchor": "middle", "tone": tone}, lang))
-        x += w
-    said = words["comma"].join(f"bits {high}:{low} {name}={value}" for high, low, name, value in fields)
-    return _svg({"width": 760, "height": 88, "alt": f"{caption}{words['colon']}{said}", "caption": caption}, parts, key, words, lang)
-
-
-# ---- text ---------------------------------------------------------------------------------------------------------
-
-def spaced(text: str, lang: str = "zh") -> str:
-    """One space between Chinese and Latin text or digits, whatever the writer typed."""
-    return re.sub(rf"(?<=[{CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{CJK}])", " ", text) if lang == "zh" else text
-
-
-class Writer:
-    """Turns the small Markdown subset into HTML and keeps the drawings it met, for `layout`."""
-
-    def __init__(self, series: dict, key: str, lang: str | None = None):
-        self.series, self.key, self.count, self.shapes = series, key, 0, []
-        self.lang = lang or series["lang"]
-        self.words = series["labels"] if self.lang == series["lang"] else WORDS.get(self.lang, WORDS["en"])
-
-    def _link(self, name: str) -> str:
-        links = self.series["links"]
-        found = re.fullmatch(r"([A-Za-z-]+)(\d+)", name)
-        if name in links:
-            return self._target(links[name])
-        if found and found[1] in links:
-            return self._target(links[found[1]].replace("{n}", found[2]).replace("{nnn}", found[2].zfill(3)))
-        raise PageError(self.line, f"[[{name}]] has no address in the series file")
-
-    def _target(self, address: str) -> str:
-        if not re.match(r"(?:https?://|#|\.{0,2}/|[\w-]+(?:/|\.html))", address):
-            raise PageError(self.line, f"a link goes to http(s), a relative page or #place, not {address!r}")
-        return address
-
-    def inline(self, text: str) -> str:
-        out = []
-        for part in re.split(r"(`[^`]+`|\[\[[^\]|]+(?:\|[^\]]+)?\]\]|\[[^\]]+\]\([^)\s]+\)|\*\*.+?\*\*)", text):
-            if part.startswith("`") and len(part) > 2:
-                out.append(f"<code>{E(part[1:-1])}</code>")
-            elif part.startswith("[["):
-                name, _, label = part[2:-2].partition("|")
-                out.append(f'<a href="{E(self._link(name), quote=True)}">{E(spaced(label or name, self.lang))}</a>')
-            elif found := re.fullmatch(r"\[([^\]]+)\]\(([^)\s]+)\)", part):
-                out.append(f'<a href="{E(self._target(found[2]), quote=True)}">{E(spaced(found[1], self.lang))}</a>')
-            elif part.startswith("**") and len(part) > 4:
-                out.append(f"<strong>{self.inline(part[2:-2])}</strong>")
-            else:
-                out.append(E(part))
-        # Text only, never an attribute; code keeps what the writer typed.
-        pieces, code = [], False
-        for piece in re.split(r"(<[^>]+>)", "".join(out)):
-            code = piece == "<code>" or code and piece != "</code>"
-            pieces.append(piece if code or piece.startswith("<") else spaced(piece, self.lang))
-        return "".join(pieces)
-
-    def table(self, head: list[str], rows: list[list[str]], cls: str = "ap-rows") -> str:
-        """Every cell names its column, so a phone can show a row as a short labelled list instead of cutting it off."""
-        names = [E(spaced(cell, self.lang), quote=True) for cell in head]
-        cell = lambda n, text: (f'<th scope="row" data-label="{names[n]}">{text}</th>' if not n else f'<td data-label="{names[n]}">{text}</td>')
-        return (f'<div class="ap-table {cls}" tabindex="0" role="region" aria-label="{E(self.words["scroll"], quote=True)}"><table><thead><tr>'
-                + "".join(f'<th scope="col">{self.inline(name)}</th>' for name in head) + "</tr></thead><tbody>"
-                + "".join("<tr>" + "".join(cell(n, self.inline(text)) for n, text in enumerate(row)) + "</tr>" for row in rows) + "</tbody></table></div>")
-
-    def blocks(self, lines: list[str], first: int) -> str:
-        out, n = [], 0
-        while n < len(lines):
-            line, self.line = lines[n], first + n
-            if not line.strip():
-                n += 1
-            elif line.startswith("```"):
-                end = next(m for m in range(n + 1, len(lines)) if lines[m].startswith("```"))
-                kind, _, header = line[3:].partition(" ")
-                self.count += 1
-                key = f"{self.key}-f{self.count}"
-                if kind == "draw":
-                    shape = _drawing(header, lines[n + 1:end], self.line)
-                    self.shapes.append(shape)
-                    out.append(draw(shape, key, self.words, self.lang))
-                elif kind == "bits":
-                    out.append(bits(header.strip(), lines[n + 1:end], self.line, key, self.words, self.lang))
-                else:
-                    out.append(f"<pre><code>{E(chr(10).join(lines[n + 1:end]))}</code></pre>")
-                n = end + 1
-            elif line.startswith("### "):
-                out.append(f"<h3>{self.inline(line[4:])}</h3>")
-                n += 1
-            elif line.startswith("|"):
-                rows = []
-                while n < len(lines) and lines[n].startswith("|"):
-                    rows.append([cell.strip() for cell in lines[n].strip().strip("|").split("|")] if lines[n].strip() != "|" else [])
-                    n += 1
-                if len(rows) < 3 or any(len(row) != len(rows[0]) for row in rows) or not all(re.fullmatch(r":?-+:?", cell) for cell in rows[1]):
-                    raise PageError(self.line, "a table needs a head, a line of dashes and rows that all have as many cells")
-                out.append(self.table(rows[0], rows[2:]))
-            elif re.match(r"(?:- |\d+\. )", line):
-                pattern, items = r"- " if line.startswith("- ") else r"\d+\. ", []
-                while n < len(lines) and re.match(pattern, lines[n]):
-                    self.line = first + n
-                    items.append(f"<li>{self.inline(re.sub('^' + pattern, '', lines[n]))}</li>")
-                    n += 1
-                tag = "ul" if pattern == "- " else "ol"
-                out.append(f"<{tag}>{''.join(items)}</{tag}>")
-            else:
-                paragraph = []
-                while n < len(lines) and lines[n].strip() and not re.match(r"(?:```|### |\||- |\d+\. )", lines[n]):
-                    paragraph.append(lines[n].strip())
-                    n += 1
-                out.append(f"<p>{self.inline(('' if self.lang == 'zh' else ' ').join(paragraph))}</p>")
-        return "\n".join(out)
-
-
-# ---- the page -----------------------------------------------------------------------------------------------------
-
-def _place(item: dict, series: dict) -> str:
-    first, last = item["pages"]
-    parts = [series["sources"][item["source"]]["name"], f"§{item['section']}" if item["section"] else "", item["figure"]]
-    return " ".join(part for part in parts if part) + series["labels"]["pages"].format(first if first == last else f"{first}–{last}")
-
-
-def render(page: dict, series: dict) -> tuple[str, Writer]:
-    """The page's body, without the frame around it."""
-    head, words = page["head"], series["labels"]
-    writer = Writer(series, f"p{re.sub(r'[^0-9A-Za-z]+', '-', head.get('number') or head.get('slug') or '')}")
-    edition = re.sub(r"\{(\w+)\}", lambda m: head.get(m[1], ""), series["edition"])
-    opening, contents, out, number = "", [], [], 0
-    for block in page["body"]:
-        name, text = block["name"], ""
-        writer.line = block["at"]
-        if block["kind"] == "section":
-            number += 1
-            title, anchor = writer.inline(name), f"s-{number}"
-            text = writer.blocks(block["lines"], block["line"])
-            if block["sources"]:
-                places = "".join(f"<li>{writer.inline(item['look'])}{E(words['colon'])}{E(_place(item, series))}</li>" for item in block["sources"])
-                text += f'<div class="ap-source"><p>{E(words["sources"])}</p><ul>{places}</ul></div>'
-        elif name == "before":
-            opening = writer.blocks(block["lines"], block["line"])
+def draw(folder: Path) -> list[str]:
+    """Every NAME.d2 becomes NAME.svg beside it; a file whose name starts with _ is a piece that others use."""
+    drawn, folder = [], folder.resolve()
+    for source in sorted(folder.rglob("*.d2")):
+        if source.name.startswith("_") or {"node_modules", ".vitepress"} & set(source.relative_to(folder).parts):
             continue
+        target = source.with_suffix(".svg")
+        if target.is_symlink() or target.exists() and b"data-d2-version=" not in target.read_bytes():
+            raise AgfError(f"{target.relative_to(folder)} was not drawn by D2, and {source.name} would replace it; give one of the two another name.")
+        _run([outside.program("d2"), str(source), str(target)], source.parent, f"D2, {source.relative_to(folder)},", 120)
+        text = target.read_text(encoding="utf-8")
+        # In a rule the name of the font gets others behind it; where the font itself is defined (src:) the name stays alone.
+        text = re.sub(r"\{([^{}]*)\}", lambda rule: rule[0] if "src:" in rule[1] else re.sub(r"(font-family:\s*\"?d2-[\w-]+\"?)", rf"\1{FALLBACK}", rule[0]), text)
+        target.write_text(text, encoding="utf-8", newline="\n")
+        drawn.append(target.relative_to(folder).as_posix())
+    return drawn
+
+
+def _site(given: str) -> Path:
+    folder = Path(given).resolve()
+    if not (folder / ".vitepress").is_dir() or not (folder / "package-lock.json").is_file():
+        raise AgfError(f"{given} is not a VitePress folder with a package-lock.json. `agf make page example FOLDER` writes one to start from.")
+    return folder
+
+
+def _prepare(folder: Path, node: str, npm: str) -> bool:
+    """Install exactly what package-lock.json names, each compared with its checksum by npm; no package runs a script of its own."""
+    lock = hashlib.sha256((folder / "package-lock.json").read_bytes()).hexdigest()
+    mark = folder / "node_modules/.agf-lock"
+    if mark.is_file() and mark.read_text() == lock:
+        return False
+    _run([node, npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], folder, "npm ci", npm_config_update_notifier="false")
+    mark.write_text(lock)
+    return True
+
+
+def _version(folder: Path) -> str:
+    return read_json(folder / "package-lock.json").get("packages", {}).get("node_modules/vitepress", {}).get("version", "?")
+
+
+def build(args) -> dict:
+    folder = _site(args.folder)
+    out = Path(args.out or folder / ".vitepress/dist").resolve()
+    if folder.is_relative_to(out):
+        raise AgfError(f"{out} holds the pages themselves, and VitePress empties the folder it writes to; nothing was built.")
+    # hashmap.json is the last file that VitePress writes: an index.html alone could be anybody's work (review 2026-12-26).
+    earlier = (out / "hashmap.json").is_file() and not any((out / name).exists() for name in ("package.json", ".vitepress", ".git", "src"))
+    if (args.out or out != folder / ".vitepress/dist") and out.exists() and not earlier and any(out.iterdir()):
+        raise AgfError(f"{out} holds something else than a site that VitePress made, and VitePress empties the folder it writes to; nothing was built.")
+    try:
+        drawn, (node, npm) = draw(folder), _node()
+    except outside.Unavailable as exc:
+        return outside.unavailable(exc)
+    fetched = _prepare(folder, node, npm)
+    _run([node, str(folder / "node_modules/vitepress/bin/vitepress.js"), "build", str(folder), "--outDir", str(out), *(["--base", args.base] if args.base else [])], folder, "VitePress")
+    ours, theirs = _version(TEMPLATE), _version(folder)
+    pages = [path.relative_to(out).as_posix() for path in sorted(out.rglob("*.html"))]
+    return {"status": "BUILT", "out": str(out), "pages": pages, "drawings": drawn, "vitepress": theirs, **({"packages_installed": True} if fetched else {}),
+            **({"other_version": f"AGF now comes with VitePress {ours}: copy package.json and package-lock.json from templates/site when that is newer."} if ours != theirs else {}),
+            "next_steps": [f"agf make page check {args.folder}", f"agf make page site {out}{' --public https://HOST' + args.base.rstrip('/') if (args.base or '').startswith('/') else ''}",
+                           f"cd {folder} && {node} node_modules/vitepress/bin/vitepress.js dev"],
+            "limitation": "Nobody has looked at the pages yet. Look at every figure once in a wide and once in a narrow window: D2 places the boxes, it does not know whether the figure is right."}
+
+
+def example(args) -> dict:
+    """A small site with one chapter, one figure and one source, to start from."""
+    target = Path(args.folder)
+    files = {target / (".gitignore" if name.name == "gitignore" else name): path for path in sorted(TEMPLATE.rglob("*"))
+             if (name := path.relative_to(TEMPLATE)) and path.is_file() and not {"node_modules", "dist", "cache"} & set(name.parts)}
+    if there := [str(name) for name in files if name.exists() or name.is_symlink()]:
+        raise AgfError(f"Nothing was written, because these files are already there: {', '.join(there)}")
+    made = [str(write_text(name, path.read_text(encoding="utf-8"))) for name, path in files.items()]
+    return {"status": "CREATED", "files": made, "next_steps": [f"agf make page {target}"]}
+
+
+# ---- the sources --------------------------------------------------------------------------------------------------
+
+def _line(text: str, names: list[str]) -> dict | str | None:
+    """One line of a page as a source; a text says why it cannot be read; None: it is something else."""
+    item = re.match(r"\s*[-*]\s+(.*)", text)
+    name = next((name for name in names if item and item[1].startswith(name)), None)
+    if not name:
+        return None
+    words = re.search(r"<!--\s*(.*?)\s*-->", item[1])
+    place, colon, look = re.sub(r"<!--.*?-->", "", item[1])[len(name):].partition("：" if "：" in item[1] else ": ")
+    found: dict = {"source": name, "section": "", "figure": "", "pages": None, "look": look.strip(), "words": words[1] if words else ""}
+    for match in PLACE.finditer(place):
+        if match["section"]:
+            found["section"] = match["section"]
+        elif match["kind"]:
+            found["figure"] = f"{'Table' if match['kind'].lower() in ('表', 'table') else 'Figure'} {match['number']}"
         else:
-            title, anchor = E(words[name]), name
-            if name == "confuse":
-                text = writer.table([words["assume"], words["fact"]], [cells for _, cells in block["pairs"]], "ap-stack")
-            elif name == "check":
-                text = '<dl class="ap-check">' + "".join(f"<dt>{writer.inline(q)}</dt><dd>{writer.inline(a)}</dd>" for _, (q, a) in block["pairs"]) + "</dl>"
-            else:
-                text = writer.blocks(block["lines"], block["line"])
-        if name != "next" or block["kind"] == "section":
-            contents.append(f'<li><a href="#{anchor}">{re.sub("<[^>]+>", "", title)}</a></li>')
-        out.append(f'<section class="ap-section" id="{anchor}"><h2>{title}</h2>{text}</section>')
-    top = (f'<header>{f"""<p class="ap-edition">{E(edition)}</p>""" if edition else ""}<h1>{E(spaced(head["title"], series["lang"]))}</h1>{opening}</header>'
-           + (f'<nav class="ap-contents" aria-label="{E(words["contents"], quote=True)}"><ol>{"".join(contents)}</ol></nav>' if len(contents) > 2 else ""))
-    return "\n".join([top, *out]), writer
-
-
-def render_edition(page: dict, name: str, series: dict) -> tuple[str, Writer]:
-    """A short edition, such as a summary in another language. Its block is named after the language when that differs."""
-    if name not in page["editions"]:
-        raise AgfError(f"This page has no edition {name!r}; it has: {', '.join(page['editions']) or 'none'}")
-    lang, block = name if name in WORDS else series["lang"], page["editions"][name]
-    writer = Writer(series, f"e-{name}", lang)
-    return writer.blocks(block["lines"], block["line"]), writer
-
-
-CSS = """
-.ap{color:var(--ap-ink);background:var(--ap-paper);font:17px/1.9 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-text-size-adjust:100%;min-height:100vh;padding:clamp(16px,3vw,36px)}
-.ap *{box-sizing:border-box}
-.ap main{max-width:820px;margin:auto}
-.ap-top{max-width:820px;margin:0 auto;display:flex;justify-content:flex-end}
-.ap-top button{font:inherit;font-size:.88em;background:var(--ap-surface);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:5px;padding:.4rem .8rem;min-height:44px;cursor:pointer}
-.ap :focus-visible{outline:3px solid var(--ap-accent);outline-offset:3px}
-.ap h1{font-size:clamp(1.7rem,3.2vw,2.4rem);line-height:1.4;margin:.2rem 0 1rem}
-.ap h2{font-size:clamp(1.3rem,2.5vw,1.6rem);line-height:1.55;margin:0 0 1rem}
-.ap h3{font-size:1.05rem;line-height:1.65;margin:1.6em 0 .4em;color:var(--ap-accent)}
-.ap p{margin:.7rem 0 1.15rem;overflow-wrap:anywhere}
-.ap a{color:var(--ap-accent);text-underline-offset:.2em}
-.ap code{font-size:.92em;background:var(--ap-soft);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
-.ap pre{overflow-x:auto;background:var(--ap-soft);padding:1rem;border-radius:4px;line-height:1.6}.ap pre code{padding:0;background:none}
-.ap :is(ul,ol){padding-left:1.5rem}.ap li{margin:.4rem 0}
-.ap-edition{color:var(--ap-muted);font-size:.9em}
-.ap-contents{margin:1.6rem 0 0;border-top:1px solid var(--ap-line)}
-.ap .ap-contents ol{list-style:none;margin:0;padding:0}.ap .ap-contents li{margin:0;border-bottom:1px solid var(--ap-line)}
-.ap .ap-contents a{display:block;padding:.55rem 0;color:var(--ap-ink);text-decoration:none;line-height:1.6}.ap .ap-contents a:hover{color:var(--ap-accent)}
-.ap-section{padding:2.6rem 0 1rem;border-bottom:1px solid var(--ap-line);scroll-margin-top:1rem}.ap-section:last-child{border-bottom:0}
-.ap-source{margin-top:1.4rem;font-size:.85em;line-height:1.75;color:var(--ap-muted)}.ap .ap-source :is(p,ul){margin:0}.ap .ap-source li{margin:.1rem 0}
-.ap-check dt{font-weight:650;margin-top:1.2rem}.ap-check dd{margin:.3rem 0 0}
-.ap-figure{margin:1.4rem 0 1.8rem}.ap-scroll{overflow-x:auto}
-.ap-figure svg{display:block;width:100%;min-width:640px;height:auto}.ap-figure figcaption{margin-top:.5rem;font-size:.88em;line-height:1.7;color:var(--ap-muted)}
-.ap-text{fill:var(--ap-ink);font-size:14px;font-family:inherit}.ap-text.ap-strong{font-size:15px;font-weight:650}.ap-text.ap-small{font-size:12px}
-.ap-text.ap-muted{fill:var(--ap-muted)}.ap-text.ap-accent{fill:var(--ap-accent)}.ap-text.ap-mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
-.ap-box{fill:var(--ap-surface);stroke:var(--ap-muted)}.ap-box.ap-soft{fill:var(--ap-soft);stroke:var(--ap-accent)}.ap-box.ap-accent{fill:var(--ap-surface);stroke:var(--ap-accent);stroke-width:2.5}.ap-box.ap-dash{stroke-dasharray:5 4}
-.ap-line{fill:none;stroke-width:1.6}.ap-line-ink{stroke:var(--ap-ink)}.ap-line-accent{stroke:var(--ap-accent);stroke-width:2}.ap-line-muted{stroke:var(--ap-muted)}.ap-dashed{stroke-dasharray:6 5}
-.ap-head-ink{fill:var(--ap-ink)}.ap-head-accent{fill:var(--ap-accent)}.ap-head-muted{fill:var(--ap-muted)}
-.ap-table{overflow-x:auto;margin:1.2rem 0 1.6rem;border-top:2px solid var(--ap-ink);border-bottom:1px solid var(--ap-ink)}
-.ap-table table{width:100%;min-width:33em;border-collapse:collapse}
-.ap-table :is(th,td){text-align:left;vertical-align:top;font-weight:400;font-size:.95em;line-height:1.7;padding:.6rem .8rem .6rem 0;min-width:7.5em;border-bottom:1px solid var(--ap-line)}
-.ap-table thead th{color:var(--ap-muted);font-size:.88em}.ap-table tbody tr:last-child :is(th,td){border-bottom:0}
-@media(max-width:640px){
-.ap-table table{min-width:0}.ap-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.ap-table :is(table,tbody,tr){display:block}.ap-table tbody tr{padding:.7em 0;border-bottom:1px solid var(--ap-line)}.ap-table tbody tr:last-child{border-bottom:0}
-.ap-table tbody :is(th,td){display:block;padding:.15em 0;border:0}
-.ap-table tbody :is(th,td):not([data-label=""])::before{content:attr(data-label) "\\ff1a";color:var(--ap-muted);font-size:.88em}
-.ap-stack tbody :is(th,td){position:relative;padding-left:5.4em}.ap-stack tbody :is(th,td)::before{position:absolute;left:0}
-}
-@media print{.ap{padding:0}.ap-top,.ap-contents{display:none}.ap-figure{break-inside:avoid}.ap-figure svg{min-width:0}}
-"""
-SCRIPT = ("(function(){var r=document.documentElement;document.querySelector('[data-theme-toggle]').addEventListener('click',function(){"
-          "var d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=d?'light':'dark';});})();")
-
-
-def style(series: dict) -> str:
-    light, dark = ("".join(f"--ap-{name}:{pair[n]};" for name, pair in series["colours"].items()) for n in (0, 1))
-    return (f":root{{color-scheme:light dark;{light}}}\n@media(prefers-color-scheme:dark){{:root:not([data-theme=light]){{{dark}}}}}\n"
-            f":root[data-theme=dark]{{color-scheme:dark;{dark}}}\n:root[data-theme=light]{{color-scheme:light}}\nbody{{margin:0}}{CSS}")
-
-
-def frame(title: str, body: str, series: dict, lang: str) -> str:
-    robots = '<meta name="robots" content="noindex">' if series["noindex"] else ""
-    return (f'<!doctype html>\n<html lang="{"zh-Hant" if lang == "zh" else lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{robots}'
-            f"<title>{E(spaced(title, lang))}</title><style>{style(series)}</style></head><body><div class=\"ap\">"
-            f'<div class="ap-top"><button type="button" data-theme-toggle>{E(series["labels"]["theme"])}</button></div>\n<main>{body}</main></div>\n<script>{SCRIPT}</script>\n</body></html>\n')
-
-
-# ---- checks -------------------------------------------------------------------------------------------------------
-
-def _fences(lines: list[str]) -> list[str]:
-    """The same lines with everything inside ``` left empty, so line numbers stay."""
-    out, inside = [], False
-    for line in lines:
-        mark = line.startswith("```")
-        out.append("" if inside or mark else line)
-        inside ^= mark
-    return out
-
-
-def review(page: dict, series: dict, shapes: list[dict]) -> list[dict]:
-    """What the text and the drawings themselves show: limits of the series, words to avoid, figure numbers, geometry."""
-    found, limits = [], series["limits"]
-    say = lambda line, kind, message: found.append({"line": line, "kind": kind, "message": message})
-    for shape in shapes:
-        for line, message in layout(shape, series["lang"]):
-            say(line, "drawing", message)
-    captions = [int(m[1]) for shape in shapes if (m := re.match(r"(?:圖|Figure|Fig\.)\s*(\d+)", shape["caption"]))]
-    if captions != list(range(1, len(captions) + 1)):
-        say(1, "figures", f"the captions count {', '.join(map(str, captions))}")
-    for block in [*page["body"], *page["editions"].values()]:
-        lines = _fences(block["lines"])
-        if block["kind"] == "section":
-            if len(block["sources"]) < limits.get("sources", 0):
-                say(block["at"], "sources", f"{block['name']}: {len(block['sources'])} of {limits['sources']} sources")
-        if "bold" in limits and (bold := sum(line.count("**") for line in lines) // 2) > limits["bold"]:
-            say(block["at"], "bold", f"{block['name']}: {bold} bold passages, the series allows {limits['bold']}")
-        for offset, line in enumerate(lines):
-            for name, pattern in series["avoid"].items():
-                if match := re.search(pattern, line):
-                    say(block["line"] + offset, "avoid", f"{name}: {match[0]!r}")
-            if captions:
-                for match in re.finditer(r"(?<![A-Za-z0-9 ])圖\s*(\d+)", line):
-                    if int(match[1]) not in captions:
-                        say(block["line"] + offset, "figures", f"圖 {match[1]} is not on this page")
+            first = int(match["a"] or match["c"])
+            found["pages"] = (first, int(match["b"] or match["d"] or first))
+    rest = re.sub(r"[\s,，、()（）]", "", PLACE.sub("", place))
+    if rest or not found["pages"] or found["pages"][0] > found["pages"][1] or not colon:
+        return f"a source reads \"- {name} §2.1 表 4 第 3-4 頁：去看什麼 <!-- 那一頁的一段原文 -->\"" + (f"; {rest!r} was not understood" if rest else "; it needs a page and a colon")
     return found
 
 
-def sources(page: dict, series: dict, files: dict[str, Path], conditions: bool = False) -> tuple[list[dict], dict, dict]:
-    """Every source line compared with its PDF: findings, the limiting sentences beside each place, and what was not compared."""
+def _read(path: Path, names: list[str]) -> tuple[list[dict], list[dict], list[str]]:
+    """(sources, findings, sections without a source) of one page."""
+    found, wrong, bare, section, inside, code = [], [], [], None, False, None
+    for number, text in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        fence = re.match(r"\s*(?:[-*>]\s+)*(`{3,}|~{3,})(.*)", text)
+        if code:  # it ends at the same sign, at least as often, with nothing behind it
+            code = None if fence and fence[1][0] == code[0][0] and len(fence[1]) >= len(code[0]) and not fence[2].strip() else code
+            continue
+        if fence and not (fence[1][0] == "`" and "`" in fence[2]):
+            code = fence[1], number
+            continue
+        if text.startswith("## "):
+            section = text[3:].strip()
+            bare.append(section)
+        inside = bool(BLOCK.match(text)) or inside and not re.match(r":::\s*$", text)
+        source = _line(text, names)
+        if isinstance(source, dict):
+            found.append({"file": path, "line": number, **source})
+            if section in bare:
+                bare.remove(section)
+        elif source or inside and re.match(r"\s*[-*]\s", text):
+            wrong.append({"file": path, "line": number, "kind": "source-unreadable", "message": source or f"this source starts with no name from {SOURCES}"})
+        if re.search(r"!\[\s*\]\(", text):
+            wrong.append({"file": path, "line": number, "kind": "figure", "message": "a figure needs words in ![...] that say what it shows, for those who cannot see it"})
+    if code:
+        wrong.append({"file": path, "line": code[1], "kind": "source-unreadable", "message": "this block of code never ends, so nothing below it was read"})
+    return found, wrong, bare
+
+
+def compare(items: list[dict], sources: dict, files: dict[str, Path], conditions: bool = False) -> tuple[list[dict], dict, dict]:
+    """Every source with its document: findings, the limiting sentences beside each place, and what was not compared."""
     from . import citations
     found, limits, skipped = [], {}, {}
-    items = [item for block in page["body"] for item in block.get("sources", ())]
     for name in sorted({item["source"] for item in items}):
         mine = [item for item in items if item["source"] == name]
         if name not in files:
             skipped[name] = f"{len(mine)} places, no PDF given"
             continue
-        offset = series["sources"][name].get("offset", 0)
+        offset = sources[name].get("offset", 0)
         wanted = [{"page": tuple(number + offset for number in item["pages"]), "quote": item["words"], "figure": item["figure"], "section": item["section"]} for item in mine]
-        compared = citations.check(files[name], wanted, offset)
+        try:
+            compared = citations.check(files[name], wanted, offset)
+        except citations.NoReader as exc:
+            skipped[name] = str(exc)
+            continue
         if compared["sections_not_compared"]:
-            skipped[f"{name} sections"] = compared["sections_not_compared"]
+            skipped[f"{name}, sections"] = compared["sections_not_compared"]
         for item, result in zip(mine, compared["citations"]):
-            for problem in result["problems"]:
-                found.append({"line": item["line"], "kind": f"source-{problem['kind']}", "message": problem["message"]})
+            found += [{"file": item["file"], "line": item["line"], "kind": f"source-{problem['kind']}", "message": problem["message"]} for problem in result["problems"]]
+            if item["figure"] and not item["words"]:
+                found.append({"file": item["file"], "line": item["line"], "kind": "source-words", "message": "only the place was compared; add words of that page in <!-- -->"})
         if conditions:
             for item, near in zip(mine, citations.limits(files[name], wanted)):
-                limits[f"line {item['line']}: {item['look']}"] = near
+                limits[f"{item['file'].name} line {item['line']}: {item['look']}"] = near
     return found, limits, skipped
 
 
-# ---- commands -----------------------------------------------------------------------------------------------------
-
-def _open(args) -> tuple[Path, dict, dict, Path | None]:
-    path = Path(args.input)
-    beside = path.parent / "series.json"
-    chosen = Path(args.series) if args.series else beside if beside.is_file() else None
-    series = settings(chosen)
-    try:
-        return path, load(path.read_text(encoding="utf-8-sig"), series), series, chosen
-    except PageError as exc:
-        raise AgfError(f"{path.name}, {exc}") from exc
-
-
-def build(args) -> dict:
-    path, page, series, _ = _open(args)
-    try:
-        body, writer = render_edition(page, args.edition, series) if args.edition else render(page, series)
-    except PageError as exc:
-        raise AgfError(f"{path.name}, {exc}") from exc
-    title = page["head"].get(f"title-{writer.lang}", page["head"]["title"])
-    if args.edition and not args.fragment:
-        body = f'<header><p class="ap-edition">{E(series["editions"][args.edition])}</p><h1>{E(spaced(title, writer.lang))}</h1></header>\n{body}'
-    text = body + "\n" if args.fragment else frame(title, body, series, writer.lang)
-    target = write_text(args.out, text, overwrite=args.force)
-    problems = [{"line": line, "message": message} for shape in writer.shapes for line, message in layout(shape, writer.lang)]
-    return {"status": "BUILT", "out": str(target), "bytes": len(text.encode()), "sections": sum(block["kind"] == "section" for block in page["body"]),
-            "drawings": len(writer.shapes), **({"drawing_problems": problems} if problems else {}),
-            "limitation": "The page was not opened in a browser. `agf make page check` compares the sources."}
-
-
 def check(args) -> dict:
-    path, page, series, chosen = _open(args)
-    files = {}
-    for name, item in series["sources"].items():
-        if item.get("file") and (local := (chosen.parent / item["file"])).is_file():
-            files[name] = local
+    given = Path(args.input).resolve()
+    if not given.exists():
+        raise AgfError(f"No such page or folder: {args.input}")
+    folder = given if given.is_dir() else next((place for place in given.parents if (place / SOURCES).is_file()), given.parent)
+    chapters = [given] if given.is_file() else [path for path in sorted(given.rglob("*.md")) if not {"node_modules", ".vitepress"} & set(path.relative_to(given).parts)]
+    listed = folder / SOURCES
+    sources = read_json(listed) if listed.is_file() else {}
+    if not isinstance(sources, dict) or not all(isinstance(item, dict) and set(item) <= {"file", "offset"} and type(item.get("offset", 0)) is int for item in sources.values()):
+        raise AgfError(f'{listed} is an object such as {{"範例規格 1.0": {{"file": "example-spec.pdf", "offset": 0}}}}; offset: how many pages the file runs ahead of the printed numbers')
+    files = {name: path for name, item in sources.items() if item.get("file") and (path := folder / item["file"]).is_file()}
     for pair in args.pdf:
         name, equals, value = pair.partition("=")
-        if not equals or name not in series["sources"] or not Path(value).is_file():
-            raise AgfError(f"--pdf takes NAME=FILE with a name from the series file and an existing PDF, not {pair!r}")
+        if not equals or name not in sources or not Path(value).is_file():
+            raise AgfError(f"--pdf takes NAME=FILE with a name from {SOURCES} and an existing PDF, not {pair!r}")
         files[name] = Path(value)
-    try:
-        _, writer = render(page, series)
-        for name in page["editions"]:
-            writer.shapes += render_edition(page, name, series)[1].shapes
-    except PageError as exc:
-        raise AgfError(f"{path.name}, {exc}") from exc
-    findings = review(page, series, writer.shapes)
-    from .citations import NoReader
-    try:
-        wrong, limits, skipped = sources(page, series, files, args.conditions)
-    except NoReader as exc:
-        wrong, limits, skipped = [], {}, {"all": str(exc)}
-    findings = sorted(findings + wrong, key=lambda item: item["line"])
-    return {"status": "PROBLEMS" if findings else "CLEAN", "findings": findings, "drawings": len(writer.shapes),
-            "sources": sum(len(block.get("sources", ())) for block in page["body"]), **({"not_compared": skipped} if skipped else {}),
-            **({"conditions": limits} if limits else {}), "_exit_code": 1 if findings else 0,
-            "limitation": "Text widths are estimated. A source that matches shows that the words are on the page, not that the text says what they mean."}
-
-
-def example(args) -> dict:
-    """A small page and its series file, to start from."""
-    folder = Path(__file__).resolve().parent.parent / "templates/pages"
-    target = Path(args.folder)
-    made = [write_text(target / name, (folder / name).read_text(encoding="utf-8")) for name in ("example.md", "series.json")]
-    return {"status": "CREATED", "files": [str(path) for path in made], "next_steps": [f"agf make page {made[0]} --out {target / 'example.html'}"]}
+    items, findings, bare = [], [], {}
+    for path in chapters:
+        found, wrong, alone = _read(path, sorted(sources, key=len, reverse=True))
+        items, findings = items + found, findings + wrong
+        bare |= {path.name: alone} if alone and found else {}
+    wrong, limits, skipped = compare(items, sources, files, args.conditions)
+    findings = [{**item, "file": os.path.relpath(item["file"], folder)} for item in sorted(findings + wrong, key=lambda item: (str(item["file"]), item["line"]))]
+    return {"status": "PROBLEMS" if findings else "INCOMPLETE" if skipped or not items else "CLEAN", "findings": findings, "pages": len(chapters), "sources": len(items),
+            **({"not_compared": skipped} if skipped else {}), **({"sections_without_a_source": bare} if bare else {}), **({"conditions": limits} if limits else {}),
+            "_exit_code": 1 if findings or skipped or not items else 0,
+            "limitation": "A source that matches shows that the words are on the page, not that the text says what they mean."}
 
 
 def register(subparsers) -> None:
-    group = subparsers.add_parser("page", help="Build a teaching page with drawings and sources from one text file, and check it")
+    group = subparsers.add_parser("page", help="Build teaching pages with VitePress and D2 from a folder of Markdown, and check their sources")
     commands = group.add_subparsers(dest="page_operation", required=True)
-    item = commands.add_parser("build", help="Write one self-contained HTML file")
-    item.add_argument("input")
-    item.add_argument("--out", required=True)
-    item.add_argument("--edition", help="Build this short edition (a block such as `--- en`) instead of the page")
-    item.add_argument("--fragment", action="store_true", help="Only the body, for a site that has its own frame and styles")
-    item.add_argument("--force", action="store_true", help="Replace an existing file")
+    item = commands.add_parser("build", help="Draw the figures and build the site; this runs the settings of that folder, so only build one you trust")
+    item.add_argument("folder")
+    item.add_argument("--out", help="Where the finished site goes (default: .vitepress/dist in the folder)")
+    item.add_argument("--base", metavar="/PATH/", help="The path the site gets on its server, such as /project/ on GitHub Pages; ./ makes pages that open from the folder without a server")
     item.set_defaults(func=build)
-    other = commands.add_parser("check", help="Drawings, figure numbers, the series' limits, and every source against its PDF")
-    other.add_argument("input")
-    other.add_argument("--pdf", action="append", default=[], metavar="NAME=FILE", help="The PDF of a source; may be repeated")
-    other.add_argument("--conditions", action="store_true", help="Also print the sentences beside each source that limit it")
-    other.set_defaults(func=check)
-    for command in (item, other):
-        command.add_argument("--series", help="The series file (default: series.json beside the input)")
+    item = commands.add_parser("check", help="Compare every source on a page with its PDF")
+    item.add_argument("input", help="One page, or the folder with all of them")
+    item.add_argument("--pdf", action="append", default=[], metavar="NAME=FILE", help="The PDF of a source; may be repeated")
+    item.add_argument("--conditions", action="store_true", help="Also print the sentences beside each source that limit it")
+    item.set_defaults(func=check)
     from . import page_review
     page_review.register(commands)
     from . import web
-    item = commands.add_parser("site", help="Follow every link of a finished site: broken links, missing anchors, pages that nobody links to")
+    item = commands.add_parser("site", help="Follow the links of a finished site with lychee: broken links, missing anchors, pages that nobody links to")
     item.add_argument("base", help="Its address, such as https://name.github.io, or the folder it was built into")
     item.add_argument("--public", metavar="ADDRESS", help="With a folder: links that start with this address belong to the site")
-    item.add_argument("--most", type=int, default=5000, help="Stop after this many files (default 5000)")
+    item.add_argument("--outside", action="store_true", help="Also open the links to other sites")
     item.add_argument("--show", type=int, default=40, help="Show at most this many of each kind (default 40)")
     item.set_defaults(func=web.site)
-    item = commands.add_parser("example", help="Write a small example page and its series file into a folder")
+    item = commands.add_parser("example", help="Write a small site to start from into a folder")
     item.add_argument("folder")
     item.set_defaults(func=example)

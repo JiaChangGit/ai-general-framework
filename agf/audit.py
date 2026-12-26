@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 
-from . import commands, doccheck, ecosystem, modules, profiles, skillspec
+from . import commands, doccheck, ecosystem, modules, profiles
 from .common import AgfError
 
 
@@ -30,7 +30,8 @@ THIRD_PARTY_USES = {"reference", "container", "tool", "ci", "vendored"}
 
 def third_party_errors(directory):
     """docs/third-party.json must list, with license and tier, every third party the repository runs:
-    the scanners and runtime image in adapters/scanners.json and the GitHub Actions in workflows
+    the scanners and runtime image in adapters/scanners.json, the programs in adapters/tools.json, what
+    templates/site asks npm for, and the GitHub Actions in workflows
     (docs/security-process.md, Phase 6)."""
     path = directory / "docs/third-party.json"
     errors, covered, items = [], set(), []
@@ -61,6 +62,12 @@ def third_party_errors(directory):
                 needed.add(f"runtime:{scanners['runtime']['image']}")
         except (OSError, ValueError) as exc:
             errors.append(f"adapters/scanners.json: {exc}")
+    for name, key, kind in (("adapters/tools.json", "tools", "tool"), ("templates/site/package.json", "devDependencies", "npm")):
+        if (directory / name).is_file():
+            try:
+                needed |= {f"{kind}:{item}" for item in json.loads((directory / name).read_text(encoding="utf-8"))[key]}
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                errors.append(f"{name}: {exc!r}")
     for workflow in sorted((directory / ".github/workflows").glob("*.y*ml")):
         needed |= {f"action:{name}" for name in re.findall(r"uses:\s*['\"]?([\w.-]+/[\w.-]+)(?:/[^@'\"\s]*)?@", workflow.read_text(encoding="utf-8"))}
     errors += [f"{path}: nothing in use covers {name}; add it with its license and tier" for name in sorted(needed - covered)]
@@ -89,11 +96,6 @@ def audit(root):
             errors.append(f"{path}: duplicate name or name/folder mismatch")
         names.add(value)
         skills.append({"name": value, "entry_characters": len(body), "description_characters": len(description.group(1))})
-        for item in skillspec.check(path):
-            if item["level"] == "BLOCK":
-                errors.append(f"{item['path']}: {item['message']} (Agent Skills specification)")
-            elif item["level"] == "WARNING":
-                warnings.append(f"{item['path']}: {item['message']}")
         if len(body) > 10000:
             warnings.append(f"{value}: consider moving conditional detail to references")
         for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):

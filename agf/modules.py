@@ -9,10 +9,10 @@ them at run time. No subprocesses or writes.
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path, PurePosixPath
 import re
 
-from . import skillspec
 from .common import AgfError, read_json
 
 
@@ -88,9 +88,12 @@ def _description(skill_file: Path) -> str | None:
         text = skill_file.read_text(encoding="utf-8-sig")
     except OSError:
         return None
-    fields, _ = skillspec.parse(text)  # the same reader as the spec check, so block scalars give their text
-    description = (fields or {}).get("description")
-    return description.strip() if isinstance(description, str) and description.strip() else None
+    found = re.search(r"^description:[ \t]*(?:[>|][-+]?[ \t]*\n((?:[ \t]+\S.*\n)+)|(\S.*)$)", text, re.M)  # agf check package makes sure of one line for the skills of AGF
+    value = " ".join((found[1] or found[2]).split()) if found else ""
+    try:
+        return json.loads(value) if value.startswith('"') else value.strip("'").replace("''", "'") or None
+    except ValueError:
+        return value
 
 
 def _validate(source: Path, path: Path, version: str | None, require_files: bool, folder_name: bool = True) -> dict:

@@ -9,7 +9,7 @@
 <!-- ecosystem:table agent-skills -->
 | 名稱 | 類型 | Tier | 授權 | 最後更新 | 證據 | 說明 |
 |---|---|---|---|---|---|---|
-| [Agent Skills 規格（agentskills.io）與 skills-ref](https://github.com/agentskills/agentskills) | 目錄 | 1 | 可使用（Apache-2.0） | — | 讀原始碼 | SKILL.md 的開放格式規格：必要欄位 name（≤64 字、小寫英數與連字號、須與資料夾同名）與 description（≤1024 字），選用 license、compatibility（≤500 字）、metadata（字串對字串）、allowed-tools（實驗性）；建議本文 <500 行，以 scripts／references／assets 做漸進載入。 |
+| [Agent Skills 規格（agentskills.io）與 skills-ref](https://github.com/agentskills/agentskills) | 目錄 | 1 | 可使用（Apache-2.0） | — | 實際執行 | SKILL.md 的開放格式規格：必要欄位 name（≤64 字、小寫英數與連字號、須與資料夾同名）與 description（≤1024 字），選用 license、compatibility（≤500 字）、metadata（字串對字串）、allowed-tools（實驗性）；建議本文 <500 行，以 scripts／references／assets 做漸進載入。 |
 | [security-audit（Cloudflare）](https://github.com/cloudflare/security-audit-skill) | skill | 1 | 可使用（MIT） | 2026-09-14 | 讀原始碼 | 把 agent 變成資安稽核員的 skill：預設只當 guidance，使用者明確要求完整稽核才跑六階段（偵察、以 coverage ledger 驅動的獵捕、候選驗證、結構化輸出、獨立紀錄複核、中立報告）。是 Cloudflare 漏洞挖掘 harness 的起點。 |
 | [Trail of Bits Skills Marketplace](https://github.com/trailofbits/skills) | skill 集 | 1 | 有條件（CC-BY-SA-4.0） | 2026-11-27 | 讀原始碼 | 資安顧問公司 Trail of Bits 的 99 個 skill：c-review、rust-review、modern-cpp、static-analysis（codeql、semgrep、sarif-parsing）、testing-handbook（libFuzzer、AFL++、ASan、coverage、OSS-Fuzz 等）、property-based-testing、mutation-testing、constant-time-analysis、zeroize-audit、variant-analysis、supply-chain-risk-auditor、trailmark 系列等。 |
 | [Aegis（GanyuanRan）](https://github.com/GanyuanRan/Aegis) | skill 集 | 2 | 可使用（MIT） | — | 讀文件 | Aegis 是一個 AI coding agent 的 method pack（方法包），透過 baseline-first、evidence-verified、drift-checked 等原則，讓 coding agent 在動手前先對齊專案基線、以新鮮驗證證據證明完成，並支援 Codex、Claude Code 等多種 host。 |

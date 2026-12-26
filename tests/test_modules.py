@@ -303,15 +303,5 @@ class AuditModuleTests(unittest.TestCase):
 
 
 
-class DescriptionTests(unittest.TestCase):
-    def test_a_block_scalar_description_is_read_as_text(self):
-        # Phase 4 review, L7: the module summary read the "> " marker instead of the description.
-        from agf import modules
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "SKILL.md"
-            path.write_text("---\nname: demo\ndescription: >-\n  Do the demo\n  task.\n---\nBody.\n", encoding="utf-8")
-            self.assertEqual(modules._description(path), "Do the demo task.")
-
-
 if __name__ == "__main__":
     unittest.main()

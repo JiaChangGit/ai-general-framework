@@ -70,7 +70,8 @@
         "docs/practices.md",
         "docs/writing.md",
         "docs/tools.md",
-        "docs/delivery.md"
+        "docs/delivery.md",
+        "docs/debugging.md"
       ],
       "purpose": "任務需要時才讀的指引：工作流程、改程式與續接、寫作、工具、交付邊界",
       "trigger": "常駐規則指路，agent 依任務讀需要的那一份",
@@ -251,19 +252,42 @@
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
+      "name": "outside programs",
+      "kind": "cli",
+      "paths": [
+        "agf/outside.py",
+        "adapters/tools.json"
+      ],
+      "purpose": "第一次用到時下載別人的工具：固定版本，和清單上的 SHA-256 一樣才留下",
+      "trigger": "執行 agf make page、agf make page site、agf install module vet 時",
+      "io": "從 GitHub、nodejs.org、PyPI 下載；寫 ~/.local/share/agf/tools",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "network"
+      ],
+      "failure": "雜湊不同就丟掉並停止；沒有網路回 UNAVAILABLE、退出碼 3",
+      "validation": "tests/test_outside.py",
+      "removal": "刪掉 ~/.local/share/agf/tools，下次用到會再下載"
+    },
+    {
       "name": "skill spec check",
       "kind": "cli",
       "paths": [
         "agf/skillspec.py"
       ],
-      "purpose": "檢查 SKILL.md 是否合乎 Agent Skills 規格",
-      "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀 SKILL.md",
+      "purpose": "用官方的 skills-ref 檢查 SKILL.md 的格式，再加一條它漏掉的：設定中間藏了 ---",
+      "trigger": "檢查第三方模組（agf install module vet）時",
+      "io": "讀 SKILL.md；另開一個 Python 執行官方的檢查程式",
       "dependencies": [
-        "agf core CLI"
+        "agf core CLI",
+        "skills-ref（第一次用時下載，見 adapters/tools.json）"
       ],
-      "permissions": [],
-      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
+      "permissions": [
+        "run_commands"
+      ],
+      "failure": "抓不到官方的檢查程式就停下來，不算通過",
       "validation": "tests/test_skillspec.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
@@ -331,15 +355,14 @@
       "paths": [
         "agf/diagrams.py"
       ],
-      "purpose": "從 Mermaid 或 draw.io 文字渲染圖",
+      "purpose": "從簡單的描述寫出 Mermaid 或 draw.io 的文字；轉成圖片用 mermaid-cli 或 draw.io",
       "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀圖源；寫輸出圖檔",
+      "io": "讀描述的 JSON；寫出圖的文字檔",
       "dependencies": [
         "agf core CLI"
       ],
       "permissions": [
-        "project_files",
-        "run_commands"
+        "project_files"
       ],
       "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
       "validation": "tests/test_diagrams.py",
@@ -391,12 +414,11 @@
       "kind": "cli",
       "paths": [
         "agf/natural.py",
-        "agf/natural_voice.py",
-        "agf/natural_vote.py"
+        "agf/natural_voice.py"
       ],
-      "purpose": "指出文字、動畫、旁白、網頁裡像 AI 做的地方和念錯的字，不給分數；做盲測網頁並統計",
+      "purpose": "指出文字、動畫、旁白、網頁裡像 AI 做的地方和念錯的字，不給分數",
       "trigger": "使用者覺得成品像 AI 做的，或旁白、動畫、對外的文字要交出去之前",
-      "io": "只讀指定的檔案；vote 把結果寫到指定的位置；page 另開一個沒有網路的容器",
+      "io": "只讀指定的檔案；page 另開一個沒有網路的容器",
       "dependencies": [
         "agf core CLI",
         "Docker 與 agf-impeccable 映像（只有 page）"
@@ -415,39 +437,25 @@
       "paths": [
         "agf/pages.py",
         "agf/page_review.py",
-        "templates/pages/example.md",
         "templates/pages/review-prompt.md",
-        "templates/pages/series.json"
+        "templates/site/package.json"
       ],
-      "purpose": "把一份文字檔變成有圖、有出處的教學頁；檢查圖的位置、系列的限制，並對照每個出處的 PDF",
+      "purpose": "把一個資料夾的 Markdown 和 D2 圖做成教學網頁（VitePress），並對照每個出處的 PDF",
       "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀本機的文字檔、series.json 與 PDF；寫 --out 指定的 HTML，或 example 指定的資料夾",
+      "io": "讀那個資料夾和 PDF；寫 .svg、node_modules 和做好的網站；會執行那個資料夾自己的設定檔，所以只用在信得過的資料夾",
       "dependencies": [
         "agf core CLI",
+        "Node.js 20.19 或 22.12 以上，沒有就下載一份放在 AGF 自己的資料夾",
+        "VitePress 和 D2（固定版本，第一次用時下載並核對）",
         "對照 PDF 時用 pdftotext 或 pypdf；核對章節時用 pdfminer.six（都是選用）"
       ],
       "permissions": [
-        "project_files"
+        "project_files",
+        "run_commands",
+        "network"
       ],
-      "failure": "錯誤時回傳 status ERROR、退出碼 2；有問題時 PROBLEMS、退出碼 1；沒有給 PDF 的出處列在 not_compared",
+      "failure": "有問題時 PROBLEMS、退出碼 1；有出處沒對照時 INCOMPLETE、退出碼 1；工具抓不到時 UNAVAILABLE、退出碼 3",
       "validation": "tests/test_pages.py",
-      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
-    },
-    {
-      "name": "binary",
-      "kind": "cli",
-      "paths": [
-        "agf/binary.py"
-      ],
-      "purpose": "讀 binary 檔的 bytes、bits 與 hex dump",
-      "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀檔",
-      "dependencies": [
-        "agf core CLI"
-      ],
-      "permissions": [],
-      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
-      "validation": "tests/test_binary.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
@@ -582,28 +590,6 @@
       "failure": "沙箱起不來時 failIfUnavailable 讓 Claude Code 不啟動；被排除的命令在沙箱外跑，靠授權與掃描把關",
       "validation": "tests/test_integrations.py；docs/delivery.md 的 2026-12-15 沙箱試驗",
       "removal": "從設定檔拿掉 sandbox 這一段"
-    },
-    {
-      "name": "repair proof",
-      "kind": "cli",
-      "paths": [
-        "agf/bugs.py",
-        "docs/debugging.md"
-      ],
-      "purpose": "修錯以前先讓程式看到它出錯，改完重跑到夠多次、其他測試也過，才記成修好；偶爾才出現的錯，還要一個每次都看得到它的檢查",
-      "trigger": "執行 agf check bug；AI 說修好了卻沒有檢查紀錄時，step hook 會問一次",
-      "io": "執行使用者或 AI 給的命令，重跑前再讓守衛看一次；讀專案的檔案；寫 .agf/bugs/ 和 .ai/bugs/；自己不連網",
-      "dependencies": [
-        "agf core CLI",
-        "Git"
-      ],
-      "permissions": [
-        "project_files",
-        "run_commands"
-      ],
-      "failure": "命令不能執行、紀錄被 Git 追蹤、守衛不同意時停下來，不寫入",
-      "validation": "tests/test_bugs.py",
-      "removal": "刪掉 .agf/bugs/ 和 .ai/bugs/；用不到就不要執行這個命令"
     },
     {
       "name": "step page",
@@ -831,7 +817,7 @@
       ],
       "purpose": "做影片之前要問使用者的題目，和做完之後的檢查：長度、比例、聲音、字幕、事實的出處、素材的授權",
       "trigger": "要做一支影片，或影片做好要交出去之前",
-      "io": "start 寫一份 film.json；check 只讀，用 ffmpeg 量影片，沒有安裝時可以指定沒有網路的容器；加 --open-sources 才會打開出處的網頁（agf/web.py，agf make page site 檢查整個網站也用它）",
+      "io": "start 寫一份 film.json；check 只讀，用 ffmpeg 量影片，沒有安裝時可以指定沒有網路的容器；加 --open-sources 才會打開出處的網頁（agf/web.py，agf make page site 也在這個檔，連結由 lychee 找）",
       "dependencies": [
         "agf core CLI"
       ],

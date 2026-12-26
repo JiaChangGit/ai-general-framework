@@ -27,7 +27,7 @@
 
 - **先問再動**：會改變結果的問題在開始時一次問完，附上建議。想在動手前把所有決定一題一題談完時，叫用 `align-with-me`。
 - **審查**：`agf ask review` 請另一家的模型自己讀 commit、跑測試，沒審到會說沒審到。
-- **研究與教學**：`agf read` 照章節與表格讀規格、核對引用；`agf make page` 把一份文字檔變成教學頁，`agf make page review` 請別家的模型拿來源逐句核對它；`agf limits fresh` 在全新的容器裡照 README 走一次。
+- **研究與教學**：`agf read` 照章節與表格讀規格、核對引用；`agf make page` 把一個資料夾的 Markdown 和圖做成教學網頁，並拿 PDF 核對出處，`agf make page review` 請別家的模型拿來源逐句核對它；`agf limits fresh` 在全新的容器裡照 README 走一次。
 - **資料庫**：`review-sql`。
 
 ### 擋住危險的操作
@@ -50,9 +50,9 @@
 ### 讀資料與留證據
 
 - `agf read`：有限制地搜尋與摘錄文字、PDF 與二進位檔；`agf read cite` 核對引文、頁碼與圖號，`agf read outline`、`agf read table` 沿書籤找章節、照格線讀表格。
-- `agf make page`：一份文字檔變成有圖、有出處的教學頁，並檢查圖的位置與每個出處。
+- `agf make page`：用 VitePress 和 D2 做有圖、有出處的教學網頁，並拿 PDF 核對每個出處；`agf make page site` 用 lychee 找斷掉的連結。
 - `agf make text`：新稿子和寫完的部分對照同一個名稱的說法；和核准的文字比較寫作習慣。
-- `agf make diagram`：產生與檢查 Mermaid、draw.io；`agf check`、`agf check run`：執行命令與檢查，保留退出碼與輸出。
+- `agf make diagram`：產生 Mermaid、draw.io；`agf check`、`agf check run`：執行命令與檢查，保留退出碼與輸出。
 - `agf check alerts`：查用到的第三方工具有沒有資安消息，建議更新或退回哪一版。
 - `agf start`：一次看完一個資料夾裡的所有專案，列出等人處理的事；`agf check framework`、`agf check package`、`agf check tools`：檢查專案、框架本身與環境。
 - [外部資源資料庫](ecosystem/README.md)：390 筆工具與專案的授權、資料流向與限制，加上每個主題先看哪個、上次學到什麼、何時再看。
@@ -107,7 +107,7 @@
 | 6 | 一次一個領域，用真實任務驗收，先從論文與規格開始 | 先寫判定標準；和不裝比，沒有比較好就不收（規格與教材 2026-12-22 做完：一個公開網站的 NVMe 題庫和 20 章 PCIe 教材；題庫先寫幾冊和不用框架的比過，見[比較結果](../studies/records/round6-site-comparison-2026-12-19.md)，PCIe 沒有做對照。影片和小說做過樣本，2026-12-25 使用者決定停在這裡，工具和指引留著） |
 | 7 | 瘦身和省 token：逐一看每個命令、指引、範本有沒有人用、有沒有效，沒用的拿掉或合併 | 每次開工讀進來的變少，短任務的花費低於現在的 1.57 倍，「先問再動」與「接手」的分數沒有變差（2026-12-25 做完四輪：分數沒有變差、寫的文字變好，但花費還是 1.6 倍，這一項沒有達到，見[紀錄](../studies/records/three-kinds-2026-12-25.md)） |
 | 8 | 隔天接手更順：交接、經驗、使用者的習慣整理成接手要讀的一頁 | 換一個對話、換一家的 AI，只讀那一頁就接得上，不用使用者重講（2026-12-25 做好 `agf start step` 和三家的 hook；Claude Code、Codex、Antigravity 在一個公開的小專案上輪流接手，都接得上，每種情況只試一次，見[紀錄](../studies/records/takeover-2026-12-25.md)） |
-| 9 | 除錯和找根本原因：先重現、先寫下證據再修 | 用幾個真的錯誤比過：修的是原因，不是症狀（2026-12-25 做好 `agf check bug`，分得出假修正和真修正；三家的模型在一個真的專案上試過，見[紀錄](../studies/records/bug-proof-2026-12-25.md)；和不用它比了 18 對，沒有修對更多、還比較慢，所以改成想用才用，只留一句提醒，見[比較](../studies/records/bug-compare-2026-12-26.md)） |
+| 9 | 除錯和找根本原因：先重現、先寫下證據再修 | 用幾個真的錯誤比過：修的是原因，不是症狀（2026-12-25 做過一個命令 `agf check bug`，分得出假修正和真修正；三家的模型在一個真的專案上試過，見[紀錄](../studies/records/bug-proof-2026-12-25.md)；和不用它比了 18 對，沒有修對更多、還比較慢，所以 2026-12-26 拿掉，只留一句提醒，見[比較](../studies/records/bug-compare-2026-12-26.md)） |
 | 10 | 好安裝、別台也能用 | 使用者自己在 Kali 上照 README 裝起來並用到，卡住的地方都改了（2026-12-26 做完：使用者在 Kali 照 README 裝、用、移除都成功，卡住的地方改了；空白的 Linux 五種和 Windows 都裝得起來、安裝時問要不要接守衛、個人的東西打包成一個檔） |
 
 不打算做的：自己的模型調度器、每個領域各一套重複的 skill、讓 AI 自動產生 skill，以及用沒有量過的數字宣稱省了多少。理由在[設計說明](design.md)與[能力取捨](../studies/records/capability-decisions.md)。

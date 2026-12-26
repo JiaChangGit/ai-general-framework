@@ -149,6 +149,14 @@ class UseTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("agf read table", err)
 
+    def test_a_command_that_was_taken_out_says_what_to_use(self):
+        for words, instead in ((["read", "bytes", "a.bin"], "xxd"), (["binary", "dump"], "xxd"), (["make", "diagram", "render", "x.mmd"], "mmdc"), (["check", "bug", "--fixed", "1"], "agf check run"), (["natural", "vote"], "ask")):
+            code, out, err = run(*words)
+            self.assertEqual((code, out), (2, ""), words)
+            self.assertIn(instead, err, words)
+        for names in commands.GONE:
+            self.assertFalse([name for name in names if tuple(name.split()) in {**commands.BY_NEW, **commands.BY_OLD}])
+
     def test_a_folder_named_like_an_action_is_written_with_a_dot(self):
         self.assertEqual(commands.resolve(["install", "status"])[0][0], "install status")
         self.assertEqual(commands.resolve(["install", "./status"])[0][0], "install")

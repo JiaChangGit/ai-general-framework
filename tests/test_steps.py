@@ -470,5 +470,46 @@ console.log(JSON.stringify(out));
             self.assertIn(said, done.stdout) if said else self.assertEqual(done.stdout, "")
 
 
+class ClaimTests(Project):
+    """Said to be fixed, and no check passed on these files: the page says so and the hook asks once."""
+
+    def test_what_counts_as_saying_that_it_is_fixed(self):
+        for text in ("修好了。", "登入的錯已經修好，測試也過。", "**已修復**：重複扣款", "The bug is fixed.", "I've fixed the crash."):
+            self.assertTrue(steps.claims(text), text)
+        for text in ("還沒修好。", "這個錯沒有修好了的證據", "修好了嗎？", "等你說好，就會修正了", "先擋住，不能說修好了", "「修好了」這三個字", "It is not fixed yet.", "如果修好了就提交", "改了標題"):
+            self.assertIsNone(steps.claims(text), text)
+
+    def test_the_hook_asks_when_a_repair_is_only_said(self):
+        for host in ("claude", "codex"):
+            with self.subTest(host=host):
+                steps.opening(self.root, "s")
+                steps.spoken(self.root, "s")
+                self.write("a.txt", f"{host}\n")
+                steps.record(self.root, ["改了 a"], [], ["下一件"])
+                asked = self.hook(host, "Stop", last_assistant_message="登入的錯修好了。")
+                self.assertEqual(asked["decision"], "block")
+                self.assertIn("沒有檢查紀錄", asked["reason"])
+                self.assertIn("不要為了證明把它改回去", asked["reason"])
+                self.assertNotIn("收回", asked["reason"])
+                self.assertEqual(self.hook(host, "Stop", last_assistant_message="登入的錯修好了。"), {})  # the next turn changed nothing
+
+    def test_a_check_that_passed_on_these_files_is_enough(self):
+        run = [sys.executable, "-B", str(ROOT / "scripts/agf.py"), "check", "run", "--cwd", str(self.root), "--", sys.executable, "-c"]
+        steps.opening(self.root, "s")
+        steps.spoken(self.root, "s")
+        for code, change, quiet in (("raise SystemExit(1)", "1", False), ("pass", "2", True)):
+            self.write("a.txt", change)
+            subprocess.run([*run, code], capture_output=True)
+            said = steps.record(self.root, ["登入的錯修好了"], [], ["下一件"])
+            self.assertEqual("proof" not in said, quiet)
+            self.assertEqual(self.hook("claude", "Stop", last_assistant_message="登入的錯修好了。") == {}, quiet)
+        self.write("a.txt", "3")  # the check that passed was about the files before this change
+        self.assertIn("沒有檢查紀錄", self.hook("claude", "Stop", last_assistant_message="登入的錯修好了。")["reason"])
+
+    def test_the_page_says_that_it_was_only_said(self):
+        self.assertIn("agf check run", steps.record(self.root, ["餘額的錯修好了"], [], ["下一件"])["proof"])
+        self.assertIn("**沒有檢查紀錄**", self.page())
+
+
 if __name__ == "__main__":
     unittest.main()

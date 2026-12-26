@@ -37,6 +37,17 @@ class ThirdPartyTests(unittest.TestCase):
         self.assertTrue(any("action:actions/checkout" in error for error in errors), errors)
         self.assertFalse(any("scanner:gitleaks" in error for error in errors), errors)
 
+    def test_a_downloaded_program_and_what_the_pages_ask_npm_for_are_listed_too(self):
+        root = self.make([])
+        (root / "adapters/tools.json").write_text('{"tools": {"d2": {}}}', encoding="utf-8")
+        (root / "templates/site").mkdir(parents=True)
+        (root / "templates/site/package.json").write_text('{"devDependencies": {"vue": "3.5.43"}}', encoding="utf-8")
+        errors = "\n".join(audit.third_party_errors(root))
+        self.assertIn("covers tool:d2;", errors)
+        self.assertIn("covers npm:vue;", errors)
+        (root / "adapters/tools.json").write_text("{", encoding="utf-8")
+        self.assertIn("adapters/tools.json: ", "\n".join(audit.third_party_errors(root)))
+
     def test_a_removed_item_no_longer_covers_anything(self):
         root = self.make([self.entry("Gitleaks", ["scanner:gitleaks"], status="removed"),
                           self.entry("Python", ["runtime:python"]), self.entry("checkout", ["action:actions/checkout"])])

@@ -9,6 +9,7 @@
 |---|---|---|---|---|---|---|
 | [Crawl4AI](https://github.com/unclecode/crawl4ai) | 函式庫 | 1 | 可使用（Apache-2.0） | 2026-12-23 | 讀原始碼 | 開源 Python 非同步爬蟲（Playwright）：輸出乾淨 Markdown（含 fit markdown 過濾）、CSS／XPath／LLM 結構化擷取、deep crawl、自適應併發；另有自架 Docker server 與 MCP，及付費雲端 API。 |
 | [Firecrawl](https://github.com/firecrawl/firecrawl) | 服務 | 1 | 有條件（AGPL-3.0（主要）；SDK 與部分 UI 為 MIT） | 2026-11-28 | 讀原始碼 | 把網頁轉成 LLM 可用的 Markdown／結構化資料的 scrape、crawl、map、search 服務；倉庫含 Firecrawl Local（Rust，本機抓取）、完整自架伺服器（Docker Compose＋Redis＋PostgreSQL＋瀏覽器服務）、SDK 與一組 agent skills。 |
+| [lychee](https://github.com/lycheeverse/lychee) | CLI | 1 | 可使用（Apache-2.0 OR MIT） | 2026-12-14 | 實際執行 | 找 Markdown、HTML、網址裡斷掉的連結，也看錨點（頁內的位置）在不在。 |
 | [GitHub 作為資料與範例來源](https://docs.github.com/en/rest) | 資料集來源 | 2 | 有條件 | — | 只有搜尋摘要 | 公開 repo 的程式碼、README、issue 可透過 gh／REST／GraphQL 取得。 |
 | [Playwright](https://github.com/microsoft/playwright) | 函式庫 | 2 | 可使用（Apache-2.0） | 2026-11-27 | 讀文件 | Microsoft 的瀏覽器自動化：單一 API 驅動 Chromium、Firefox、WebKit，有測試框架、Playwright MCP（@playwright/mcp）與給 coding agent 用的 Playwright CLI。 |
 | [RSS／Atom、sitemap.xml、robots.txt 與 rate limit 實務](https://www.rfc-editor.org/rfc/rfc9309) | 文章 | 2 | 可使用 | — | 只有搜尋摘要 | RFC 9309 定義 robots.txt（Robots Exclusion Protocol）；sitemap.xml 與 RSS／Atom 是列舉內容的合法管道；robots.txt 是禮貌性協定，不是授權或存取控制。 |

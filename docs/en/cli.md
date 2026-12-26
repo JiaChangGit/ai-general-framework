@@ -14,7 +14,7 @@ Usually an AI types these commands; you say what you want done. Each command has
 | [`agf ask`](cli/ask.md) | Hand small work to another vendor's model, or have it review commits | `agf ask --task summary --file notes.md --prompt "..."` |
 | [`agf safe`](cli/safe.md) | Push, delete, Git commands that discard work: back up first, then do it | `agf safe push --repo . -- git push origin main` |
 | [`agf read`](cli/read.md) | Read a small part of a specification or a large file, check a citation | `agf read outline spec.pdf` |
-| [`agf make`](cli/make.md) | Make a teaching page, a diagram, a text or a film, and check it | `agf make page page.txt --out page.html` |
+| [`agf make`](cli/make.md) | Make a teaching page, a diagram, a text or a film, and check it | `agf make page FOLDER` |
 | [`agf limits`](cli/limits.md) | What this computer can take; run heavy work; follow a README in a clean container | `agf limits run --need 4g -- make -j2` |
 
 <!-- agf commands: end -->

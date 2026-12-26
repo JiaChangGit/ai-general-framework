@@ -63,42 +63,17 @@ A,Done
 B,Run
 ```
 
-在框架根目錄執行；已配置專案把 `scripts/agf.py` 換成 `.agf/managed/agf-cli.md` 裡的有效路徑：
+用 `awk`、`jq` 或幾行 Python，算同一台裝置裡前一列的狀態接到後一列的狀態各有幾次，再把結果寫成上面的 `state.mmd`。此例得到 `Idle → Run` 兩次、`Run → Done` 一次，不會把 A 與 B 串成一條路徑。先確認列序就是時間順序；裝置重新啟動要當成新的一段。
+
+同狀態連續紀錄會列為自轉移，不默默去重；圖中的計數是樣本觀察次數，不是轉移機率、因果或合法轉移全集。末筆狀態沒有下一筆，不推定它是終止狀態或持續到何時。遇到空的狀態或格式錯誤，先修正或切片，不交付一張看似完整的圖。
+
+## 4. 轉成 SVG 或 PNG
 
 ```text
-python scripts/agf.py make diagram transitions events.csv --state-column state --group-column device --output .agf/artifacts/transitions.json
-python scripts/agf.py make diagram .agf/artifacts/transitions.json --format mermaid --output .agf/artifacts/states.mmd
-python scripts/agf.py make diagram render .agf/artifacts/states.mmd --format mermaid --output .agf/artifacts/states.svg --execute
+mmdc -i templates/diagrams/flowchart.mmd -o flowchart.svg
+mmdc -i templates/diagrams/flowchart.mmd -o flowchart.png
 ```
 
-Tab 或直線分隔另加 `--delimiter tab` 或 `--delimiter pipe`。統計按實體檔案列序、各群組內的相鄰紀錄計數，沒有依時間排序；此例得到 `Idle → Run` 兩次、`Run → Done` 一次，不會把 A 與 B 串成一條路徑。未提供 `--group-column` 就把整份檔案視為單一事件流；裝置重新啟動等分界也要在輸入的群組或切片中表達。
-
-同狀態連續紀錄會列為自轉移，不默默去重；圖中的計數是樣本觀察次數，不是轉移機率、因果或合法轉移全集。末筆狀態沒有下一筆，不推定它是終止狀態或持續到何時。先檢查 JSON 的輸入身分、分組、排序與計數，再產生 `.mmd`。遇到格式錯誤、空 state 或資料超限，先修正或切片，不交付一張看似完整的圖。
-
-輸入上限為 20 MB、100,000 筆及 15 個不同狀態；狀態名稱限 1–12 字，前後空白、控制字元及 `<br/>` 標記需先明確處理。輸出會含狀態名稱、來源路徑與摘要雜湊；存放與分享時依實際資料範圍檢查，不把 `.agf/` 的忽略規則當成存取控制。
-
-## 4. 渲染 SVG，需要 PNG 再由工具產生
-
-以下命令先預覽，加入 `--execute` 才呼叫現有原生工具；不會安裝 `mmdc`，也不覆寫已有輸出。可先直接以樣板驗證環境，再請 AI 按任務產生自己的 `.mmd`。
-
-```text
-python scripts/agf.py make diagram validate templates/diagrams/flowchart.mmd --format mermaid
-python scripts/agf.py make diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg
-python scripts/agf.py make diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg --execute
-```
-
-`validate` 只辨識宣告，不是完整 Mermaid 解析器。已有渲染器時也可直接執行 `mmdc -i INPUT.mmd -o OUTPUT.svg`；若要 PNG，保留同一圖源，讓 `mmdc` 再產生 PNG，不需要 AI 重畫：
-
-```text
-python scripts/agf.py make diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.png --execute
-```
-
-Windows 的 npm 安裝通常提供 `mmdc.cmd`；框架不以 shell 執行這種轉接檔。已安裝 Mermaid CLI 時，指定真正的 `node.exe` 與該安裝的 JS 入口。以下是路徑格式示範，要換成自己的既有安裝位置：
-
-```text
-python scripts/agf.py make diagram render templates/diagrams/flowchart.mmd --format mermaid --output .agf/artifacts/flowchart.svg --tool C:/tools/node/node.exe --tool-arg C:/tools/mermaid/src/cli.js --execute
-```
-
-SVG 與 PNG 都由外部工具計算，不需要模型生成圖像或把 SVG/XML 的大量座標貼進對話；工具呼叫與回讀仍可能消耗 token，沒有帳務用量就不保證節省比例或零成本。`render` 檢查退出碼與非空輸出，成品仍需檢視字型、換行、分支標籤、裁切及箭頭是否清楚。圖片由工具產出後可直接交付檔案或預覽，不把整份 SVG 原文讀回對話。
+`mmdc` 是 [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) 的命令，AGF 不會替你安裝。語法有錯時它會停下來說是哪一行。SVG 與 PNG 都由它計算，不需要模型生成圖像，也不要把整份 SVG 原文讀回對話；成品仍要看字型、換行、分支標籤、裁切及箭頭是否清楚。
 
 圖源應來自本次可用資料；處理不可信來源時，先檢查額外 HTML、連結與設定，不為了渲染降低安全設定。`mmdc` 會啟動本機渲染程序，並非隔離環境；按既有工具政策處理版本、權限及輸出分享。格式與參數以[官方 Mermaid CLI](https://github.com/mermaid-js/mermaid-cli)為準；[時間線](https://mermaid.js.org/syntax/timeline.html)、[甘特圖](https://mermaid.js.org/syntax/gantt.html)與[方塊圖](https://mermaid.js.org/syntax/block.html)依各自語意使用。

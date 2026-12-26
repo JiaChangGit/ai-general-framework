@@ -33,6 +33,7 @@ from .common import AgfError, json_text, read_json
 
 
 LICENSE_FILES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING", "COPYING.md")
+NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # a skill's name becomes a folder here; the specification also allows other letters
 ONLY_SKILLS = ("rules", "guides", "runtime", "option", "evidence")
 REQUIRED_SCANNERS = ("gitleaks", "trivy")
 OPTIONAL_SCANNERS = ("semgrep",)
@@ -236,6 +237,10 @@ def _skill_folders(root: Path, tracked: list[str]) -> tuple[list[str], str | Non
     return sorted(layout), None
 
 
+def _skill_text(root: Path, folder: str) -> str:
+    return (root / folder / "SKILL.md").read_text(encoding="utf-8-sig", errors="replace")
+
+
 def discover(root: Path, tracked: list[str], files: dict, selected=None, name: str | None = None) -> tuple[dict, list[dict]]:
     """A module definition for a checkout without module.json, and the findings about how it was found."""
     findings = []
@@ -243,11 +248,10 @@ def discover(root: Path, tracked: list[str], files: dict, selected=None, name: s
     if not folders:
         raise AgfError(f"{root} has no module.json and no SKILL.md in skills/<name>/, skills/<group>/<name>/ or at its top.")
     by_name: dict[str, list[str]] = {}
-    for folder in folders:
-        text = (root / folder / "SKILL.md").read_text(encoding="utf-8", errors="replace") if folder else (root / "SKILL.md").read_text(encoding="utf-8", errors="replace")
-        fields, _ = skillspec.parse(text)
+    for folder, answer in zip(folders, skillspec.read([_skill_text(root, folder) for folder in folders])):
+        fields = answer["fields"]
         skill = str((fields or {}).get("name") or PurePosixPath(folder or root.name).name)
-        if not skillspec.NAME.fullmatch(skill) or len(skill) > 64:  # the name becomes a folder under .agents/skills/
+        if not NAME.fullmatch(skill) or len(skill) > 64:  # the name becomes a folder under .agents/skills/
             findings.append({"tool": "agf", "level": "BLOCK", "rule": "skill-name", "path": f"{folder}/SKILL.md" if folder else "SKILL.md",
                              "message": f"the skill name {skill[:80]!r} is not 1-64 lowercase letters, digits and hyphens; it is left out"})
             continue
@@ -296,9 +300,8 @@ def permissions_check(root: Path, paths: dict, found: dict) -> tuple[list[dict],
     for skill, value in sorted(paths.items()):
         folder = folder_of(value)
         skill_md = f"{folder}/SKILL.md" if folder else "SKILL.md"
-        text = (root / skill_md).read_text(encoding="utf-8", errors="replace")
-        fields, _ = skillspec.parse(text)
-        declared = _declared_tools(fields)
+        text = _skill_text(root, folder)
+        declared = _declared_tools(skillspec.read([text])[0]["fields"])
         scripts = [item["path"] for item in found["executables"] if item["path"] != skill_md and install_name(item["path"], {skill: value})]
         commands = bool(COMMAND_BLOCK.search(text) or HOST_RUNS.search(text))
         network = [item for item in found["network_indicators"] if install_name(item["path"], {skill: value})]
@@ -434,8 +437,8 @@ def vet(path: str, apply: bool = False, pull: bool = False, built_in: dict | Non
     for skill, value in sorted(paths.items()):
         folder = folder_of(value)
         skill_md = f"{folder}/SKILL.md" if folder else "SKILL.md"
-        for item in skillspec.check(root / skill_md, skill if "paths" in module and not folder else None):  # a top-level SKILL.md installs as <skill>/
-            findings.append({"tool": "skillspec", "level": item["level"], "rule": "agent-skills-spec", "path": skill_md, "message": item["message"]})
+        for item in skillspec.check(_skill_text(root, folder), skill if "paths" in module and not folder else PurePosixPath(folder).name or root.name):  # a top-level SKILL.md installs as <skill>/
+            findings.append({"tool": "skills-ref", "level": item["level"], "rule": "agent-skills-spec", "path": skill_md, "message": item["message"]})
     found = gate.inventory(root)
     for item in found["symlinks"]:
         add("BLOCK", "symlink", "symlinks are not allowed", item)

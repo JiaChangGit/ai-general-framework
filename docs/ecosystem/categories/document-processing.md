@@ -11,6 +11,7 @@
 | [MinerU（OpenDataLab）](https://github.com/opendatalab/MinerU) | 函式庫 | 1 | 有條件（Apache-2.0 加附加條款（MinerU Open Source License）） | 2026-11-27 | 讀原始碼 | 4.x 版是完整的文件解析平台：PDF、影像、Office、EPUB、OFD、HTML 等輸入，輸出 Markdown、HTML、LaTeX、DOCX、EPUB、PDF、結構化內容；有 CLI、SDK、API、WebUI、doclib（文件庫、搜尋與穩定引用定位）、agent skill。 |
 | [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) | CLI | 1 | 可使用（MPL-2.0） | 2026-11-27 | 實際執行 | 替掃描 PDF 加上可搜尋的 OCR 文字層，輸出仍是 PDF（可 PDF/A），保留原頁面影像。 |
 | [pymupdf4llm](https://github.com/pymupdf/pymupdf4llm) | 函式庫 | 1 | 有條件（AGPL-3.0） | 2026-11-26 | 實際執行 | 以 PyMuPDF 為基礎，把 PDF 轉成對 LLM 友善的 Markdown（含標題、表格、頁面分段 page_chunks）。 |
+| [VitePress](https://github.com/vuejs/vitepress) | CLI | 1 | 可使用（MIT） | 2026-12-22 | 實際執行 | 把一個資料夾的 Markdown 變成網站：目錄、上一頁下一頁、亮暗色、可以收合的區塊、程式碼上色都有。找到斷掉的站內連結會停下來。 |
 | [anydoc（Firecrawl 的 Rust 文件轉 Markdown）](https://github.com/firecrawl/anydoc) | 函式庫 | 2 | 可使用（MIT） | 2026-11-18 | 讀文件 | Rust 寫的 Word、PowerPoint、Excel、OpenDocument、RTF、EPUB、CSV、PDF 轉 GFM Markdown，附 Node 與 Python 綁定與 CLI，也打包成 Agent Skill。 |
 | [diff-pdf（vslavik）](https://github.com/vslavik/diff-pdf) | CLI | 2 | 有條件（GPL-2.0） | — | 讀文件 | 一個用於視覺比較兩份 PDF 的 C++ 命令列與 GUI 工具（diff-pdf），以 wxWidgets 和 Poppler 等函式庫實作。 |
 | [GROBID](https://github.com/kermitt2/grobid) | 服務 | 2 | 可使用（Apache-2.0） | 2026-11-27 | 讀文件 | 學術論文專用：把 PDF 轉成 TEI XML，抽出標題、作者、摘要、章節、參考文獻（可用 CrossRef 校正）、圖表。 |

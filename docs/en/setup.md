@@ -204,7 +204,7 @@ The host agent chooses MCP servers after reading the rules, through its own tool
 
 ## What the scripts add beyond native tools
 
-`agf read` gives bounded excerpts with their source locations, and byte values, bit fields and hex dumps of saved binary files; `agf make diagram` produces Mermaid, draw.io and trace views. `agf check` and `agf check run` return bounded summaries, and `agf check run --output-dir DIR` saves the captured raw output so a command need not be rerun to get its diagnostics back. With an output byte limit, the saved output may be incomplete; check the result status. The task records of `agf start` are optional; for Git, GitHub, GitLab and SVN work use `git`, `gh`, `glab`, `svn` and the project's own process directly.
+`agf read` gives bounded excerpts with their source locations; `agf make diagram` produces Mermaid and draw.io source. `agf check` and `agf check run` return bounded summaries, and `agf check run --output-dir DIR` saves the captured raw output so a command need not be rerun to get its diagnostics back. With an output byte limit, the saved output may be incomplete; check the result status. The task records of `agf start` are optional; for Git, GitHub, GitLab and SVN work use `git`, `gh`, `glab`, `svn` and the project's own process directly.
 
 When asked for a flow, architecture or state diagram, the AI first picks a [diagram template](../../templates/diagrams/README.md), writes only Mermaid text, and renders SVG or PNG with mermaid-cli. One diagram has at most 15 nodes; larger ones are split. To turn data into a state diagram, count with `diagram transitions` first and draw only the transitions actually observed. No extra drawing skill or rendering dependency is added.
 

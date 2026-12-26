@@ -23,31 +23,27 @@ python scripts/agf.py make diagram examples/diagrams/files-transaction.json --fo
 
 ### `agf make page`
 
-Build a teaching page from one text file
+Build teaching pages from a folder of Markdown and drawings (VitePress, D2)
 
-`agf make page INPUT --out OUT`
+`agf make page FOLDER`
 
 | Option | What it does |
 |---|---|
-| `INPUT` | The text file of the page |
-| `--out OUT` | Write the result to this file |
-| `--edition EDITION` | Build this short edition (a block such as `--- en`) instead of the page |
-| `--fragment` | Only the body, for a site that has its own frame and styles |
-| `--force` | Replace an existing file |
-| `--series SERIES` | The series file (default: series.json beside the input) |
+| `FOLDER` | The folder with the pages, from agf make page example |
+| `--out OUT` | Where the finished site goes (default: .vitepress/dist in the folder) |
+| `--base /PATH/` | The path the site gets on its server, such as /project/ on GitHub Pages; ./ makes pages that open from the folder without a server |
 
 ### `agf make page check`
 
-Check the drawings, figure numbers and every source
+Compare every source on the pages with its PDF
 
 `agf make page check INPUT`
 
 | Option | What it does |
 |---|---|
-| `INPUT` | The text file of the page |
+| `INPUT` | One page, or the folder with all of them |
 | `--pdf NAME=FILE` | The PDF of a source; may be repeated |
 | `--conditions` | Also print the sentences beside each source that limit it |
-| `--series SERIES` | The series file (default: series.json beside the input) |
 
 ### `agf make page review`
 
@@ -69,7 +65,7 @@ The Codex CLI compares pages with their sources
 
 ### `agf make page site`
 
-Follow every link of a site and list the broken ones
+List the broken links of a site (lychee)
 
 `agf make page site BASE`
 
@@ -77,7 +73,7 @@ Follow every link of a site and list the broken ones
 |---|---|
 | `BASE` | Its address, such as https://name.github.io, or the folder it was built into |
 | `--public ADDRESS` | With a folder: links that start with this address belong to the site |
-| `--most MOST` | Stop after this many files (default 5000) |
+| `--outside` | Also open the links to other sites |
 | `--show SHOW` | Show at most this many of each kind (default 40) |
 
 ### `agf make page example`
@@ -101,60 +97,6 @@ Write a Mermaid or draw.io diagram from a short description
 | `INPUT` | JSON that describes the nodes and lines |
 | `--format {mermaid,drawio}` | Format of the diagram |
 | `--output OUTPUT` | Write the result to this file |
-
-### `agf make diagram validate`
-
-Check a diagram's content
-
-`agf make diagram validate INPUT --format {mermaid,drawio}`
-
-| Option | What it does |
-|---|---|
-| `INPUT` | The file |
-| `--format {mermaid,drawio}` | Format of the diagram |
-
-### `agf make diagram render`
-
-Render a diagram with an installed tool
-
-`agf make diagram render INPUT --format {mermaid,drawio} --output OUTPUT`
-
-| Option | What it does |
-|---|---|
-| `INPUT` | The file |
-| `--format {mermaid,drawio}` | Format of the diagram |
-| `--output OUTPUT` | Write the result to this file |
-| `--tool TOOL` | The installed program that draws, such as mmdc |
-| `--tool-arg TOOL_ARG` | Argument before renderer flags; e.g. the JS entrypoint when --tool is node.exe |
-| `--timeout TIMEOUT` | Seconds until it is stopped |
-| `--execute` | Run the tool; without this the command is only shown |
-
-### `agf make diagram transitions`
-
-Count the state transitions in a log
-
-`agf make diagram transitions INPUT --state-column STATE_COLUMN`
-
-| Option | What it does |
-|---|---|
-| `INPUT` | A table with one state in each row |
-| `--state-column STATE_COLUMN` | The column with the state |
-| `--group-column GROUP_COLUMN` | Independent stream/session column; prevents stitching across groups |
-| `--delimiter {comma,tab,pipe}` | comma, tab or pipe |
-| `--output OUTPUT` | Write statistics and graph model as JSON; refuse existing output |
-
-### `agf make diagram trace`
-
-Turn a GDB or ftrace log into a diagram
-
-`agf make diagram trace INPUT --format {gdb,ftrace}`
-
-| Option | What it does |
-|---|---|
-| `INPUT` | The saved log |
-| `--format {gdb,ftrace}` | gdb or ftrace |
-| `--output OUTPUT` | Write the result to this file |
-| `--limit LIMIT` | The most items to show |
 
 ### `agf make text compare`
 
@@ -228,30 +170,6 @@ Habits of machine-made web pages
 |---|---|
 | `FILE` | The file |
 
-### `agf make natural vote`
-
-Write a blind vote
-
-`agf make natural vote PAIRS --output OUTPUT`
-
-| Option | What it does |
-|---|---|
-| `PAIRS` | JSON list of questions with "id", "kind", "people" and "machine"; a side holds text, html, audio or image |
-| `--output OUTPUT` | Write the result to this file |
-| `--seed SEED` | Another number shuffles the questions and sides another way |
-| `--overwrite` | Replace an existing file |
-
-### `agf make natural tally`
-
-Count the answers of a blind vote
-
-`agf make natural tally KEY --answers NAME=CODE`
-
-| Option | What it does |
-|---|---|
-| `KEY` | The key file that agf make natural vote wrote |
-| `--answers NAME=CODE` | The first voter is the one the others are compared with |
-
 ### `agf make film`
 
 Write the plan of a film and list what is still open
@@ -310,14 +228,12 @@ It can run before anything is drawn: without a film file, the plan, captions and
 
 `natural` points at the places in a work that look machine-made and gives no score: in the blind vote of 2026-12-22 the score did not agree with what the user felt, and texts rewritten to lower it did not read better. `agf make natural text` lists the sentences with three habits ("not … but …", lists of three or more, quotation marks for emphasis; next to works by people, models showed these clearly more often) and half-width punctuation between Chinese characters (a mistake: `WARN`). `agf make natural motion` reads a Lottie file or a list of moves (JSON: `element`, `property`, `start`, `duration`, `easing`) and names the length and the pause used most and the moves that start together. `agf make natural voice` reads a 16-bit WAV and lists every pause and the speed; with `--heard` (what `templates/voice/listen.py` heard) it compares the words, and one that sounds different gives `MISREAD` and exit code 1, because that is a mistake and not a style; the listener mishears too, so listen to those places. Numbers always come back as "2024", whether read as a year or an amount, so they are listed under `listen_yourself`. `agf make natural page` uses [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0, container, no network) to find common looks of machine-made pages; without the image it exits with 3. A habit never blocks; **it does not prove who made the work**, people write like this too.
 
-`agf make natural vote PAIRS.json --output vote.html` makes a blind test page: two works side by side, which one looks more machine-made; the answers go to `vote.key.json` and are not in the page. `agf make natural tally vote.key.json --answers ME=CODE OTHER=CODE` shows how often each voter was right, and how likely that is by guessing; an AI of another vendor may stand in for a person only after both answered at least 12 questions and agree in 75 percent. It also compares two versions of your own: write the question in `ask` and put one version each under `people` and `machine`.
+`agf make page FOLDER` turns a folder of Markdown and drawings into a site: [VitePress](https://vitepress.dev/) makes the pages and [D2](https://d2lang.com/) draws the figures. Light and dark themes and phone widths are covered, and nothing is loaded from elsewhere. The first use downloads both tools (fixed versions, kept only when the checksum on the list matches); without a recent Node.js on the computer it downloads one for AGF alone. `--base /PROJECT/` is for GitHub Pages, and `--base ./` makes pages that open without a server. An `--out` folder that holds something else stops the build, because VitePress empties it first. The folder's own configuration is run, so use it only for folders you trust.
 
-`agf make page` turns one text file into a single HTML teaching page: a situation, numbered drawings, sections with their sources, easily confused points and questions. Light and dark themes and phone widths are covered, and nothing is loaded from elsewhere. `--edition en` writes a short edition instead, and `--fragment` only the body, for a site with its own frame. `agf make page check` works without a browser: text wider than its box, texts on top of each other, lines through text, overlapping boxes, gaps in the figure numbers, and the limits set in `series.json` (bold passages and sources per section, patterns to avoid); with `--pdf NAME=FILE` every source is compared with its page. Problems give `PROBLEMS` (exit 1). Text widths are estimates, and it cannot tell whether a drawing or a sentence is right. `agf make page example` writes an example chapter. The format is described in [teaching-page.md](../../teaching-page.md).
+`agf make page check` compares every source with its PDF: section, page, caption of a figure or table, and the words in `<!-- -->`. A source it cannot read is listed. Something wrong gives `PROBLEMS`, a source without a PDF `INCOMPLETE` (both exit 1); without text from the PDF it never says that all is well. It cannot tell whether a figure or a sentence means the right thing. `agf make page example` writes a small site to change. The format is described in [teaching-page.md](../../teaching-page.md) (Chinese).
+
+`agf make page site` finds broken links and missing anchors with [lychee](https://lychee.cli.rs/) and lists the pages that no other page links to. It takes a built folder or an address; for an address it reads every page of `sitemap.xml`, and without that file only the first page, with `INCOMPLETE`. Links to other sites are followed only with `--outside`.
 
 `agf make page review` asks another vendor's model (Codex CLI) to compare teaching pages with their sources; it takes several pages and several sources (`--source NAME=FILE`: PDF, HTML, plain text or program code). Only these files are put into a temporary folder, the reviewer can only read and has no network, and for every statement it has to give the page and the exact words. The program then looks each quote up itself: on that page (`on-the-page`; for a source without pages the line is given as `line`), on another page (`on-another-page`), or nowhere (`not-found`, listed in `not_counted` and not counted). `to_decide` holds what the reviewer thinks is wrong, `pages_without_a_statement` the pages nobody looked at. When no quote is found, no command printed text of a source, or it did not finish, the status is `NOT_A_REVIEW` (exit 1). **The whole text of the sources is sent**, which many specifications and papers do not allow, so without `--sources-may-be-sent` the answer is `BLOCKED` (5) and nothing goes out; `--dry-run` only shows the prompt. Pages with something that looks like a key or personal data, and projects not in `personal` mode, are not sent either; for a source that was stopped, `blocked` says whether its name or its content was the reason, with the line numbers (`lines`) but never what the line holds. `--focus "what to look at first, what is settled"` is added to the prompt. It checks whether the source says so; whether the page is right is still yours to read.
 
-`agf make diagram` turns a JSON model of a flowchart, sequence or state diagram into diagram source; `--format mermaid` uses `look: neo` by default. The model needs 1–15 nodes, each label 1–12 display characters (not counting `<br/>` line breaks); beyond that, split the diagram or map to short aliases explicitly; nothing is truncated automatically. Flowchart nodes can use `"shape": "decision"` to draw a diamond, and all its outgoing edges need non-empty condition labels; draw.io keeps the diamond too. For other diagram types edit the [diagram templates](../../../templates/diagrams/README.md) directly; there is no separate JSON syntax for them.
-
-`agf make diagram transitions INPUT --state-column NAME [--group-column NAME] [--delimiter comma|tab|pipe] [--output FILE]` computes state transitions first, and `agf make diagram FILE --format mermaid` then draws them. The input must be a UTF-8 delimited table with a unique header, whatever the extension; free-text logs must be normalised explicitly first. Limits are 20 MB, 100,000 records and 15 distinct states; exceeding them is an error. A state must be 1–12 characters; whitespace is not trimmed and states are not merged. Records are taken in file order within each group, and adjacent repeated states are counted; it does not sort by time or infer legality, causality or how long the last state lasted. The output holds the source SHA-256, groups, record count, transition counts and a compatible model; without an output only JSON is returned, and an existing output file is never overwritten.
-
-`agf make diagram validate` recognises the three types above, block / block-beta, timeline, gantt and front matter; it checks only the declaration and reports hints about the neo header, does not parse the full syntax, and does not count nodes or characters in hand-written diagrams. Only `render ... --execute` starts the native tool; `--tool` and repeated `--tool-arg` name the real executable or JS entry, and existing output is kept. Without `mmdc` it reports UNAVAILABLE, and it neither installs it nor falls back to AI-generated images; a successful output still needs a check of meaning and layout. The [diagram examples](../../../examples/diagrams/README.md) and [trace examples](../../../examples/trace/README.md) list what each observes.
+`agf make diagram` turns a JSON model of a flowchart, sequence or state diagram into diagram source; `--format mermaid` uses `look: neo` by default. The model needs 1–15 nodes, each label 1–12 display characters (not counting `<br/>` line breaks); beyond that, split the diagram or map to short aliases explicitly; nothing is truncated automatically. Flowchart nodes can use `"shape": "decision"` to draw a diamond, and all its outgoing edges need non-empty condition labels; draw.io keeps the diamond too. For other diagram types edit the [diagram templates](../../../templates/diagrams/README.md) directly; there is no separate JSON syntax for them. mermaid-cli makes the picture: `mmdc -i FILE.mmd -o FILE.svg`; meaning and layout still have to be looked at. The [diagram examples](../../../examples/diagrams/README.md) list what they observe.

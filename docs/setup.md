@@ -201,7 +201,7 @@ MCP 選用由宿主代理讀取規則後，透過其工具探索能力執行。R
 
 ## Scripts 提供原生工具之外的價值
 
-`agf read` 提供有限的摘錄及來源位置，也讀二進位檔的數值、bit 欄位及 hex dump；`agf make diagram` 產生 Mermaid、draw.io 與 trace 檢視。`agf check` 和 `agf check run` 回傳有限摘要，`agf check run --output-dir DIR` 可另存擷取到的原始輸出，避免為取回診斷重跑命令。若設定輸出 byte 上限，超限時保存內容可能不完整，應核對結果狀態。`agf start` 的任務紀錄是選項；Git、GitHub、GitLab、SVN 等工作直接用現成的 `git`、`gh`、`glab`、`svn` 及專案流程。
+`agf read` 提供有限的摘錄及來源位置，`agf make diagram` 產生 Mermaid 和 draw.io 的圖源。`agf check` 和 `agf check run` 回傳有限摘要，`agf check run --output-dir DIR` 可另存擷取到的原始輸出，避免為取回診斷重跑命令。若設定輸出 byte 上限，超限時保存內容可能不完整，應核對結果狀態。`agf start` 的任務紀錄是選項；Git、GitHub、GitLab、SVN 等工作直接用現成的 `git`、`gh`、`glab`、`svn` 及專案流程。
 
 要求畫流程、架構、狀態等技術圖時，AI 先選[圖解樣板](../templates/diagrams/README.md)，只寫 Mermaid 文字，交 mermaid-cli 渲染 SVG／PNG。單張最多 15 節點，超過就拆圖；資料轉狀態圖先用 `diagram transitions` 統計，再畫實際觀察到的轉移。不另加畫圖技能或渲染依賴。
 

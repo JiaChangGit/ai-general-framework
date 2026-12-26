@@ -18,11 +18,11 @@ AGF 提供原生工具欠缺的預覽、範圍、證據或還原能力時才選�
 
 「畫個圖」「幫我畫流程圖」「把這個視覺化」等技術圖解請求，都先選合適樣板，再產生簡短 Mermaid 文字（`.mmd`）；預設交已可用的 mermaid-cli（命令 `mmdc`）渲染 SVG，需 PNG 時仍由工具輸出。AI 不手寫 SVG、圖片像素或改用圖像生成服務。需要可拖曳編輯的 draw.io 成品時，先寫 XML 圖源，再交原生工具渲染。渲染器缺少時如實交付圖源與命令；不自行安裝或宣稱已畫好圖片。
 
-樣板與完整操作放在 **框架根目錄的 `templates/diagrams/README.md`**；框架根目錄是 `.agf/managed/agf-cli.md` 所列 CLI 路徑中 `scripts/` 目錄的上一層。shared 讀共享來源，copy 讀 `.agf/managed/runtime/templates/diagrams/`，不用載入全部樣板。流程用 flowchart、互動用 sequence、狀態用 state、方塊排列用 block、事件用 timeline、排程與近似訊號持續時間用 gantt；多層架構採 `flowchart LR`，詳見該指引的選圖表。有出處的教學頁用 `agf make page`：頁內的圖用它的 `draw` 寫法（方塊與線的座標，也是文字），位置本身有意義的圖（位址範圍、暫存器、時間軸）才畫得準。
+樣板與完整操作放在 **框架根目錄的 `templates/diagrams/README.md`**；框架根目錄是 `.agf/managed/agf-cli.md` 所列 CLI 路徑中 `scripts/` 目錄的上一層。shared 讀共享來源，copy 讀 `.agf/managed/runtime/templates/diagrams/`，不用載入全部樣板。流程用 flowchart、互動用 sequence、狀態用 state、方塊排列用 block、事件用 timeline、排程與近似訊號持續時間用 gantt；多層架構採 `flowchart LR`，詳見該指引的選圖表。有出處的教學頁用 `agf make page`，頁內的圖用 [D2](https://d2lang.com/) 的文字寫；位址範圍、暫存器的欄位用 D2 的格子（`grid-columns`）。見 [teaching-page.md](teaching-page.md)。
 
 每張圖最多 15 個節點，節點顯示文字合計最多 12 字，必要時用 `<br/>` 換行，長名稱以短別名搭配圖外對照；超過就依模組拆圖，不截掉證據。每個判斷的出線標明條件，二元判斷用「是／否」；其他情況保留實際條件。只畫使用者敘述、原始碼或資料能支持的失敗、重試與回饋路徑；未知去向標在圖外，影響結果才問。共用邏輯用具名子圖或另一張圖重用，避免重複展開。所有新 `.mmd` 的 frontmatter（檔頭設定）在 `config:` 下第一行放 `look: neo`，以 UTF-8 儲存並沿用樣板字型；neo 的實際外觀仍受圖型與工具版本影響。
 
-`.csv/.txt/.log` 要轉狀態圖時，先確認狀態欄位、事件順序與分組，再用統計工具計算轉移；AGF 的 `diagram transitions` 支援有表頭的 UTF-8 表格，不猜自由文字 log。不同裝置或 session（工作階段）不能接成一條事件流。計數只代表觀察到的相鄰紀錄，沒有觀察到的路徑不能自行補上。`diagram create` 只將 flowchart／sequence／state 模型轉文字；其他圖型直接改對應 `.mmd` 樣板。`diagram validate` 只認檔頭，不驗完整語法或圖意；仍要由 `mmdc` 處理並核對來源。工具渲染避免 AI 展開圖片內容，但不保證整項任務 token 或費用不變。
+`.csv/.txt/.log` 要轉狀態圖時，先確認狀態欄位、事件順序與分組，再用 `awk`、`jq` 或幾行 Python 計算轉移。不同裝置或 session（工作階段）不能接成一條事件流。計數只代表觀察到的相鄰紀錄，沒有觀察到的路徑不能自行補上。`agf make diagram` 只將 flowchart／sequence／state 模型轉文字；其他圖型直接改對應 `.mmd` 樣板。語法對不對由 `mmdc` 判斷，圖意要對照來源。工具渲染避免 AI 展開圖片內容，但不保證整項任務 token 或費用不變。
 
 ### 簡報：先分清帳號作品、內容稿與匯出檔
 

@@ -1,20 +1,14 @@
-"""Evidence-preserving diagrams, optional native rendering and trace browsing."""
+"""Mermaid or draw.io text from a short description that names its sources. mermaid-cli and draw.io make the picture."""
 
 from __future__ import annotations
 
 import hashlib
-import html
-import csv
-import io
 import json
 from pathlib import Path
 import re
-import shutil
-import tempfile
 import xml.etree.ElementTree as ET
 
-from .common import AgfError, json_text, read_json, write_text
-from .execution import run_command
+from .common import AgfError, read_json, write_text
 
 
 MERMAID_HEADER = '''---
@@ -169,214 +163,11 @@ def _create(args):
             "limitation": "Relations come from the input model; source truth and layout are not automatically verified."}
 
 
-def _validate(args):
-    text = Path(args.input).read_text(encoding="utf-8-sig")
-    if args.format == "drawio":
-        return validate_drawio(text)
-    content = re.sub(r"^```mermaid\s*\n|\n```\s*$", "", text.strip())
-    lines = content.splitlines()
-    style_warnings = []
-    if lines and lines[0].strip() == "---":
-        end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
-        if end is None:
-            raise AgfError("Unclosed Mermaid frontmatter")
-        header = lines[1:end]
-        if not any(line == "config:" and i + 1 < len(header) and header[i + 1] == "  look: neo" for i, line in enumerate(header)):
-            style_warnings.append("Put look: neo first under frontmatter config")
-        lines = lines[end + 1:]
-    else:
-        style_warnings.append("Add frontmatter config with look: neo first")
-    meaningful = [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("%%")]
-    if not meaningful or not re.match(r"^(flowchart\s|graph\s|sequenceDiagram$|stateDiagram(?:-v2)?$|block(?:-beta)?$|timeline$|gantt$)", meaningful[0]):
-        raise AgfError("Unsupported or missing Mermaid diagram declaration")
-    return {"status": "HEADER_RECOGNIZED", "style_warnings": style_warnings,
-            "limitation": "Header check only, not a Mermaid parser or a node/label/style linter. Use native render and source review."}
-
-
-def _render(args):
-    source, output = Path(args.input).resolve(), Path(args.output).absolute()
-    if not source.is_file():
-        raise AgfError(f"Input not found: {source}")
-    if output.exists() or output.is_symlink():
-        raise AgfError(f"Output already exists: {output}")
-    extension = output.suffix.lower().lstrip(".")
-    if extension not in {"svg", "png", "pdf"}:
-        raise AgfError("Render output must be SVG, PNG or PDF")
-    if not 1 <= args.timeout <= 300:
-        raise AgfError("timeout must be between 1 and 300 seconds")
-    tool_name = args.tool or ("mmdc" if args.format == "mermaid" else "drawio")
-    if not args.execute:
-        return {"status": "PLAN", "tool": tool_name, "tool_args": args.tool_arg,
-                "input": str(source), "output": str(output), "executed": False}
-    executable = shutil.which(tool_name)
-    if not executable:
-        return {"status": "UNAVAILABLE", "tool": tool_name, "executed": False, "_exit_code": 3}
-    if Path(executable).suffix.lower() in {".cmd", ".bat"}:
-        raise AgfError("Batch launchers need a host-specific adapter; pass a native executable, not a .cmd/.bat shim")
-    with tempfile.TemporaryDirectory(prefix="agf-render-") as directory:
-        temporary = Path(directory) / ("render." + extension)
-        prefix = [executable, *args.tool_arg]
-        argv = (prefix + ["-i", str(source), "-o", str(temporary)] if args.format == "mermaid" else
-                prefix + ["--export", "--format", extension, "--output", str(temporary), str(source)])
-        result = run_command(argv, cwd=source.parent, timeout=args.timeout, max_chars=1500)
-        if result["exit_code"] or not temporary.is_file() or not temporary.stat().st_size:
-            raise AgfError(f"Native renderer failed (exit {result['exit_code']}, timeout={result['timed_out']}): "
-                           f"{(result['stdout'] + result['stderr'])[-1500:]}")
-        output.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with temporary.open("rb") as src, output.open("xb") as dst:
-                shutil.copyfileobj(src, dst)
-        except OSError as exc:
-            raise AgfError(f"Cannot create render output: {exc}") from exc
-    return {"status": "RENDERED", "tool": executable, "output": str(output), "execution": result,
-            "input_sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
-
-
-def _transitions(args):
-    """Count observed adjacent states, never infer a complete state machine."""
-    source = Path(args.input)
-    with source.open("rb") as stream:
-        raw = stream.read(20_000_001)
-    if len(raw) > 20_000_000:
-        raise AgfError("Events exceed 20 MB; select a relevant slice first")
-    try:
-        reader = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""),
-                            delimiter={"comma": ",", "tab": "\t", "pipe": "|"}[args.delimiter], strict=True)
-        header = next(reader, [])
-        if not header or len(set(header)) != len(header) or any(not h.strip() for h in header):
-            raise AgfError("Events need a header with unique nonempty column names")
-        columns = [args.state_column] + ([args.group_column] if args.group_column else [])
-        if any(name not in header for name in columns):
-            raise AgfError("Requested state/group column is missing; inspect the header and choose explicitly")
-        state_index = header.index(args.state_column)
-        group_index = header.index(args.group_column) if args.group_column else None
-        states, previous, counts = {}, {}, {}
-        events = 0
-        for row in reader:
-            if not row:
-                continue
-            events += 1
-            if events > 100_000:
-                raise AgfError("Events exceed 100000 rows; select a relevant slice first")
-            if len(row) != len(header):
-                raise AgfError(f"Malformed event ending at line {reader.line_num}: column count differs from header")
-            state = row[state_index]
-            if (not state or state != state.strip() or len(state) > 12 or
-                    any(ord(char) < 32 for char in state) or re.search(r"<br\s*/?>", state, re.I)):
-                raise AgfError(f"Invalid state at line {reader.line_num}: use 1 to 12 characters, no outer whitespace, control characters or break markup; map names explicitly")
-            group = row[group_index] if group_index is not None else ""
-            if group_index is not None and not group.strip():
-                raise AgfError(f"Empty group at line {reader.line_num}; cannot establish event continuity")
-            if state not in states:
-                if len(states) == 15:
-                    raise AgfError("More than 15 observed states; split by device/session/time range first")
-                states[state] = f"S{len(states)}"
-            if group in previous:
-                pair = (previous[group], state)
-                counts[pair] = counts.get(pair, 0) + 1
-            previous[group] = state
-    except (csv.Error, UnicodeError) as exc:
-        raise AgfError(f"Cannot parse UTF-8 delimited events: {exc}; normalize free-form logs explicitly first") from exc
-    if not events:
-        raise AgfError("No event rows; refusing an empty state diagram")
-    result = {
-        "kind": "state",
-        "sources": [{"path": str(source), "sha256": hashlib.sha256(raw).hexdigest()}],
-        "statistics": {"events": events, "groups": len(previous), "state_column": args.state_column,
-                       "group_column": args.group_column, "ordering": "file order within each group; no timestamp sorting",
-                       "transitions": sum(counts.values()),
-                       "self_transitions": sum(count for (a, b), count in counts.items() if a == b)},
-        "nodes": [{"id": ident, "label": label} for label, ident in states.items()],
-        "edges": [{"from": states[a], "to": states[b], "label": str(count)} for (a, b), count in counts.items()],
-        "limitation": "Observed adjacent records only, including repeated states. No proof of legal transitions, causality, timing, or absent paths. Split independent sessions explicitly."
-    }
-    if args.output:
-        write_text(args.output, json_text(result))
-        return {"status": "CREATED", "output": args.output, "statistics": result["statistics"],
-                "sources": result["sources"], "limitation": result["limitation"]}
-    return result
-
-
-def parse_trace(text: str, format: str) -> tuple[list, int]:
-    rows, ignored = [], 0
-    for number, line in enumerate(text.splitlines(), 1):
-        if not line.strip():
-            continue
-        match = re.match(r"\s*#(\d+)\s+(.+)", line) if format == "gdb" else None
-        if format == "gdb" and match:
-            rows.append({"line": number, "label": match.group(2)[:500], "raw": line[:2000], "kind": "stack-frame"})
-        elif format == "ftrace" and not line.lstrip().startswith("#"):
-            function = re.search(r"\|\s*([A-Za-z_][\w:.<>]*)\s*\([^;]*\)\s*(?:\{|;)", line)
-            event = re.search(r"\b\d+\.\d+:\s*([\w:]+):?\s*(.*)", line)
-            if function or event:
-                rows.append({"line": number, "label": (function or event).group(1), "raw": line[:2000], "kind": "trace-record"})
-            else:
-                ignored += 1
-        else:
-            ignored += 1
-    return rows, ignored
-
-
-def trace_html(rows: list, format: str, source: str, sha256: str, ignored: int) -> str:
-    items = "\n".join(f'<details><summary>line {row["line"]}: {html.escape(row["label"], quote=True)}</summary><pre>{html.escape(row["raw"], quote=True)}</pre></details>' for row in rows)
-    return f'''<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trace evidence</title><style>body{{font:16px/1.6 system-ui;max-width:1000px;margin:30px auto;padding:0 20px}}details{{border:1px solid #bbb;padding:10px;margin:8px 0}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}}input{{padding:8px;width:95%}}</style>
-<h1>Trace evidence</h1><p>來源：{html.escape(source, quote=True)}<br>SHA-256: {sha256}<br>Format: {format}; recognized: {len(rows)}; ignored: {ignored}.</p>
-<p>這份檢視只呈現已辨識的紀錄。GDB stack 與 ftrace 記錄不代表完整呼叫、時序或因果關係；原始行顯示上限為 2000 字元。</p>
-<label>篩選紀錄 <input id="query" type="search"></label><main>{items}</main>
-<script>document.getElementById('query').addEventListener('input',function(){{let q=this.value.toLowerCase();document.querySelectorAll('details').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(q));}});</script></html>'''
-
-
-def _trace(args):
-    if args.limit < 1:
-        raise AgfError("limit must be positive")
-    source = Path(args.input)
-    if source.stat().st_size > 20_000_000:
-        raise AgfError("Trace exceeds 20 MB; first select a relevant log slice")
-    raw = source.read_bytes()
-    rows, ignored = parse_trace(raw.decode("utf-8", errors="replace"), args.format)
-    if not rows:
-        raise AgfError("No recognized trace records; refusing a misleading empty visualization")
-    sha = hashlib.sha256(raw).hexdigest()
-    if args.output:
-        write_text(args.output, trace_html(rows, args.format, str(source), sha, ignored))
-    return {"status": "CREATED" if args.output else "PREVIEW", "output": args.output, "source": str(source),
-            "source_sha256": sha, "records": len(rows), "ignored_nonblank_lines": ignored,
-            "rows": rows[:args.limit], "truncated": len(rows) > args.limit,
-            "limitation": "A searchable record view; not proof of complete execution or causal relationships."}
-
-
 def register(subparsers):
-    parser = subparsers.add_parser("diagram", help="Create diagrams and inspect observed traces")
+    parser = subparsers.add_parser("diagram", help="Write a Mermaid or draw.io diagram from a short description")
     commands = parser.add_subparsers(dest="diagram_operation", required=True)
     create = commands.add_parser("create")
     create.add_argument("input")
     create.add_argument("--format", choices=["mermaid", "drawio"], required=True)
     create.add_argument("--output")
     create.set_defaults(func=_create)
-    validate = commands.add_parser("validate")
-    validate.add_argument("input")
-    validate.add_argument("--format", choices=["mermaid", "drawio"], required=True)
-    validate.set_defaults(func=_validate)
-    render = commands.add_parser("render")
-    render.add_argument("input")
-    render.add_argument("--format", choices=["mermaid", "drawio"], required=True)
-    render.add_argument("--output", required=True)
-    render.add_argument("--tool")
-    render.add_argument("--tool-arg", action="append", default=[], help="Argument before renderer flags; e.g. the JS entrypoint when --tool is node.exe")
-    render.add_argument("--timeout", type=int, default=60)
-    render.add_argument("--execute", action="store_true")
-    render.set_defaults(func=_render)
-    transitions = commands.add_parser("transitions", help="Count observed state transitions in a UTF-8 table before drawing")
-    transitions.add_argument("input")
-    transitions.add_argument("--state-column", required=True)
-    transitions.add_argument("--group-column", help="Independent stream/session column; prevents stitching across groups")
-    transitions.add_argument("--delimiter", choices=["comma", "tab", "pipe"], default="comma")
-    transitions.add_argument("--output", help="Write statistics and graph model as JSON; refuse existing output")
-    transitions.set_defaults(func=_transitions)
-    trace = commands.add_parser("trace")
-    trace.add_argument("input")
-    trace.add_argument("--format", choices=["gdb", "ftrace"], required=True)
-    trace.add_argument("--output")
-    trace.add_argument("--limit", type=int, default=30)
-    trace.set_defaults(func=_trace)

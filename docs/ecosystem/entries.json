@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "categories": {
     "agent-workflows": {
       "title": "AI coding 工作流程",
@@ -14255,11 +14255,11 @@
       "category": "visualization",
       "type": "cli",
       "urls": {
-        "source": "https://github.com/terrastruct/d2",
+        "source": "https://github.com/d2lang/d2",
         "official": "https://d2lang.com/",
         "docs": "https://d2lang.com/tour/intro"
       },
-      "read_at": "2026-11-21（README；repo 現名 d2lang/d2）",
+      "read_at": "2026-12-26（v0.12.0，實際用過）",
       "summary": "現代的文字轉圖語言（Go），內建三種排版：Dagro（Dagre 的 Go 移植，預設）、elk-go（ELK 的 Go 移植）、TALA（為軟體架構圖設計，opt-in）；支援 sequence、grid、sketch 手繪風、LaTeX，`d2 --watch` 即時預覽。",
       "architecture": null,
       "integration": [
@@ -14280,34 +14280,48 @@
         "label": "conditional",
         "notes": "MPL-2.0 是檔案層級的 copyleft，使用 CLI 不受影響。README 說 TALA 已內建（opt-in），TALA 的授權條款這次沒有核對。"
       },
-      "weaknesses": "生態系比 Mermaid 小，GitHub／GitLab Markdown 不能直接渲染。",
+      "weaknesses": "生態系比 Mermaid 小，GitHub／GitLab Markdown 不能直接渲染。預設的字小、暗色主題偏紫，要自己寫一份共用的樣式；共用樣式放在另一個檔時，要用 `***` 才套得到。中文要自己補字型的後備。",
       "alternatives": [
         "mermaid-cli",
         "plantuml"
       ],
       "learning_value": "不依賴瀏覽器的渲染（比 mmdc 少一個 Chromium）；`--watch` 是「圖源改了就重繪」的最簡單同步方式。",
-      "integration_value": "若 mmdc 的 Chromium 在某些環境裝不起來，D2 是可替代的單一 binary 選項。",
-      "tier": 2,
+      "integration_value": "2026-12-26 起 AGF 的教學頁用它畫圖（`agf make page`，下載固定版本）。",
+      "tier": 1,
       "use": [
         "direct"
       ],
-      "evidence": "docs",
+      "evidence": "ran",
       "confidence": "high",
       "references": [
         {
           "url": "https://github.com/terrastruct/d2/blob/master/README.md",
           "level": "READ",
           "note": "排版引擎、watch、授權"
+        },
+        {
+          "url": "https://d2lang.com/tour/themes",
+          "level": "READ",
+          "note": "主題與顏色的寫法"
         }
       ],
-      "checked": "2026-11-21",
+      "checked": "2026-12-26",
       "github": {
         "archived": false,
         "full_name": "d2lang/d2",
         "license": "MPL-2.0",
-        "pushed_at": "2026-11-28T14:03:12Z",
-        "stars": 25982,
-        "fetched": "2026-11-28"
+        "pushed_at": "2026-12-26T00:00:00Z",
+        "stars": 26309,
+        "fetched": "2026-12-26"
+      },
+      "study": {
+        "on": "2026-12-26",
+        "version": "v0.12.0",
+        "took": [
+          "同一份圖源同時有亮色和暗色，不用畫兩次",
+          "共用的樣式放在 `_look.d2`，每張圖第一行引用它"
+        ],
+        "next": "`grid` 排法和動畫（`steps`）有沒有變好用"
       }
     },
     {
@@ -16068,7 +16082,7 @@
       },
       "runs": "local",
       "privacy": null,
-      "security": null,
+      "security": "PyPI 上叫 skills-ref 的套件不是規格的作者發佈的，不要用 pip 裝。",
       "resources": "無。",
       "license": {
         "spdx": "Apache-2.0",
@@ -16076,17 +16090,17 @@
         "label": "usable",
         "notes": "anthropics/skills 根目錄沒有 LICENSE；19 個 skill 中 17 個有 Apache-2.0 全文的 LICENSE.txt，doc-coauthoring 沒有 LICENSE.txt 也沒有 license 欄位（授權不明），skill-creator 有 LICENSE.txt 但 frontmatter 沒有 license。"
       },
-      "weaknesses": "規格頁（摘要）沒有明寫是否禁止額外欄位，但參考驗證器拒絕。Claude Code 認得許多規格外欄位（disable-model-invocation、model、hooks 等），且內部靜默忽略未知欄位；claude.ai 上傳、Skills API 與 package_skill.py 遇規格外欄位會硬失敗（Claude Code 文件所述）。",
+      "weaknesses": "規格頁（摘要）沒有明寫是否禁止額外欄位，但參考驗證器拒絕。Claude Code 認得許多規格外欄位（disable-model-invocation、model、hooks 等），且內部靜默忽略未知欄位；claude.ai 上傳、Skills API 與 package_skill.py 遇規格外欄位會硬失敗（Claude Code 文件所述）。 一行式的 YAML（`[a, b]`、`{}`）會被它拒絕，Claude Code 卻讀得懂。",
       "alternatives": [
         "anthropic-skills"
       ],
       "learning_value": "框架自己的 requires／conflicts／maturity 可放在 metadata（鍵名加前綴、值用字串），不破壞格式；頂層自訂欄位在規格驗證與上傳時會失敗。",
-      "integration_value": "框架 7 個 skill 中 6 個符合規格；align-with-me 的 disable-model-invocation 是 Claude Code 擴充，不符規格驗證器。可在文件標明或改放別處。",
+      "integration_value": "2026-12-26 起 `agf install module vet` 用它的 skills-ref 檢查別人的 skill（固定 commit f130f348，直接從官方的 GitHub 下載）。AGF 自己多檢查一條：設定中間藏了 `---`，它會漏掉。",
       "tier": 1,
       "use": [
         "integrate"
       ],
-      "evidence": "source",
+      "evidence": "ran",
       "confidence": "high",
       "references": [
         {
@@ -16105,7 +16119,15 @@
           "note": "Claude Code 擴充欄位表（前 10 萬字元，摘要）"
         }
       ],
-      "checked": "2026-11-28"
+      "checked": "2026-12-26",
+      "study": {
+        "on": "2026-12-26",
+        "version": "f130f348",
+        "took": [
+          "格式對不對交給規格的作者判斷，AGF 不再自己維護一份規則"
+        ],
+        "next": "有沒有正式發佈；`---` 的漏洞修了沒有"
+      }
     },
     {
       "id": "article-anthropic-code-review",
@@ -23185,6 +23207,149 @@
         ],
         "next": "要錄新的終端機示範時再看。",
         "every": 180
+      }
+    },
+    {
+      "id": "vitepress",
+      "name": "VitePress",
+      "category": "document-processing",
+      "also": [
+        "visualization"
+      ],
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/vuejs/vitepress",
+        "official": "https://vitepress.dev/",
+        "docs": "https://vitepress.dev/guide/markdown"
+      },
+      "read_at": "2026-12-26（2.0.0-alpha.21，實際用過）",
+      "summary": "把一個資料夾的 Markdown 變成網站：目錄、上一頁下一頁、亮暗色、可以收合的區塊、程式碼上色都有。找到斷掉的站內連結會停下來。",
+      "architecture": "Vue 3 加 Vite；做好的是靜態檔案，不需要伺服器。",
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": null
+      },
+      "runs": "local",
+      "privacy": "本機。沒有看到使用統計；範例做好的網頁不從別的網站載入東西。",
+      "security": "正式版 1.6.4 綁在 Vite 5 和舊的 esbuild，有已公開的漏洞（主要在開發伺服器）；2.0 測試版用 Vite 8，2026-12-26 查 OSV 沒有已知漏洞。設定檔是會執行的程式，別人的資料夾先看過再做。",
+      "resources": "node_modules 約 141 MB；做一次約 1.3 秒，第一次含安裝約 5 秒。需要 Node.js 20.19 或 22.12 以上。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE；帶進來的 141 個套件的授權讀自 package-lock.json：MIT 123、MPL-2.0 12，其餘是 ISC、Apache-2.0、BSD、CC0",
+        "label": "usable",
+        "notes": null
+      },
+      "weaknesses": "做成一整個資料夾，不是單一檔案；用 `base: './'` 可以直接打開，但所有章節要在同一層，手機版的目錄按鈕不能用。Markdown 裡的 `{{ }}` 和 `<T>` 會被當成程式。",
+      "alternatives": [
+        "slidev"
+      ],
+      "learning_value": "教材只寫 Markdown，外觀集中在一個樣式檔。",
+      "integration_value": "2026-12-26 起 `agf make page` 用它，取代自己寫的 704 行產生器；AGF 只留「拿 PDF 核對每個出處」。",
+      "tier": 1,
+      "use": [
+        "direct"
+      ],
+      "evidence": "ran",
+      "confidence": "high",
+      "references": [
+        {
+          "url": "https://vitepress.dev/reference/site-config",
+          "level": "READ",
+          "note": "base、appearance、ignoreDeadLinks"
+        },
+        {
+          "url": "https://vitepress.dev/reference/default-theme-config",
+          "level": "READ",
+          "note": "目錄和各種文字"
+        }
+      ],
+      "checked": "2026-12-26",
+      "study": {
+        "on": "2026-12-26",
+        "version": "v2.0.0-alpha.21",
+        "took": [
+          "目錄照檔名自動產生，標題當名稱"
+        ],
+        "next": "2.0 正式版出了沒有；出了就從測試版換過去"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "vuejs/vitepress",
+        "license": "MIT",
+        "pushed_at": "2026-12-22T00:00:00Z",
+        "stars": 18622,
+        "fetched": "2026-12-26"
+      }
+    },
+    {
+      "id": "lychee",
+      "name": "lychee",
+      "category": "web-research",
+      "also": [
+        "document-processing"
+      ],
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/lycheeverse/lychee",
+        "official": "https://lychee.cli.rs/",
+        "docs": "https://lychee.cli.rs/guides/cli/"
+      },
+      "read_at": "2026-12-26（v0.24.2，實際用過）",
+      "summary": "找 Markdown、HTML、網址裡斷掉的連結，也看錨點（頁內的位置）在不在。",
+      "architecture": "Rust，單一執行檔。",
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": null
+      },
+      "runs": "local",
+      "privacy": "只連要檢查的網址；`--offline` 完全不連網。",
+      "security": "Scorecard 4.7；GitHub 工作流程的權限沒有收緊（Token-Permissions 0 分），所以下載固定版本並核對雜湊。",
+      "resources": "約 19 MB；真的網站 277 頁、13,297 個連結，用 65 秒。",
+      "license": {
+        "spdx": "Apache-2.0 OR MIT",
+        "basis": "LICENSE-APACHE、LICENSE-MIT",
+        "label": "usable",
+        "notes": null
+      },
+      "weaknesses": "不會自己走完整個網站（只看給它的頁）；不知道哪一頁沒有人連到。檔名裡的 `[` 會被當成萬用字元。",
+      "alternatives": [],
+      "learning_value": "給檔案清單比給資料夾名稱可靠。",
+      "integration_value": "2026-12-26 起 `agf make page site` 用它；AGF 補上：照 sitemap.xml 列出每一頁、列出沒有別頁連到的頁、沒有讀完就說沒讀完。星數只過放寬的標準（1,000 星、半年內有更新），同類的沒有過 5,000 星的。",
+      "tier": 1,
+      "use": [
+        "direct"
+      ],
+      "evidence": "ran",
+      "confidence": "high",
+      "references": [
+        {
+          "url": "https://github.com/lycheeverse/lychee/blob/master/README.md",
+          "level": "READ",
+          "note": "選項與輸出格式"
+        }
+      ],
+      "checked": "2026-12-26",
+      "study": {
+        "on": "2026-12-26",
+        "version": "lychee-v0.24.2",
+        "took": [
+          "連結檢查不用自己寫爬蟲"
+        ],
+        "next": "遞迴走完整個網站的功能有沒有做好"
+      },
+      "github": {
+        "archived": false,
+        "full_name": "lycheeverse/lychee",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-14T00:00:00Z",
+        "stars": 4242,
+        "fetched": "2026-12-26"
       }
     }
   ],

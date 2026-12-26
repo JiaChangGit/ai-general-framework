@@ -175,6 +175,14 @@ def tools(source: Path = SOURCE) -> list[dict]:
     return [item for item in items if not str(item.get("status")).startswith("removed")]
 
 
+def site_packages(source: Path = SOURCE) -> list[dict]:
+    """What npm installs for agf make page: every package of the lock file, not only the two that AGF asks for."""
+    lock = source / "templates/site/package-lock.json"
+    packages = json.loads(lock.read_text(encoding="utf-8"))["packages"] if lock.is_file() else {}
+    found = {(path.split("node_modules/")[-1], entry["version"]) for path, entry in packages.items() if path}
+    return [{"name": name, "version": version, "watch": {"ecosystem": "npm", "name": name}} for name, version in sorted(found)]
+
+
 def ask_about(item: dict, seconds: float = 25) -> dict:
     """Every notice about one tool, and what could not be asked."""
     watch = item.get("watch") or {}
@@ -248,7 +256,7 @@ def choose(version: str, notices: list[dict], known: dict[str, str], today: date
 def _pinned(version: str, source: Path) -> list[str]:
     """Files of the framework that write this version down, so that a change reaches all of them."""
     number = re.match(r"[vV]?(\d+(?:\.\d+)+)", version)
-    places = ["install.sh", "install.ps1", "adapters/scanners.json", "adapters/models.json", "docs/third-party.json", *(f".github/workflows/{name}" for name in ("ci.yml", "alerts.yml"))]
+    places = ["install.sh", "install.ps1", "adapters/scanners.json", "adapters/models.json", "adapters/tools.json", "templates/site/package-lock.json", "docs/third-party.json", *(f".github/workflows/{name}" for name in ("ci.yml", "alerts.yml"))]
     found = []
     for name in places if number else []:
         if (source / name).is_file():
@@ -294,18 +302,22 @@ def framework(source: Path = SOURCE) -> dict:
     """Every tool in docs/third-party.json against both sources."""
     asked, skipped = [], []
     for item in tools(source):
-        number = re.search(r"\d+(?:\.\d+)+", item.get("version") or "")
+        number = re.search(r"\d+(?:\.\d+)+(?:-(?:alpha|beta|rc)[.\d]*)?", item.get("version") or "")
         if item.get("watch") and number:
             asked.append((item, number[0]))
         else:
             skipped.append(f"{item['name']}: " + ("no fixed version, it is whatever the computer has" if item.get("watch") else item.get("no_watch") or "no public source of notices"))
-    with ThreadPoolExecutor(8) as pool:
+    named = {item["watch"].get("name") for item, _ in asked}
+    packages = [item for item in site_packages(source) if item["name"] not in named]
+    listed = [f"{item['name']} {version}" for item, version in asked] + ([f"{len(packages)} packages in templates/site/package-lock.json"] if packages else [])
+    asked += [(item, item["version"]) for item in packages]
+    with ThreadPoolExecutor(16) as pool:
         answers = list(pool.map(lambda pair: ask_about(pair[0]), asked))
     findings, failed = [], [problem for answer in answers for problem in answer["failed"]]
     for (item, version), answer in zip(asked, answers):
         if found := judge(item, version, answer["notices"], failed):
             findings.append({**found, "pinned_in": _pinned(version, source)})
-    return {"findings": findings, "asked": [f"{item['name']} {version}" for item, version in asked], "not_checked": skipped, "failed": failed,
+    return {"findings": findings, "asked": listed, "not_checked": skipped, "failed": failed,
             "unclear": [problem for answer in answers for problem in answer["unclear"]]}
 
 

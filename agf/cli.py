@@ -31,8 +31,8 @@ def parser():
                                      epilog="At a terminal the result is short text; add --json (first or last) for the full JSON. A pipe always gets JSON.")
     result.add_argument("--version", action="version", version=__version__)
     children = result.add_subparsers(dest="command", required=True)
-    from . import alerts, ask, audit, backup, binary, bugs, carry, context, diagrams, drafts, evidence, execution, film, fresh, gate, health, install, lessons, limits, integrations, manage, modules, natural, overview, pages, profiles, review, sources, steps, traces
-    for module in (install, manage, modules, gate, health, overview, limits, fresh, ask, review, profiles, integrations, context, execution, evidence, bugs, steps, carry, backup, lessons, diagrams, pages, sources, drafts, natural, film, binary, traces, audit, alerts):
+    from . import alerts, ask, audit, backup, carry, context, diagrams, drafts, evidence, execution, film, fresh, gate, health, install, lessons, limits, integrations, manage, modules, natural, overview, pages, profiles, review, sources, steps, traces
+    for module in (install, manage, modules, gate, health, overview, limits, fresh, ask, review, profiles, integrations, context, execution, evidence, steps, carry, backup, lessons, diagrams, pages, sources, drafts, natural, film, traces, audit, alerts):
         module.register(children)
     return result
 
@@ -58,6 +58,9 @@ def _choose(argv: list[str], tongue: str) -> tuple[tuple, list[str], bool]:
     if tuple(argv[:2]) in commands.SHARED and (len(argv) == 2 or argv[2] in helps):
         sys.stdout.write(commands.group_help(" ".join(argv[:2]), tongue))
         raise SystemExit(0)
+    if told := commands.gone(argv, tongue):
+        sys.stderr.write(told)
+        raise SystemExit(2)
     row, rest, old = commands.resolve(argv)
     group = argv[0] if argv[0] in commands.GROUPS else None
     alone = group and (row is None or row[0] == group)

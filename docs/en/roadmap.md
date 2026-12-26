@@ -29,7 +29,7 @@ An install writes only rules, skills and guides. The default "no AI traces" mode
 
 - **Ask before acting**: questions that change the result are asked together at the start, each with a recommendation. To go through every decision one by one before work starts, invoke `align-with-me`.
 - **Review**: `agf ask review` has another vendor's model read the commits and run the tests itself, and says so when nothing was reviewed.
-- **Research and teaching**: `agf read` reads a specification by section and table and checks citations; `agf make page` turns one text file into a teaching page; `agf limits fresh` follows a README in a new container.
+- **Research and teaching**: `agf read` reads a specification by section and table and checks citations; `agf make page` turns a folder of Markdown and drawings into teaching pages and compares every source with its PDF; `agf limits fresh` follows a README in a new container.
 - **Databases**: `review-sql`.
 
 ### Stopping dangerous operations
@@ -52,9 +52,9 @@ An install writes only rules, skills and guides. The default "no AI traces" mode
 ### Reading material and keeping evidence
 
 - `agf read`: bounded search and excerpts of text, PDF and binary files; `agf read cite` checks quotes, page numbers and figure numbers; `agf read outline` and `agf read table` find sections from the bookmarks and read tables from their drawn lines.
-- `agf make page`: turns one text file into a teaching page with drawings and sources, and checks the geometry of the drawings and every source.
+- `agf make page`: makes teaching pages with figures and sources with VitePress and D2, and compares every source with its PDF; `agf make page site` finds broken links with lychee.
 - `agf make text`: shows what finished parts say about the names a new text uses, and compares writing habits with an approved text.
-- `agf make diagram`: produces and checks Mermaid and draw.io; `agf check`, `agf check run`: run commands and checks, keeping exit codes and output.
+- `agf make diagram`: produces Mermaid and draw.io; `agf check`, `agf check run`: run commands and checks, keeping exit codes and output.
 - `agf check alerts`: security news about the third-party tools in use, and which version to update or go back to.
 - `agf start`: every project in a folder at once, and what waits for a person; `agf check framework`, `agf check package`, `agf check tools`: check projects, the framework itself and the environment.
 - The [ecosystem database](../ecosystem/README.md) (Chinese): licences, data flows and limits for 365 tools and projects.
@@ -109,7 +109,7 @@ These are ordered directions, not promised dates; each step says what counts as 
 | 6 | One domain at a time, accepted on real tasks, starting with papers and specs | Criteria written first; if it is not better than going without, it is not kept (specifications and teaching text done 2026-12-22: the NVMe question bank and 20 PCIe chapters of a public site; for the question bank a few volumes were compared with volumes written without the framework, see the [comparison](../../studies/records/round6-site-comparison-2026-12-19.md) (in Chinese); PCIe had no such comparison. Films and a novel were tried as samples; on 2026-12-25 the user decided to stop there, the tools and the guide stay) |
 | 7 | Get smaller and save tokens: look at every command, guide and template, whether anyone uses it and whether it helps; remove or merge the rest | Less is read at the start of every session, short tasks cost less than the present 1.57 times, and the "ask before acting" and "takeover" scores do not get worse (four rounds done 2026-12-25: the scores held and the texts got better, but the cost is still 1.6 times, so that part was not reached; see the [record](../../studies/records/three-kinds-2026-12-25.md), Chinese) |
 | 8 | Easier to take over the next day: hand-off, lessons and the user's habits on one page | A new session, or another vendor's AI, continues after reading that page only (`agf start step` and the hook for three hosts done 2026-12-25; Claude Code, Codex and Antigravity took over from one another in a small public project and all could go on, each case tried once; see the [record](../../studies/records/takeover-2026-12-25.md), Chinese) |
-| 9 | Debugging and root causes: reproduce first, write the evidence down, then fix | Compared on a few real bugs: the cause is fixed, not the symptom (`agf check bug` done 2026-12-25; it tells a false repair from a real one; compared with not using it in 18 pairs on a real project, it repaired no more and was slower, so it is optional now and one reminder stays, see the [record](../../studies/records/bug-compare-2026-12-26.md), Chinese) |
+| 9 | Debugging and root causes: reproduce first, write the evidence down, then fix | Compared on a few real bugs: the cause is fixed, not the symptom (a command `agf check bug` was made on 2026-12-25; it tells a false repair from a real one; compared with not using it in 18 pairs on a real project, it repaired no more and was slower, so it was taken out on 2026-12-26 and one reminder stays, see the [record](../../studies/records/bug-compare-2026-12-26.md), Chinese) |
 | 10 | Easy to install, on other computers too | The user installs it on Kali from the README and uses it, and what stopped them is fixed (done 2026-12-26: the user followed the README on Kali, installing, using and removing it all worked, and what stopped them is fixed; five blank Linux systems and Windows install, the installer asks about the guard, personal things go into one file) |
 
 Not planned: a model orchestrator of our own, a duplicate skill set per domain, skills generated automatically by the AI, and claims of savings based on unmeasured numbers. Reasons are in the [design notes](../design.md) and [capability decisions](../../studies/records/capability-decisions.md) (Chinese).

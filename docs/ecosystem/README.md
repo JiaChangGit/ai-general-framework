@@ -39,9 +39,9 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 | [Agent skills 與規則](categories/agent-skills.md) | 27 | 3 | 11 | 10 | 3 |
 | [MCP、CLI 與 API 整合](categories/mcp-cli-api.md) | 12 | 1 | 3 | 6 | 2 |
 | [Shell 工具與格式轉換](categories/shell-utilities.md) | 52 | 0 | 17 | 23 | 12 |
-| [文件解析、OCR 與 PDF](categories/document-processing.md) | 25 | 4 | 11 | 8 | 2 |
-| [圖解與視覺化](categories/visualization.md) | 22 | 1 | 9 | 12 | 0 |
-| [網頁研究、資料集與擷取](categories/web-research.md) | 19 | 2 | 7 | 10 | 0 |
+| [文件解析、OCR 與 PDF](categories/document-processing.md) | 26 | 5 | 11 | 8 | 2 |
+| [圖解與視覺化](categories/visualization.md) | 22 | 2 | 8 | 12 | 0 |
+| [網頁研究、資料集與擷取](categories/web-research.md) | 20 | 3 | 7 | 10 | 0 |
 | [CI/CD、資安與授權工具](categories/security-devops.md) | 42 | 5 | 15 | 18 | 4 |
 | [評測、模型路由與可觀測性](categories/benchmark-evaluation.md) | 32 | 3 | 7 | 17 | 5 |
 | [寫作、研究與 Podcast](categories/ai-writing.md) | 22 | 3 | 8 | 10 | 1 |
@@ -88,7 +88,7 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 | 名稱 | 分類 | 授權 | 證據 | 對框架的價值 |
 |---|---|---|---|---|
 | [ACE-Step（1.5）](https://github.com/ace-step/ACE-Step-1.5) | [音樂與音訊](categories/ai-music.md) | 有條件（MIT） | 實際執行 | 自己寫詞、自己的角色唱新歌，用它在本機做：一次做八段以上，用聽寫程式挑出歌詞清楚的。不拿它翻唱別人的歌。 |
-| [Agent Skills 規格（agentskills.io）與 skills-ref](https://github.com/agentskills/agentskills) | [Agent skills 與規則](categories/agent-skills.md) | 可使用（Apache-2.0） | 讀原始碼 | 框架 7 個 skill 中 6 個符合規格；align-with-me 的 disable-model-invocation 是 Claude Code 擴充，不符規格驗證器。可在文件標明或改放別處。 |
+| [Agent Skills 規格（agentskills.io）與 skills-ref](https://github.com/agentskills/agentskills) | [Agent skills 與規則](categories/agent-skills.md) | 可使用（Apache-2.0） | 實際執行 | 2026-12-26 起 `agf install module vet` 用它的 skills-ref 檢查別人的 skill（固定 commit f130f348，直接從官方的 GitHub 下載）。AGF 自己多檢查一條：設定中間藏了 `---`，它會漏掉。 |
 | [Anthropic：Claude Code best practices](https://code.claude.com/docs/en/best-practices) | [AI coding 工作流程](categories/agent-workflows.md) | 可使用 | 讀文件 | S17 依此寫 workflow 的「兩次糾正都沒改好就重來」與 maintenance 的升級順序；框架的 guard hook 與常駐規則分工正是這個區分。 |
 | [Beads (bd)](https://github.com/gastownhall/beads) | [記憶與 context 管理](categories/memory-context.md) | 可使用（MIT） | 讀原始碼 | 2026-12-25 試過，不採用（studies/records/beads-trial-2026-12-25.md）：換一家 AI 要能直接讀文字檔，它的資料要有 bd 才讀得到。工作多到一頁放不下、好幾個 AI 同時認領時再看。 |
 | [CC Safety Net](https://github.com/kenryu42/cc-safety-net) | [CI/CD、資安與授權工具](categories/security-devops.md) | 可使用（MIT） | 讀原始碼 | 與 claude-guard-hook.py 並列掛在 PreToolUse：它負責通用破壞性指令與秘密檔，AGF 保留「不 push、不開 PR、不動 main」與 grant 判斷；Codex／Gemini／OpenCode 直接用它的 host adapter。 |
@@ -99,6 +99,7 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 | [CodeGraph（colbymchenry 版）](https://github.com/colbymchenry/codegraph) | [程式理解與 code graph](categories/code-understanding.md) | 可使用（MIT） | 實際執行 | 沿用 studies/records/link-study.md 的結論（按需查、不預設全庫索引），這次新增 C 的 fn-pointer 與 `#ifdef` 能力，值得在 Docker 用 kernel 子目錄試跑。仍不預設接入，因為 telemetry 預設開、安裝是 curl \| sh。 S16 試跑（1.6.4，斷網、關 telemetry）：唯一解出 ops table 函式指標的工具（dev->ops->open 對到 uart_open、spi_open），137 MB、0.3 秒建圖。 |
 | [Codex CLI](https://github.com/openai/codex) | [CI/CD、資安與授權工具](categories/security-devops.md) | 可使用（Apache-2.0） | 讀原始碼 | AGF 臨時授權的 Codex 端：寫 hooks.json 呼叫共用 guard，並用 execpolicy 的 forbidden prefix_rule（git push、gh pr）當第二道；execpolicy 的 match／not_match 自帶測試可借來測 AGF guard 規則。 |
 | [Crawl4AI](https://github.com/unclecode/crawl4ai) | [網頁研究、資料集與擷取](categories/web-research.md) | 可使用（Apache-2.0） | 讀原始碼 | 網頁研究的首選候選（Apache-2.0、本機、MCP）。Docker 內跑 server，開 check_robots_txt 與限速，輸出 fit markdown＋來源 URL＋抓取時間。 |
+| [D2](https://github.com/d2lang/d2) | [圖解與視覺化](categories/visualization.md) | 有條件（MPL-2.0） | 實際執行 | 2026-12-26 起 AGF 的教學頁用它畫圖（`agf make page`，下載固定版本）。 |
 | [Docling（IBM／LF AI & Data）](https://github.com/docling-project/docling) | [文件解析、OCR 與 PDF](categories/document-processing.md) | 可使用（MIT） | 實際執行 | 本輪文件解析試跑的首選：授權乾淨（MIT）、保留頁碼與座標、純本機。建議 Docker 內試跑，輸出 Markdown＋JSON（含 bbox）並與原始 PDF 並存。 S16 試跑：文字型 PDF 全對；JSON 每段有頁碼與 bbox，適合要引用頁碼時用；`--enrich-formula` 能把圖片公式轉成 LaTeX。 |
 | [Explainer Video](https://github.com/doorlessai/explainer-video) | [影片與動畫](categories/ai-video.md) | 可使用（MIT） | 讀原始碼 | 中途島的兩段樣本直接用它的海戰樣式起頭：俯視航跡（ops-room-track、flotilla-track-diagram）和戰役畫卷（epichistory-3d-campaign、battle-map-tactics）；旁白換成本機聲音。 |
 | [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) | [影片與動畫](categories/ai-video.md) | 可使用（MIT） | 讀原始碼 | 影片的剪接、字幕、音量、輸出檢查用它就好，不自己寫 ffmpeg 命令。防止錯誤再犯的兩個做法直接用在框架。 |
@@ -110,6 +111,7 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 | [Joern](https://github.com/joernio/joern) | [程式理解與 code graph](categories/code-understanding.md) | 可使用（Apache-2.0） | 讀原始碼 | 不整合進框架；值得在 Docker 試跑一個小型 C 專案的 data flow 查詢，作為「code graph MCP 做不到的事」的對照。 |
 | [Lauren Tan：先建立信任，再放手讓 AI 合併 PR（AI Engineer 2026 演講）](https://www.inside.com.tw/article/42920-lauren-tan-spacexsi-trust-pyramid-ai-engineer-code-2026) | [AI coding 工作流程](categories/agent-workflows.md) | 可使用 | 只有搜尋摘要 | S17 依此在 practices 加「驗證與證據」、在 maintenance 加「錯誤出現第二次就升級成檢查」與「檢查的錯誤訊息寫成修正指示」。 |
 | [LiteLLM (Router and proxy)](https://github.com/BerriAI/litellm) | [評測、模型路由與可觀測性](categories/benchmark-evaluation.md) | 有條件（MIT） | 讀文件 | agf ask 現在自己排免費模型順序（adapters/models.json）並處理失敗；順序、重試、cooldown 可改交 LiteLLM 的 order／fallbacks／cooldown（config.yaml），AGF 只保留資料模式（personal／commercial）與秘密過濾，因為 LiteLLM 沒有這種「資料能不能出去」的政策。Zen 額度用完這類情況可用 fallbacks 接到 Haiku。 |
+| [lychee](https://github.com/lycheeverse/lychee) | [網頁研究、資料集與擷取](categories/web-research.md) | 可使用（Apache-2.0 OR MIT） | 實際執行 | 2026-12-26 起 `agf make page site` 用它；AGF 補上：照 sitemap.xml 列出每一頁、列出沒有別頁連到的頁、沒有讀完就說沒讀完。星數只過放寬的標準（1,000 星、半年內有更新），同類的沒有過 5,000 星的。 |
 | [Mermaid CLI（mmdc）與 Mermaid](https://github.com/mermaid-js/mermaid-cli) | [圖解與視覺化](categories/visualization.md) | 可使用（MIT） | 讀文件 | 維持基準。建議補兩點：（1）從 cflow／clang-uml／code graph 的輸出產生 .mmd，而不是讓 AI 憑記憶畫呼叫圖；（2）記下所用 Mermaid 版本與排版引擎。 |
 | [MinerU（OpenDataLab）](https://github.com/opendatalab/MinerU) | [文件解析、OCR 與 PDF](categories/document-processing.md) | 有條件（Apache-2.0 加附加條款（MinerU Open Source License）） | 讀原始碼 | 試跑的第三候選：先關遙測（MINERU_TELEMETRY_DISABLED=1），走 basic／standard ONNX。重點觀察 doclib 的引用定位、中文表現。README 的 agent 安裝指令不要執行。 |
 | [music-composition-skills（jtydhr88）](https://github.com/jtydhr88/music-composition-skills) | [音樂與音訊](categories/ai-music.md) | 有條件（MIT） | 讀原始碼 | 純創作輔助 skill 的代表；可借 ARR-SPEC 概念並接本機工具（music21／LilyPond 驗證和弦與小節）。不依賴任何雲端。 |
@@ -127,6 +129,7 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 | [Serena](https://github.com/oraios/serena) | [程式理解與 code graph](categories/code-understanding.md) | 有條件（GPL-3.0-or-later） | 讀原始碼 | C／C++ 專案若已有 compile_commands.json，Serena 或直接用 clangd 是最接近「編譯器看到什麼」的選項。建議 Docker 試跑，重點看 clangd 背景索引完成前後的 references 差異。GPL 不影響本機使用。 |
 | [Stickman Kino（dsauce）](https://github.com/dsauce/stickman-kino) | [影片與動畫](categories/ai-video.md) | 可使用（MIT） | 讀原始碼 | 本輪「技術報告 → 腳本 → 分鏡 → 動畫 → 旁白 → MP4」流程最完整的實例，且全本機、無付費 API；建議在 Docker 試跑 samples 的 chorus 或 hello-stickman，量時間與記憶體。 |
 | [Trail of Bits Skills Marketplace](https://github.com/trailofbits/skills) | [Agent skills 與規則](categories/agent-skills.md) | 有條件（CC-BY-SA-4.0） | 讀原始碼 | 讀 testing-handbook 與 c-review 的方法；不安裝整個 marketplace。安裝個別 plugin 前要檢查 hooks 與 .mcp.json。 |
+| [VitePress](https://github.com/vuejs/vitepress) | [文件解析、OCR 與 PDF](categories/document-processing.md) | 可使用（MIT） | 實際執行 | 2026-12-26 起 `agf make page` 用它，取代自己寫的 704 行產生器；AGF 只留「拿 PDF 核對每個出處」。 |
 | [VoxCPM2](https://github.com/OpenBMB/VoxCPM) | [影片與動畫](categories/ai-video.md) | 可使用（Apache-2.0） | 實際執行 | 框架的旁白範本就是用它；README 寫支援九種中文方言，包括閩南話，台灣腔要試過才知道。 |
 | [zizmor](https://github.com/zizmorcore/zizmor) | [CI/CD、資安與授權工具](categories/security-devops.md) | 可使用（MIT） | 讀文件 | 框架 CI 範本的首選掃描；pre-commit 與 CI 都可跑；輸出用 --format sarif 或 plain，限制量。 |
 <!-- /ecosystem -->

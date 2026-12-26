@@ -2,6 +2,49 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-26：別人做得好的就換過去，沒用到的拿掉
+
+使用者定的原則：有可替代的，就不用留。
+
+**換掉的**
+
+| 原本自己寫的 | 換成 | 還留著什麼 | 驗證 |
+|---|---|---|---|
+| `agf make page`：把一份文字檔變成單一網頁，圖用座標畫 | [VitePress](https://vitepress.dev/) 做網頁，[D2](https://d2lang.com/) 畫圖；教材是一個資料夾的 Markdown | 拿 PDF 核對每一個出處（章節、頁碼、圖表、原文） | `tests/test_pages.py`；範例在電腦寬度、手機寬度、亮色、暗色、不開伺服器直接打開，各看過一次 |
+| `agf make page site` 的爬蟲 | [lychee](https://lychee.cli.rs/) | 列出沒有別頁連到的頁；沒有讀完就說沒讀完 | `tests/test_web.py`；真的網站 277 頁、13,297 個連結，65 秒，沒有斷的 |
+| `agf install module vet` 檢查 SKILL.md 格式的部分 | 規格作者的 [skills-ref](https://github.com/agentskills/agentskills) | 一條它會漏掉的：設定中間藏了 `---`，後面的設定就沒有人檢查 | `tests/test_skillspec.py`、`tests/test_thirdparty.py` |
+
+別人的工具在第一次用到時才下載（`agf/outside.py`）：版本固定，和 `adapters/tools.json` 的雜湊一樣才留下，放在 `~/.local/share/agf/tools`。npm 的 141 個套件由 lock 檔固定，不執行它們的安裝程式。`agf check alerts` 每天也會查這些工具和套件，2026-12-26 沒有已知漏洞。
+
+換了以後不一樣的地方：
+
+- 教學頁不再是一個檔，是一個資料夾。要不開伺服器直接打開，用 `--base ./`，所有章節要在同一層。
+- 舊的教材格式、短版（`--edition`）、`series.json` 的限制、檢查圖上的字有沒有疊在一起，都沒有了。D2 自己排位置，不會疊。
+- 檢查上線的網站時，照它的 `sitemap.xml` 讀每一頁；沒有這個檔就只讀開頭那一頁，並回 `INCOMPLETE`。
+- SKILL.md 的設定用一行式的 YAML（`[a, b]`、`{}`）會被擋下，因為官方的檢查不接受。
+- VitePress 用的是 2.0 的測試版：正式版 1.6.4 綁著有已知漏洞的舊套件。
+
+**拿掉的**
+
+| 拿掉的 | 哪一種 | 改用 |
+|---|---|---|
+| `agf read bytes`、`bits`、`dump` | 沒用過 | `xxd`、`readelf`、`objdump` |
+| `agf make diagram validate`、`render`、`transitions`、`trace` | 沒用過 | mermaid-cli 的 `mmdc`；`agf make diagram` 產生圖源的部分留著 |
+| `agf make natural vote`、`tally`（盲選投票） | 用過但沒幫助：分數和使用者的感覺對不上 | 兩個版本直接給使用者看 |
+| `agf check bug`（修錯前後的證明） | 用過但沒幫助：比了 18 對，沒有修對更多，還比較慢 | [修錯](docs/debugging.md)的四步；說「修好了」時問一次的提醒留著 |
+
+打舊的命令會告訴你改用什麼。`agf/` 少了約 1,500 行。
+
+守衛有一個改變：專案裡如果還是舊的 AGF，`agf check bug` 的 `--fixed` 和 `--tests` 現在會被擋下，因為它們會執行守衛看不到的命令。直接跑程式和測試就好，或把那個專案的 AGF 更新。
+
+審查：Claude Sonnet 5.6 的子代理看了守衛、下載、做網頁、找連結、檢查別人的 skill 五個部分，找到 9 項，都改了，每一項都有測試；改過的地方沒有再請別人看。嚴重的三項：
+
+- `agf make page --out` 只要看到 `index.html` 就當成做好的網站，會清空別人的專案。現在只清 VitePress 自己做的。
+- 別人的 SKILL.md 把設定縮排，或用特別的寫法，就能藏住會自動執行的 `hooks`。現在這樣寫的一律擋下。
+- 守衛一度放行舊版 AGF 的 `--tests "git push"`。
+
+驗證：Linux 整套 1,310 個測試，0 失敗、7 個跳過；Windows 整套 1,310 個測試，0 失敗、180 個跳過。守衛的新舊版用約一萬八千種組合寫法和一萬八千個以前的命令比過，沒有多放行任何一種。拿 anthropics/skills 的兩個 skill 走過一次完整審查。找連結的規模測試是在審查修改之前跑的。macOS 和 ARM 沒有試。
+
 ## 2026-12-26：使用者在 Kali 試裝以後改的
 
 他用公開版走完五步：安裝、做一件小事、移除，都成功。改的是他看到的和試的時候發現的問題。

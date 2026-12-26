@@ -1,32 +1,30 @@
-"""Pages on the web, or a finished site in a folder: open one address, look a quote up on it, follow every link of a site.
+"""Pages on the web: open one address, look a quote up on it, and let lychee follow the links of a finished site.
 
 Only `film check --open-sources` and `page site` come here, and only for the addresses the caller names. Nothing is sent but the request."""
 
 from __future__ import annotations
 
-from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from glob import escape
 import html
-from html.parser import HTMLParser
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 import ipaddress
-import mimetypes
+import json
 from pathlib import Path
 import re
 import socket
+import subprocess
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, unquote, unquote_to_bytes, urldefrag, urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, unquote, unquote_to_bytes, urldefrag, urlsplit, urlunsplit
 from urllib.request import HTTPHandler, HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
+from . import outside
 from .common import AgfError, within
 from .quotes import words
 
 AGENT, MOST = "agf-check/1.0", 20_000_000
 NOT_OPENED, ELSEWHERE, NOT_WEB = "an address inside this network is not opened", "it leads to another site:", "not a web address"
-HERE = "http://folder.invalid"  # the address that a site in a folder gets
-LINKING = {"a", "area", "link", "img", "script", "source", "iframe", "video", "audio"}
 
 
 def _written(address: str) -> str:
@@ -162,118 +160,134 @@ def text_at(source: str, folder: Path) -> tuple[str | None, str]:
         return None, str(exc)[:120]
 
 
-def _from_folder(folder: Path):
-    """What a plain web server such as GitHub Pages would answer from this folder."""
-    def get(address: str) -> tuple[int | str, str, bytes, str]:
-        path = urlsplit(address).path
-        if "%2F" in path:
-            return 404, "", b"", address
-        name = unquote(path).strip("/")
-        index = folder / name / "index.html"
-        for path in (folder / name, folder / f"{name}.html", index):
-            if path.is_file() and path.resolve().is_relative_to(folder):
-                return 200, mimetypes.guess_type(path.name)[0] or "", path.read_bytes(), address.rstrip("/") + "/" if path == index else address
-        return 404, "", b"", address
-    return get
+def _uri(folder: Path) -> str:
+    """The folder as lychee writes it, which leaves more characters alone than Path.as_uri does."""
+    path = folder.as_posix()
+    return "file://" + ("" if path.startswith("/") else "/") + quote(path, safe="/:!$&'()*+,;=@[]|~")
 
 
-class _Page(HTMLParser):
-    """The links of a page and the places in it that a link can lead to."""
+def _page(address: str) -> str:
+    """One name for the ways to write the address of a page: /docs, /docs/, /docs/index.html and /docs/#part."""
+    return re.sub(r"(?:/index)?(?:\.html?)?/?$", "", unquote(urlsplit(address).path))
 
-    def __init__(self, text: str):
-        super().__init__()
-        self.names, self.links, self.base = set(), [], ""
-        self.feed(text)
-        self.close()
 
-    def handle_starttag(self, tag, attributes):
-        for key, value in attributes:
-            if value and (key == "id" or key == "name" and tag == "a"):
-                self.names.add(value)
-            elif value and key in ("href", "src") and tag in LINKING:
-                self.links.append(value.strip())
-            elif value and key == "href" and tag == "base":
-                self.base = self.base or value.strip()
+def _site_map(base: str, most: int = 50) -> list[str]:
+    """The pages that the site map of a live site names; a map may name further maps."""
+    todo, seen, pages = [base + "/sitemap.xml"], set(), {}
+    while todo and len(seen) < most:
+        address = todo.pop()
+        seen.add(address)
+        text = fetch(address, stay=base)[2].decode("utf-8", "replace")
+        for found in map(html.unescape, re.findall(r"<loc>\s*([^<]+?)\s*</loc>", text)):
+            try:
+                found = _written(found)
+            except ValueError:
+                continue
+            if _belongs(found, base) and "<sitemapindex" in text:
+                todo += [found] if found not in seen else []
+            elif _belongs(found, base):
+                pages[found] = None
+    return list(pages)
+
+
+def _lychee(words: list[str], pages: list[str]) -> dict:
+    """Run it in an empty folder: it would take settings from a lychee.toml that lies where it starts."""
+    with tempfile.TemporaryDirectory() as place:
+        listing, empty = Path(place) / "pages.txt", Path(place) / "empty"
+        listing.write_text("\n".join(pages), encoding="utf-8")
+        empty.mkdir()
+        command = [outside.program("lychee"), "-v", "--no-progress", "--format", "json", "--include-fragments", "--user-agent", AGENT, *words, "--files-from", str(listing)]
+        try:
+            done = subprocess.run(command, cwd=empty, env=outside.environment(), stdin=subprocess.DEVNULL, capture_output=True, timeout=3600)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise AgfError(f"lychee did not finish: {exc}") from exc
+    try:
+        if done.returncode not in (0, 2):  # 2: it found broken links
+            raise ValueError
+        return json.loads(done.stdout)
+    except ValueError:
+        raise AgfError(f"lychee stopped with {done.returncode}: {done.stderr.decode('utf-8', 'replace').strip()[-600:]}") from None
+
+
+def _utf8(path: Path) -> bool:
+    try:
+        path.read_bytes().decode("utf-8")
+        return True
+    except (OSError, UnicodeError):
+        return False
 
 
 def site(args) -> dict:
-    """Every page that can be reached from the start page and the site map; what they point to, and whether it is there."""
+    """The links of a finished site, followed by lychee. AGF only tells it where the site is and sorts what it says."""
     folder = Path(args.base).resolve() if not re.match(r"https?://", args.base) else None
     if folder and not (folder / "index.html").is_file():
         raise AgfError(f"{args.base} is neither a web address nor a folder with an index.html")
-    base, get = (HERE, _from_folder(folder)) if folder else (_written(args.base).rstrip("/"), lambda address: fetch(address, stay=base))
-    public = _written(args.public or "").rstrip("/")  # links written with the public address belong to the site in the folder
-
-    def own(address: str) -> str:
-        address = _written(address)
-        root = next((root for root in (public, base) if root and _belongs(address, root)), None)
-        return base + address.partition("://")[2][len(root.partition("://")[2]):] if root else address
-
-    status: dict[str, int | str] = {}
-    answered: dict[str, str] = {}  # the address an answer came from, for the one that was asked for: /docs is sent on to /docs/
-    anchors: dict[str, set[str]] = {}  # these two by the address that answered, so that a page counts once
-    links: dict[str, set[tuple[str, str]]] = defaultdict(set)
-    outside: set[str] = set()
-    names = re.findall(r"<loc>\s*([^<]+?)\s*</loc>", get(base + "/sitemap.xml")[2].decode("utf-8", "replace"))
-    listed: dict[str, None] = {}
-    for name in names:
-        try:
-            listed[own(html.unescape(name))] = None
-        except ValueError:
-            listed[place := f"{base}/{name[:80]}"] = None
-            status[place] = NOT_WEB
-    listed = [place for place in listed if _belongs(place, base)]
-    todo = list(dict.fromkeys([base + "/", *(place for place in listed if place not in status)]))
-    seen, cut, unread = set(todo) | set(status), False, []
-    with ThreadPoolExecutor(1 if folder else 6) as pool:
-        while todo:
-            answers, todo = list(zip(todo, pool.map(get, todo))), []
-            for address, (code, kind, body, final) in answers:
-                if str(code).startswith(ELSEWHERE) and address != base + "/":
-                    outside.add(str(code)[len(ELSEWHERE) + 1:])
-                    code = 200
-                status[address] = code
-                if code != 200 or "html" not in kind and (kind or not re.match(rb"\s*<(!doctype html|html)", body, re.I)):
-                    continue
-                if len(body) > MOST:
-                    unread.append(address)
-                here = answered[address] = own(final)
-                page = _Page(body.decode("utf-8", "replace"))
-                anchors[here] = page.names
-                for raw in page.links:
-                    if not raw or re.match(r"(?!https?:)[a-z][a-z0-9+.-]*:", raw, re.I):
-                        continue
-                    try:
-                        target, part = urldefrag(own(urljoin(urljoin(here, page.base), raw)))
-                    except ValueError:
-                        target, part = f"{base}/{raw[:80]}", ""
-                        status[target] = NOT_WEB
-                        seen.add(target)
-                    if not _belongs(target, base):
-                        outside.add(target)
-                        continue
-                    links[here].add((target, part))
-                    if target not in seen:
-                        if len(seen) >= args.most:
-                            cut = True
-                            continue
-                        seen.add(target)
-                        todo.append(target)
+    if args.public and not re.match(r"https?://[^/]", args.public):
+        raise AgfError("--public takes the address the site gets, for example https://example.org/docs")
+    try:
+        outside.program("lychee")
+    except outside.Unavailable as exc:
+        return outside.unavailable(exc)
+    if folder:
+        base, start = _uri(folder), folder.as_uri()
+        pages = ["/" + path.relative_to(folder).as_posix() for path in sorted(folder.rglob("*")) if path.suffix.lower() in (".html", ".htm") and path.is_file()]
+        # A link written with the address the site gets, or from its root, leads to the file in the folder; //host/x is a web address.
+        words = ["--root-dir", str(folder), "--index-files", "index.html", "--fallback-extensions", "html", "--no-ignore", "--hidden"]
+        if args.public:
+            split = urlsplit(_written(args.public).rstrip("/"))
+            words += ["--remap", rf"^(?:https?|file)://{re.escape(split.netloc + split.path)}(/|$|#|\?) {base.replace('$', '$$')}$1"]
+            if split.path:
+                words += ["--remap", rf"^{re.escape(base + split.path)}(/|$|#|\?) {base.replace('$', '$$')}$1"]
+        words += ["--remap", r"^file://([^/]+)(/|$) https://$1$2", *(["--exclude-all-private"] if args.outside else ["--offline"])]
+        unread = [page for page in pages if not _utf8(folder / page[1:])]  # lychee passes over them and says nothing (review 2026-12-26)
+        report = _lychee(words, [escape(str(folder) + page) for page in pages])  # a folder called [x] would be a pattern to lychee
+    else:
+        base, unread = _written(args.base).rstrip("/"), []
+        start = base
+        pages = list(dict.fromkeys([base + "/", *_site_map(base)]))
+        only = ["--include", rf"^https?://{re.escape(base.partition('://')[2])}(/|$|#|\?)"]
+        with tempfile.TemporaryDirectory() as place:
+            listing = Path(place) / "sitemap.html"  # a page of the map that is missing is a broken link of the map
+            listing.write_text("".join(f'<a href="{html.escape(page)}">.</a>' for page in pages), encoding="utf-8")
+            report = _lychee(["--skip-missing", "--host-request-interval", "20ms", *([] if inside(base) or not args.outside else ["--exclude-all-private"]),
+                              *([] if args.outside else only)], [*pages, escape(str(listing))])
 
     def shown(address: str) -> str:
-        return unquote(address[len(base):]) or "/"
-    broken = sorted({(shown(target), str(status[target]), shown(page)) for page, rows in links.items() for target, _ in rows if status.get(target, 200) != 200}
-                    | {(shown(place), str(status[place]), "/sitemap.xml") for place in listed if status.get(place, 200) != 200})
-    missing = sorted({(f"{shown(target)}#{part}", shown(page)) for page, rows in links.items() for target, part in rows
-                      if part and part != "top" and answered.get(target) in anchors and not {part, unquote(part)} & anchors[answered[target]]})
-    reached = {answered.get(target, target) for page, rows in links.items() for target, _ in rows if answered.get(target, target) != page}
-    alone = sorted({shown(page) for page in anchors} - {shown(page) for page in reached} - {"/"})
-    start = status[base + "/"]
-    wrong = bool(broken or missing or start != 200)
-    rest = [why for why, true in ((f"It stopped after {args.most} files, so the rest was not looked at (--most).", cut), ("No page was read: the start page did not come as HTML.", not anchors and start == 200),
-                                  (f"Only the first {MOST // 1_000_000} MB were read of: {', '.join(map(shown, unread[:5]))}.", unread)) if true]
-    return {"status": "PROBLEMS" if wrong else "INCOMPLETE" if rest else "CLEAN", "pages": len(anchors), "files": len(status), "links_to_other_sites_not_opened": len(outside),
+        for root in (base, start, str(folder)):
+            if address == root or address.startswith((root + "/", root + "\\", root + "#")):
+                return unquote(address[len(root):]).replace("\\", "/") or "/"
+        return "/sitemap.xml" if address.endswith("sitemap.html") and not folder else unquote(address)
+    broken, missing, unsure, reached = set(), set(), set(), {""}
+    for kind in ("error_map", "timeout_map"):
+        for page, rows in report.get(kind, {}).items():
+            for row in rows:
+                answer, to, on = row["status"].get("text", kind), shown(row["url"]), shown(page)
+                if "fragment" in answer.lower():
+                    missing.add((to, on))
+                    reached |= {_page(to)} if _page(to) != _page(on) else set()
+                elif not _belongs(row["url"], base) and row["status"].get("code") in (401, 403, 405, 429, 503, 999):
+                    unsure.add((to, str(row["status"]["code"]), on))  # many sites answer a program so and a person not
+                else:
+                    broken.add((to, "no such file" if answer.startswith("File not found") else answer.removeprefix("Rejected status code: "), on))
+    for page, rows in report.get("success_map", {}).items():
+        for row in rows:
+            if folder and row["url"].startswith("file:") and not row["url"].startswith(base):
+                broken.add((shown(row["url"]), "leads out of the folder", shown(page)))
+            elif not page.endswith("sitemap.html") and _page(shown(row["url"])) != _page(shown(page)):
+                reached.add(_page(shown(row["url"])))
+    alone = [shown(page) for page in pages if _page(shown(page)) not in reached | {"/404"}]
+    read = len(pages) - len(unread) - sum(on == "/sitemap.xml" for _, _, on in broken)
+    problems = bool(broken or missing)
+    rest = "" if folder or len(pages) > 1 else " Only the start page was read, because the site has no sitemap.xml: give the folder with the finished site instead."
+    if unread:
+        rest += f" {len(unread)} pages are not UTF-8, and their links were not read: {', '.join(unread[:args.show])}."
+    if not report.get("total"):
+        rest = " No link was found at all, so nothing was checked."
+    broken, missing, unsure = sorted(broken), sorted(missing), sorted(unsure)
+    return {"status": "PROBLEMS" if problems else "INCOMPLETE" if rest else "CLEAN", "pages": read, "links": report.get("total", 0),
+            "links_to_other_sites_not_opened": 0 if args.outside else sum(not _belongs(row["url"], base) and row["url"].startswith("http") for rows in report.get("excluded_map", {}).values() for row in rows),
             "broken": [{"to": to, "answer": answer, "on": page} for to, answer, page in broken[:args.show]], "anchors_missing": [{"to": to, "on": page} for to, page in missing[:args.show]],
-            "nobody_links_to": alone[:args.show], **({"stopped_at": args.most} if cut else {}), "_exit_code": 1 if wrong or rest else 0,
-            "summary": f"{len(anchors)} pages: {len(broken)} broken links, {len(missing)} missing anchors, {len(alone)} pages that no other page links to." + ("" if start == 200 else f" The start page answered: {start}.") + "".join(" " + why for why in rest),
+            "nobody_links_to": alone[:args.show], **({"other_sites_that_refuse_programs": [{"to": to, "answer": answer, "on": page} for to, answer, page in unsure[:args.show]]} if unsure else {}),
+            "checked_by": f"lychee {outside.version('lychee')}", "_exit_code": 1 if problems or rest else 0,
+            "summary": f"{read} pages: {len(broken)} broken links, {len(missing)} missing anchors, {len(alone)} pages that no other page links to.{rest}",
             "meaning": "Links that a script writes are not seen. A link that works says nothing about what is on the page: look at some of them."}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 from pathlib import Path
@@ -74,8 +75,14 @@ class FileLock:
             fcntl.flock(self.handle, fcntl.LOCK_EX)
         except ImportError:
             import msvcrt
-            self.handle.seek(0)
-            msvcrt.locking(self.handle.fileno(), msvcrt.LK_LOCK, 1)
+            while True:
+                self.handle.seek(0)
+                try:
+                    msvcrt.locking(self.handle.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError as error:  # Windows gives up after ten seconds; POSIX waits, and so does this
+                    if error.errno != errno.EDEADLK:
+                        raise
         return self
 
     def __exit__(self, *args):

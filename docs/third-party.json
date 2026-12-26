@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "meaning": "Third-party projects this framework actually uses, with license and security tier (docs/security-process.md). Candidates that were only studied are in docs/ecosystem/entries.json. use: reference, container, tool (runs on the host), ci, vendored. covers: the places agf check package derives from the repository (scanner:<name> and runtime:<image> from adapters/scanners.json, action:<owner/repo> from the GitHub workflows); each must be covered by an item in use.",
   "items": [
     {
@@ -403,7 +403,7 @@
       }
     },
     {
-      "name": "Node.js",
+      "name": "Node.js (for cc-safety-net)",
       "url": "https://nodejs.org/",
       "version": "24.23.0",
       "pin": null,
@@ -693,6 +693,168 @@
         "ecosystem": "PyPI",
         "name": "uv",
         "github": "astral-sh/uv"
+      }
+    },
+    {
+      "name": "lychee",
+      "url": "https://github.com/lycheeverse/lychee",
+      "version": "0.24.2",
+      "pin": "downloaded at first use, fixed version and SHA-256 per platform in adapters/tools.json",
+      "license": {
+        "spdx": "Apache-2.0 OR MIT",
+        "basis": "LICENSE-APACHE and LICENSE-MIT in the repository"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "agf make page site",
+      "obligations": "None: running it as a separate program has no obligation.",
+      "checked": "2026-12-26",
+      "status": "in use",
+      "covers": [
+        "tool:lychee"
+      ],
+      "watch": {
+        "ecosystem": "crates.io",
+        "name": "lychee",
+        "github": "lycheeverse/lychee"
+      }
+    },
+    {
+      "name": "D2",
+      "url": "https://github.com/d2lang/d2",
+      "version": "0.12.0",
+      "pin": "downloaded at first use, fixed version and SHA-256 per platform in adapters/tools.json",
+      "license": {
+        "spdx": "MPL-2.0",
+        "basis": "LICENSE.txt in the repository"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "agf make page (drawings)",
+      "obligations": "MPL-2.0: running it as a separate program has no obligation; the source of the program itself must be offered if it is ever redistributed. The drawings belong to whoever wrote them.",
+      "checked": "2026-12-26",
+      "status": "in use",
+      "covers": [
+        "tool:d2"
+      ],
+      "watch": {
+        "ecosystem": "Go",
+        "name": "oss.terrastruct.com/d2",
+        "github": "d2lang/d2"
+      }
+    },
+    {
+      "name": "VitePress",
+      "url": "https://github.com/vuejs/vitepress",
+      "version": "2.0.0-alpha.21",
+      "pin": "exact version and SHA-512 of all 141 packages in templates/site/package-lock.json; installed with npm ci --ignore-scripts",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE; the packages it brings are MIT (123), MPL-2.0 (12), ISC (2), Apache-2.0, BSD-2-Clause, BSD-3-Clause and CC0-1.0, read from the lock file"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "agf make page (pages)",
+      "obligations": "The built site carries VitePress and Vue code with their MIT notices in the script files: leave them there.",
+      "checked": "2026-12-26",
+      "status": "in use",
+      "covers": [
+        "npm:vitepress"
+      ],
+      "notes": "A trial version on purpose: 1.6.4, the stable one, needs Vite 5 with an esbuild that has open notices and will not get new versions of them. AGF only builds with it and never starts its server.",
+      "watch": {
+        "ecosystem": "npm",
+        "name": "vitepress",
+        "github": "vuejs/vitepress"
+      }
+    },
+    {
+      "name": "Vue",
+      "url": "https://github.com/vuejs/core",
+      "version": "3.5.43",
+      "pin": "templates/site/package-lock.json",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "agf make page (in the pages that VitePress builds)",
+      "obligations": "Leave the notices in the built script files.",
+      "checked": "2026-12-26",
+      "status": "in use",
+      "covers": [
+        "npm:vue"
+      ],
+      "watch": {
+        "ecosystem": "npm",
+        "name": "vue",
+        "github": "vuejs/core"
+      }
+    },
+    {
+      "name": "Node.js (for agf make page)",
+      "url": "https://nodejs.org/",
+      "version": "24.24.0",
+      "pin": "downloaded at first use, fixed version and SHA-256 per platform in adapters/tools.json; only when the computer has none that is recent enough",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE in the release tarball"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "agf make page",
+      "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-26",
+      "status": "in use",
+      "covers": [
+        "tool:node"
+      ],
+      "watch": {
+        "github": "nodejs/node"
+      }
+    },
+    {
+      "name": "skills-ref",
+      "url": "https://github.com/agentskills/agentskills",
+      "version": "0.1.0 (commit f130f348)",
+      "pin": "commit and SHA-256 in adapters/tools.json, with the wheels of strictyaml 1.7.3, python-dateutil 2.9.0.post0 and six 1.17.0",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "LICENSE in the repository; strictyaml and six are MIT, python-dateutil is Apache-2.0 or BSD-3-Clause"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "agf install module vet (format of a SKILL.md)",
+      "obligations": "Apache-2.0: keep LICENSE if code is ever copied; running it as a separate program has no obligation.",
+      "checked": "2026-12-26",
+      "status": "in use",
+      "covers": [
+        "tool:skills-ref"
+      ],
+      "notes": "The PyPI package named skills-ref is not published by the owners of the specification: never install it with pip. Its README calls it a demonstration, so AGF uses it for judging only and adds one check that it misses (a second --- inside the settings).",
+      "no_watch": "runs from a fixed commit and only reads text; its repository publishes no versions"
+    },
+    {
+      "name": "strictyaml",
+      "url": "https://github.com/crdoconnor/strictyaml",
+      "version": "1.7.3",
+      "pin": "SHA-256 of the wheel in adapters/tools.json",
+      "license": {
+        "spdx": "MIT",
+        "basis": "PyPI metadata"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "reads the settings of a SKILL.md for skills-ref (agf install module vet)",
+      "obligations": "None for running it.",
+      "checked": "2026-12-26",
+      "status": "in use",
+      "covers": [],
+      "watch": {
+        "ecosystem": "PyPI",
+        "name": "strictyaml",
+        "github": "crdoconnor/strictyaml"
       }
     }
   ]

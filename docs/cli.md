@@ -12,7 +12,7 @@
 | [`agf ask`](cli/ask.md) | 把瑣事交給別家的模型，或請別家審查 commit | `agf ask --task summary --file notes.md --prompt "..."` |
 | [`agf safe`](cli/safe.md) | 推送、刪除、會丟掉東西的 Git 命令：先備份再做 | `agf safe push --repo . -- git push origin main` |
 | [`agf read`](cli/read.md) | 讀規格和大檔案的一小段，核對引用 | `agf read outline spec.pdf` |
-| [`agf make`](cli/make.md) | 做教學頁、圖、文章、影片，做完檢查 | `agf make page page.txt --out page.html` |
+| [`agf make`](cli/make.md) | 做教學頁、圖、文章、影片，做完檢查 | `agf make page FOLDER` |
 | [`agf limits`](cli/limits.md) | 這台電腦還能承受多少；跑很重的命令；在乾淨的容器裡照 README 走 | `agf limits run --need 4g -- make -j2` |
 
 <!-- agf commands: end -->

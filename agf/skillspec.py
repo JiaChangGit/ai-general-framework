@@ -1,168 +1,77 @@
-"""Check SKILL.md frontmatter against the Agent Skills specification (agentskills.io).
+"""The format of a SKILL.md, judged by the official checker of the Agent Skills specification (skills-ref, agentskills.io).
 
-Spec fields: name, description, license, allowed-tools, metadata, compatibility.
-The reference validator rejects any other field; Claude Code accepts its own
-extensions and ignores unknown ones, while claude.ai uploads and the Skills API
-reject them. So a known host extension is INFO, an unknown field is WARNING, and a
-broken required field is BLOCK. Only a small YAML subset is read: one-line
-scalars and a one-level metadata mapping. Standard library only.
-"""
+Its maintainers call it a demonstration, so it only judges and nothing is built on it. It runs in a Python of its own, because it
+reads text that strangers wrote. AGF adds one thing: the checker ends the settings at the first `---`, wherever it stands, while the
+hosts end them at a line `---`. A description with `---` in it could hide an `allowed-tools: Bash` that way (found 2026-12-26)."""
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import re
+import subprocess
+import sys
 
+from . import outside
+from .common import AgfError
 
-SPEC_FIELDS = ("name", "description", "license", "allowed-tools", "metadata", "compatibility")
-# Claude Code's documented extensions (Phase 0 research, code.claude.com/docs/en/skills).
+# Claude Code's documented extensions (code.claude.com/docs/en/skills): the specification does not know them, and other hosts ignore them.
 CLAUDE_CODE_FIELDS = ("when_to_use", "argument-hint", "arguments", "disable-model-invocation", "user-invocable", "disallowed-tools",
                       "model", "effort", "context", "agent", "background", "hooks", "paths", "shell")
-NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-LINE_LIMIT = 500
-
-
-def _scalar(value: str) -> str:
-    value = value.strip()
-    if value.startswith('"'):
-        try:
-            parsed = json.loads(value)
-            if isinstance(parsed, str):
-                return parsed
-        except ValueError:
-            pass
-    if len(value) >= 2 and value[0] == value[-1] == "'":
-        return value[1:-1].replace("''", "'")
-    return value
-
-
-BLOCK_SCALAR = re.compile(r"[>|](?:[-+]?[1-9]?|[1-9][-+])")
-
-
-def _block(lines: list[str], folded: bool) -> str:
-    """The value of a YAML block scalar (> or |) from its indented lines."""
-    indent = min((len(line) - len(line.lstrip()) for line in lines if line.strip()), default=0)
-    lines = [line[indent:] for line in lines]
-    if not folded:
-        return "\n".join(lines).strip()
-    paragraphs, current = [], []
-    for line in lines:
-        if line.strip():
-            current.append(line.strip())
-        elif current:
-            paragraphs.append(" ".join(current))
-            current = []
-    if current:
-        paragraphs.append(" ".join(current))
-    return "\n".join(paragraphs)
-
-
-def parse(text: str) -> tuple[dict | None, str]:
-    """Frontmatter fields, or None when the file has no frontmatter in the supported subset.
-
-    The subset: top-level key: value lines, one level of mapping (metadata) with string
-    values, folded (>) and literal (|) block scalars, and plain or quoted values that
-    continue on indented lines.
-    """
-    if not text.startswith("---\n") or "\n---\n" not in text[4:]:
-        return None, "SKILL.md must start with a --- frontmatter block that ends with ---"
-    lines = text[4:].split("\n---\n", 1)[0].split("\n")
-    fields: dict = {}
-    raw: dict = {}  # the source text of each top-level value, so a continued quoted value is unquoted once
-    current, nested_indent = None, None
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        index += 1
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        if line[0] in " \t":
-            if current is None:
-                return None, f"indented line outside a mapping: {line.strip()[:60]}"
-            if isinstance(fields[current], str):
-                raw[current] = f"{raw[current]} {line.strip()}".strip()  # a plain or quoted value continued on the next line
-                fields[current] = _scalar(raw[current])
-                continue
-            indent = len(line) - len(line.lstrip())
-            if nested_indent is not None and indent > nested_indent:
-                return None, f"{current} may only hold string values; nested mappings are not supported: {line.strip()[:60]}"
-            match = re.fullmatch(r"\s+([^\s#][^:]*?):(?:\s+(.*)|\s*)", line)
-            if not match and fields[current] == {}:
-                raw[current] = line.strip()
-                fields[current] = _scalar(line)  # a plain value that starts on the line after its key
-                continue
-            if not match:
-                return None, f"unsupported line in {current}: {line.strip()[:60]}"
-            nested_indent = indent if nested_indent is None else nested_indent
-            fields[current][match.group(1)] = _scalar(match.group(2) or "")
-            continue
-        match = re.fullmatch(r"([A-Za-z0-9_-]+):\s*(.*)", line)
-        if not match:
-            return None, f"unsupported frontmatter line: {line[:60]}"
-        key, value = match.groups()
-        if key in fields:
-            return None, f"duplicate field {key}"
-        current, nested_indent = key, None
-        header = re.sub(r"\s+#.*$", "", value.strip())  # `> # note` is still a block header
-        if BLOCK_SCALAR.fullmatch(header):
-            block = []
-            while index < len(lines) and (not lines[index].strip() or lines[index][0] in " \t"):
-                block.append(lines[index])
-                index += 1
-            fields[key] = _block(block, header.startswith(">"))
-        else:
-            raw[key] = value.strip()
-            fields[key] = _scalar(value) if value.strip() else {}
-    return fields, ""
-
-
-def check(path: str | Path, folder: str | None = None) -> list[dict]:
-    """folder: the folder name the skill gets once installed, when it differs from where it sits now (a third-party
-    SKILL.md at the top of its checkout is installed as .agents/skills/<name>/)."""
-    path = Path(path)
-    folder = folder or path.parent.name
-    where = f"{folder}/SKILL.md"
-
-    def finding(level: str, message: str) -> dict:
-        return {"level": level, "path": where, "message": message}
-
+HEAD = re.compile(r"---[ \t]*\n(.*?)^---[ \t]*$", re.S | re.M)
+ASK = """
+import json, pathlib, sys
+folder = pathlib.Path(sys.argv[1])
+sys.path[:0] = [str(folder), *map(str, sorted(folder.glob("*.whl")))]
+from skills_ref.errors import SkillError
+from skills_ref.parser import parse_frontmatter
+from skills_ref.validator import ALLOWED_FIELDS, validate_metadata
+answers = []
+for text in json.load(sys.stdin):
     try:
-        text = path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError) as exc:
-        return [finding("BLOCK", f"cannot read: {exc}")]
-    fields, problem = parse(text)
-    if fields is None:
-        return [finding("BLOCK", problem)]
-    found = []
-    name = fields.get("name")
-    if not isinstance(name, str) or not name:
-        found.append(finding("BLOCK", "name is required"))
-    elif len(name) > 64 or not NAME.fullmatch(name):
-        found.append(finding("BLOCK", "name must be 1-64 lowercase letters, digits and single hyphens, not starting or ending with a hyphen"))
-    elif name != folder:
-        found.append(finding("BLOCK", f"name {name} must match the folder name {folder}"))
-    description = fields.get("description")
-    if not isinstance(description, str) or not description.strip():
-        found.append(finding("BLOCK", "description is required and must say what the skill does and when to use it"))
-    elif len(description) > 1024:
-        found.append(finding("BLOCK", f"description is {len(description)} characters; the limit is 1024"))
-    compatibility = fields.get("compatibility")
-    if compatibility is not None and (not isinstance(compatibility, str) or not 1 <= len(compatibility) <= 500):
-        found.append(finding("BLOCK", "compatibility must be 1-500 characters"))
-    for key in ("license", "allowed-tools"):
-        if key in fields and not isinstance(fields[key], str):
-            found.append(finding("BLOCK", f"{key} must be a single-line string"))
-    if "metadata" in fields and not isinstance(fields["metadata"], dict):
-        found.append(finding("BLOCK", "metadata must be a mapping of string keys to string values"))
-    for key in fields:
-        if key in SPEC_FIELDS:
-            continue
-        if key in CLAUDE_CODE_FIELDS:
-            found.append(finding("INFO", f"{key} is a Claude Code extension: other hosts ignore it, and claude.ai uploads and the Skills API reject it"))
-        else:
-            found.append(finding("WARNING", f"{key} is not an Agent Skills field; put tool-specific data under metadata"))
-    lines = text.count("\n") + 1
-    if lines > LINE_LIMIT:
-        found.append(finding("WARNING", f"SKILL.md has {lines} lines; the spec suggests under {LINE_LIMIT} and moving detail to references"))
-    return found
+        fields, _ = parse_frontmatter(text)
+        answers.append({"fields": fields, "unknown": sorted(set(fields) - ALLOWED_FIELDS), "errors": validate_metadata({key: fields[key] for key in fields if key in ALLOWED_FIELDS})})
+    except SkillError as error:
+        answers.append({"fields": None, "unknown": [], "errors": [str(error)]})
+json.dump(answers, sys.stdout)
+"""
+_known: dict[str, dict] = {}
+
+
+def head(text: str) -> str | None:
+    """The settings at the top of a SKILL.md, up to the line `---`, as the hosts read them."""
+    found = HEAD.match(text)
+    return found[1] if found else None
+
+
+def read(texts: list[str]) -> list[dict]:
+    """For each text {"fields", "unknown", "errors"} from the official checker; one process for all of them."""
+    new = [text for text in dict.fromkeys(texts) if text not in _known]
+    if new:
+        try:
+            done = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-c", ASK, str(outside.folder("skills-ref"))], input=json.dumps(new).encode(),
+                                  capture_output=True, timeout=120, env=outside.environment())
+            answers = json.loads(done.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            raise AgfError(f"The official skill checker did not answer: {exc}") from exc
+        _known.update(zip(new, answers, strict=True))
+    return [_known[text] for text in texts]
+
+
+def check(text: str, folder: str) -> list[dict]:
+    """What is wrong with a SKILL.md that will lie in `folder`."""
+    where, answer, settings = f"{folder}/SKILL.md", read([text])[0], head(text)
+    found = [("BLOCK", problem) for problem in answer["errors"]]
+    if settings is None:
+        found.append(("BLOCK", "SKILL.md must start with a line --- and close its settings with another"))
+    elif "---" in settings:
+        found.append(("BLOCK", "there is a --- inside the settings, before the line that closes them: programs disagree on where they end, so one of them can miss what follows"))
+    for key in answer["fields"] or {}:  # YAML can also write "ho\x6fks" or `? hooks`; then nobody who reads the text finds it (review 2026-12-26)
+        if settings is not None and not re.search(rf"^{re.escape(str(key))}[ \t]*:", settings, re.M):
+            found.append(("BLOCK", f"the setting {str(key)[:40]!r} is written in an unusual way; every setting starts its own line, as in `name: value`"))
+    name = (answer["fields"] or {}).get("name")
+    if isinstance(name, str) and name != folder:
+        found.append(("BLOCK", f"name {name} must match the folder name {folder}"))
+    for key in answer["unknown"]:
+        found.append(("INFO", f"{key} is a Claude Code extension: other hosts ignore it, and claude.ai uploads and the Skills API reject it") if key in CLAUDE_CODE_FIELDS
+                     else ("WARNING", f"{key} is not an Agent Skills field; put tool-specific data under metadata"))
+    return [{"level": level, "path": where, "message": message} for level, message in found]

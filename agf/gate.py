@@ -297,14 +297,14 @@ def inventory(root: Path) -> dict:
         text = None
         if path.stat().st_size <= 1_000_000:
             try:
-                text = path.read_text(encoding="utf-8")
-            except UnicodeError:
+                text = None if b"\x00" in head else path.read_text(encoding="utf-8", errors="replace")  # one odd byte hides nothing (review 2026-12-26)
+            except OSError:
                 text = None
         if suffix in (".html", ".htm", ".svg") and text and "<script" in text.lower():
             reasons.append("page with scripts")
         if path.name == "SKILL.md" and text:
-            fields, _ = skillspec.parse(text)
-            reasons += [f"SKILL.md declares {key}: {why}" for key, why in SKILL_RUNS.items() if fields and key in fields]
+            settings_text = skillspec.head(text) or text  # looked for as text: a reader of YAML may stop earlier than the host does
+            reasons += [f"SKILL.md declares {key}: {why}" for key, why in SKILL_RUNS.items() if re.search(rf"^[ \t?]*[\"']?{re.escape(key)}[\"']?[ \t]*(?::|$)", settings_text, re.M)]
             if re.search(r"!`[^`\n]+`", text):
                 reasons.append("SKILL.md has !`command` lines the host runs before the skill")
         if relative in SCANNER_SETTINGS or path.name in SCANNER_SETTINGS:

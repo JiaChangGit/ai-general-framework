@@ -1,0 +1,195 @@
+{
+  "version": 1,
+  "note": "Programs that AGF downloads the first time a command needs them (agf/outside.py), each compared with the SHA-256 below before anything of it runs. They are kept in ~/.local/share/agf/tools. Versions, licences and checksums were compared with the publishers on 2026-12-26.",
+  "tools": {
+    "lychee": {
+      "version": "0.24.2",
+      "for": "links of a finished site (agf make page site)",
+      "home": "https://github.com/lycheeverse/lychee",
+      "linux-x86_64": {
+        "files": [
+          {
+            "url": "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-musl.tar.gz",
+            "sha256": "73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5",
+            "strip": "lychee-x86_64-unknown-linux-musl/",
+            "take": [
+              "lychee"
+            ]
+          }
+        ],
+        "program": "lychee"
+      },
+      "linux-aarch64": {
+        "files": [
+          {
+            "url": "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-aarch64-unknown-linux-musl.tar.gz",
+            "sha256": "5d0b0e3aeab240f41920c633a6eaf97599be6eedda034b36e858ede7dba5e535",
+            "strip": "lychee-aarch64-unknown-linux-musl/",
+            "take": [
+              "lychee"
+            ]
+          }
+        ],
+        "program": "lychee"
+      },
+      "windows-x86_64": {
+        "files": [
+          {
+            "url": "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-pc-windows-msvc.zip",
+            "sha256": "32975d1493ee1a975d6bb41e4fb56fe419cb442ded628bb772ba2e614acfacad",
+            "strip": "lychee-x86_64-pc-windows-msvc/",
+            "take": [
+              "lychee.exe"
+            ]
+          }
+        ],
+        "program": "lychee.exe"
+      }
+    },
+    "d2": {
+      "version": "0.12.0",
+      "for": "drawings from text (agf make page)",
+      "home": "https://github.com/d2lang/d2",
+      "linux-x86_64": {
+        "files": [
+          {
+            "url": "https://github.com/d2lang/d2/releases/download/v0.12.0/d2-v0.12.0-linux-amd64.tar.gz",
+            "sha256": "8daa31858e841345798c8b1ab54ef815f07b3f4318f39e764784d23178124001",
+            "strip": "d2-v0.12.0/",
+            "take": [
+              "bin/d2"
+            ]
+          }
+        ],
+        "program": "bin/d2"
+      },
+      "linux-aarch64": {
+        "files": [
+          {
+            "url": "https://github.com/d2lang/d2/releases/download/v0.12.0/d2-v0.12.0-linux-arm64.tar.gz",
+            "sha256": "fe0223eaa34336154766bbf945507cab79abfc91c8ad0f9a94f08fd4ec8d1ef5",
+            "strip": "d2-v0.12.0/",
+            "take": [
+              "bin/d2"
+            ]
+          }
+        ],
+        "program": "bin/d2"
+      },
+      "windows-x86_64": {
+        "files": [
+          {
+            "url": "https://github.com/d2lang/d2/releases/download/v0.12.0/d2-v0.12.0-windows-amd64.tar.gz",
+            "sha256": "f5c8086108c39c4e7da041974f92e59b7e27ffdfaf1c23fd976fcf28c66fabc6",
+            "strip": "d2-v0.12.0/",
+            "take": [
+              "bin/d2.exe"
+            ]
+          }
+        ],
+        "program": "bin/d2.exe"
+      }
+    },
+    "node": {
+      "version": "24.24.0",
+      "for": "VitePress (agf make page), when the computer has no Node.js that is new enough",
+      "home": "https://nodejs.org",
+      "linux-x86_64": {
+        "files": [
+          {
+            "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.gz",
+            "sha256": "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937",
+            "strip": "node-v24.24.0-linux-x64/",
+            "take": [
+              "bin/node",
+              "lib/node_modules/npm/"
+            ]
+          }
+        ],
+        "program": "bin/node"
+      },
+      "linux-aarch64": {
+        "files": [
+          {
+            "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.gz",
+            "sha256": "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8",
+            "strip": "node-v24.24.0-linux-arm64/",
+            "take": [
+              "bin/node",
+              "lib/node_modules/npm/"
+            ]
+          }
+        ],
+        "program": "bin/node"
+      },
+      "windows-x86_64": {
+        "files": [
+          {
+            "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip",
+            "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+            "strip": "node-v24.24.0-win-x64/",
+            "take": [
+              "node.exe",
+              "node_modules/npm/"
+            ]
+          }
+        ],
+        "program": "node.exe"
+      }
+    },
+    "skills-ref": {
+      "version": "0.1.0-f130f348",
+      "for": "the format of a skill (agf install module vet)",
+      "home": "https://github.com/agentskills/agentskills",
+      "any": {
+        "files": [
+          {
+            "url": "https://raw.githubusercontent.com/agentskills/agentskills/f130f348f502d9804278a617f86929846896d2e9/skills-ref/src/skills_ref/__init__.py",
+            "sha256": "a3da705c4847ac19c016f67e3a6c56a94e160986a823d148c21dca4c9b312b4a",
+            "as": "skills_ref/__init__.py"
+          },
+          {
+            "url": "https://raw.githubusercontent.com/agentskills/agentskills/f130f348f502d9804278a617f86929846896d2e9/skills-ref/src/skills_ref/errors.py",
+            "sha256": "5780d314db735400c3959d20ed19a8c59445786d35a1a1b7cf368f01576d91f4",
+            "as": "skills_ref/errors.py"
+          },
+          {
+            "url": "https://raw.githubusercontent.com/agentskills/agentskills/f130f348f502d9804278a617f86929846896d2e9/skills-ref/src/skills_ref/models.py",
+            "sha256": "c6645fcfc04c78e773657856e8c6058e43951ce283e9b303ca721df1acac6a7b",
+            "as": "skills_ref/models.py"
+          },
+          {
+            "url": "https://raw.githubusercontent.com/agentskills/agentskills/f130f348f502d9804278a617f86929846896d2e9/skills-ref/src/skills_ref/parser.py",
+            "sha256": "9a74c9a90eb217b82bec27570332eab74547acfbee2973c0a8bcd23f6c7bc211",
+            "as": "skills_ref/parser.py"
+          },
+          {
+            "url": "https://raw.githubusercontent.com/agentskills/agentskills/f130f348f502d9804278a617f86929846896d2e9/skills-ref/src/skills_ref/prompt.py",
+            "sha256": "8ed90a61685b84050a8fde32e63d5f3f04c205b05bfc5f8ef4bb2f101cc9cf15",
+            "as": "skills_ref/prompt.py"
+          },
+          {
+            "url": "https://raw.githubusercontent.com/agentskills/agentskills/f130f348f502d9804278a617f86929846896d2e9/skills-ref/src/skills_ref/validator.py",
+            "sha256": "b5ee3d8537c83c959c31c2cb080a5227646ede5aea545f1ac835ed3c4645f6c5",
+            "as": "skills_ref/validator.py"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/96/7c/a81ef5ef10978dd073a854e0fa93b5d8021d0594b639cc8f6453c3c78a1d/strictyaml-1.7.3-py3-none-any.whl",
+            "sha256": "fb5c8a4edb43bebb765959e420f9b3978d7f1af88c80606c03fb420888f5d1c7",
+            "as": "strictyaml-1.7.3-py3-none-any.whl"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+            "sha256": "a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427",
+            "as": "python_dateutil-2.9.0.post0-py2.py3-none-any.whl"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl",
+            "sha256": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+            "as": "six-1.17.0-py2.py3-none-any.whl"
+          }
+        ]
+      }
+    }
+  }
+}

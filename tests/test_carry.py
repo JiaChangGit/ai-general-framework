@@ -36,7 +36,7 @@ class CarryTests(unittest.TestCase):
         self.write(self.repo / "README.md", "public\n")
         self.git("add", "README.md")
         self.write(self.repo / "NOTES.md", "只在本機\n")
-        self.write(self.repo / ".agf/bugs/001.json", "{}")
+        self.write(self.repo / ".agf/lessons/001.json", "{}")
 
     def computer(self, name):
         """Another home folder: from here on everything personal is looked for there."""
@@ -67,7 +67,7 @@ class CarryTests(unittest.TestCase):
         result = self.agf("pack", self.src, "--output", self.box)
         self.assertEqual((result["status"], self.box.exists()), ("PREVIEW", False))
         self.assertEqual(self.names(result), {("", "profile.json"), (".", "HANDOFF.md"), (".", "CLAUDE.md"), (".", ".agf/steps.jsonl"), (".", "MEMORY.md"),
-                                              ("tool", "NOTES.md"), ("tool", ".agf/bugs/001.json")})  # README.md comes with Git
+                                              ("tool", "NOTES.md"), ("tool", ".agf/lessons/001.json")})  # README.md comes with Git
 
     def test_a_key_stays_at_home_and_is_named(self):
         self.write(self.src / "PLAN.md", "API_KEY=sk-ant-REDACTED\n")

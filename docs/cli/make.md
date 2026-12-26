@@ -24,31 +24,27 @@ python scripts/agf.py make diagram examples/diagrams/files-transaction.json --fo
 
 ### `agf make page`
 
-從一份文字檔做出教學頁
+把一個資料夾的 Markdown 和圖做成教學網頁（VitePress、D2）
 
-`agf make page INPUT --out OUT`
+`agf make page FOLDER`
 
 | 選項 | 說明 |
 |---|---|
-| `INPUT` | 教學頁的文字檔 |
-| `--out OUT` | 把結果寫進這個檔 |
-| `--edition EDITION` | 做這個短版（像 `--- en` 這種區塊），不做整頁 |
-| `--fragment` | 只輸出內文，給有自己版型的網站用 |
-| `--force` | 檔案已經存在時蓋掉它 |
-| `--series SERIES` | 系列檔（預設：同一個資料夾的 series.json） |
+| `FOLDER` | 放教學頁的資料夾（agf make page example 做出來的那種） |
+| `--out OUT` | 做好的網站放哪裡（預設：那個資料夾的 .vitepress/dist） |
+| `--base /PATH/` | 網站在伺服器上的路徑，例如 GitHub Pages 的 /project/；寫 ./ 就可以不開伺服器、直接從資料夾打開 |
 
 ### `agf make page check`
 
-檢查圖、圖號和每一個出處
+拿 PDF 核對頁面上的每一個出處
 
 `agf make page check INPUT`
 
 | 選項 | 說明 |
 |---|---|
-| `INPUT` | 教學頁的文字檔 |
+| `INPUT` | 一頁，或放全部頁面的資料夾 |
 | `--pdf NAME=FILE` | 某個出處的 PDF；可以重複 |
 | `--conditions` | 也印出每個出處前後有條件限制的句子 |
-| `--series SERIES` | 系列檔（預設：同一個資料夾的 series.json） |
 
 ### `agf make page review`
 
@@ -70,7 +66,7 @@ python scripts/agf.py make diagram examples/diagrams/files-transaction.json --fo
 
 ### `agf make page site`
 
-走過整個網站，找斷掉的連結
+找整個網站斷掉的連結（lychee）
 
 `agf make page site BASE`
 
@@ -78,7 +74,7 @@ python scripts/agf.py make diagram examples/diagrams/files-transaction.json --fo
 |---|---|
 | `BASE` | 網址，例如 https://name.github.io，或產生出來的資料夾 |
 | `--public ADDRESS` | 配合資料夾：用這個網址開頭的連結算是網站自己的 |
-| `--most MOST` | 看過這麼多個檔就停（預設 5000） |
+| `--outside` | 連到別的網站的連結也打開看 |
 | `--show SHOW` | 每一種最多顯示幾個（預設 40） |
 
 ### `agf make page example`
@@ -102,60 +98,6 @@ python scripts/agf.py make diagram examples/diagrams/files-transaction.json --fo
 | `INPUT` | 描述方塊和連線的 JSON |
 | `--format {mermaid,drawio}` | 圖的格式 |
 | `--output OUTPUT` | 把結果寫進這個檔 |
-
-### `agf make diagram validate`
-
-檢查圖的內容
-
-`agf make diagram validate INPUT --format {mermaid,drawio}`
-
-| 選項 | 說明 |
-|---|---|
-| `INPUT` | 檔案 |
-| `--format {mermaid,drawio}` | 圖的格式 |
-
-### `agf make diagram render`
-
-用裝好的工具把圖轉成圖片
-
-`agf make diagram render INPUT --format {mermaid,drawio} --output OUTPUT`
-
-| 選項 | 說明 |
-|---|---|
-| `INPUT` | 檔案 |
-| `--format {mermaid,drawio}` | 圖的格式 |
-| `--output OUTPUT` | 把結果寫進這個檔 |
-| `--tool TOOL` | 畫圖的程式，例如 mmdc |
-| `--tool-arg TOOL_ARG` | 接在畫圖程式後面的參數；例如 --tool 是 node.exe 時的 JS 檔 |
-| `--timeout TIMEOUT` | 幾秒後停掉它 |
-| `--execute` | 真的執行；沒寫就只印出命令 |
-
-### `agf make diagram transitions`
-
-從紀錄數出狀態怎麼轉換
-
-`agf make diagram transitions INPUT --state-column STATE_COLUMN`
-
-| 選項 | 說明 |
-|---|---|
-| `INPUT` | 一列一個狀態的表格 |
-| `--state-column STATE_COLUMN` | 哪一欄是狀態 |
-| `--group-column GROUP_COLUMN` | 分開的來源或 session 是哪一欄；不同組不會接在一起 |
-| `--delimiter {comma,tab,pipe}` | 欄位用什麼分開：comma、tab、pipe |
-| `--output OUTPUT` | 把統計和圖的內容寫成 JSON；檔案已存在就拒絕 |
-
-### `agf make diagram trace`
-
-把 GDB 或 ftrace 的紀錄變成圖
-
-`agf make diagram trace INPUT --format {gdb,ftrace}`
-
-| 選項 | 說明 |
-|---|---|
-| `INPUT` | 存好的紀錄檔 |
-| `--format {gdb,ftrace}` | gdb 或 ftrace |
-| `--output OUTPUT` | 把結果寫進這個檔 |
-| `--limit LIMIT` | 最多顯示幾筆 |
 
 ### `agf make text compare`
 
@@ -229,30 +171,6 @@ python scripts/agf.py make diagram examples/diagrams/files-transaction.json --fo
 |---|---|
 | `FILE` | 檔案 |
 
-### `agf make natural vote`
-
-做一份盲選問卷
-
-`agf make natural vote PAIRS --output OUTPUT`
-
-| 選項 | 說明 |
-|---|---|
-| `PAIRS` | 題目的 JSON 清單，每題有 "id"、"kind"、"people"、"machine"；每一邊放 text、html、audio 或 image |
-| `--output OUTPUT` | 把結果寫進這個檔 |
-| `--seed SEED` | 換一個數字，題目和左右的順序就不同 |
-| `--overwrite` | 檔案已經存在時蓋掉它 |
-
-### `agf make natural tally`
-
-統計盲選的結果
-
-`agf make natural tally KEY --answers NAME=CODE`
-
-| 選項 | 說明 |
-|---|---|
-| `KEY` | agf make natural vote 產生的答案檔 |
-| `--answers NAME=CODE` | 第一個投票的人是其他人比較的基準 |
-
 ### `agf make film`
 
 寫下影片計畫，列出還要決定的事
@@ -311,14 +229,12 @@ python scripts/agf.py make film check my-film --image 有ffmpeg的映像
 
 `natural` 指出一份作品裡像 AI 做的地方，不給分數：2026-12-22 的盲測裡，分數和使用者的感覺對不上，照分數改寫也沒有比較自然。`agf make natural text` 列出三種習慣在哪幾句（「不是…而是…」、三項以上並列、用引號強調；真人和模型的作品相比，模型在這三種明顯較多），和夾在中文字中間的半形標點（這是錯，回 `WARN`）。`agf make natural motion` 讀 Lottie 檔或動作清單（JSON：`element`、`property`、`start`、`duration`、`easing`），列出用最多次的長度和間隔、哪些動作同時開始。`agf make natural voice` 讀 16-bit WAV，列出每個停頓和說話的速度；給 `--heard`（`templates/voice/listen.py` 聽寫的結果）就核對有沒有念錯字，聽起來不同就回 `MISREAD`，退出碼 1，因為那是錯誤，不是風格；聽寫自己也會聽錯，所以要去聽那幾個地方。數字聽寫出來都是「2024」，分不出念的是年份還是數量，所以另外列在 `listen_yourself`，要自己聽。`agf make natural page` 用 [Impeccable](https://github.com/pbakaus/impeccable)（Apache-2.0，容器、斷網）找常見的 AI 網頁樣子，沒有那個映像回 3。習慣只提醒，不擋；**它不能證明是誰做的**，真人也會這樣寫。
 
-`agf make natural vote PAIRS.json --output vote.html` 做一頁盲測：兩份作品放一起，選哪一份比較像 AI 做的；答案另外存在 `vote.key.json`，頁面裡沒有。`agf make natural tally vote.key.json --answers 我=碼 別家=碼` 算每個人猜對幾題、亂猜猜到這麼多的機率；別家的 AI 要和人至少有 12 題都作答、七成五以上相同，才能拿來代替人。也可以拿來比兩個版本：在每題的 `ask` 寫要問的話，`people` 和 `machine` 各放一個版本。
+`agf make page 資料夾` 把一個資料夾的 Markdown 和圖做成網站：網頁由 [VitePress](https://vitepress.dev/) 產生，圖由 [D2](https://d2lang.com/) 畫，亮色、暗色和手機寬度都有，不從別的網站載入東西。第一次用時下載兩個工具（固定版本，和清單上的雜湊一樣才留下）；電腦上沒有夠新的 Node.js 也會下載一份，只給 AGF 用。`--base /專案名/` 給 GitHub Pages，`--base ./` 讓網頁不用伺服器就能打開。`--out` 指到放著別的東西的資料夾會停下來，因為 VitePress 會先清空它。它會執行那個資料夾自己的設定檔，只用在信得過的資料夾。
 
-`agf make page` 把一份文字檔變成單一 HTML 教學頁：情境、編號圖、各節與出處、容易搞混、自我檢查；明暗主題與手機寬度都處理好，不載入外部檔案。`--edition en` 改輸出短版，`--fragment` 只輸出內文，給有自己版型的網站用。`agf make page check` 不開瀏覽器就檢查：字比方塊寬、字疊在一起、線穿過字、方塊互相壓到、圖號不連續、`series.json` 訂的限制（每節粗體數、出處數、不該出現的寫法），給了 `--pdf 代號=檔案` 就逐條核對出處；有問題時狀態是 `PROBLEMS`（退出碼 1）。字寬是估計值；它看不出圖或文字的意思對不對。`agf make page example` 產生一章範例。格式見 [teaching-page.md](../teaching-page.md)。
+`agf make page check` 拿 PDF 核對每一個出處：章節、頁碼、圖或表的標題，和 `<!-- -->` 裡的那段原文。看不懂的出處會列出來。有不對的是 `PROBLEMS`，有出處沒有給 PDF 是 `INCOMPLETE`（退出碼都是 1）；沒有讀出 PDF 的內容，不會說通過。它看不出圖或文字的意思對不對。`agf make page example` 寫出一個可以照著改的小網站。格式見 [teaching-page.md](../teaching-page.md)。
+
+`agf make page site` 用 [lychee](https://lychee.cli.rs/) 找斷掉的連結和不見的錨點，另外列出沒有別頁連到的頁。給組好的資料夾或網址都可以；給網址時照 `sitemap.xml` 讀每一頁，網站沒有這個檔就只讀開頭那一頁，並回 `INCOMPLETE`。別的網站的連結平常不看，加 `--outside` 才會。
 
 `agf make page review` 請另一家的模型（Codex CLI）拿來源核對教學頁，可以一次給好幾頁、好幾份來源（`--source 代號=檔案`，PDF、HTML、純文字或程式碼）。它在暫存資料夾裡只放這幾個檔，對方只能讀、不能連網路，並且每比對一句就要附頁碼和原文；程式再把每段原文找一次：在那一頁（`on-the-page`；沒有頁碼的來源另外列出行號 `line`）、在別頁（`on-another-page`）、找不到（`not-found`，放進 `not_counted`，不算數）。`to_decide` 是對方認為有問題的，`pages_without_a_statement` 是沒有人看過的頁。超過三分之一的原文找不到時，`next_steps` 會請你一次少送幾頁再問；`--focus` 不要規定「每段至少幾句」，那樣會換來編造的原文。沒有任何一句對得上、沒有一個命令印出來源的文字、或沒跑完，都回 `NOT_A_REVIEW`（退出碼 1）。**來源的全文會送出去**，很多規格和論文不允許，所以沒加 `--sources-may-be-sent` 就只回 `BLOCKED`（5），不會送；`--dry-run` 只顯示要送的提示。頁面裡有像金鑰或個人資料的內容、或專案不是 `personal` 模式時也不送；來源被擋下時，`blocked` 會說是檔名還是內容，內容列出行號（`lines`），不印出那一行寫了什麼。`--focus "先看哪裡、哪些已經談定"` 會附在提示後面。它核對的是「原文有沒有這句話」，頁面對不對還是要你讀。
 
-`agf make diagram` 將 flowchart／sequence／state 的 JSON 模型轉成圖源；`--format mermaid` 預設採 `look: neo`。模型需有 1–15 個節點、每個標籤 1–12 個顯示字元（不計 `<br/>` 換行），超過就拆圖或明確映射短別名，不自動截斷。流程圖節點可加 `"shape": "decision"` 畫菱形，所有出線都需非空條件標籤；draw.io 也保留菱形。其他圖型直接改[圖解樣板](../../templates/diagrams/README.md)，不另外包 JSON 語法。
-
-`agf make diagram transitions INPUT --state-column NAME [--group-column NAME] [--delimiter comma|tab|pipe] [--output FILE]` 先計算狀態轉移，再由 `agf make diagram FILE --format mermaid` 畫圖。輸入必須是 UTF-8、有唯一表頭的分隔表格，與副檔名無關；自由文字 log 需先明確正規化。上限 20 MB、100,000 筆及 15 個不同狀態，超限報錯；state 需為 1–12 字，不自動去除空白或合併狀態。依各群組的檔案列序，計入相鄰重複狀態；不按時間排序、不推定合法性、因果或末筆狀態的持續時間。輸出含來源 SHA-256、分組、筆數、轉移次數與相容模型；未指定輸出只回傳 JSON，指定輸出不覆寫已有檔案。
-
-`agf make diagram validate` 能辨識上述三類、block／block-beta、timeline、gantt 與前置設定，只檢查宣告及回報 neo 檔頭提示，不解析完整語法、不計算自寫圖的節點或字數。`render ... --execute` 才啟動原生工具，可用 `--tool` 與重複 `--tool-arg` 指定真正的 executable／JS 入口，保留既有輸出。缺 `mmdc` 回報 UNAVAILABLE，不安裝或改用 AI 生成圖片；成功輸出仍須檢查圖意與版面。[圖解範例](../../examples/diagrams/README.md)與[trace 範例](../../examples/trace/README.md)各列觀察範圍。
+`agf make diagram` 將 flowchart／sequence／state 的 JSON 模型轉成圖源；`--format mermaid` 預設採 `look: neo`。模型需有 1–15 個節點、每個標籤 1–12 個顯示字元（不計 `<br/>` 換行），超過就拆圖或明確映射短別名，不自動截斷。流程圖節點可加 `"shape": "decision"` 畫菱形，所有出線都需非空條件標籤；draw.io 也保留菱形。其他圖型直接改[圖解樣板](../../templates/diagrams/README.md)，不另外包 JSON 語法。轉成圖片用 mermaid-cli：`mmdc -i 圖.mmd -o 圖.svg`；成功的輸出仍要看過意思和版面。[圖解範例](../../examples/diagrams/README.md)列出它看了什麼。

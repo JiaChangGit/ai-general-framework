@@ -156,6 +156,17 @@ class RunTests(unittest.TestCase):
         self.assertIn("LiteLLM", overview.overview([self.root])["security_news"])
         self.assertTrue(any("Update to" in row for row in alerts._view(value)))
 
+    def test_every_package_of_the_teaching_pages_is_asked_about(self):
+        (self.root / "docs/third-party.json").write_text(json.dumps({"items": [{"name": "VitePress", "version": "2.0.0-alpha.21", "watch": {"ecosystem": "npm", "name": "vitepress"}}]}), encoding="utf-8")
+        (self.root / "templates/site").mkdir(parents=True)
+        (self.root / "templates/site/package-lock.json").write_text(json.dumps({"packages": {"": {}, "node_modules/vitepress": {"version": "2.0.0-alpha.21"},
+            "node_modules/a/node_modules/@b/c": {"version": "1.2.3"}}}, indent=1), encoding="utf-8")
+        notice = {"level": "HIGH", "id": "GHSA-1", "names": ["GHSA-1"], "summary": "", "published": "", "url": "", "unclear": False, "fixed": [], "hits": lambda version: alerts.in_range(version, "< 2.0.0-alpha.22")}
+        with mock.patch.object(alerts, "ask_about", lambda item: {"notices": [notice], "failed": [], "unclear": []}), mock.patch.object(alerts, "releases", lambda watch: {}):
+            value = alerts.framework(self.root)
+        self.assertEqual(value["asked"], ["VitePress 2.0.0-alpha.21", "1 packages in templates/site/package-lock.json"])
+        self.assertEqual({item["tool"]: item["pinned_in"][0].split(":")[0] for item in value["findings"]}, {"VitePress": "templates/site/package-lock.json", "@b/c": "templates/site/package-lock.json"})
+
     def test_no_answer_is_not_a_pass(self):
         with mock.patch.object(alerts, "_get", side_effect=urllib.error.URLError("down")):
             value = alerts.alerts(source=self.root)

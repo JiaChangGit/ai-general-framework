@@ -7,7 +7,7 @@ changed files is not over before that step is recorded. In the first turn, tools
 Connect it to SessionStart, Stop and, for a shell and the tools that change files, PreToolUse; `agf install` writes the
 settings files where the project has none; OpenCode calls it from opencode-step-plugin.js. In the first turn a shell may only look: told in words alone to stop after three
 lines, Codex wrote the file with Python in its shell. It reads the event on stdin and prints that host's own answer (Claude Code 2.1.347, Codex 0.177.4, Antigravity 1.6.4; read in their
-documents on 2026-12-25). At the end it also asks when the last message says that something is fixed and `agf check bug` has not proved it;
+documents on 2026-12-25). At the end it also asks when the last message says that something is fixed and no check passed on these files;
 Antigravity gives no last message, so there only the recorded step is checked. It asks once for each turn, so a model that cannot run the command is not held for ever, and
 whatever goes wrong here never stops the conversation. {"hooks": "off"} in .agf/steps.json silences it.
 """

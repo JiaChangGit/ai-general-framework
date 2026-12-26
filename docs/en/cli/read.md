@@ -160,44 +160,6 @@ Search source files, with a bounded result
 | `--max-results MAX_RESULTS` | The most places to show |
 | `--max-chars MAX_CHARS` | The most characters to show |
 
-### `agf read bytes`
-
-A number at an offset of a binary file
-
-`agf read bytes INPUT OFFSET SIZE`
-
-| Option | What it does |
-|---|---|
-| `INPUT` | Saved regular file, any extension; opened read-only |
-| `OFFSET` | Byte offset in the file; decimal or 0x hexadecimal |
-| `SIZE` | 1 to 64 bytes, interpreted as one unsigned integer |
-| `--endian {little,big}` | Byte order: little or big |
-
-### `agf read bits`
-
-Some bits of a binary file
-
-`agf read bits INPUT OFFSET BIT_OFFSET NUM_BITS`
-
-| Option | What it does |
-|---|---|
-| `INPUT` | Saved regular file, any extension; opened read-only |
-| `OFFSET` | Byte offset in the file; decimal or 0x hexadecimal |
-| `BIT_OFFSET` | 0 to 7; bit 0 is the first byte's LSB |
-| `NUM_BITS` | 1 to 64, little-endian and LSB-first |
-
-### `agf read dump`
-
-A hex dump of a range
-
-`agf read dump INPUT OFFSET LENGTH`
-
-| Option | What it does |
-|---|---|
-| `INPUT` | Saved regular file, any extension; opened read-only |
-| `OFFSET` | Byte offset in the file; decimal or 0x hexadecimal |
-| `LENGTH` | 1 to 4096 bytes; raw dump has no byte order |
-
 <!-- agf commands: end -->
 
 ## Details and known pitfalls
@@ -218,39 +180,5 @@ To lower the risk of large or repetitive data exhausting resources, text sources
 
 ### Binary files
 
-`binary` needs only the standard library and reads stored files read-only, whatever the extension. Run the steps below in the framework root; in a configured project use the CLI path listed in `.agf/managed/agf-cli.md`. `offset` is the position in bytes from the start of the file; integer arguments may be decimal or `0x` hexadecimal.
+Use the tools that exist: `xxd -s 0x10 -l 64 FILE` for a range of bytes, `xxd -b` for bits, `readelf` and `objdump` for programs. Ask which byte comes first before you take a number for the answer.
 
-First create an 8-byte teaching file; this only creates synthetic data and refuses to overwrite an existing file. The whole block can be pasted into PowerShell or a Linux shell:
-
-```console
-python -c "from pathlib import Path
-p = Path('.agf/artifacts/bin-demo.bin')
-p.parent.mkdir(parents=True, exist_ok=True)
-with p.open('xb') as f:
-    f.write(bytes.fromhex('34 12 AB 80 01 FF 00 41'))"
-```
-
-Then read two bytes, read a field that crosses bytes, and look at the full raw layout:
-
-```console
-python scripts/agf.py read bytes .agf/artifacts/bin-demo.bin 0x0 2
-python scripts/agf.py read bits .agf/artifacts/bin-demo.bin 0x3 7 2
-python scripts/agf.py read dump .agf/artifacts/bin-demo.bin 0 8
-python scripts/agf.py read bytes .agf/artifacts/bin-demo.bin 0 2 --endian big
-```
-
-The first result is `value_hex: "0x1234"`, `value_decimal: "4660"`; the second reads 2 bits starting at bit 7 of the first byte of `80 01`, giving `0x3` / `"3"`. The last one switches explicitly to big-endian and gives `0x3412` / `"13330"`. Each line of `dump_lines` holds the offset, up to 16 bytes of hex and the printable ASCII; control characters are shown as `.`, and the raw data is not changed.
-
-| Command | Range and meaning |
-|---|---|
-| `agf read bytes FILE OFFSET SIZE [--endian little\|big]` | 1–64 bytes at once as an unsigned integer; little-endian by default |
-| `agf read bits FILE OFFSET BIT_OFFSET NUM_BITS` | `BIT_OFFSET` 0–7, `NUM_BITS` 1–64; always little-endian / LSB-first, spanning at most 9 bytes |
-| `agf read dump FILE OFFSET LENGTH` | 1–4096 bytes of raw hex/ASCII; no byte-order conversion |
-
-Little-endian means the low byte comes first; LSB-first means counting starts from the lowest bit. These are two separate conventions: a big-endian file does not tell you where bit 0 is. When you have only a field name, a hardware address or signed / MSB numbering, check the spec against the file first rather than guessing arguments. Larger files can be read in pieces without scanning the whole file first.
-
-Successful values include `raw_hex`, `value_hex`, the decimal string `value_decimal` and the actual `byte_order`; bits also list the bit order, start and width. Shared information includes the requested and obtained bytes, the size at open time and `range_sha256`, computed only over the piece actually read; it is not a whole-file hash and does not prove the source had no concurrent change. Decimals in JSON are strings, keeping values beyond normal JavaScript integer precision.
-
-Negative values, zero lengths, values over the limit, or `offset + length` beyond a signed 64-bit file position are refused before reading. When `bytes`/`bits` run short at the end of the file they return ERROR with a non-zero exit code and no fake value; `dump` returns the lines read, `PARTIAL` and the requested and obtained lengths, with exit code 1. Changing the demo above to `dump ... 0 16` gives a partial result of 8 of 16 bytes; callers must check the status and exit code. Missing files, unreadable files and ordinary operation errors are non-zero; argument parsing errors use the standard help and error output.
-
-The file is checked to be regular both before and after opening, and on POSIX systems a non-blocking flag is added where available, so a file swapped for a FIFO (named pipe) does not hang; symlinks to regular files still follow the system's normal reading behaviour. Virtual or network file systems may also present regular files, and a type check does not prove the content is a static snapshot. This is not a sandbox, and it does not guarantee isolation from races or special paths on every file system. Without `python`, use the installed `python3` or Windows `py -3`; no interpreter is installed automatically. Byte-order semantics follow [Python `int.from_bytes`](https://docs.python.org/3/library/stdtypes.html#int.from_bytes), and file operations follow [Python `os`](https://docs.python.org/3/library/os.html).

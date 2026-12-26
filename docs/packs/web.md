@@ -5,7 +5,7 @@
 ## 畫面
 
 - 照內容設計，不套常見的 AI 樣子。交出去前跑 `agf make natural page`，它列出常見的 AI 樣子，和對比太低、字疊在一起這類錯誤；第一次要先建好容器：在框架根目錄執行 `docker build -t agf-impeccable:4.13.16 templates/natural`。
-- 真的用瀏覽器走一次，手機寬度也看。整個網站組好以後，`agf make page site 資料夾` 走過每一個連結，列出斷掉的、錨點不見的、沒有別頁連到的；上線後改給網址再走一次。
+- 真的用瀏覽器走一次，手機寬度也看。整個網站組好以後，`agf make page site 資料夾` 用 lychee 走過每一個連結，列出斷掉的、錨點不見的、沒有別頁連到的；上線後改給網址再走一次（照網站的 `sitemap.xml`）。
 - 英文介面文字可以用 Vale（MIT）檢查用語，規則檔在 `templates/vale/`，不用 `vale sync` 下載。
 
 | 遇到的問題 | 可選的方法與工具 | 要保留的判斷 |

@@ -9,12 +9,13 @@ AGF 沒有使用統計，也不會自己檢查更新。只有下面這些命令�
 | `agf ask review` | OpenAI（經過 Codex） | 你選的那幾個 commit 的複本裡，審查的模型讀到的內容；沒有更早的歷史、作者、被忽略或還沒提交的檔案 | 不執行就不會送，沒有別的命令會自己開始審查 |
 | `agf make page review` | OpenAI（經過 Codex） | 你點名的頁面和來源文件 | 沒有加 `--sources-may-be-sent` 就不會開始 |
 | `agf safe scan` | 掃描工具的映像倉庫（加了 `--pull` 才會）、Trivy 的已知弱點清單、Semgrep 的規則 | 只有下載的請求。Trivy 和 Semgrep 要自己抓清單，所以執行時有網路；你的檔案以唯讀掛進去，使用統計、版本檢查都關掉了 | 只用 `--tool gitleaks`、`--tool zizmor`，這兩個在沒有網路的容器裡執行 |
-| `agf install module vet` | 同 `agf safe scan` | 同 `agf safe scan` | 不裝第三方模組就用不到 |
+| `agf install module vet` | 同 `agf safe scan`；第一次用時從 GitHub 和 PyPI 下載官方的 skill 格式檢查 | 同 `agf safe scan`；下載時只有一般的下載請求 | 不裝第三方模組就用不到 |
 | `agf make film check` | `film.json` 裡寫的出處，加了 `--open-sources` 才會 | 一般的網頁請求，不含專案的內容 | 不加 `--open-sources` 就只看這台電腦 |
-| `agf make page site` | 你給的那個網站，不連別的 | 一般的網頁請求 | 改給它組好的網站資料夾 |
+| `agf make page` | 第一次用時：GitHub（D2）、nodejs.org（電腦上沒有夠新的 Node.js 才會）、npm 的套件倉庫（VitePress） | 一般的下載請求，不含專案的內容 | 下載過的留在這台電腦，之後做網頁不用連網 |
+| `agf make page site` | 你給的那個網站，加了 `--outside` 才連別的；第一次用時從 GitHub 下載 lychee | 一般的網頁請求 | 改給它組好的網站資料夾 |
 | `agf limits fresh` | README 或 workflow 裡的命令要連哪裡就連哪裡，都在容器裡；映像倉庫（加了 `--pull` 才會） | 那些命令送的東西；專案會複製進容器 | `--list` 只列出命令，不執行 |
 | `agf safe push` | 推送授權裡寫的位址，例如 GitHub | 你要推的 commit、PR 或 release，先掃過有沒有秘密 | 沒有推送授權就停下來；沒加 `--apply` 只會預覽 |
-| `agf check run`、`agf check bug`、`agf check`、`agf limits run`、`agf safe git` | 看你給的命令 | 看你給的命令；AGF 沒有另外加東西 | 換掉那個命令 |
+| `agf check run`、`agf check`、`agf limits run`、`agf safe git` | 看你給的命令 | 看你給的命令；AGF 沒有另外加東西 | 換掉那個命令 |
 | 第一次安裝的 `install.sh`（Windows 是 `install.ps1`），找不到 Python 3.11 以上時才會 | GitHub：uv 的固定版本，和 uv 下載的 Python | 一般的下載請求，不含專案的內容 | 先自己裝好 Python 3.11 以上 |
 | `python -m agf.ecosystem refresh, candidate` | GitHub（經過 `gh`）和 api.securityscorecards.dev | 清單上開源專案的名稱 | 只有維護 AGF 的人用得到；`due` 不連網，加 `--news` 才會問 GitHub |
 

@@ -160,7 +160,7 @@ class VetTests(unittest.TestCase):
 
     def test_skills_that_make_the_host_run_commands_need_approval(self):
         root = self.checkout()
-        (root / "skills/tp-skill/SKILL.md").write_text('---\nname: tp-skill\ndescription: Do it.\nhooks: {"PreToolUse": []}\n---\nSteps.\n', encoding="utf-8")
+        (root / "skills/tp-skill/SKILL.md").write_text('---\nname: tp-skill\ndescription: Do it.\nhooks:\n  PreToolUse: x\n---\nSteps.\n', encoding="utf-8")
         git(root, "commit", "-q", "-am", "hooks")
         report = thirdparty.vet(str(root))
         self.assertEqual(report["status"], "NEEDS_REVIEW")

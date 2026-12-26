@@ -36,7 +36,6 @@ class StartedByAgf(Base):
         own = {"safe-git", "safe-remote"}  # these take the words of git and judge a push themselves
         names = [name for words in found if words[0] not in own for name in (" ".join(words), commands.BY_OLD[tuple(words)][0])]
         self.assertIn("check run", names)
-        self.assertIn("check bug", names)
         self.refused([f"{start} {name} {'--need 1m ' if 'limits' in name else ''}-- git push origin main" for name in dict.fromkeys(names)
                       for start in ("agf", "python3 -B /x/agf.py", "sh /x/scripts/agf.sh", "/x/scripts/agf.sh")])
 
@@ -56,7 +55,7 @@ class StartedByAgf(Base):
     def test_the_guard_knows_every_option_that_takes_a_value(self):
         """Review 2026-12-25: `--root .` was new for `agf check run`, and the guard took the dot for the command."""
         root = cli.parser()
-        for name, kind in (("check run", "check"), ("check bug", "bug"), ("limits run", "limits")):
+        for name, kind in (("check run", "check"), ("limits run", "limits")):
             leaf = commands.leaf(root, commands.BY_NEW[tuple(name.split())], "en")
             taking = {word for word, action in leaf._option_string_actions.items() if word.startswith("--") and action.nargs != 0}
             self.assertEqual(taking, set(guard.AGF_RUNNERS[kind]), name)
@@ -64,22 +63,12 @@ class StartedByAgf(Base):
                 self.refused([f"agf {name} {word} 1 -- git push", f"agf {name} {word}=1 git push"])
         self.refused(["agf run --ro . -- git push", "agf check run --targ . git push", "agf check run --root . -- sudo ls"])
 
-    def test_what_a_proof_runs_later_is_judged_with_the_settings_of_this_hook(self):
-        """Review 2026-12-26: --tests and the recorded commands were only checked by AGF, which does not know protected_paths."""
-        there = (self.framework / "x").as_posix()
-        self.refused([f"rm {there}", f"agf check bug --fixed 1 --cause c --how h --tests 'rm {there}'", f"agf check bug --tests='cp a {there}' --fixed 1",
-                      f"python3 -B /x/agf.py check bug --fixed 1 --tes \"touch {there}\"", f"rtk agf check bug --fixed 1 --tests 'sh -c \"rm {there}\"'",
-                      "agf check bug --fixed 1 --tests 'git push'"])
-        self.passes(["agf check bug --fixed 1 --cause c --how h --tests 'make test'", "agf check bug --fixed 1 --no-tests 'git push'", "agf check bug --fixed 7"])
-        (self.work / ".agf/bugs").mkdir(parents=True)
-        (self.work / "sub").mkdir()
-        record = {"argv": ["true"], "cwd": ".", "witness": {"argv": ["true"], "cwd": "."}}
-        changes = ({"argv": ["rm", there]}, {"witness": {"argv": ["touch", there], "cwd": "."}}, {"argv": ["git", "push"]}, {"argv": ["rm", "x"], "cwd": str(self.framework)}, {})
-        for number, change in enumerate(changes, 1):
-            (self.work / f".agf/bugs/{number:03d}.json").write_text(json.dumps(record | change), encoding="utf-8")
-        self.refused(["agf check bug --fixed 1", "agf check bug --fixed=2 --cause c", "cd sub && agf check bug --fix 3", "agf check bug --root sub --fixed 1",
-                      "N=1; agf check bug --fixed $N", "agf check bug --fixed 4", "agf check bug --fixed \"$NOBODY_KNOWS\""])
-        self.passes(["agf check bug --fixed 5 --cause c --how h", "N=5; agf check bug --fixed $N"])
+    def test_an_older_copy_of_agf_in_a_project_still_has_check_bug(self):
+        self.refused(["agf check bug --says x --times 5 -- git push", "python3 -B /x/agf.py check bug -- sudo ls"])
+        self.passes(["agf check bug --says x -- make test", "agf check bug", "agf check bug --drop 1 --how y", "agf check bug --text \"a git push\" --source s --quote q"])
+        # Review 2026-12-26: the text of --tests and the commands in a record ran without the hook seeing them.
+        self.refused(["agf check bug --fixed 1 --tests \"git push\"", "agf check bug --fix 1 --tes=\"git push\"", "agf check bug --says x --tests \"git push\" -- true", "agf check bug --f=1",
+                      "agf bug --fixed 1 --tests \"git push\"", "agf bug --says x -- git push", "python3 .agf/scripts/agf.py check bug --fixed=1 --tests \"rm -rf ~\""])
 
     def test_a_backslash_at_the_end_of_a_line_joins_the_next(self):
         """Review 2026-12-26: `git`, a backslash and `push` on the next line was no push for the hook."""
