@@ -18,16 +18,15 @@ import argparse
 from datetime import datetime
 from difflib import SequenceMatcher
 import json
-import os
 from pathlib import Path
 import re
 import secrets
 
 from .ask import SECRET_LINE
-from .common import AgfError
+from .common import AgfError, user_folder
 from .profiles import PRIVATE
 
-STORE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "agf" / "lessons"
+STORE = user_folder("XDG_DATA_HOME", ".local", "share") / "agf" / "lessons"
 STATUSES = ("open", "adopted", "rejected")
 FORMS = ("check", "rule", "skill", "doc", "note")
 REQUIRED = {"context": ("project", "task", "environment", "reproduce"),

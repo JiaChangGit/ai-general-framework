@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 
 from . import gate, grants
-from .common import AgfError
+from .common import AgfError, user_folder
 
 SOURCE = Path(__file__).resolve().parents[1]
 OSV, GITHUB = "https://api.osv.dev/v1/query", "https://api.github.com"
@@ -30,7 +30,7 @@ MONTH_DAYS = 30
 REASONS = ("vulnerable_code_not_in_execute_path", "vulnerable_code_cannot_be_controlled_by_adversary", "inline_mitigations_already_exist")
 LEVELS = {"LOW": 1, "MODERATE": 2, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4, "MALICIOUS": 5}
 PRE = {"dev": -5, "nightly": -5, "canary": -5, "a": -4, "alpha": -4, "b": -3, "beta": -3, "pre": -2, "preview": -2, "c": -1, "rc": -1}
-STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "agf" / "alerts.json"
+STATE = user_folder("XDG_STATE_HOME", ".local", "state") / "agf" / "alerts.json"
 
 
 def _get(address: str, body: dict | None = None, seconds: float = 25):

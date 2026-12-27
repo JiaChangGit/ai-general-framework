@@ -67,7 +67,7 @@ class RepairTests(unittest.TestCase):
         self.assertEqual(self.runs(), b"0.9.0")
 
     def test_what_does_not_pass_is_thrown_away_and_the_older_one_is_taken(self):
-        for name, prepare in {"trial": lambda: setattr(self.tried, "side_effect", lambda folder, program, number: (True, "it wants the network" if number == "1.0.1" else None)),
+        for name, prepare in {"trial": lambda: setattr(self.tried, "side_effect", lambda folder, program, number, old: (True, "it wants the network" if number == "1.0.1" else None)),
                               "another file": lambda: self.shown.update({"1.0.1": "0" * 64}), "no checksum": lambda: self.shown.update({"1.0.1": ""}),
                               "too young to go without a trial": lambda: setattr(self.tried, "side_effect", lambda *_: (False, "docker is not on PATH"))}.items():
             with self.subTest(name):
@@ -170,6 +170,15 @@ class TrialTests(unittest.TestCase):
             (could, problem), runs = self.tried(level=level, message=message)
             self.assertEqual((could, runs), (True, 0))
             self.assertIn(message, problem)
+
+    def test_only_what_the_old_version_did_not_have_speaks_against_the_new_one(self):
+        def scan(tool, folder):
+            rules = {"/new": ["CVE-1", "CVE-2"], "/same": ["CVE-1"], "/old": ["CVE-1"]}[Path(folder).as_posix()]
+            return {"status": "ran", "findings": [{"level": "WARNING", "rule": rule, "message": f"HIGH {rule}"} for rule in rules]}
+        with mock.patch.object(repair.gate, "run_scanner", side_effect=scan), mock.patch.object(repair.gate, "available", return_value=(False, "no Docker")):
+            self.assertIn("CVE-2", repair._tried(Path("/new"), "x", "1", Path("/old"))[1])
+            self.assertEqual(repair._tried(Path("/same"), "x", "1", Path("/old")), (False, "no Docker"))
+            self.assertIn("CVE-1", repair._tried(Path("/same"), "x", "1")[1])
 
     def test_a_windows_program_is_not_started_in_a_linux_container(self):
         for program in ("lychee.exe", "bin/codegraph.cmd"):

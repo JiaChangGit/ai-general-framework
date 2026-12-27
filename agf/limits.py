@@ -21,13 +21,13 @@ import tempfile
 import threading
 import time
 
-from .common import AgfError
+from .common import AgfError, user_folder
 from .execution import _terminate, _validate_argv
 
 PROC, CGROUP = Path("/proc"), Path("/sys/fs/cgroup")
 POWER = Path("/sys/class/power_supply")
 BATTERY_START, BATTERY_STOP = 25, 10  # percent: heavy work takes about 5 percent for every few minutes
-STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "agf"
+STATE = user_folder("XDG_STATE_HOME", ".local", "state") / "agf"
 MB = 1024 * 1024
 JOB_MB = 1500        # one compiler of a large C++ or CUDA program; six of them used up 8.6 GB on 2026-12-24
 STALLED = 25.0       # percent of the last ten seconds in which everything waited for memory: the computer already hangs

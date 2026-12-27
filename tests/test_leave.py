@@ -6,7 +6,8 @@ import subprocess
 import unittest
 from unittest import mock
 
-from agf import backup, commands, connect, grants, leave, lessons, manage, outside
+from agf import backup, commands, connect, grants, leave, lessons, manage, profiles
+from agf.common import AgfError
 from tests.support import isolate_user_settings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,7 +26,7 @@ class LeaveTests(unittest.TestCase):
                       mock.patch.object(connect, "hosts", lambda: []), mock.patch.object(leave.shutil, "which", lambda name: None)):
             patch.start()
             self.addCleanup(patch.stop)
-        real = leave._delete
+        self.real_delete = real = leave._delete
 
         def only_here(folder):  # never the developer's own backups, whatever a later change forgets to patch
             if self.home not in Path(folder).resolve().parents:
@@ -137,13 +138,135 @@ class LeaveTests(unittest.TestCase):
         path.write_text(json.dumps(value), encoding="utf-8")
         said = self.run_it(["y", ""])
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"permissions": {"allow": [], "deny": ["Read(x)"]}, "hooks": {"Stop": [{"hooks": [mine]}]}})
-        self.assertIn("只拿掉 AGF 那一段", "\n".join(said["kept"]))
+        self.assertIn(f"{path} 裡 AGF 那一段", said["removed"])
 
     def test_the_language_of_the_answer_does_not_change_on_the_way(self):
         with mock.patch.dict(os.environ, {"LANG": "C", "LC_ALL": "", "LC_MESSAGES": ""}):
             del os.environ["AGF_LANG"]
             commands.remember_language("zh")
             self.assertIn("移除好了", self.run_it(["y", "n"])["summary"])
+
+    # The review of 2026-12-27 reproduced what the next tests look for.
+    def test_only_a_clear_no_deletes_the_records(self):
+        for answer in ("ye", "keep", "好的", "ok", "ｙ", "留著", "?", "nope maybe"):
+            self.assertTrue(self.run_it(["y", answer])["applied"])
+            self.assertEqual(self.there(*self.RECORDS), list(self.RECORDS), answer)
+        self.assertEqual(self.run_it(["maybe"])["status"], "KEPT")
+        self.run_it(["Ｙ", "Ｎ"])
+        self.assertEqual(self.there(*self.RECORDS), [])
+
+    def test_a_relative_setting_never_points_at_a_folder_of_somebody(self):
+        mine = self.home / "here/ai-general-framework"
+        mine.mkdir(parents=True)
+        (mine / "a").write_text("mine", encoding="utf-8")
+        before = os.getcwd()
+        self.addCleanup(os.chdir, before)
+        os.chdir(mine.parent)
+        for value in ("", "relative"):
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": value, "APPDATA": value, "XDG_CACHE_HOME": value}):
+                self.assertTrue(profiles.user_path().is_absolute())
+                self.run_it(["y", "n"])
+            self.assertTrue((mine / "a").is_file())
+        for folder in (Path("ai-general-framework"), mine, self.home / "x/tools"):
+            with self.assertRaises(AgfError):
+                self.real_delete(folder)
+
+    def test_the_folder_of_agf_is_not_to_be_deleted_while_a_guard_still_needs_it(self):
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir()
+        settings.write_text("{}", encoding="utf-8")
+        connect.connect("claude")
+        with mock.patch.object(connect, "_save", side_effect=PermissionError("read-only")):
+            value = self.run_it(["y", "n"])
+        said = " ".join(value["next_steps"])
+        self.assertEqual(value["status"], "PARTLY")
+        self.assertIn(str(settings), said)
+        self.assertNotIn("rm -rf", said)
+        self.assertEqual(self.there(".local/share/agf/backups"), [".local/share/agf/backups"])
+        self.assertEqual(self.run_it(["y", "n"])["status"], "UNINSTALLED")
+
+    def test_a_guard_in_the_settings_of_one_folder_is_found(self):
+        path = self.home / "work/.claude/settings.json"
+        path.parent.mkdir(parents=True)
+        guard = {"type": "command", "command": "python3 /x/templates/claude-guard-hook.py"}
+        path.write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [guard]}]}, "model": "opus"}), encoding="utf-8")
+        broken = self.home / "other/.claude/settings.local.json"
+        broken.parent.mkdir(parents=True)
+        broken.write_text("{ // mine\n" + json.dumps(guard) + "}", encoding="utf-8")
+        value = self.run_it(["y", ""])
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"model": "opus"})
+        self.assertIn(str(broken), " ".join(value["failed"]))
+        self.assertIn(str(broken), " ".join(value["next_steps"]))
+
+    def test_git_that_refuses_to_look_deletes_nothing(self):
+        root = self.project()
+        (root / ".git").mkdir()  # Git answers 128: not a repository it can read
+        value = self.run_it(["y", "n"])
+        self.assertTrue((root / ".agf/steps.jsonl").is_file())
+        self.assertIn(str(root / ".agf/steps.jsonl"), value["kept"])
+
+    def test_a_file_of_the_person_beside_the_records_stays_and_is_named(self):
+        root = self.project()
+        (root / ".agf/my-own-notes.md").write_text("mine", encoding="utf-8")
+        value = self.run_it(["y", "n"])
+        self.assertEqual([path.name for path in (root / ".agf").iterdir()], ["my-own-notes.md"])
+        self.assertIn(str(root / ".agf/my-own-notes.md"), value["kept"])
+
+    def test_the_list_names_the_records_of_each_project_and_what_will_happen_to_them(self):
+        root = self.project()
+        rows = "\n".join(self.run_it()["rows"])
+        self.assertIn(str(root / ".agf/steps.jsonl"), rows)
+        self.assertIn("會先問你要不要留", rows)
+        self.assertIn("家目錄往下", rows)
+        rows = "\n".join(self.run_it(records="delete")["rows"])
+        self.assertIn("也會刪掉", rows)
+        self.assertNotIn("會先問你", rows)
+
+    def test_what_only_the_folder_of_agf_holds_is_named_before_it_goes(self):
+        source = self.home / "agf-source"
+        git = lambda *words: subprocess.run(["git", "-C", str(source), "-c", "user.name=a", "-c", "user.email=a@example.com", *words], check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", str(source)], check=True)
+        (source / ".gitignore").write_text(".tools/\nHANDOFF.md\n", encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-qm", "one")
+        with mock.patch.object(manage, "SOURCE", source):
+            self.assertIn("commit", " ".join(leave._own_folder([])))
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            (source / ".tools").mkdir()
+            (source / ".tools/uv").write_text("x", encoding="utf-8")
+            self.assertRegex(" ".join(leave._own_folder([])), "rm -rf|Remove-Item")
+            (source / "HANDOFF.md").write_text("mine", encoding="utf-8")
+            said = " ".join(leave._own_folder([]))
+            self.assertIn("HANDOFF.md", said)
+            self.assertNotRegex(said, "rm -rf|Remove-Item")
+
+    def test_nothing_but_the_hooks_of_agf_leaves_a_settings_file(self):
+        hook = {"type": "command", "command": "python3 C:\\\\agf\\\\templates\\\\step-hook.py"}
+        mine = {"statusLine": None, "env": {"HTTP_PROXY": None}, "permissions": {"allow": ["Bash(python3 -m pytest templates/step-hook.py:*)"], "deny": []},
+                "hooks": {"Stop": [], "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo"}]}]}}
+        data = json.loads(json.dumps(mine))
+        data["hooks"]["PreToolUse"][0]["hooks"].append(hook)
+        data["hooks"]["SessionStart"] = [{"hooks": [hook]}]
+        path = self.home / "settings.json"
+        path.write_bytes(b"\xef\xbb\xbf" + json.dumps(data).encode())  # PowerShell writes this mark
+        self.assertTrue(leave._disconnect(path))
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8-sig")), mine)
+        self.assertFalse(leave._disconnect(path))
+
+    @unittest.skipIf(os.name == "nt" or os.name == "posix" and os.geteuid() == 0, "needs a folder that cannot be written")
+    def test_a_project_that_half_failed_can_be_finished_later(self):
+        root = self.project()
+        path = root / ".claude/settings.json"
+        value = json.loads(path.read_text(encoding="utf-8"))
+        path.write_text(json.dumps({**value, "model": "opus"}), encoding="utf-8")
+        path.chmod(0o444)
+        first = self.run_it(["y", "n"])
+        self.assertIn(str(path), " ".join(first["failed"]))
+        self.assertFalse((root / ".agf/steps.jsonl").exists())
+        self.assertEqual(self.there(".local/share/agf/backups"), [".local/share/agf/backups"])
+        path.chmod(0o644)
+        self.assertEqual(self.run_it(["y", "n"])["failed"], [])
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"model": "opus"})
 
     def test_a_file_the_person_changed_stays_and_is_named(self):
         root = self.project()
@@ -194,7 +317,7 @@ class LeaveTests(unittest.TestCase):
     def test_a_project_elsewhere_is_named_by_hand(self):
         with mock.patch.object(leave, "DEPTH", 0):
             root = self.project()
-            self.assertEqual(leave.projects()[0], [])
+            self.assertEqual(leave.search()["projects"], [])
             self.run_it(["y", ""], target=str(root))
         self.assertFalse((root / manage.MANIFEST).exists())
 

@@ -92,10 +92,15 @@ def stopped(name: str) -> str | None:
     return None
 
 
-def _tried(folder: Path, program: str, version: str) -> tuple[bool, str | None]:
-    """(could it be tried, what speaks against it): scanned, then started once without a network, keys or the user's files."""
+def _tried(folder: Path, program: str, version: str, old: Path | None = None) -> tuple[bool, str | None]:
+    """(could it be tried, what speaks against it): scanned, then started once without a network, keys or the user's files.
+    A weakness that the `old` copy has too is no reason to stay with it: a repaired version would otherwise be refused for its libraries."""
     scan = gate.run_scanner("trivy", folder)
-    if bad := [item for item in scan["findings"] if item["level"] == "BLOCK" or item["message"].startswith(("HIGH ", "CRITICAL "))]:
+    bad = [item for item in scan["findings"] if item["level"] == "BLOCK" or item["message"].startswith(("HIGH ", "CRITICAL "))]
+    if old and any(item["level"] != "BLOCK" for item in bad):
+        had = {item.get("rule") for item in gate.run_scanner("trivy", old)["findings"]}
+        bad = [item for item in bad if item["level"] == "BLOCK" or item.get("rule") not in had]
+    if bad:
         return True, f"Trivy: {bad[0]['message'][:200]}"
     entry = gate.definitions()["runtime"]
     ok, reason = gate.available(entry)
@@ -132,7 +137,7 @@ def _one(item: dict, name: str) -> dict:
             continue
 
         def check(folder: Path, program: str) -> str | None:
-            could, problem = _tried(folder, program, number)
+            could, problem = _tried(folder, program, number, None if item["kind"] == "malicious" else outside.ready(name))
             return problem if could else None if settled else f"it could not be tried ({problem}) and is younger than {alerts.WAIT_DAYS} days"
         try:
             outside.move(name, number, check)

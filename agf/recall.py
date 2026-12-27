@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 
 from . import outside
 from .ask import looks_secret, private_lines
-from .common import AgfError, FileLock
+from .common import AgfError, FileLock, user_folder
 from .profiles import PRIVATE
 
 MAKERS = tuple(Path(__file__).with_name(name) for name in ("recall.py", "ask.py", "profiles.py"))  # how pieces are cut and what is private: a change makes the index again
@@ -97,8 +97,7 @@ class Place:
             self.projects[folder.as_posix() if name in self.projects else name] = folder
         self.skip = given.get("skip", [])
         self.notes = [(file, private) for key, private in (("notes", True), ("shared_notes", False)) for item in given.get(key, []) for file in self._files(item)]
-        cache = Path(os.environ.get("XDG_CACHE_HOME") or "")
-        self.store = (cache if cache.is_absolute() else Path.home() / ".cache") / "agf/recall" / hashlib.sha256(str(self.root).encode()).hexdigest()[:16]
+        self.store = user_folder("XDG_CACHE_HOME", ".cache") / "agf/recall" / hashlib.sha256(str(self.root).encode()).hexdigest()[:16]
 
     def _path(self, item: str) -> Path:
         path = Path(item).expanduser()

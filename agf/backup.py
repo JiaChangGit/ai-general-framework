@@ -24,11 +24,11 @@ import subprocess
 import time
 
 from . import grants
-from .common import AgfError
+from .common import AgfError, user_folder
 
 GRANT_DIR = grants.GRANT_DIR
 OWNER_UID = 0
-BACKUPS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "agf" / "backups"
+BACKUPS = user_folder("XDG_DATA_HOME", ".local", "share") / "agf" / "backups"
 KEEP_DAYS = 30
 ASK_BYTES = 5 * 1024 ** 3
 PROTECTED_BRANCHES = ("main", "master")

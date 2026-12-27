@@ -8,14 +8,11 @@ import os
 from pathlib import Path
 import re
 
-from .common import AgfError, json_text, read_json, within, write_text
+from .common import AgfError, json_text, read_json, user_folder, within, write_text
 
 
 def user_path():
-    if os.name == "nt":
-        base = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
-    else:
-        base = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
+    base = user_folder("APPDATA", "AppData", "Roaming") if os.name == "nt" else user_folder("XDG_CONFIG_HOME", ".config")
     return base / "ai-general-framework" / "profile.json"
 
 

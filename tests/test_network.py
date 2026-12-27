@@ -31,7 +31,7 @@ KNOWN = {
     "agf/steps.py:_git": LOCAL, "agf/execution.py:run_command": "check run", "agf/execution.py:_terminate": LOCAL, "agf/limits.py:run": "limits run", "agf/limits.py:_ask": LOCAL,
     "agf/ecosystem.py:_gh": "python -m agf.ecosystem refresh, candidate", "agf/ecosystem.py:_scorecard": "python -m agf.ecosystem refresh, candidate",
     "agf/citations.py:_readings.read": LOCAL, "agf/citations.py:_facts": LOCAL, "agf/sources.py:_open_pdf.run": LOCAL, "agf/integrations.py:hook": LOCAL, "agf/integrations.py:interpreter": LOCAL,
-    "agf/leave.py:_own_folder": LOCAL, "agf/leave.py:_in_git": LOCAL,
+    "agf/leave.py:_precious.ask": LOCAL, "agf/leave.py:_in_git": LOCAL,
     "agf/connect.py:_refuses": LOCAL,  # the hook that was just written; the push it is asked about is text and never runs
     "agf/natural.py:page": LOCAL, "agf/thirdparty.py:_git": LOCAL, "agf/thirdparty.py:skillspector": LOCAL, "agf/traces.py:_git": LOCAL,
     "agf/trial_harness.py:run_python": LOCAL, "agf/trial_harness.py:run_shell": LOCAL,

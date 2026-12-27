@@ -56,7 +56,7 @@ The first line shows a list and does nothing until you agree, so pasting it dele
 | Your work notes, preferences and lessons, and earlier backups | It asks once whether they stay. Enter keeps them |
 | The folder of AGF itself | It gives you one line at the end, and only you delete it |
 
-It looks for projects in your home folder, five levels deep. Take AGF out of projects elsewhere with the second line first. An AI cannot run the first line for you; it only shows you the list.
+It looks for projects in your home folder, five levels deep, without hidden folders. For a project elsewhere, add `--target` and its folder to the first line. When something cannot be removed, it says why; repair that and run the line again. An AI cannot run the first line for you; it only shows you the list.
 
 ## A product that you sell
 

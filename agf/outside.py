@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from .common import AgfError, FileLock, read_json
+from .common import AgfError, FileLock, read_json, user_folder
 
 TABLE = Path(__file__).resolve().parents[1] / "adapters/tools.json"
 MOST = 300_000_000
@@ -34,8 +34,7 @@ class Unavailable(AgfError):
 
 
 def shelf() -> Path:
-    given = Path(os.environ.get("XDG_DATA_HOME") or "")
-    return (given if given.is_absolute() else Path.home() / ".local" / "share") / "agf" / "tools"  # a relative one would depend on where one stands
+    return user_folder("XDG_DATA_HOME", ".local", "share") / "agf" / "tools"
 
 
 def _moved() -> dict:

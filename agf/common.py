@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,13 @@ def read_json(path: str | Path) -> Any:
 
 def json_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+
+def user_folder(variable: str, *default: str) -> Path:
+    """A folder of this user, such as XDG_DATA_HOME. A relative or empty value is ignored, as the XDG rules say: it would mean
+    another folder in every place where a command runs, and what AGF deletes there could be somebody's (review 2026-12-27)."""
+    given = Path(os.environ.get(variable) or "")
+    return given if given.is_absolute() else Path.home().joinpath(*default)
 
 
 def digest(path: str | Path) -> str:

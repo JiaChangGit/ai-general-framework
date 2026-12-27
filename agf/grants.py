@@ -20,12 +20,14 @@ import re
 import stat
 import time
 
+from .common import user_folder
+
 GRANT_DIR = Path("/etc/agf/grants")
 ACTIONS = ("git", "push", "delete", "settings", "install", "spend")
 MAX_SECONDS = 48 * 3600
 MAX_SPEND_USD = 500.0
 SUDO_LIMIT = 3
-STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "agf"
+STATE = user_folder("XDG_STATE_HOME", ".local", "state") / "agf"
 
 
 def _trusted(path: Path, owner_uid: int) -> bool:
