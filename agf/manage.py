@@ -466,11 +466,12 @@ def doctor(args: argparse.Namespace) -> dict:
     }
 
 
-def _user_rules() -> tuple[list[str], Path | None]:
-    """The user's own working rules from their private profile (2026-12-15: the owner's habits left the public rules)."""
+def _user_rules() -> tuple[list[str], Path | None, list[int]]:
+    """The user's own working rules from their private profile (2026-12-15: the owner's habits left the public rules), where
+    they are, and the numbers of those left out because they look like a password or a key."""
     path = profiles.user_path()
     if not path.is_file():
-        return [], None
+        return [], None, []
     rules = profiles.load(path).get("rules", [])
     # One plain line each: no control characters and nothing splitlines() treats as a break (\r, \u2028 ...),
     # so a rule cannot add a heading or otherwise reshape the rules file (Codex review 2026-12-15).
@@ -480,7 +481,26 @@ def _user_rules() -> tuple[list[str], Path | None]:
     if not isinstance(rules, list) or len(rules) > 30 or not all(one_line(item) for item in rules):
         raise AgfError(f"{path}: rules must be a list of at most 30 one-line texts of at most 400 characters, "
                        "without control characters; no files were changed.")
-    return [item.strip() for item in rules], path
+    secret = [number for number, item in enumerate(rules, 1) if profiles.secret_lines(item)]
+    return [item.strip() for number, item in enumerate(rules, 1) if number not in secret], path, secret
+
+
+def _likes(path: Path, ai_traces: str) -> tuple[bytes | None, str]:
+    """The user's likes.md when it may go into a project, or why not. The content is never repeated."""
+    if not path.is_file():
+        return None, ""
+    if ai_traces != "exclude":
+        return None, "The user's own likes.md was not copied: this project keeps AI files in Git, and that list is private."
+    data = path.read_bytes()
+    try:
+        text = data.decode("utf-8-sig")
+        if "\0" in text:
+            raise ValueError
+    except ValueError:  # what cannot be read cannot be looked through: UTF-16 from a Windows shell, for one
+        return None, f"{path} was not copied: it is not UTF-8 text. Save it as UTF-8 and run agf install update."
+    if secret := profiles.secret_lines(text):
+        return None, f"{path} was not copied: line {', '.join(map(str, secret))} looks like a password or a key. Take it out there and run agf install update."
+    return data, ""
 
 
 def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selected: list[str], tools_mode: str, ai_traces: str,
@@ -552,7 +572,9 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
     has_skills = bool(selected) or bool(third) or any(name in owners and (skills / name / "SKILL.md").is_file() for name in kept)
     lines = rules.read_text(encoding="utf-8").rstrip().split("\n")
     instructions = "\n".join(line for line in lines if has_skills or not line.startswith(SKILL_RULE)) + "\n\n"
-    own, own_path = _user_rules()
+    own, own_path, secret_rules = _user_rules()
+    if secret_rules:
+        notices.append(f"{own_path}: rule {', '.join(map(str, secret_rules))} was left out: it looks like a password or a key, and rules are copied into the project. Take it out there.")
     if own:
         instructions += "使用者自己的設定（來自使用者的個人設定檔，不在框架裡）：\n" + "".join(f"- {item}\n" for item in own) + "\n"
         notices.append(f"Added {len(own)} rules from the user's own profile {own_path}.")
@@ -584,11 +606,17 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
         instructions += ("這個專案不留 AI 痕跡：commit 訊息不加 AI 共同作者或「Generated with」一類的字樣；公開文件不提 AI 工具名稱，"
                          f"README 的 AI 使用說明照專案既有的那一段；{excluded}。commit 前用 `agf check traces` 檢查。\n")
     likes = profiles.user_path().with_name("likes.md")
-    if likes.is_file() and ai_traces == "exclude":
-        add(LIKES, likes.read_bytes(), "user:likes.md")
+    likes_data, why_not = _likes(likes, ai_traces)
+    if why_not:
+        notices.append(why_not)
+    if likes_data is not None:
+        add(LIKES, likes_data, "user:likes.md")
         instructions += "做給使用者看的成品（畫面、網頁、文章、教學、影片、程式的操作方式）動手前，先讀 `.agf/managed/guides/likes.md`：他喜歡什麼、不喜歡什麼、為什麼。\n"
-    elif likes.is_file():
-        notices.append("The user's own likes.md was not copied: this project keeps AI files in Git, and that list is private.")
+    for name in (LIKES, RULES):  # installed before the check was there
+        if name in (old or {}).get("files", {}) and (path := _path(root, name)).is_file() and profiles.secret_lines(path.read_text(encoding="utf-8", errors="replace")):
+            notices.append(f"{name} in this project holds something like a password or a key. Updating takes it out, but .agf/history keeps the earlier copy for a rollback: change that password or key.")
+    if ai_traces != "exclude":
+        notices.append("This project keeps AI files in Git, so its own habits in .agf/profile.json go wherever the project goes: write nothing private there.")
     if standards.strict(standard):  # a section of its own, so that a change of the standard changes nothing else (_packs_only)
         instructions = instructions.rstrip("\n") + "\n\n" + standards.rules(standard)
     if section := _pack_section(registry, packs, f'{_interpreter(source)} -B "{script}"'):

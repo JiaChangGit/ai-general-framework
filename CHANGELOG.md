@@ -2,6 +2,22 @@
 
 每一輪寫：改了什麼、為什麼、怎麼驗證、還沒驗證什麼。細節在各 commit 的訊息與 [studies/records/verification.md](studies/records/verification.md)。
 
+## 2026-12-27：習慣裡的密碼和密鑰，不收也不抄進產品
+
+要確定的是：自己的習慣填在電腦上，不會跟著 AGF 或產品被推上 GitHub。用假的習慣和假的密鑰裝過一次：習慣存在 AGF 資料夾外面，預設的裝法不會進 Git；但寫在習慣裡的密鑰會被收下，還會抄進每個產品的資料夾。
+
+| 修改 | 為什麼 | 驗證 |
+|---|---|---|
+| 認得平常的寫法：`- password: …`、`GitHub 密碼：…`、`密碼是 …`、`DB_PASSWORD=… # prod`、表格、全形冒號、檔案最前面有 BOM（Windows 會加的看不見的記號） | 審查時用 8 種平常的寫法試，原本都擋不到 | `tests/test_profiles.py`：19 種寫法 |
+| 正常的習慣不誤擋，例如 `keyboard: colemak`、`省 token: Opus-5.6`、「密碼放在 1Password2」、寫出密碼存在哪個檔 | 審查找到 5 句會被誤擋 | 同上：20 句；另外拿 449 份文件的 29,386 行試，沒有一行誤擋 |
+| `agf install profile note` 不收，也不把它印出來；`profile accept` 不採用以前記下的；`profile pending` 不顯示內容 | 以前只有要改框架的那一種會擋 | `tests/test_profiles.py` |
+| 安裝和更新時，`likes.md` 裡有這種行就不抄，並說出是第幾行；不是 UTF-8 的也不抄；個人規則只略過那一條 | 以前照抄 | `tests/test_manage.py` |
+| 以前已經抄進專案的，更新時拿掉，並提醒：`.agf/history` 還留著給退回用的舊檔，那個密碼要換掉 | 只拿掉、不說，會以為沒事了 | 同上 |
+| 用 `--keep-ai-traces` 安裝時，提醒 `.agf/profile.json` 會跟著專案公開 | 以前沒有說 | 同上 |
+| 換電腦打包（`agf start pack`）改用同一套檢查 | 同一件事本來寫了兩套 | `tests/test_carry.py` |
+
+還擋不到：拿一般單字當密碼，程式看不出來；`agf install --add` 不重抄習慣，也不提醒。
+
 ## 2026-12-27：兩種審查做法的比較，和它找到的錯
 
 拿兩次舊改動比 AGF 的審查做法和 open-code-review：26 個已知的錯，抓到 20 個和 16 個，所以不換（[紀錄](studies/records/review-tools-2026-12-27.md)）。兩邊另外找到以前不知道的錯，還在的修了這些：

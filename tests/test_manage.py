@@ -108,6 +108,47 @@ class ProjectTests(unittest.TestCase):
                 with patch("agf.profiles.user_path", return_value=profile), self.assertRaises(AgfError):
                     self.run_project("update", False)
 
+    def test_a_password_among_the_habits_is_not_copied_into_the_project(self):
+        key = "gh" + "p_" + "aZ3" * 12  # made up, in two parts so that no scanner takes this file for a leak
+        profile = Path(self.tmp.name) / "user-profile.json"
+        likes = profile.with_name("likes.md")
+        likes.write_text(f"# 喜好\n\n短的句子\nGitHub 用 {key}\n", encoding="utf-8")
+        with patch("agf.profiles.user_path", return_value=profile):
+            result = self.run_project("install", True)
+            self.assertFalse((self.root / ".agf/managed/guides/likes.md").exists())
+            told = " ".join(result["notices"])
+            self.assertIn("line 4", told)
+            self.assertNotIn(key, told)
+            likes.write_text("# 喜好\n\n短的句子\n", encoding="utf-8")
+            self.run_project("update", True)
+            self.assertTrue((self.root / ".agf/managed/guides/likes.md").exists())
+            profile.write_text(json.dumps({"version": 1, "rules": ["短的句子", f"GitHub 用 {key}"]}), encoding="utf-8")
+            told = " ".join(self.run_project("update", True)["notices"])
+            self.assertIn("rule 2 was left out", told)
+            self.assertNotIn(key, told)
+            self.assertIn("- 短的句子\n", (self.root / ".agf/managed/project-rules.md").read_text(encoding="utf-8"))
+            for data in (("password=" + key[-12:]).encode("utf-8-sig"), ("密碼：" + key[-12:]).encode("utf-16")):  # what Windows writes
+                likes.write_bytes(data)
+                self.assertIn("likes.md was not copied", " ".join(self.run_project("update", True)["notices"]))
+                self.assertFalse((self.root / ".agf/managed/guides/likes.md").exists())
+        self.assertFalse([path for path in self.root.rglob("*") if path.is_file() and key.encode() in path.read_bytes()])
+
+    def test_a_password_copied_by_an_earlier_version_is_taken_out_and_told(self):
+        profile = Path(self.tmp.name) / "user-profile.json"
+        profile.with_name("likes.md").write_text("密碼：" + "aZ3" * 4 + "\n", encoding="utf-8")
+        with patch("agf.profiles.user_path", return_value=profile):
+            with patch("agf.profiles.secret_lines", return_value=[]):
+                self.run_project("install", True)
+            self.assertTrue((self.root / ".agf/managed/guides/likes.md").exists())
+            told = " ".join(self.run_project("update", True)["notices"])
+        self.assertFalse((self.root / ".agf/managed/guides/likes.md").exists())
+        self.assertIn(".agf/history keeps the earlier copy", told)
+
+    def test_a_project_that_keeps_ai_files_in_git_is_told_its_habits_go_along(self):
+        said = {mode: " ".join(self.preview(ai_traces=mode)["notices"]) for mode in ("keep", "exclude")}
+        self.assertIn(".agf/profile.json", said["keep"])
+        self.assertNotIn(".agf/profile.json", said["exclude"])
+
     def test_without_a_profile_no_personal_rules_are_added(self):
         with patch("agf.profiles.user_path", return_value=Path(self.tmp.name) / "missing.json"):
             self.run_project("install", True)

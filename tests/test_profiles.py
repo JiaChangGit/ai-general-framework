@@ -68,6 +68,47 @@ class RequestTests(unittest.TestCase):
         if os.name != "nt":
             self.assertEqual([path.stat().st_mode & 0o077 for path in (self.user, profiles.pending_path(self.user))], [0, 0], "only the user can read them")
 
+    def test_a_password_or_key_is_never_kept_as_a_habit(self):
+        key = "gh" + "p_" + "aZ3" * 12  # made up, in two parts so that no scanner takes this file for a leak
+        for layer in ("personal", "project", "framework"):
+            for text, why in ((f"use {key} for GitHub", None), ("sign in first", f"the key is {key}")):
+                with self.subTest(layer=layer, why=bool(why)), self.assertRaises(AgfError) as caught:
+                    profiles.note(text, layer, why=why, user=self.user)
+                self.assertNotIn(key, str(caught.exception))
+        self.assertFalse(profiles.pending_path(self.user).exists())
+        self.assertEqual(profiles.note("Never write a password in the chat", "personal", user=self.user)["status"], "NOTED")
+
+    def test_a_login_is_seen_the_way_a_person_writes_it(self):
+        made_up = "Xk9m" + "Q2vLp7Rt"  # in two parts so that no scanner takes this file for a leak
+        for text in ("- password: X", "- GitHub 密碼：X", "GitHub password: X", "登入用 password=X", "**password**: X", "| token | X |", "my password is X", "密碼是 X",
+                     "password：X", "DB_PASSWORD=X # prod", "DB_PASSWORD_PROD=X", "GitHub 的密碼 `X`", "密碼（公司）：X。", "password for GitHub: X", "API key: X", "1. 金鑰 = 'X'",
+                     "\ufeffpassword=X", "wifi password X", "- mykey: X"):
+            with self.subTest(text=text):
+                self.assertEqual(profiles.secret_lines("短的句子\n" + text.replace("X", made_up) + "\n"), [2])
+        for text in ("- 密碼：12345678", "password: hunter2abc", "- 資料庫的密碼: `q8Zr!x1mm`", "key_file_password: correcthorse"):
+            self.assertEqual(profiles.secret_lines(text), [1], text)
+
+    def test_an_ordinary_habit_is_not_taken_for_a_login(self):
+        for text in ("用 Bearer authentication 呼叫 API", "Set npm_config_registry to the company mirror", "keyboard: colemak", "monkey: banana-split", "secret_scanning=enabled",
+                     "hotkey: ctrl-shift-p", "密碼：不出現在對話裡", "token: 每天 20 萬", "密碼要自己貼", "密碼放在 1Password2", "密碼：1Password", "省 token：平常用 Opus-5.6",
+                     "省 token: Opus-5.6", "密碼至少 12 碼，每 90 天換", "password: ~/.config/tool/login2.env", "API key 放在 ~/.config/tool/keys2.env", "the key is to write short sentences",
+                     "用 token 數比較 Sonnet-5.6 和 Haiku-5.5", "password: $(cat file2.txt)", "關鍵是 2026-12-27 以前做完"):
+            with self.subTest(text=text):
+                self.assertEqual(profiles.secret_lines(text), [])
+
+    def test_a_password_that_was_noted_before_is_neither_shown_nor_accepted(self):
+        text = "GitHub 密碼：" + "aZ3" * 4
+        profiles.note("短的句子", "project", user=self.user)
+        path = profiles.pending_path(self.user)
+        path.write_text(path.read_text(encoding="utf-8").replace("短的句子", text), encoding="utf-8")
+        self.assertNotIn("aZ3", json.dumps(profiles.pending(self.user)))
+        with self.assertRaises(AgfError) as caught:
+            profiles.decide([1], True, root=self.root, user=self.user, apply=True)
+        self.assertNotIn("aZ3", str(caught.exception))
+        self.assertFalse((self.root / ".agf/profile.json").exists())
+        self.assertNotIn("aZ3", json.dumps(profiles.decide([1], False, user=self.user, apply=True)))
+        self.assertEqual(profiles.pending(self.user)["status"], "EMPTY")
+
     def test_habits_are_shown_only_for_the_work_at_hand(self):
         self.user.parent.mkdir(parents=True)
         self.user.write_text(json.dumps({"version": 1, "work": {"spec-teaching": ["a"], "paper-reading": ["b"]}}))

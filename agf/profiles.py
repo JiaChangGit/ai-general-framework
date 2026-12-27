@@ -77,6 +77,21 @@ def load(path):
 
 # ---- what the user asked for along the way, sorted into three layers -------------------------------------------------
 
+# How a person writes a login in a note, which agf/ask.py does not know: in Chinese, after a bullet, in a table, with other words around it.
+_PASSWORD = r"密碼|passwords?|passwd|passphrase|passcode|pwd"
+_KEY = r"金鑰|密鑰|權杖|tokens?|secrets?|credentials?|[a-z]{0,20}[_-]?key"
+_AFTER = r"(?![a-z])(?:[_.-][\w.-]{0,30})?[ \t*`'\"）)\]]{0,4}(?:[（(][^）)\n]{0,30}[）)])?(?:[ \t]*(?:for|of|to|on)[ \t][^:：=\n]{1,30})?[ \t*`]{0,4}(?:[:：=|]|是|為|改成|→|\bis\b)[ \t*`'\"|「]{0,5}"
+_VALUE = r"(?P<value>[!-~]{6,})"
+NOTE_SECRETS = [re.compile(f"(?i)(?P<name>{name}){after}{_VALUE}") for name, after in (
+    (_PASSWORD, _AFTER), (_KEY, _AFTER), (_PASSWORD, r"[ \t]+"))]
+_PLACE = re.compile(r"(?i)(?:~|\.{1,2})?/[\w.@-]+(?:/[\w.@-]+)*/?|https?://[^\s@]*|[$<{%].*|1password\b.*")  # where it is kept, which is what to write instead
+_VERSION = re.compile(r"(?i)[a-z]+(?:[-_ ][a-z]+)*[-_ ]?\d+(?:[.-]\d+)+")  # "token: Opus-5.6" speaks of a model
+# Names with key or token inside another word, and values that switch something on or off.
+_ORDINARY = re.compile(r"(?i)monkey|donkey|turkey|hockey|jockey|whiskey|keyboard|keywords?|keynote|keystone|keymap|keybindings?|keystrokes?|hotkeys?|"
+                       r"shortkeys?|tokeni[sz]\w*|secretary")
+_SWITCH = re.compile(r"(?i)(?:en|dis)abled|on|off|yes|no|none|never|always|required|optional|hidden|masked")
+_CREDENTIAL = re.compile(r"(?i)key|token|secret|passw|pwd|credential")
+
 LAYERS = {"framework": "useful to everyone, so the framework itself should change",
           "personal": "this user's way of working, kept on their computer, by type of work when it is not general",
           "project": "only for the project at hand"}
@@ -100,6 +115,42 @@ def _pending(path):
     return value
 
 
+HIDDEN = "(looks like a password or a key: not shown; drop this one)"
+
+
+def _login(line):
+    """A login as a person writes it in a note: a name for it, then a value no word looks like."""
+    for number, pattern in enumerate(NOTE_SECRETS):
+        for match in pattern.finditer(line):
+            value = match["value"].rstrip("`*'\"|,;.)")
+            if _PLACE.fullmatch(value) or _ORDINARY.fullmatch(match["name"]):
+                continue
+            kinds = [bool(re.search(kind, value)) for kind in ("[0-9]", "[a-z]", "[A-Z]")]
+            if number == 0 and re.fullmatch(r"[0-9]{6,}", value):
+                return True
+            if number < 2 and len(value) >= 8 and kinds[0] and (kinds[1] or kinds[2]) and not (number and _VERSION.fullmatch(value)):
+                return True
+            if number == 2 and len(value) >= 8 and all(kinds):  # only a space in between: "password Ab3..."
+                return True
+    return any(pattern.search(line) and (label == "a private key" or re.search("[0-9]", pattern.search(line)[0])) for label, pattern in PRIVATE[2:])
+
+
+def secret_lines(text):
+    """The lines that look like a password or a key. Habits are copied into every product, so none may be among them.
+
+    A whole word used as a password cannot be told from other words. 2026-12-27: a review wrote logins in eight ordinary
+    ways that passed, and five habits that were refused; both are in tests/test_profiles.py."""
+    from . import ask  # ask imports this module
+    lines, found = text.split("\n"), set()
+    for number in ask.secret_lines(text):
+        given = ask.ASSIGNMENT.match(lines[number - 1])
+        ordinary = given and (not _CREDENTIAL.search(_ORDINARY.sub("", given["name"])) or _SWITCH.fullmatch(given["value"].strip())
+                              or _PLACE.fullmatch(given["value"].strip()))
+        if not ordinary or ask.looks_secret(given["value"]):
+            found.add(number)
+    return sorted(found | {number for number, line in enumerate(lines, 1) if _login(line)})
+
+
 def note(text, layer, work=None, why=None, user=None):
     """Remember what the user asked for or corrected. It changes nothing until the user confirms it."""
     text = " ".join(text.split())
@@ -107,6 +158,8 @@ def note(text, layer, work=None, why=None, user=None):
         raise AgfError("A request is one sentence of 4 to 300 characters that stands on its own")
     if work and (layer != "personal" or not re.fullmatch(r"[a-z][a-z0-9-]{1,40}", work)):
         raise AgfError("--work goes with --layer personal and is a short name such as spec-teaching")
+    if any(secret_lines(item) for item in (text, why or "")):
+        raise AgfError("This looks like a password or a key, so it was not kept: habits are copied into every product. Say where it is kept instead.")
     if layer == "framework":
         for label, pattern in PRIVATE:
             if pattern.search(text):
@@ -126,7 +179,7 @@ def note(text, layer, work=None, why=None, user=None):
 
 def pending(user=None):
     path = pending_path(user)
-    items = _pending(path)["items"]
+    items = [{**item, **{key: HIDDEN for key in ("text", "why") if secret_lines(str(item.get(key, "")))}} for item in _pending(path)["items"]]
     return {"status": "PENDING" if items else "EMPTY", "pending": str(path), "layers": LAYERS,
             "items": {layer: [item for item in items if item["layer"] == layer] for layer in LAYERS if any(item["layer"] == layer for item in items)}}
 
@@ -138,13 +191,16 @@ def decide(numbers, accept, root=".", user=None, layer=None, work=None, apply=Fa
     chosen = [item for item in value["items"] if item["id"] in numbers]
     if missing := sorted(set(numbers) - {item["id"] for item in chosen}):
         raise AgfError(f"No pending request has the number {', '.join(map(str, missing))}")
+    secret = {item["id"] for item in chosen if secret_lines(item["text"])}  # kept before note() looked, or written into the file by hand
+    if accept and secret:
+        raise AgfError(f"Request {', '.join(map(str, sorted(secret)))} looks like a password or a key; habits are copied into every product. Nothing was changed: drop it.")
     targets = {"personal": Path(user) if user else user_path(), "project": Path(root) / ".agf" / "profile.json"}
     profiles, plan = {}, []
     for item in chosen:
         goes = layer or item["layer"]
         kind = work or (item.get("work") if goes == "personal" else None)
         if not accept or goes == "framework":
-            plan.append({"id": item["id"], "text": item["text"], "goes_to": "dropped" if not accept else "framework: change the rule or skill it belongs to, or record it with lessons add"})
+            plan.append({"id": item["id"], "text": HIDDEN if item["id"] in secret else item["text"], "goes_to": "dropped" if not accept else "framework: change the rule or skill it belongs to, or record it with lessons add"})
             continue
         target = targets[goes]
         if goes == "project":  # a link in the project must not lead the write somewhere else

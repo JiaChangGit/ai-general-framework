@@ -20,14 +20,12 @@ import re
 import time
 import zipfile
 
-from . import ask, manage, overview, profiles
+from . import manage, overview, profiles
 from .common import AgfError, json_text, write_text
 from .gittools import git
 
 SETTINGS = ("profile.json", "likes.md", "pending.json")
 RECORDS = ("steps.jsonl", "steps.json", "lessons/*.json", "lessons/*.md", "lessons.jsonl")
-# What a person writes in a note and agf/ask.py does not know: a name in Chinese or with a space in it, and a value with letters and digits.
-NOTE_SECRET = re.compile(r"(?im)^.{0,40}(?:密碼|金鑰|權杖|password|passwd|token|secret|key)[ \t]*[:：=][ \t]*[`'\"]?(?=[!-~]*[0-9])(?=[!-~]*[a-z])[!-~]{8,}[ \t]*\r?$")
 MOST = 2_000_000  # bytes of one file; these are notes, and what is larger is something else
 LIST = "contents.json"
 
@@ -72,7 +70,7 @@ def gather(folder: Path) -> tuple[list[dict], list[dict], list[dict]]:
             return
         if len(data) > MOST:
             left.append({**item, "why": f"太大（{len(data) // 1000} KB）"})
-        elif lines := sorted({*ask.secret_lines(text), *(text.count("\n", 0, found.start()) + 1 for found in NOTE_SECRET.finditer(text))}):
+        elif lines := profiles.secret_lines(text):
             left.append({**item, "why": f"第 {'、'.join(map(str, lines[:5]))} 行看起來是金鑰或密碼"})
         else:
             files.append({**item, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "data": data})
