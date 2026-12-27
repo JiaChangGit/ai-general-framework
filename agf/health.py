@@ -51,7 +51,8 @@ def check_hooks(root: Path) -> list[dict]:
                         found.append(finding("hooks", "WARNING", "no-timeout", f"{event} hook has no timeout; a hung hook stalls the session", relative))
     for path in sorted((root / "templates").glob("*hook*.py")) + sorted((root / "templates").glob("*plugin*.js")):
         text = path.read_text(encoding="utf-8", errors="replace")
-        if re.search(r"""(?:run|Popen|call|check_output|spawn\w*|exec\w*)\(\s*\[?\s*["'`]claude["'`\s]""", text):
+        # started directly, or as a list that is started later; a list of tool names has no option after it
+        if re.search(r"""(?:run|Popen|call|check_output|spawn\w*|exec\w*)\(\s*(?:args\s*=\s*)?\[?\s*["'`]claude["'`\s]|\[\s*["'`]claude["'`]\s*,\s*(?:f?["'`]-|\*)""", text):
             found.append(finding("hooks", "WARNING", "calls-claude", "the hook starts Claude itself, which can trigger the same hook again", path.relative_to(root).as_posix()))
     return found
 

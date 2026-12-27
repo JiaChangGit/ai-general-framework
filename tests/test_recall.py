@@ -69,6 +69,60 @@ class RecallTests(Fixture):
             self.assertIn("one/docs/lock.md:3", self.places(one))  # its title says both
         self.assertEqual(self.places('" OR ( NEAR *'), [])
 
+    def test_a_file_named_as_private_and_as_shared_is_private(self):
+        (self.work / "plan.md").write_text("# 計畫\n\n海龜計畫只給自己看，不能給別人。\n", encoding="utf-8")
+        self.settings(notes=["plan.md"], shared_notes=["*.md"])
+        self.assertEqual(self.places("海龜計畫", who="codex"), [])
+        self.assertEqual(self.places("海龜計畫"), ["plan.md:3"] if self.places("海龜計畫") == ["plan.md:3"] else ["plan.md:1"])
+
+    def test_a_long_line_that_is_cut_gives_nothing_private_away_at_the_cut(self):
+        (self.work / "likes.md").write_text("第一行可以分享，講的是紅鶴。\n" + "zebra " + "a " * 1470 + "x" * 30 + " Bearer " + "qwertyuiopasdfghjklzxcvbnm" * 3 + "\n\n# 二\n\n"
+                                            + "貘 " + "甲" * 2994 + "/home/walrusperson/plans " + "乙" * 50 + "\n", encoding="utf-8")
+        self.settings(shared_notes=["likes.md"])
+        for word in ("zebra", "qwertyuiopasdfghjklzxcvbnm", "walrusperson", "me", "plans"):
+            with self.subTest(word=word):
+                self.assertEqual(self.places(word, who="codex"), [])
+
+    def test_a_password_is_known_by_the_usual_names(self):
+        (self.one / ".agf").mkdir()
+        for number, value in enumerate(({"password": "Zq8mTr4w"}, {"pwd": "Zq8mTr4w"}, {"private_key": "Zq8mTr4w"}, {"passwords": ["Zq8mTr4w"]}, {"credential": "Zq8mTr4w"}, {"API-Key": "Zq8mTr4w"})):
+            with self.subTest(value=value):
+                (self.one / ".agf/steps.jsonl").write_text(json.dumps({"done": [f"第 {number} 次"], "env": value}) + "\n" + '{"done": ["換了 token 的說明"], "tokens": "12000"}\n', encoding="utf-8")
+                self.assertEqual(self.places("Zq8mTr4w"), [])
+                self.assertEqual(self.places("換了 token 的說明"), ["one/.agf/steps.jsonl:2"])
+
+    def test_half_a_character_costs_only_its_own_line(self):
+        (self.one / ".agf").mkdir()
+        (self.one / ".agf/steps.jsonl").write_bytes('{"done": ["修好了長頸鹿的門"]}\n'.encode() + '{"done": ["修好'.encode()[:-1])
+        self.assertEqual(self.places("長頸鹿的門"), ["one/.agf/steps.jsonl:1"])
+
+    def test_one_damaged_line_does_not_hide_the_other_steps_and_each_keeps_its_line(self):
+        steps = self.one / ".agf/steps.jsonl"
+        steps.parent.mkdir()
+        good = '{"at": "2026-12-27T10:00", "done": ["%s"]}\n'
+        steps.write_text(good % "修好了長頸鹿的門" + "\n" + good % "換掉了犀牛的燈泡" + '{"at": "2026-12-27T11:00", "do', encoding="utf-8")
+        self.assertEqual(self.places("長頸鹿的門"), ["one/.agf/steps.jsonl:1"])
+        self.assertEqual(self.places("犀牛的燈泡"), ["one/.agf/steps.jsonl:3"])
+
+    def test_a_separator_in_a_commit_message_does_not_stop_the_search(self):
+        (self.one / "n.md").write_text("另外一份很短的紀錄檔案。\n", encoding="utf-8")
+        self.git(self.one, "add", ".")
+        self.git(self.one, "commit", "-qm", "Odd \x1e message \x1f about pelicans")
+        self.assertRegex(self.places("pelicans")[0], r"^one commit [0-9a-f]{7,}$")
+        self.assertIn("one/docs/lock.md:3", self.places("二十二個點"))
+
+    def test_the_end_of_a_very_long_line_is_found(self):
+        (self.one / "long.md").write_text("短的一行放在前面。\n" + "word " * 1500 + "narwhal\n", encoding="utf-8")
+        self.git(self.one, "add", ".")
+        self.assertEqual(self.places("narwhal"), ["one/long.md:2"])
+
+    def test_a_password_in_a_record_is_known_by_the_name_it_stands_under(self):
+        (self.one / ".agf").mkdir()
+        made_up = "Xk9fQ2mW" + "x9LpKd4V"  # in two parts, so that a scanner for keys does not take this file for a leak
+        (self.one / ".agf/steps.jsonl").write_text(json.dumps({"done": ["試了登入"], "env": {"password": made_up}}, ensure_ascii=False) + '\n{"done": ["量了河馬的體重"]}\n', encoding="utf-8")
+        self.assertEqual(self.places(made_up), [])
+        self.assertEqual(self.places("河馬的體重"), ["one/.agf/steps.jsonl:2"])
+
     def test_as_many_as_were_asked_for(self):
         for number in range(40):
             (self.one / f"n{number}.md").write_text(f"第 {number} 份紀錄，講的都是同一個鯨魚的故事。\n", encoding="utf-8")

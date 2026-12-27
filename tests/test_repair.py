@@ -1,9 +1,12 @@
 import datetime
 import hashlib
+import http.client
 import io
 import json
+import lzma
 import os
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -59,6 +62,44 @@ class RepairTests(unittest.TestCase):
         self.assertTrue((outside.shelf() / "x-1.0.0/bin/x").is_file())
         (outside.shelf() / outside.MOVED).unlink()  # what "undo" says
         self.assertEqual(self.runs(), b"1.0.0")
+
+    def test_an_archive_that_cannot_be_opened_is_one_more_reason_and_no_crash(self):
+        self.files["1.0.1"] = b"no archive"
+        row = repair.repair([self.finding()])[0]
+        self.assertEqual((row["did"], row["to"]), ("changed", "0.9.0"))
+        self.assertIn("1.0.1: ", row["not_taken"][0])
+
+    def test_whatever_a_damaged_archive_raises_or_an_answer_that_breaks_off_stops_nothing(self):
+        for error in (lzma.LZMAError("Corrupt"), UnicodeDecodeError("utf-8", b"x", 0, 1, "no"), ValueError("no")):
+            with self.subTest(error=type(error).__name__), mock.patch.object(outside, "_unpack", side_effect=error):
+                self.assertEqual(repair.repair([self.finding()])[0]["did"], "stopped")
+        with mock.patch.object(outside.urllib.request, "urlopen", return_value=mock.MagicMock(__enter__=lambda _: mock.Mock(read=mock.Mock(side_effect=http.client.IncompleteRead(b""))))):
+            self.assertEqual(repair.repair([self.finding()])[0]["did"], "stopped")
+
+    def test_a_version_with_only_a_small_notice_left_is_better_than_none(self):
+        row = repair.repair([self.finding(still_open="1.0.1 still has a notice of level low", still_serious=False)])[0]
+        self.assertEqual((row["did"], row["to"], row["still_open"]), ("changed", "1.0.1", "1.0.1 still has a notice of level low"))
+        row = repair.repair([self.finding(version="1.0.1", still_open="still high", still_serious=True, go_back_to=None)])[0]
+        self.assertEqual(row["did"], "stopped")
+
+    def test_when_a_source_did_not_answer_no_other_version_is_taken(self):
+        row = repair.repair([self.finding(unanswered=["GitHub did not answer about Tool X: HTTPError 403"])])[0]
+        self.assertEqual((row["did"], self.tried.call_count), ("stopped", 0))
+        self.assertIn("did not answer", row["not_taken"][0])
+
+    def test_what_was_found_is_kept_before_anything_is_repaired(self):
+        found = {"findings": [self.finding()], "asked": [], "not_checked": [], "failed": [], "unclear": []}
+        with mock.patch.object(alerts, "framework", return_value=found), mock.patch.object(repair, "repair", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            alerts.alerts()
+        self.assertIsNotNone(repair.stopped("x"))
+
+    def test_going_back_to_the_version_agf_names_itself_takes_the_checksum_agf_knows(self):
+        repair.repair([self.finding()])
+        shutil.rmtree(outside.shelf() / "x-1.0.0", ignore_errors=True)
+        self.files["1.0.0"] = tar(**{"bin/x": b"another 1.0.0"})  # replaced by whoever holds the release, with its new checksum beside it
+        with self.assertRaises(AgfError):
+            outside.move("x", "1.0.0", lambda *_: None)
+        self.assertEqual(self.runs(), b"1.0.1")
 
     def test_when_agf_names_another_version_itself_that_one_counts(self):
         repair.repair([self.finding()])

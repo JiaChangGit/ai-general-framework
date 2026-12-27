@@ -16,6 +16,7 @@
 | [Is Grep All You Need? How Agent Harnesses Reshape Agentic Search](https://arxiv.org/abs/2605.15184) | 論文 | 2 | 可使用 | — | 讀文件 | 用 116 題英文對話記憶比較 grep 和語意搜尋接到幾種 AI 工具的結果。 |
 | [Memory for Autonomous LLM Agents:Mechanisms, Evaluation, and Emerging Frontiers](https://arxiv.org/abs/2603.07670) | 論文 | 2 | 可使用 | — | 讀文件 | 本文是一篇關於 LLM agents 記憶機制的綜述，將記憶形式化為 write--manage--read 迴圈，並以時間範圍、representational substrate 與 control policy 三個維度建立分類法，同時檢視五類機制家族。文章也追蹤評估方式從靜態 recall benchmarks 轉向多輪 agentic 測試，並討論 coding agents 等應用與隱私治理等工程議題。 |
 | [qmd](https://github.com/tobi/qmd) | CLI | 2 | 可使用（MIT） | — | 實際執行 | 在本機搜尋 Markdown：全文搜尋、語意比對、再用小模型重排，用命令列或 MCP 查。 |
+| [ai-memory（akitaonrails）](https://github.com/akitaonrails/ai-memory) | CLI | 3 | 可使用（MIT） | 2026-12-27 | 讀文件 | 讓不同的 AI 程式工具共用一份專案記憶和交接，換工具時接得上。 |
 | [Basic Memory](https://github.com/basicmachines-co/basic-memory) | MCP | 3 | 有條件（AGPL-3.0） | 2026-12-04 | 實際執行 | 本機優先的 Markdown 知識庫，透過 MCP 讓 AI 與人讀寫同一批檔案；observations 與 wikilink 形成知識圖，支援語意搜尋與可選的 cross-encoder rerank，雲端同步可選。 |
 | [Graphiti（Zep）](https://github.com/getzep/graphiti) | 函式庫 | 3 | 可使用（Apache-2.0） | 2026-11-27 | 讀文件 | 建時間性知識圖的 Python 框架（Zep 的核心）：每個事實（edge）有有效期間，新資訊推翻舊事實時把舊的標成失效而不刪除，每個事實可回溯到原始 episode。 |
 | [Letta（原 MemGPT，現為 Letta Code）](https://github.com/letta-ai/letta-code) | 應用 | 3 | 可使用（Apache-2.0） | 2026-11-28 | 讀文件 | Letta 的開發已移到 letta-code：一個有記憶、身分與「做夢」（背景整理記憶）的 agent harness，有 CLI、桌面／網頁、Slack／Telegram 等頻道。原 letta repo 只剩轉址，舊 V1 API server 放在 archive branch。 |

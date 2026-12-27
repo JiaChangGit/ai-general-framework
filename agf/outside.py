@@ -6,6 +6,7 @@ that every copy of AGF uses the same; deleting that folder removes them. Nothing
 from __future__ import annotations
 
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -48,16 +49,22 @@ def _moved() -> dict:
         return {}
 
 
-def _entry(name: str) -> tuple[dict, dict]:
+def _named(name: str) -> tuple[dict, dict]:
+    """The version that the table names, with the checksums AGF knows."""
     tool = read_json(TABLE)["tools"][name]
-    other = _moved().get(name)
-    if other and other.get("instead_of") == tool["version"]:  # as soon as AGF names another version itself, that one counts
-        return {**tool, "version": other["version"]}, other["part"]
     machine = MACHINES.get(platform.machine().lower(), platform.machine().lower())
     here = "windows-x86_64" if os.name == "nt" else f"{platform.system().lower()}-{machine}"  # Windows on ARM runs programs for x86_64
     if part := tool.get("any") or tool.get(here):
         return tool, part
     raise Unavailable(f"AGF has no {name} for this computer ({here}). {name}: {tool['home']}")
+
+
+def _entry(name: str) -> tuple[dict, dict]:
+    """The version that counts on this computer: the one of the table, or another one that AGF moved to."""
+    tool, other = read_json(TABLE)["tools"][name], _moved().get(name)
+    if other and other.get("instead_of") == tool["version"]:  # as soon as AGF names another version itself, that one counts
+        return {**tool, "version": other["version"]}, other["part"]
+    return _named(name)
 
 
 def ready(name: str) -> Path | None:
@@ -82,7 +89,7 @@ def _download(address: str, sha256: str) -> bytes:
             with urllib.request.urlopen(request, timeout=60) as answer:
                 raw = answer.read(MOST + 1)
             break
-        except (OSError, ValueError) as error:  # URLError and HTTPError are both an OSError
+        except (OSError, ValueError, http.client.HTTPException) as error:  # URLError and HTTPError are both an OSError; an answer that breaks off is none
             busy = isinstance(error, urllib.error.HTTPError) and (error.code >= 500 or error.code == 429)
             if not busy or wait is None:
                 raise Unavailable(f"Could not fetch {address}: {error}") from error
@@ -135,7 +142,7 @@ def _published(address: str) -> str:
         name = address.rpartition("/")[2]
         shown = (next((row.get("digest") or "" for row in json.loads(raw)["assets"] if row["name"] == name), "").removeprefix("sha256:") if found
                  else next((line.split()[0] for line in raw.splitlines() if line.split()[1:] == [name]), ""))
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException) as error:
         raise Unavailable(f"Could not read {source}: {error}") from error
     if not re.fullmatch(r"[0-9a-f]{64}", shown):
         raise AgfError(f"{source} shows no SHA-256 for {name}.")
@@ -144,10 +151,13 @@ def _published(address: str) -> str:
 
 def move(name: str, version: str, check) -> Path:
     """Use another version of a program on this computer. `check(folder, program)` names what speaks against it, before anything uses it."""
-    tool, part = _entry(name)
-    part = json.loads(json.dumps(part).replace(tool["version"], version))
-    for file in part["files"]:
-        file["sha256"] = _published(file["url"])
+    if version == read_json(TABLE)["tools"][name]["version"]:
+        tool, part = _named(name)  # going back to it: what the publisher shows today does not replace the checksum AGF knows
+    else:
+        tool, part = _entry(name)
+        part = json.loads(json.dumps(part).replace(tool["version"], version))
+        for file in part["files"]:
+            file["sha256"] = _published(file["url"])
     there = (shelf() / f"{name}-{version}").is_dir()  # the copy to go back to, or one that another process fetched
     place = _fetch(name, {**tool, "version": version}, part)
     problem = check(place, part.get("program", "."))
@@ -185,7 +195,12 @@ def _fetch(name: str, tool: dict, part: dict) -> Path:
                     (work / file["as"]).parent.mkdir(parents=True, exist_ok=True)
                     (work / file["as"]).write_bytes(raw)
                 else:
-                    _unpack(raw, file, work)
+                    try:
+                        _unpack(raw, file, work)
+                    except (AgfError, OSError):
+                        raise
+                    except Exception as error:  # a damaged archive makes the libraries raise many kinds
+                        raise AgfError(f"{file['url']} cannot be unpacked: {error}") from error
             if "program" in part and not (work / part["program"]).is_file():
                 raise AgfError(f"{part['files'][0]['url']} has no {part['program']}; adapters/tools.json is wrong.")
             work.chmod(0o755)

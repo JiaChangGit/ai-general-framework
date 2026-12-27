@@ -121,11 +121,14 @@ def _tried(folder: Path, program: str, version: str, old: Path | None = None) ->
 
 def _one(item: dict, name: str) -> dict:
     against, choices = [], []
-    if item.get("update_to") and "note" not in item and "still_open" not in item:
-        choices.append((item["update_to"], item.get("update_released")))
-    if item.get("go_back_to") and "go_back_still_open" not in item:
-        choices.append((item["go_back_to"], item.get("go_back_released")))
-    for release, day in choices:
+    # A version with a small notice left is better than none; one with another serious hole is not.
+    if item.get("update_to") and "note" not in item and not item.get("still_serious", "still_open" in item):
+        choices.append((item["update_to"], item.get("update_released"), item.get("still_open")))
+    if item.get("go_back_to") and not item.get("go_back_still_serious", "go_back_still_open" in item):
+        choices.append((item["go_back_to"], item.get("go_back_released"), item.get("go_back_still_open")))
+    if item.get("unanswered"):  # what nobody answered about could be against the other versions too
+        against, choices = [f"no other version was tried: {'; '.join(item['unanswered'])}"], []
+    for release, day, left in choices:
         found = re.search(r"\d+(?:\.\d+)+", release)
         if not found:
             against.append(f"{release}: not a version that AGF can fetch")
@@ -144,7 +147,7 @@ def _one(item: dict, name: str) -> dict:
         except (AgfError, OSError) as error:
             against.append(f"{number}: {error}")
             continue
-        return {"tool": item["tool"], "did": "changed", "from": item["version"], "to": number, "because": item["message"], **({"not_taken": against} if against else {}),
+        return {"tool": item["tool"], "did": "changed", "from": item["version"], "to": number, "because": item["message"], **({"not_taken": against} if against else {}), **({"still_open": left} if left else {}),
                 "undo": f"the old version is still in {outside.shelf()}; delete the entry of {name} in {outside.shelf() / outside.MOVED} to go back"}
     if note := judged(item):
         return {"tool": item["tool"], "did": "kept", "because": f"{note['justification']}: {note['why']}"}

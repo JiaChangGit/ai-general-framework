@@ -1,5 +1,6 @@
 """agf check alerts with stored answers; no test goes to the network. The notices are shaped like real ones of 2026."""
 import datetime
+import http.client
 import json
 from pathlib import Path
 import tempfile
@@ -64,6 +65,11 @@ class VersionTests(unittest.TestCase):
         events = [{"introduced": "0"}, {"fixed": "1.88.6"}, {"introduced": "1.89.0"}, {"fixed": "1.89.7"}, {"introduced": "2.0"}, {"last_affected": "2.1"}]
         self.assertEqual([alerts._between(version, events) for version in ("1.0", "1.88.6", "1.89.0", "1.89.7", "2.1", "2.1.1")], [True, False, True, False, True, False])
 
+    def test_an_answer_that_breaks_off_is_no_answer(self):
+        with mock.patch.object(alerts.urllib.request, "urlopen", return_value=mock.MagicMock(__enter__=lambda _: mock.Mock(read=mock.Mock(side_effect=http.client.IncompleteRead(b""))))):
+            answer = alerts.ask_about({"name": "X", "watch": {"ecosystem": "PyPI", "name": "x", "github": "o/x"}})
+        self.assertEqual(len(answer["failed"]), 2)
+
 
 @mock.patch.object(alerts, "_get", side_effect=answers)
 class JudgeTests(unittest.TestCase):
@@ -103,7 +109,13 @@ class JudgeTests(unittest.TestCase):
         notices = [alerts._own_notice({"ghsa_id": name, "severity": level, "vulnerabilities": [{"vulnerable_version_range": text}]}, None)
                    for name, level, text in (("A", "critical", ">= 2.0"), ("B", "high", ">= 1.0"), ("C", "medium", "< 1.0"))]
         found = alerts.choose("2.1", notices, {"0.9": "2026-01-01", "1.5": "2026-02-01", "2.1": "2026-03-01"}, TODAY)
-        self.assertEqual((found["go_back_to"], found["go_back_still_open"]), ("0.9", "0.9 still has a notice of level moderate"))
+        self.assertEqual((found["go_back_to"], found["go_back_still_open"], found["go_back_still_serious"]), ("0.9", "0.9 still has a notice of level moderate: C", False))
+
+    def test_a_notice_without_a_level_is_not_called_a_small_one(self, _):
+        notices = [alerts._own_notice({"ghsa_id": name, "severity": level, "vulnerabilities": [{"vulnerable_version_range": text}]}, None) for name, level, text in (("A", "high", "< 1.0.1"), ("B", None, "= 1.0.1"))]
+        found = alerts.choose("1.0.0", notices, {"1.0.0": "2026-01-01", "1.0.1": "2026-01-02"}, TODAY)
+        self.assertEqual((found["update_to"], found["still_serious"]), ("1.0.1", True))
+        self.assertIn("nobody rated: B", found["still_open"])
 
 
 class NextStepTests(unittest.TestCase):

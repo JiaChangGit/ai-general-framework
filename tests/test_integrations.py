@@ -512,8 +512,12 @@ class SandboxTemplateTests(unittest.TestCase):
         self.assertTrue(claude["enabled"] and claude["failIfUnavailable"])
         self.assertFalse(claude["allowUnsandboxedCommands"])
         for config in (claude, srt):
-            self.assertIn("~/.config/gh", config["filesystem"]["denyRead"])
+            # The sandbox reads whatever is not named here: on 2026-12-27 a program inside could look into the Windows users of a WSL computer.
+            self.assertLessEqual({"~/.config/gh", "~/.git-credentials", "~/.netrc", "~/.ssh", "~/.gnupg", "~/.aws", "~/.claude/.credentials.json", "/mnt/c/Users"},
+                                 set(config["filesystem"]["denyRead"]))
             self.assertTrue(all(domain.endswith(":443") for domain in config["network"]["allowedDomains"]))
+        # A project below the Windows user folder must still read itself. In Claude Code "." means ~/.claude when the settings are the user's own.
+        self.assertEqual((srt["filesystem"]["allowRead"], claude["filesystem"].get("allowRead")), (["."], None))
         self.assertTrue(all("agf.py safe push" in item for item in claude["excludedCommands"]))
         # A hook planted from inside would run later outside the sandbox; srt does not protect these unless told (tried 2026-12-15).
         self.assertEqual(srt["filesystem"]["denyWrite"], [".git/hooks", ".git/config"])

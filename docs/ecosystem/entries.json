@@ -14497,10 +14497,10 @@
       "security": "官方建議嚴格隔離時封鎖對外網路實測。預設不記錄圖內容，只記 request metadata。",
       "resources": "plugin 匯出需要 draw.io Desktop，或本機 Chrome／Chromium。",
       "license": {
-        "spdx": "Apache-2.0",
-        "basis": "根目錄 LICENSE（commit a7d1ead）",
+        "spdx": "AGPL-3.0",
+        "basis": "根目錄 LICENSE（2026-12-27）；2026-12-21 從 Apache-2.0 改成 AGPL-3.0",
         "label": "usable",
-        "notes": null
+        "notes": "當成獨立的程式執行可以；不能把程式碼複製進 MIT 或私有專案。改授權以前的 commit a7d1ead 仍是 Apache-2.0。"
       },
       "weaknesses": "部分 Mermaid 圖型（timeline 的游離線條等）轉出來仍是繪圖而非可編輯元件。圖仍由 LLM 生成，節點不會自動對回原始碼行號。",
       "alternatives": [
@@ -14523,7 +14523,7 @@
           "note": "四種方式、工具、Data Residency 段"
         }
       ],
-      "checked": "2026-11-21",
+      "checked": "2026-12-27",
       "github": {
         "archived": false,
         "full_name": "jgraph/drawio-mcp",
@@ -20583,23 +20583,28 @@
         "label": "usable",
         "notes": null
       },
-      "weaknesses": "Beta；需 Node 22 與 bubblewrap；擋不了允許網域內的 git push；WSL2 未實測。",
+      "weaknesses": "Beta；需 Node 22、bubblewrap、socat 和 ripgrep；擋不了允許網域內的 git push；沒有列在 denyRead 的檔都讀得到，包括 WSL 看得到的 Windows 使用者資料夾。",
       "integration_value": "把 agf check 或高風險子程序包進 `srt`，限制 ~/.ssh、.env 讀取與網路；規劃中的 grant 可改成切換 settings 檔。補 hook 之外的 OS 層，不取代 claude-guard-hook.py。",
       "tier": 2,
       "use": [
         "integrate",
         "learn"
       ],
-      "evidence": "source",
+      "evidence": "ran",
       "confidence": "high",
       "references": [
         {
           "url": "https://github.com/anthropics/sandbox-runtime/tree/0bbebed0aa9a8e628dc4df8bc30293550a1988eb",
           "level": "CLONED",
           "note": "讀 README、package.json、src/ 檔案清單與外連 grep；gate scan BLOCK 皆為測試 fixture 的 gitleaks 誤報"
+        },
+        {
+          "url": "https://github.com/anthropics/sandbox-runtime",
+          "level": "RAN",
+          "note": "0.0.83，2026-12-27 在 WSL2 上用假檔案試 14 項：寫到外面、改鎖住的檔、讀假金鑰（含捷徑）、連網、Docker、Windows 程式都失敗；Windows 使用者資料夾沒有列就讀得到"
         }
       ],
-      "checked": "2026-12-05",
+      "checked": "2026-12-27",
       "github": {
         "archived": false,
         "full_name": "anthropics/sandbox-runtime",
@@ -23556,6 +23561,367 @@
         "license": "MIT",
         "pushed_at": "2026-11-17T20:56:01Z",
         "stars": 1015,
+        "fetched": "2026-12-27"
+      }
+    },
+    {
+      "id": "apm-microsoft",
+      "name": "APM（Microsoft Agent Package Manager）",
+      "category": "agent-skills",
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/microsoft/apm",
+        "official": null,
+        "docs": "https://microsoft.github.io/apm/"
+      },
+      "read_at": "v1.0.2（2026-12-27）",
+      "summary": "用一份 apm.yml 寫專案要裝哪些 skill、外掛、hook 和 MCP，鎖定檔 apm.lock.yaml 記下每個來源的 commit 和每個檔的 SHA-256，再寫成 Claude Code、Codex、OpenCode、Gemini、Pi 等工具要的檔。",
+      "architecture": "Python 命令列工具；install、audit、uninstall、prune、pack；組織可以另放 apm-policy.yml 規定准裝的來源。",
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": "Codex、GitHub Copilot、Cursor、OpenCode、Gemini、Pi、Kiro 等"
+      },
+      "runs": "local",
+      "privacy": "官方說明寫不收集使用資料；安裝時會連到來源倉庫。",
+      "security": "兩個高風險公告（2026-05，0.13.0 已修）。安裝時擋看不見的 Unicode 字元，hook 和 MCP 要先核准；官方自己說它不是沙箱、不驗簽章，鎖定檔只證明裝了什麼。沒有 Scorecard 結果。",
+      "resources": "獨立執行檔或 Python 3.11 以上。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "GitHub metadata（2026-12-27）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行沒有額外義務；複製程式碼時要保留 LICENSE 和 NOTICE。"
+      },
+      "weaknesses": "人改過的檔，audit 會提醒，下一次 install 會蓋掉。95% 的 commit 是同一個人。星數不到 5,000，只過第一關的放寬門檻。",
+      "alternatives": [
+        "ruler",
+        "rulesync"
+      ],
+      "learning_value": "清單、鎖定檔、規定三份檔分開；移除時照鎖定檔列的檔案清理，人自己寫的留著。",
+      "integration_value": "最接近「一個產品一份清單」的現成工具。採用前要在容器裡實際走一次：安裝、改檔、再安裝、移除，先確定改過的檔保得住。",
+      "tier": 2,
+      "use": [
+        "learn",
+        "needs-review"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "references": [
+        {
+          "url": "https://github.com/microsoft/apm",
+          "level": "READ",
+          "note": "README"
+        },
+        {
+          "url": "https://microsoft.github.io/apm/enterprise/security/",
+          "level": "READ",
+          "note": "安全說明：管什麼、不管什麼"
+        },
+        {
+          "url": "https://microsoft.github.io/apm/reference/cli/uninstall/",
+          "level": "READ",
+          "note": "移除時哪些檔會留下"
+        }
+      ],
+      "checked": "2026-12-27",
+      "study": {
+        "on": "2026-12-27",
+        "version": "v1.0.2",
+        "took": [
+          "一份清單、一份鎖定檔、一份規定。",
+          "hook 和 MCP 的核准寫進清單，和其他改動一起看。"
+        ],
+        "next": "改過的檔在重新安裝時會不會保留；移除以後專案剩下什麼。",
+        "every": 90
+      },
+      "github": {
+        "archived": false,
+        "full_name": "microsoft/apm",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-26T21:04:57Z",
+        "stars": 4666,
+        "fetched": "2026-12-27"
+      }
+    },
+    {
+      "id": "bumblebee",
+      "name": "bumblebee（Perplexity）",
+      "category": "security-devops",
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/perplexityai/bumblebee",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "v0.2.1（2026-12-27）",
+      "summary": "只讀地列出一台 macOS 或 Linux 電腦上有哪些套件、編輯器外掛和 MCP 設定，可以對照一份有問題的套件清單。",
+      "architecture": "Go 寫的單一執行檔；讀套件的安裝紀錄，不呼叫任何套件管理工具。",
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "no",
+        "others": "不是 AI 工具的外掛，自己獨立執行"
+      },
+      "runs": "local",
+      "privacy": "結果留在本機，送到哪裡由使用者決定。",
+      "security": "沒有漏洞公告；沒有 Scorecard 結果。只讀檔，不執行找到的套件。",
+      "resources": "單一執行檔。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "GitHub metadata（2026-12-27）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行沒有額外義務。"
+      },
+      "weaknesses": "還在 0.x；只說裝了什麼版本，不檢查套件內容。",
+      "alternatives": [],
+      "learning_value": "查「電腦上有什麼」時不要呼叫套件管理工具，因為呼叫本身就可能執行別人的程式。",
+      "integration_value": "適合每月查一次整台電腦；AGF 自己的清單只涵蓋 AGF 用到的工具。還沒有執行過。",
+      "tier": 2,
+      "use": [
+        "learn",
+        "needs-review"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "references": [
+        {
+          "url": "https://github.com/perplexityai/bumblebee",
+          "level": "READ",
+          "note": "README"
+        }
+      ],
+      "checked": "2026-12-27",
+      "study": {
+        "on": "2026-12-27",
+        "version": "v0.2.1",
+        "took": [
+          "盤點只讀檔案，不執行任何套件工具。"
+        ],
+        "next": "在 WSL 上能不能同時看到 Linux 和 Windows 兩邊裝的東西。",
+        "every": 90
+      },
+      "github": {
+        "archived": false,
+        "full_name": "perplexityai/bumblebee",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-22T15:12:09Z",
+        "stars": 5220,
+        "fetched": "2026-12-27"
+      }
+    },
+    {
+      "id": "opendataloader-pdf",
+      "name": "opendataloader-pdf",
+      "category": "document-processing",
+      "type": "library",
+      "urls": {
+        "source": "https://github.com/opendataloader-project/opendataloader-pdf",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "2.7.0（2026-12-27 在容器裡執行）",
+      "summary": "在本機把 PDF 轉成有座標的 JSON、Markdown 或 HTML；PDF 自帶結構標籤時可以直接照標籤讀表格。",
+      "architecture": "Java 核心加 Python 包裝；本機模式是固定規則，hybrid 模式把難的頁交給 Docling。",
+      "integration": [
+        "cli",
+        "library"
+      ],
+      "hosts": {
+        "claude_code": "no",
+        "others": "不是 AI 工具的外掛，自己獨立執行"
+      },
+      "runs": "local",
+      "privacy": "本機模式在沒有網路的容器裡可以完整執行。",
+      "security": "沒有漏洞公告。會濾掉藏在 PDF 裡的指令。",
+      "resources": "Java 11 以上；870 頁的規格要 3.6 GB 的 Java 記憶體，約 9 秒。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "GitHub metadata（2026-12-27）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行沒有額外義務；套件裡附的其他元件各有授權，複製時要一起看。"
+      },
+      "weaknesses": "實際執行：預設模式把跨頁大表的兩頁拆成一般段落，27 個位元編號只對 17 個；要加 --use-struct-tree 才全對，而 PDF 要有結構標籤。記憶體不夠時直接失敗。",
+      "alternatives": [
+        "docling",
+        "mineru"
+      ],
+      "learning_value": "有結構標籤的 PDF，照標籤讀比猜版面準。",
+      "integration_value": "和 agf read table 平手，所以不換；兩個做法完全不同，重要的數字可以拿它當第二個來源對照。",
+      "tier": 2,
+      "use": [
+        "learn",
+        "direct"
+      ],
+      "evidence": "ran",
+      "confidence": "high",
+      "references": [
+        {
+          "url": "https://github.com/opendataloader-project/opendataloader-pdf",
+          "level": "RAN",
+          "note": "2.7.0，沒有網路的容器：NVMe Base 2.4 和 NVM Command Set 1.3 全文，和 agf read table 逐欄對照"
+        }
+      ],
+      "checked": "2026-12-27",
+      "study": {
+        "on": "2026-12-27",
+        "version": "2.7.0",
+        "took": [
+          "用兩個做法不同的工具讀同一張表，數字一致才採用。"
+        ],
+        "next": "沒有結構標籤的規格讀得怎樣；比較新舊版規格時能不能省下看原頁的工夫。",
+        "every": 90
+      },
+      "github": {
+        "archived": false,
+        "full_name": "opendataloader-project/opendataloader-pdf",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-23T05:29:36Z",
+        "stars": 30805,
+        "fetched": "2026-12-27"
+      }
+    },
+    {
+      "id": "open-code-review",
+      "name": "OpenCodeReview（阿里巴巴）",
+      "category": "security-devops",
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/alibaba/open-code-review",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "v1.14.16（2026-12-27 在容器裡執行）",
+      "summary": "先用固定的程式挑出要看的檔案和規則，再讓語言模型審查，最後把意見放到正確的行號。",
+      "architecture": "Go 命令列工具；模型用自己的 API 金鑰。",
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "no",
+        "others": "不是 AI 工具的外掛，自己獨立執行"
+      },
+      "runs": "hybrid",
+      "privacy": "程式碼會送到使用者設定的模型；沒公開的內容只能接允許的模型。",
+      "security": "一個中風險公告（規則檔可以讀到別的檔案，1.11.1 已修）。",
+      "resources": "單一執行檔或 npm 套件。",
+      "license": {
+        "spdx": "Apache-2.0",
+        "basis": "GitHub metadata（2026-12-27）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行沒有額外義務。"
+      },
+      "weaknesses": "委派模式和 AGF 現在的做法各審兩次舊改動：26 個已知的錯，抓到 16 個，AGF 的做法 20 個，花的 token 一樣多。預設不看測試和文件。它自己的審查程式要 API 金鑰，沒有試。",
+      "alternatives": [],
+      "learning_value": "哪些檔案要看、哪條規則適用由程式決定，模型只負責判斷。",
+      "integration_value": "不換。它找到一個 AGF 的做法漏掉的嚴重錯，所以很重要的改動可以兩種都跑。",
+      "tier": 3,
+      "use": [
+        "learn",
+        "study-only"
+      ],
+      "evidence": "ran",
+      "confidence": "medium",
+      "references": [
+        {
+          "url": "https://github.com/alibaba/open-code-review",
+          "level": "READ",
+          "note": "README"
+        },
+        {
+          "url": "https://github.com/alibaba/open-code-review/tree/v1.14.16/skills/open-code-review-delegate",
+          "level": "RAN",
+          "note": "委派模式，Claude Sonnet 5.6，兩次舊改動；studies/records/review-tools-2026-12-27.md"
+        }
+      ],
+      "checked": "2026-12-27",
+      "study": {
+        "on": "2026-12-27",
+        "version": "v1.14.16",
+        "took": [
+          "審查範圍由程式決定，不讓模型自己挑。"
+        ],
+        "next": "它自己的審查程式（要金鑰）是不是比委派模式好。",
+        "every": 90
+      },
+      "github": {
+        "archived": false,
+        "full_name": "alibaba/open-code-review",
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-27T04:48:11Z",
+        "stars": 61992,
+        "fetched": "2026-12-27"
+      }
+    },
+    {
+      "id": "ai-memory",
+      "name": "ai-memory（akitaonrails）",
+      "category": "memory-context",
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/akitaonrails/ai-memory",
+        "official": null,
+        "docs": null
+      },
+      "read_at": "v3.8.3（2026-12-27）",
+      "summary": "讓不同的 AI 程式工具共用一份專案記憶和交接，換工具時接得上。",
+      "architecture": "Rust 執行檔，記憶存成本機的檔案和資料庫。",
+      "integration": [
+        "cli",
+        "mcp"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": "Codex、OpenCode、Gemini CLI 等二十多種"
+      },
+      "runs": "local",
+      "privacy": "記憶留在本機；整理記憶的步驟會用到語言模型。",
+      "security": "29 個公告，其中 3 個高風險，到 2026-12 還有登入資料沒有遮乾淨的公告。",
+      "resources": "單一執行檔。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "GitHub metadata（2026-12-27）",
+        "label": "usable",
+        "notes": "當成獨立的程式執行沒有額外義務。"
+      },
+      "weaknesses": "公告很多；範圍大，和 agf start、agf read recall 重疊。",
+      "alternatives": [
+        "beads-gastownhall"
+      ],
+      "learning_value": "一份交接只能被一個對話接走，避免兩個 AI 同時做同一件事。",
+      "integration_value": "不採用；只借「一份交接接一次」。",
+      "tier": 3,
+      "use": [
+        "borrow",
+        "study-only"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "references": [
+        {
+          "url": "https://github.com/akitaonrails/ai-memory",
+          "level": "READ",
+          "note": "README 和安全公告"
+        }
+      ],
+      "checked": "2026-12-27",
+      "study": {
+        "on": "2026-12-27",
+        "version": "v3.8.3",
+        "took": [
+          "交接要有「已經被接走」的狀態。"
+        ],
+        "next": "公告的數量有沒有降下來。",
+        "every": 90
+      },
+      "github": {
+        "archived": false,
+        "full_name": "akitaonrails/ai-memory",
+        "license": "MIT",
+        "pushed_at": "2026-12-27T04:29:35Z",
+        "stars": 17358,
         "fetched": "2026-12-27"
       }
     }

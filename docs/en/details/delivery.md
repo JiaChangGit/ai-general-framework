@@ -123,7 +123,7 @@ The guard prevents slips. It does not stop an AI that a harmful web page has tak
 | Codex | Its own sandbox has no network by default; nothing to do |
 | OpenCode | Start it inside sandbox-runtime: `srt -s ~/.srt-settings.json opencode`, with the settings from `agf install template srt-settings` |
 
-Tried on a real project on 2026-12-15 and 12-23: the login file could not be read, a direct push to GitHub did not get through, `.git/hooks` could not be written, and building and testing worked. Docker and programs that insist on `/tmp` do not work inside.
+Tried on a real project on 2026-12-15 and 12-23: the login file could not be read, a direct push to GitHub did not get through, `.git/hooks` could not be written, and building and testing worked. Docker and programs that insist on `/tmp` do not work inside. Tried again on WSL with made-up files on 2026-12-27: writing outside, reaching the web, using Docker and starting a Windows program from Linux all failed. **Every file that `denyRead` does not name can be read**: the template names the usual logins and the Windows user folder, so add any others you have. When the project itself lies in the Windows user folder, Claude Code cannot read it either: put `"allowRead": ["."]` under `sandbox.filesystem` in the project's own `.claude/settings.json` (in your personal settings `.` means `~/.claude`, so it does nothing there); the `srt` template has it. Settings made from an older template do not change by themselves; print it again.
 
 ## Only you do these
 

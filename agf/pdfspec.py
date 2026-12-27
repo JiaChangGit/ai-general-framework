@@ -158,9 +158,26 @@ def cells(chars: list[tuple], horizontal: list[tuple], vertical: list[tuple]) ->
         across = [at for low, high, at in horizontal if low <= left + 3 and high >= right - 3]
         top, bottom = min((at for at in across if at > y), default=None), max((at for at in across if at <= y), default=None)
         boxes[left, right, top, bottom].append(char)
-    found = [{"left": left, "right": right, "top": 10**6 if top is None else top, "bottom": -10**6 if bottom is None else bottom, "text": text}
+    found = [{"left": left, "right": right, "top": 10**6 if top is None else top, "bottom": -10**6 if bottom is None else bottom, "text": text, "full": _full(inside, right)}
              for (left, right, top, bottom), inside in boxes.items() if (text := text_of(inside))]
     return sorted(found, key=lambda cell: (-cell["top"], cell["left"], -cell["bottom"]))
+
+
+def _full(chars: list[tuple], right: float) -> bool:
+    """Whether the first line of a cell reaches its border, so that not one character more had room there."""
+    ink = [char for char in chars if char[4].strip()]
+    top = max((char[1] + char[3]) / 2 for char in ink) if ink else 0
+    first = [char for char in ink if (char[1] + char[3]) / 2 > top - 2]
+    return bool(first) and right - max(char[2] for char in first) < 2.2 * max(char[2] - char[0] for char in first)
+
+
+def _joined(text: str, full: bool) -> str:
+    """A cell's lines as one. A narrow cell breaks a long range inside a number: "1801:180", "0". Those two parts are joined only
+    when the first line fills the cell and the result is a range of equally long numbers, the higher first. "31:1", "0" may be two fields."""
+    parts = (re.fullmatch(r"(\d+):(\d+)\n(\d+)", text) if full else None) or re.fullmatch(r"(\d+):()\s+(\d+)", text)
+    if parts and len(parts[1]) == len(parts[2] + parts[3]) >= 3 and int(parts[1]) > int(parts[2] + parts[3]):
+        return f"{parts[1]}:{parts[2]}{parts[3]}"
+    return text.replace("\n", " ")
 
 
 def rows(found: list[dict]) -> list[dict]:
@@ -192,8 +209,8 @@ def rows(found: list[dict]) -> list[dict]:
             seen, gap = ahead[id(seen)]
             if seen is None:
                 break
-            path[:0] = [seen["text"].replace("\n", " ")] + ["-"] * gap
-        result.append({"path": path, "text": cell["text"].replace("\n", " ")})
+            path[:0] = [_joined(seen["text"], seen["full"])] + ["-"] * gap
+        result.append({"path": path, "text": _joined(cell["text"], cell["full"])})
     return result
 
 

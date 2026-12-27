@@ -33,6 +33,7 @@ from .common import AgfError, FileLock, user_folder
 from .profiles import PRIVATE
 
 MAKERS = tuple(Path(__file__).with_name(name) for name in ("recall.py", "ask.py", "profiles.py"))  # how pieces are cut and what is private: a change makes the index again
+LOGIN = re.compile(r"passw|passphrase|\bpwd\b|secret|credential|(?:private|api|access)[ _-]?key|(?:^|[_-])token$", re.I)  # names of a value that opens something
 LIMIT = 3000  # characters of one record
 SHOWN = 420  # characters of it that are shown
 DOCUMENTS = (".md", ".txt", ".rst")
@@ -96,7 +97,9 @@ class Place:
             name = self._name(folder)
             self.projects[folder.as_posix() if name in self.projects else name] = folder
         self.skip = given.get("skip", [])
-        self.notes = [(file, private) for key, private in (("notes", True), ("shared_notes", False)) for item in given.get(key, []) for file in self._files(item)]
+        private, shared = ([file for item in given.get(key, []) for file in self._files(item)] for key in ("notes", "shared_notes"))
+        own = {file.resolve() for file in private}  # a file that both lists name is private
+        self.notes = [(file, True) for file in private] + [(file, False) for file in shared if file.resolve() not in own]
         self.store = user_folder("XDG_CACHE_HOME", ".cache") / "agf/recall" / hashlib.sha256(str(self.root).encode()).hexdigest()[:16]
 
     def _path(self, item: str) -> Path:
@@ -153,25 +156,39 @@ class Place:
         return seen.hexdigest()
 
 
+def _short(line: str):
+    """A long line, such as a paragraph without line breaks, in parts. Of a line made by a program only the beginning."""
+    for _ in range(20):
+        if len(line) <= LIMIT:
+            break
+        at = line.rfind(" ", LIMIT // 2, LIMIT) + 1 or LIMIT - 1
+        yield line[:at] + "\n"
+        line = line[at:]
+    yield line if len(line) <= LIMIT else line[:LIMIT] + "\n"
+
+
 def _cut(lines: list[str], begins):
     """Pieces that begin where a heading or a function does and stay short: (first line, text)."""
     piece, first, size = [], 1, 0
-    for number, line in enumerate(lines, 1):
+    for number, line in ((number, part) for number, line in enumerate(lines, 1) for part in _short(line)):
         if piece and (begins(line) or size + len(line) > LIMIT):
             yield first, "".join(piece)
             piece, first, size = [], number, 0
-        piece.append(line if len(line) <= LIMIT else line[:LIMIT] + "\n")
+        piece.append(line)
         size += len(line)
     if piece:
         yield first, "".join(piece)
 
 
-def _file(path: Path, shown: str, document: bool = True):
-    """(where, title, text) of each piece; the text is None where something looks like a key, which only the whole file shows."""
+def _read(path: Path) -> str:
     try:
-        text = path.read_text(encoding="utf-8-sig")
+        return path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeError):
-        return
+        return ""
+
+
+def _file(text: str, shown: str, document: bool = True):
+    """(where, title, text) of each piece; the text is None where something looks like a key, which only the whole file shows."""
     lines = text.split("\n")
     secret = private_lines(text)
     trail: dict[int, str] = {}
@@ -188,24 +205,39 @@ def _file(path: Path, shown: str, document: bool = True):
 def _own_record(path: Path, shown: str):
     """A lesson, or the steps of start step: what happened, why, and what was decided."""
     try:
-        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.suffix == ".jsonl" else [json.loads(path.read_text(encoding="utf-8"))]
-    except (OSError, ValueError):
+        text = path.read_bytes().decode("utf-8", "replace")  # half a character at the end of a line that was not finished costs only that line
+    except OSError:
         return
+    def handed_over(value, named: bool = False) -> bool:
+        """Whether a password or key stands under a name that says so."""
+        if isinstance(value, dict):
+            return any(handed_over(item, named or bool(LOGIN.search(str(name)))) for name, item in value.items())
+        if isinstance(value, list):
+            return any(handed_over(item, named) for item in value)
+        return named and isinstance(value, str) and re.fullmatch(r"\S{6,}", value.strip()) is not None and not value.strip().isdigit()
+
     def words(value) -> list[str]:
         return [value] if isinstance(value, str) else [text for item in (value.values() if isinstance(value, dict) else value if isinstance(value, list) else []) for text in words(item)]
-    for number, row in enumerate(rows, 1):
+    for number, raw in enumerate(text.split("\n") if path.suffix == ".jsonl" else [text], 1):
+        try:
+            row = json.loads(raw)
+        except ValueError:  # an empty line, or one that a stopped program left half written: the others still count
+            continue
         if isinstance(row, dict):
-            day = str(row.get("at") or row.get("recorded_on") or "")[:16]
-            yield shown + (f":{number}" if path.suffix == ".jsonl" else ""), day, "\n".join(words({key: value for key, value in row.items() if key not in ("schema", "id", "files", "recurrence")}))[:2 * LIMIT]
+            day, where = str(row.get("at") or row.get("recorded_on") or "")[:16], shown + (f":{number}" if path.suffix == ".jsonl" else "")
+            if looks_secret(raw) or handed_over(row):  # only here a password still stands beside its name
+                yield where, "", None
+                continue
+            yield where, day, "\n".join(words({key: value for key, value in row.items() if key not in ("schema", "id", "files", "recurrence")}))[:2 * LIMIT]
 
 
 def _commits(folder: Path, name: str):
     try:
-        log = _git(folder, "log", "--format=%x1e%h%x1f%ad%x1f%B%x1f", "--date=short", "--name-only")
+        log = _git(folder, "log", "--format=%x00%h%x00%ad%x00%B%x00", "--date=short", "--name-only")  # a message can hold any other character
     except AgfError:  # no commit yet
         return
-    for item in log.split("\x1e")[1:]:
-        number, day, body, files = item.split("\x1f", 3)
+    parts = log.split("\0")[1:]
+    for number, day, body, files in zip(*(parts[at::4] for at in range(4))):
         body = body.strip()
         yield f"{name} commit {number}", f"{day} {body.partition(chr(10))[0]}", f"{body}\n{' '.join(files.split()[:40])}"[:2 * LIMIT]
 
@@ -214,7 +246,7 @@ def _records(place: Place):
     """(owner, where, title, text). Owner: 'all', 'claude' for Claude only, or 'in ' and a project for whoever works in it."""
     for name, folder in place.projects.items():
         for file in place.tracked(name):
-            yield from ((f"in {name}", *row) for row in _file(folder / file, f"{name}/{file}", file.endswith(DOCUMENTS)))
+            yield from ((f"in {name}", *row) for row in _file(_read(folder / file), f"{name}/{file}", file.endswith(DOCUMENTS)))
         yield from ((f"in {name}", *row) for row in _commits(folder, name))
         for file in place.own(folder):
             yield from (("claude", *row) for row in _own_record(file, f"{name}/{file.relative_to(folder).as_posix()}"))
@@ -223,8 +255,14 @@ def _records(place: Place):
             yield from (("claude", *row) for row in _own_record(file, file.relative_to(place.root).as_posix()))
     for file, private in place.notes:
         shown = next((f"{sign}{file.relative_to(top).as_posix()}" for top, sign in ((place.root, ""), (Path.home(), "~/")) if file.is_relative_to(top)), str(file))
-        for row in _file(file, shown):  # an address, a home folder or a token inside keeps a shared piece at home too
-            yield ("claude" if private or any(pattern.search(row[2] or "") for _, pattern in PRIVATE) else "all", *row)
+        # An address, a home folder or a token keeps its line at home, also in a shared file. Looked for in the whole file: a long line is cut into parts.
+        text = _read(file)
+        closed = {number for _, pattern in PRIVATE for match in pattern.finditer(text)
+                  for number in range(text.count("\n", 0, match.start()) + 1, text.count("\n", 0, match.end()) + 2)}
+        for where, title, piece in _file(text, shown):
+            first = int(where.rpartition(":")[2])
+            own = private or any(pattern.search(f"{title}\n{piece}") for _, pattern in PRIVATE) or closed & set(range(first, first + (piece or "").count("\n") + 1))
+            yield "claude" if own else "all", where, title, piece
 
 
 def _build(place: Place, file, state: str) -> None:
@@ -413,8 +451,11 @@ def _make_code(place: Place, name: str, folder: Path, files: list[str], mine: st
             if not looks_secret(raw.decode("utf-8", "replace")):
                 (source / file).parent.mkdir(parents=True, exist_ok=True)
                 (source / file).write_bytes(raw)
-        run = subprocess.run([program, "init", str(source)], cwd=work, capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
-                             env=outside.environment(HOME=str(home), USERPROFILE=str(home), CODEGRAPH_DIR="", CODEGRAPH_TELEMETRY="0", DO_NOT_TRACK="1", CODEGRAPH_NO_UPDATE_CHECK="1", CODEGRAPH_NO_DAEMON="1", CODEGRAPH_NO_WATCH="1"))
+        try:
+            run = subprocess.run([program, "init", str(source)], cwd=work, capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
+                                 env=outside.environment(HOME=str(home), USERPROFILE=str(home), CODEGRAPH_DIR="", CODEGRAPH_TELEMETRY="0", DO_NOT_TRACK="1", CODEGRAPH_NO_UPDATE_CHECK="1", CODEGRAPH_NO_DAEMON="1", CODEGRAPH_NO_WATCH="1"))
+        except subprocess.TimeoutExpired as error:
+            raise AgfError(f"codegraph did not finish reading {name} within ten minutes.") from error
         made = source / ".codegraph/codegraph.db"
         if run.returncode or not made.is_file():
             raise AgfError(f"codegraph could not read {name}: {(run.stderr or run.stdout).decode('utf-8', 'replace').strip()[-300:]}")
@@ -442,6 +483,8 @@ def callers(names: list[str], root=".", who: str | None = None, here=None) -> di
         indexes = {name: _code(place, name, folder) for name, folder in shown.items()}
     except outside.Unavailable as error:
         return outside.unavailable(error)
+    except sqlite3.Error as error:
+        raise AgfError(f"What codegraph wrote cannot be read: {error}") from error
     result = {}
     for wanted in names:
         called, calls = [], []

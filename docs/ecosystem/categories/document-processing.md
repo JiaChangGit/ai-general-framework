@@ -17,6 +17,7 @@
 | [GROBID](https://github.com/kermitt2/grobid) | 服務 | 2 | 可使用（Apache-2.0） | 2026-11-27 | 讀文件 | 學術論文專用：把 PDF 轉成 TEI XML，抽出標題、作者、摘要、章節、參考文獻（可用 CrossRef 校正）、圖表。 |
 | [Marker（Datalab）](https://github.com/datalab-to/marker) | 函式庫 | 2 | 有條件（Apache-2.0（程式碼）；模型權重 AI Pubs OpenRAIL-M 修改版） | 2026-11-28 | 實際執行 | PDF、影像、Office 檔轉 Markdown／JSON／HTML／chunks；新版有四種模式（no_ocr、fast、balanced、vllm），可選 --use_llm 提升表格、行內公式與表單。 |
 | [MarkItDown（Microsoft）](https://github.com/microsoft/markitdown) | 函式庫 | 2 | 可使用（MIT） | 2026-11-07 | 實際執行 | 把 PDF、Word、PowerPoint、Excel、HTML、圖片、音訊等轉成 Markdown 的 Python 工具，附 MCP server。 |
+| [opendataloader-pdf](https://github.com/opendataloader-project/opendataloader-pdf) | 函式庫 | 2 | 可使用（Apache-2.0） | 2026-12-23 | 實際執行 | 在本機把 PDF 轉成有座標的 JSON、Markdown 或 HTML；PDF 自帶結構標籤時可以直接照標籤讀表格。 |
 | [PaddleOCR（PP-OCR、PP-StructureV3、PaddleOCR-VL）](https://github.com/PaddlePaddle/PaddleOCR) | 函式庫 | 2 | 可使用（Apache-2.0） | 2026-09-16 | 讀文件 | 百度的 OCR 工具包：輕量文字偵測辨識（PP-OCRv6）、版面與表格結構（PP-StructureV3 輸出 Markdown／JSON 含座標）、0.9B 文件 VLM（PaddleOCR-VL）。 |
 | [Pandoc](https://github.com/jgm/pandoc) | CLI | 2 | 可使用（GPL-2.0-or-later） | 2026-11-27 | 只有搜尋摘要 | 通用文件轉換器：Markdown、HTML、DOCX、PPTX（輸出）、EPUB、LaTeX、reStructuredText 等數十種格式互轉，可用 Lua filter 擴充。 |
 | [Poppler（pdftotext、pdftoppm、pdfimages、pdfinfo）](https://poppler.freedesktop.org/) | CLI | 2 | 可使用（GPL-2.0-or-later／GPL-3.0-or-later） | — | 實際執行 | PDF 渲染函式庫與命令列工具：抽文字（-layout、-bbox-layout 含座標）、轉頁面為圖、抽內嵌圖片、查中繼資料。 |

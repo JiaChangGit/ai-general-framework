@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import datetime
+import http.client
 import json
 import os
 from pathlib import Path
@@ -47,9 +48,9 @@ def _get(address: str, body: dict | None = None, seconds: float = 25):
         except urllib.error.HTTPError as error:
             if attempt == 2 or error.code < 500:
                 raise
-        except OSError:
+        except (OSError, http.client.HTTPException) as error:  # an answer that breaks off is no OSError
             if attempt == 2:
-                raise
+                raise OSError(f"{type(error).__name__}: {error}") from error
     if len(raw) > MOST:
         raise ValueError("the answer is too large")
     return json.loads(raw)
@@ -230,6 +231,18 @@ def _level(version: str, notices: list[dict]) -> int:
     return max((LEVELS.get(notice["level"], 1) for notice in notices if notice["hits"](version)), default=0)
 
 
+def _left(version: str, notices: list[dict]) -> tuple[bool, str]:
+    """What still speaks against a version: whether any of it is serious or was never rated, and one line that names it."""
+    hits = [notice for notice in notices if notice["hits"](version)]
+    unrated = [notice["id"] for notice in hits if notice["level"] not in LEVELS]
+    rated = [notice for notice in hits if notice["level"] in LEVELS]
+    worst = max((LEVELS[notice["level"]] for notice in rated), default=0)
+    name = next((name.lower() for name, value in LEVELS.items() if value == worst), "")
+    said = [f"a notice of level {name}: {', '.join(notice['id'] for notice in rated)}"] if rated else []
+    said += [f"a notice that nobody rated: {', '.join(unrated)}"] if unrated else []
+    return bool(unrated) or worst >= LEVELS["HIGH"], f"{version} still has {' and '.join(said)}"
+
+
 def choose(version: str, notices: list[dict], known: dict[str, str], today: datetime.date | None = None, wait: bool = True) -> dict:
     """The nearest newer and older version that no notice names, or else the ones with the least left. With `wait` a newer one
     should have been out for a week. Nothing when no version is better than this one."""
@@ -246,13 +259,13 @@ def choose(version: str, notices: list[dict], known: dict[str, str], today: date
         if not settled:
             answer["note"] = f"every better version is younger than {WAIT_DAYS} days; read what others report about it first"
         if pick[3]:
-            answer["still_open"] = f"{pick[1]} still has a notice of level {next(name for name, value in LEVELS.items() if value == pick[3]).lower()}"
+            answer["still_serious"], answer["still_open"] = _left(pick[1], notices)
     if older:
         least = min(row[3] for row in older)
         pick = max(row for row in older if row[3] == least)
         answer["go_back_to"], answer["go_back_released"] = pick[1], pick[2]
         if least:
-            answer["go_back_still_open"] = f"{pick[1]} still has a notice of level {next(name for name, value in LEVELS.items() if value == least).lower()}"
+            answer["go_back_still_serious"], answer["go_back_still_open"] = _left(pick[1], notices)
     return answer
 
 
@@ -325,7 +338,7 @@ def framework(source: Path = SOURCE) -> dict:
     findings, failed = [], [problem for answer in answers for problem in answer["failed"]]
     for (item, version), answer in zip(asked, answers):
         if found := judge(item, version, answer["notices"], failed):
-            findings.append({**found, "pinned_in": _pinned(version, source)})
+            findings.append({**found, "pinned_in": _pinned(version, source), **({"unanswered": answer["failed"]} if answer["failed"] else {})})
     return {"findings": findings, "asked": listed, "not_checked": skipped, "failed": failed,
             "unclear": [problem for answer in answers for problem in answer["unclear"]]}
 
@@ -488,7 +501,7 @@ def _view(value: dict) -> list[str]:
         if len(item["notices"]) > 4:
             rows.append(f"    and {len(item['notices']) - 4} more (--json)")
     for row in value.get("by_itself", []):
-        rows.append(f"AGF by itself: {row['tool']} {row['did']}" + (f", {row['from']} -> {row['to']}. {row['undo']}" if "to" in row else f". {row['because']}") + "".join(f"\n    not taken: {text}" for text in row.get("not_taken", [])))
+        rows.append(f"AGF by itself: {row['tool']} {row['did']}" + (f", {row['from']} -> {row['to']}. {row['undo']}" if "to" in row else f". {row['because']}") + (f" {row['still_open']}." if row.get("still_open") else "") + "".join(f"\n    not taken: {text}" for text in row.get("not_taken", [])))
     return rows + value["next_steps"] + [f"Not answered: {problem}" for problem in value["failed"]] + value["unclear"]
 
 
@@ -503,6 +516,7 @@ def alerts(target: str | None = None, only_target: bool = False, pull: bool = Fa
         if cannot_reach:
             repair.judge(cannot_reach, reason, why, value["findings"])
         if source == SOURCE and repair.by_itself():
+            _keep(value)  # before anything is changed: a repair that is broken off must not hide what was found
             did = repair.repair(value["findings"])
             changed = {row["tool"] for row in did if row["did"] == "changed"}
             value["findings"] = [item for item in value["findings"] if item["tool"] not in changed]

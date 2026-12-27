@@ -132,7 +132,7 @@ CC Safety Net 不認得 AGF 放金鑰的資料夾。`agf install template cc-saf
 | Codex | 自己的沙箱預設就不能連網，不用另外開 |
 | OpenCode | 用 sandbox-runtime 包住：`srt -s ~/.srt-settings.json opencode`，設定用 `agf install template srt-settings` 印出來 |
 
-2026-12-15 和 12-23 在真的專案上試過。登入檔讀不到，直接連 GitHub 推送走不通，`.git/hooks` 寫不進去，建置和測試照常。寫死 `/tmp` 的程式和 Docker 在裡面不能用。
+2026-12-15 和 12-23 在真的專案上試過。登入檔讀不到，直接連 GitHub 推送走不通，`.git/hooks` 寫不進去，建置和測試照常。寫死 `/tmp` 的程式和 Docker 在裡面不能用。2026-12-27 在 WSL 上用假檔案再試：寫到外面、連網、用 Docker、從 Linux 叫 Windows 程式都失敗。**沒有列在 `denyRead` 的檔都讀得到**：範本列了常見的登入檔和 Windows 的使用者資料夾，你有別的就自己加。專案放在 Windows 的使用者資料夾裡時，Claude Code 會連專案都讀不到：在專案自己的 `.claude/settings.json` 的 `sandbox.filesystem` 加 `"allowRead": ["."]`（個人設定裡的 `.` 指的是 `~/.claude`，寫在那裡沒有用）；`srt` 的範本已經有了。以前用過範本的人，設定不會自己更新，要再印一次。
 
 ## 只能由你自己做的
 

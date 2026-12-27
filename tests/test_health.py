@@ -46,6 +46,12 @@ class HealthTests(unittest.TestCase):
             (root / "templates/claude-x-hook.py").write_text("import subprocess\nsubprocess.run(['claude', '-p', 'x'])\n", encoding="utf-8")
             rules = {item["rule"] for item in health.check_hooks(root)}
             self.assertEqual(rules, {"no-timeout", "duplicate-hook", "calls-claude"})
+            for text, found in (("cmd = ['claude', '-p', 'x']\nsubprocess.run(cmd)\n", True), ("subprocess.run(args=[\"claude\", \"-p\"])\n", True),
+                                ("cmd = ['claude', f'--model={m}', '-p']\n", True), ("cmd = ['claude', *flags]\n", True),
+                                ("HOSTS = ['claude', 'codex']\nsubprocess.run(['git', 'status'])\n", False)):
+                with self.subTest(text=text):
+                    (root / "templates/claude-x-hook.py").write_text(text, encoding="utf-8")
+                    self.assertEqual("calls-claude" in {item["rule"] for item in health.check_hooks(root)}, found)
 
     def test_duplicate_memory_entries_are_found(self):
         with tempfile.TemporaryDirectory() as temp:

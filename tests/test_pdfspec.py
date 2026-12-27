@@ -36,6 +36,16 @@ class RowTests(unittest.TestCase):
         chars = write("3", 20, 70) + write("GDS", 60, 70) + write("2:0", 20, 40) + write("DRB", 60, 40)
         self.assertEqual(table(chars, page((10, 50, 60, 90), (50, 200, 60, 90), (10, 50, 30, 60), (50, 200, 30, 60))), [(["3"], "GDS"), (["2:0"], "DRB")])
 
+    def test_a_range_broken_over_two_lines_is_one_number_and_two_bits_are_not(self):
+        for upper, lower, wide, wanted in (("1801:180", "0", 60, "1801:1800"), ("131071:", "131070", 60, "131071:131070"), ("131071:", "131070", 90, "131071:131070"),
+                                           ("7:4", "3", 60, "7:4 3"), ("31:1", "0", 60, "31:1 0"), ("180", "0", 60, "180 0"), ("1003:99", "6", 60, "1003:99 6"),
+                                           ("127:12", "0", 90, "127:12 0"), ("600:50", "0", 90, "600:50 0")):  # a cell with room left broke no number
+            with self.subTest(upper=upper, lower=lower):
+                chars = write(upper, 15, 75) + write(lower, 15, 65) + write("ICDOFF", 100, 70)
+                self.assertEqual(table(chars, page((10, wide, 60, 90), (wide, 200, 60, 90))), [([wanted], "ICDOFF")])
+        chars = write("640:12", 15, 70) + write("8", 48, 70) + write("ICDOFF", 100, 70)  # on one line
+        self.assertEqual(table(chars, page((10, 60, 60, 90), (60, 200, 60, 90))), [(["640:12 8"], "ICDOFF")])
+
     def test_a_table_inside_a_cell_carries_the_outer_row(self):
         chars = (write("98", 15, 100) + write("PIC", 60, 170) + write("after", 60, 20)
                  + write("1", 75, 120) + write("MASK", 110, 120) + write("0", 75, 80) + write("SUP", 110, 80))

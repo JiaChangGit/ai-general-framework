@@ -5,7 +5,7 @@
     "allowUnsandboxedCommands": false,
     "failIfUnavailable": true,
     "filesystem": {
-      "denyRead": ["~/.config/gh", "~/.git-credentials", "~/.codex", "~/.gemini", "~/.config/agf"]
+      "denyRead": ["~/.config/gh", "~/.git-credentials", "~/.netrc", "~/.ssh", "~/.gnupg", "~/.aws", "~/.claude/.credentials.json", "/mnt/c/Users", "~/.codex", "~/.gemini", "~/.config/agf"]
     },
     "network": {
       "allowedDomains": ["github.com:443", "api.github.com:443", "codeload.github.com:443"],
