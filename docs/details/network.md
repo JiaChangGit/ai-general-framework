@@ -25,6 +25,8 @@ AGF 不統計你怎麼用，也不會自己上網找新版本。守衛和 `agf i
 | `agf install module vet` | 和 `agf safe scan` 一樣。第一次用時，從 GitHub 和 PyPI 下載 skill 的格式檢查工具 |
 | `agf make page` | 第一次用時，從 GitHub、nodejs.org 和 npm 下載做網頁的工具，之後不用連網 |
 | `agf make page site` | 連你給的那個網站，加 `--outside` 才連別的。第一次用時下載 lychee。改給它電腦裡的網站資料夾，就不用連 |
+| AGF 自己換掉有漏洞的工具 | 執行 `agf check alerts` 查到嚴重漏洞時，向 GitHub 或 nodejs.org 要那個工具的檔案和公布的 SHA-256。用 `agf check alerts --by-itself off` 關掉 |
+| `agf read callers` | 第一次用時，從 GitHub 下載 codegraph。它的使用統計和查新版都關掉，你的程式不會送出去 |
 | `agf make film check` | 加了 `--open-sources`，才打開 `film.json` 裡寫的網址 |
 | 第一次安裝的 `install.sh`、`install.ps1` | 電腦裡沒有 Python 3.11 以上時，從 GitHub 下載 uv，再由它下載 Python |
 | `python -m agf.ecosystem refresh, candidate` | 問 GitHub 和 securityscorecards.dev 開源專案的狀況。只有維護 AGF 的人用得到；`due` 加了 `--news` 才會連 |

@@ -35,16 +35,22 @@ Open a new conversation in the project and ask the AI for one small thing. When 
 ## Remove it
 
 ```console
-sh ~/ai-general-framework/scripts/agf.sh install uninstall --target my-project --apply
+sh ~/ai-general-framework/scripts/agf.sh install uninstall --computer
 ```
 
-Every file it takes away has a backup. Files that you changed and your work notes stay, and it lists them.
+On Windows, paste this into PowerShell:
+
+```console
+powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\scripts\agf.ps1" install uninstall --computer
+```
+
+It first lists what it will take away, and does nothing until you agree. It asks once whether to keep your work notes and preferences. Files that you changed always stay. At the end it gives you one line that deletes the folder of AGF itself. To remove it from one project only, see [setup](docs/en/setup.md).
 
 ## Before you install
 
 - It writes only into the folder you name. When a file with the same name is already there, it stops and tells you, and does not replace it. A Git project also gets a check that keeps the AI's files and signatures out of the history. Add `--keep-ai-traces` if you do not want that.
 - The AI may give small jobs to free models of other companies. **Files that are not public yet may be sent too**, and those companies may use them to improve their products. If you do not want this, add `--data-mode off` at the end of the install line. For a product that you sell, add `--data-mode commercial`. Passwords, keys and personal data are never sent.
-- There are no usage statistics, and it does not update itself. [This table](docs/details/network.md) (Chinese) lists every command that uses the network.
+- There are no usage statistics, and AGF does not update itself. There is one exception: when a tool that it downloaded has a serious hole, it changes to a repaired version and tells you. To switch that off, run `agf check alerts --by-itself off`. [This table](docs/details/network.md) (Chinese) lists every command that uses the network.
 
 ## When you are stuck
 

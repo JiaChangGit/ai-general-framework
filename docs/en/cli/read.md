@@ -5,8 +5,8 @@
 Read a small part of a specification or a large file, check a citation.
 
 ```console
-python scripts/agf.py read search timeout --root . --glob '*.py' --max-results 12 --max-chars 6000
-python scripts/agf.py read lines agf/execution.py --start 1 --end 60 --max-chars 6000
+python scripts/agf.py read recall "links with Chinese letters are not checked" "網址裡有中文"
+python scripts/agf.py read callers run_command
 python scripts/agf.py read text examples/research/mini-spec.md --query capacity
 python scripts/agf.py read cite spec.pdf --page 375 --quote "in units of 100 milliseconds" --printed 349 --figure 338
 python scripts/agf.py read cite spec.pdf --page 368-371 --figure 338 --field CTRATT,MDTS
@@ -131,34 +131,28 @@ What changed between two versions of a document
 | `--limit LIMIT` | The most items to show |
 | `--max-chars MAX_CHARS` | The most characters to show |
 
-### `agf read lines`
+### `agf read recall`
 
-Read some lines of a file
+What was done before: lessons, hand-offs, documents, code and the reasons in commits in one search, with the place of each
 
-`agf read lines PATH`
-
-| Option | What it does |
-|---|---|
-| `PATH` | The file or folder |
-| `--start START` | First line, counted from 1 |
-| `--end END` | Last line |
-| `--max-chars MAX_CHARS` | The most characters to show |
-| `--max-lines MAX_LINES` | The most lines to show |
-| `--encoding ENCODING` | Encoding of the file (default: UTF-8) |
-
-### `agf read search`
-
-Search source files, with a bounded result
-
-`agf read search PATTERN`
+`agf read recall QUESTION ...`
 
 | Option | What it does |
 |---|---|
-| `PATTERN` | The words or regular expression to look for |
-| `--root ROOT` | The folder to search |
-| `--glob GLOB` | Only files with names like this, such as *.c |
-| `--max-results MAX_RESULTS` | The most places to show |
-| `--max-chars MAX_CHARS` | The most characters to show |
+| `QUESTION` | What to look for, in the words of the matter; a second wording finds more |
+| `--root ROOT` | Search from this folder (default: this folder); the nearest .agf/recall.json above it says what belongs to it |
+| `--limit LIMIT` | The most items to show |
+
+### `agf read callers`
+
+Who calls a function, and what it calls (codegraph)
+
+`agf read callers FUNCTION ...`
+
+| Option | What it does |
+|---|---|
+| `FUNCTION` | Name of the function, exactly as in the code |
+| `--root ROOT` | The project folder (default: this folder) |
 
 <!-- agf commands: end -->
 
@@ -166,7 +160,6 @@ Search source files, with a bounded result
 
 ### Sources and files
 
-`agf read search` uses the existing ripgrep; by default matched text is capped at 16,000 characters in total, adjustable with `--max-chars`; paths and JSON wrapping do not count. `text_truncated` means a single hit's text is incomplete, and `capture_truncated` means the underlying output was cut; when overlong lines leave no complete match to parse it returns an error rather than reporting no results. `agf read lines` reads only stored regular files, refuses devices, pipes and folders, and computes SHA-256 over the same opened file. The excerpt limit does not cap memory when reading long lines or the I/O for the whole-file hash; this is not resource isolation.
 
 `agf read text` reads part of a document: `--pages 686-689` (or `2,4-6`) reads those pages of a PDF, and `--query "timer expires"` lists every place where the words stand with their surroundings; `matching_pages` names the pages, `printed` is the number the page itself shows when it differs, and `--regex` takes the query as a regular expression. In a PDF the words are also found over a line break, in any letter case. PDFs are read with poppler's `pdftotext` and `pdfinfo`, or with the optional pypdf when those are missing; with neither the status is `UNAVAILABLE`. `inspect` reports only the number of pages and the hash, and extracts no text. For web pages, use the host's own web tool: since 2026-12-15 the framework no longer has `source fetch`, since every host has one and the framework's own went unused (item 18 of the [inventory](../../../studies/records/inventory-2026-12-15.md), Chinese).
 
@@ -176,7 +169,7 @@ A quote needs at least 20 characters. From 10 Chinese characters on it also coun
 
 `agf read outline` uses the bookmarks of a PDF as its section tree: `--level` sets the depth, `--find` searches titles with a regular expression, and `--section` prints only that section (cut from its heading to the next one of the same level, without running headers, for which only 40 pages on each side are compared, so a header that stands in one chapter only may stay; it also works when the heading's number is missing from the text layer). When the number printed on a page differs from the page of the file, both are shown, such as `(p. 195, printed 169)`; a citation needs the printed one. `agf read table` reads a table from the lines drawn on the page: the last cell of each row is the content, and the cells before it form a path such as `331:328 > O > O > R > 29`; a table inside a cell carries the outer row, and `-` is an empty cell. `--field` lists only rows that define those fields, by abbreviation (`SES`) or full name (`"Memory Space Enable"`); `--figure` takes every page that carries the caption (`"Table 7-4"` for a table), follows a long table whose caption is printed only once until its heading row stops repeating, and returns in `before` the text between the section heading and the figure: the condition for the whole table is often stated only there. Both need the optional pdfminer.six (MIT) and answer `UNAVAILABLE` (3) without it; nothing is installed. A PDF without bookmarks gives `NO_OUTLINE`, a table without drawn lines or a scan `NO_TABLE` (both 1): look at the page. On two NVMe specifications (870 and 177 pages) all 27 bit fields kept from S24 match their own number; all 870 pages take about 45 seconds, one page less than a second.
 
-To lower the risk of large or repetitive data exhausting resources, text sources are limited to 50 MB and 50,000 lines, HTML additionally to 50,000 text units; one PDF selection may not exceed 50,000 pages, and extracted text may not exceed 20 million characters in total. Exceeding a limit is an explicit error, and unread content is never presented as a complete result; shrink the file or select PDF pages, or use `agf read lines` when the line numbers are known. A `agf read diff` between different sources is further limited to 10,000 units on both sides combined and a product of counts of at most 4 million; identical normalised content can be compared directly. When over the limit, narrow the local comparison first. The output `--limit` is not a limit on run time or memory. A PDF parser may still use many resources before extracting a single page; these limits are not isolation.
+To lower the risk of large or repetitive data exhausting resources, text sources are limited to 50 MB and 50,000 lines, HTML additionally to 50,000 text units; one PDF selection may not exceed 50,000 pages, and extracted text may not exceed 20 million characters in total. Exceeding a limit is an explicit error, and unread content is never presented as a complete result; shrink the file or select PDF pages, or read the lines with `sed -n` when their numbers are known. A `agf read diff` between different sources is further limited to 10,000 units on both sides combined and a product of counts of at most 4 million; identical normalised content can be compared directly. When over the limit, narrow the local comparison first. The output `--limit` is not a limit on run time or memory. A PDF parser may still use many resources before extracting a single page; these limits are not isolation.
 
 ### Binary files
 

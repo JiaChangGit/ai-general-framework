@@ -72,7 +72,7 @@ Char count 1,316 (old 1,310): the claim in CHANGELOG/analysis is correct (P, `wc
 - `agf audit` does not check frontmatter fields at all (agf/audit.py reads only name and description by regex), yet its output `meaning` says "supported frontmatter fields". So "agf audit 無錯誤" (CHANGELOG) proves nothing about the new field. (P: grep of audit.py)
 - Conflict with workflow.md grill section: workflow says "先挑最可能改變方向的一到三個問題"; the skill says "一輪最多四題". Different numbers for the same activity (D). The skill is the explicit mode, so it may be intended, but nothing says so.
 - Internal contradiction: "每一輪之後 ... 把決定寫下來，寫在專案保存決定的地方（規格、交接檔…）" versus "確認之前，不動手修改檔案". Writing the decision file is a file change before confirmation (D).
-- The 「依你建議」 handling in the skill ("記成使用者的決定，註明是採用建議") matches workflow's "不把自己的建議寫成使用者已作的決定" only if the user actually said it; fine.
+- The 「依你建議」 handling in the skill ("記成決定，註明是採用建議") matches workflow's "不把自己的建議寫成使用者已作的決定" only if the user actually said it; fine.
 
 ## 5. Docs, numbers, links
 Verified true (P): 257 tests, 6 skipped; 14 agf subcommands; 7 skills (6 + align-with-me); description lengths of the six sum to 1,522 ("共約 1,500"); 10 guard tests; 1,310 -> 1,316; commits c020447, 90bba83, 2ffd748 resolve in the repository (git cat-file errored on a combined call; re-check by `git cat-file -t` one by one if it matters, not done); local links audited by agf.

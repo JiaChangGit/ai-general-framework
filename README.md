@@ -35,22 +35,28 @@ git clone https://github.com/JiaChangGit/ai-general-framework "$HOME\ai-general-
 ## 不想要了
 
 ```console
-sh ~/ai-general-framework/scripts/agf.sh install uninstall --target my-project --apply
+sh ~/ai-general-framework/scripts/agf.sh install uninstall --computer
 ```
 
-拿掉的檔案都有備份。你改過的檔和工作紀錄會留著，並列出是哪些。
+Windows 在 PowerShell 貼這一行：
+
+```console
+powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\scripts\agf.ps1" install uninstall --computer
+```
+
+它先列出會拿掉什麼，你答應才動手。你的交接和喜好會另外問一次要不要留，你改過的檔都留著。最後它給你一行，刪掉 AGF 自己的資料夾。只想從一個專案拿掉，看[安裝](docs/setup.md)。
 
 ## 裝之前先知道
 
 - 只寫你指定的資料夾。同名的檔已經在，就停下來告訴你，不會蓋掉。Git 專案會多一個檢查，不讓 AI 的檔案和署名進到版本裡，不要就加 `--keep-ai-traces`。
 - AI 可以把瑣碎的工作交給別家的免費模型，**還沒公開的檔案也可能送出去**，那些公司可能拿去改進產品。不要就在安裝那一行最後加 `--data-mode off`。要拿去賣的產品加 `--data-mode commercial`。密碼、金鑰和個人資料一律不送。
-- 沒有使用統計，也不會自己更新。會連網的命令都列在[這張表](docs/details/network.md)。
+- 沒有使用統計，AGF 也不會自己更新。只有一個例外：它下載的工具有嚴重漏洞時，會換成修好的版本，並告訴你。不要就執行 `agf check alerts --by-itself off`。會連網的命令都列在[這張表](docs/details/network.md)。
 
 ## 卡住了
 
 - 它說資料夾已經存在，是 AGF 下載過了。只貼後半段 `sh ~/ai-general-framework/install.sh my-project`。
 - 想換成英文畫面，貼 `AGF_LANG=en sh ~/ai-general-framework/install.sh my-project`。
-- 其他的，[告訴我們](https://github.com/JiaChangGit/ai-general-framework/issues/new?template=stuck.yml)你輸入了什麼、看到了什麼就好。
+- 其他的，[告訴我們](https://github.com/JiaChangGit/ai-general-framework/issues/new?template=stuck.yml)你輸入了什麼、看到了什麼就好。發現資安漏洞也寫在那裡。那一頁是公開的，先拿掉你的個人資料和金鑰。
 
 ## 再看下去
 

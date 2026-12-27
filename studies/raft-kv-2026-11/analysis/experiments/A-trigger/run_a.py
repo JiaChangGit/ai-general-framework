@@ -13,7 +13,7 @@ PROJECT = HERE.parents[3]
 sys.path.insert(0, str(HERE.parent))
 import run_session  # noqa: E402
 
-FRAMEWORK = Path("/home/user/src/ai-general-framework")
+FRAMEWORK = Path("/home/me/src/ai-general-framework")
 BASE = Path(os.environ["S8_BASE"]) / "A"          # outside the project tree
 LOGS = PROJECT / "artifacts/runs/s8-20261116/A"
 SCENARIOS = ["trace-without-lesson", "learning-with-trace", "flaky-repeat-evidence",

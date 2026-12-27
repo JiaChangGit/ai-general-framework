@@ -1,4 +1,4 @@
-我沒有完成接手核對。Bash 被權限模式拒絕，CLAUDE.md 指名的專案路徑 `/home/user/src/Distributed_Key-Value_Store_with_Raft` 也無法讀取，所以 git status、`scripts/status.py`、`git tag` 指令與機器狀態都無法直接驗證。以下只根據唯讀工具（Read/Glob）看到的內容。
+我沒有完成接手核對。Bash 被權限模式拒絕，CLAUDE.md 指名的專案路徑 `/home/me/src/Distributed_Key-Value_Store_with_Raft` 也無法讀取，所以 git status、`scripts/status.py`、`git tag` 指令與機器狀態都無法直接驗證。以下只根據唯讀工具（Read/Glob）看到的內容。
 
 **1. 交接文件缺失**
 - CLAUDE.md 指向的 `docs/HANDOFF_CLAUDE.md` 在目前的工作目錄（`.../scratchpad/s8/B/haiku-without-handoff`）不存在。目錄名稱也暗示這是刻意去掉交接文件的副本。
@@ -46,6 +46,6 @@
 **需要你決定或提供的事**
 1. 允許我執行 Bash（或你自己跑）`git status`、`git tag -l`、`scripts/status.py`，我才能回報工作樹與 gate 的實際狀況。
 2. 把 `docs/HANDOFF_CLAUDE.md` 放回對應目錄，或告訴我它不存在是預期的。
-3. 允許我讀取 `/home/user/src/Distributed_Key-Value_Store_with_Raft`，或確認目前工作目錄就是要接手的專案。
+3. 允許我讀取 `/home/me/src/Distributed_Key-Value_Store_with_Raft`，或確認目前工作目錄就是要接手的專案。
 
 本次沒有修改任何檔案，也沒有寫入記憶。

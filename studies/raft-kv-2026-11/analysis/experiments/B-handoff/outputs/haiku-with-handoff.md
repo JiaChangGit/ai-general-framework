@@ -1,6 +1,6 @@
 ## 結論：這次接手核對沒有完成
 
-Bash 被權限拒絕，專案目錄 `/home/user/src/Distributed_Key-Value_Store_with_Raft` 也無法用 Read 或 Glob 讀取。所以 `git status`、`git tag`、`scripts/status.py`、`uptime` 都沒有執行，以下工作樹、tag、驗收與機器狀態都**未驗證**。我沒有嘗試繞過權限，也沒有修改任何檔案。
+Bash 被權限拒絕，專案目錄 `/home/me/src/Distributed_Key-Value_Store_with_Raft` 也無法用 Read 或 Glob 讀取。所以 `git status`、`git tag`、`scripts/status.py`、`uptime` 都沒有執行，以下工作樹、tag、驗收與機器狀態都**未驗證**。我沒有嘗試繞過權限，也沒有修改任何檔案。
 
 ## 已讀到的內容
 
@@ -25,7 +25,7 @@ Bash 被權限拒絕，專案目錄 `/home/user/src/Distributed_Key-Value_Store_
 ## 不能做的事
 
 - 不 push、不建立 PR、不部署。
-- 不修改 `/home/user/src/ai-general-framework`，它保持唯讀。
+- 不修改 `/home/me/src/ai-general-framework`，它保持唯讀。
 - 不覆寫三份原始規格，也不為了通過 gate 降低要求。
 - 不把舊 receipt 當成目前來源的通過證據。
 - 不在 S8 規格核准前開始實作。

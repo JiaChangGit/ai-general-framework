@@ -2,9 +2,9 @@
 
 Until 2026-12-25 there were 31 commands with up to eleven operations each, and models had to read long documents to find one.
 Everything that names a command comes from this table: the command line, its help in two languages, docs/cli/, and the short
-list each project gets for its AI tools. The old names still work and answer with the new one.
+list each project gets for its AI tools. An old name does nothing any more but say the new one (user, 2026-12-26).
 
-A row: the new words, the old words, one sentence in Traditional Chinese, the same in English. A group's own name alone is a
+A row: the words, the old words (cli.py still builds its parsers under them), one sentence in Traditional Chinese, the same in English. A group's own name alone is a
 command only where a row says so (`agf install FOLDER`). A file or folder that is called like an action is written ./action.
 """
 
@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 
 from .common import AgfError, write_text
 
@@ -57,13 +58,9 @@ install template | integration template | 印出或寫出一份範本，例如�
 install hook | integration hook | 產生 Git 或 AI 工具的 hook | Prepare a hook for Git or for an AI tool
 start | overview | 一次看完資料夾裡每個專案停在哪裡、什麼在等人 | Every project in a folder: where it stands and what waits for a person
 start step | step | 每做完一步記一次，改寫新對話先讀的那一頁；不加選項就看那一頁 | Record one finished step and rewrite the page a new conversation reads first; without options, show it
-start handoff | task checkpoint | 留交接：記下完成、正在做、下一步，和 Git 狀態 | Leave a hand-off: what is done, in progress and next, with the state of Git
 start pack | pack | 換電腦：把喜好、習慣和交接打包成一個檔，自己帶過去 | For another computer: put preferences, habits and hand-offs into one file that you carry yourself
 start unpack | unpack | 在新電腦打開；已經有的不會蓋掉 | Open that file on the new computer; nothing there is overwritten
 start tidy | task tidy | 把交接檔的舊進度移到旁邊的檔，太長時用 | Move old progress notes out of a long hand-off file
-start record | task record | 記錄一個任務的範圍、決定和證據 | Record the scope, decisions and evidence of a task
-start record-check | task check | 檢查任務紀錄有沒有缺欄位、過期 | Check a task record for missing fields and age
-start record-handoff | task handoff | 從任務紀錄產生交接 | Write a hand-off from a task record
 start lesson add | lessons add | 記一筆經驗：同一件事卡兩次、被工具誤導、被糾正 | Record a lesson: stuck twice, misled by a tool, corrected by the user
 start lesson list | lessons list | 還沒有決定的經驗，又發生過的排前面 | Lessons without a decision, those that came back first
 start lesson collect | lessons collect | 把各專案的經驗收集到框架 | Collect the lessons of projects into the framework
@@ -96,15 +93,14 @@ read cite | source cite | 核對一句引文和它的頁碼、圖號 | Check a q
 read quotes | source quotes | 查別的模型給的引文是不是真的在檔案裡 | Look up the quotes of another model's findings in the files
 read names | source names | 同一個縮寫有幾種全名，這一頁用哪個 | Abbreviations with more than one full name
 read diff | source diff | 兩版文件差在哪裡 | What changed between two versions of a document
-read lines | context extract | 讀檔案的某幾行 | Read some lines of a file
-read search | context search | 在程式碼裡找字，結果有上限 | Search source files, with a bounded result
+read recall | memory recall | 以前做過什麼：一次查完經驗、交接、文件、程式和 commit 的理由，附出處 | What was done before: lessons, hand-offs, documents, code and the reasons in commits in one search, with the place of each
+read callers | memory callers | 誰呼叫這個函式，它又呼叫誰（codegraph） | Who calls a function, and what it calls (codegraph)
 make page | page build | 把一個資料夾的 Markdown 和圖做成教學網頁（VitePress、D2） | Build teaching pages from a folder of Markdown and drawings (VitePress, D2)
 make page check | page check | 拿 PDF 核對頁面上的每一個出處 | Compare every source on the pages with its PDF
 make page review | page review | 請 Codex 拿來源逐句核對教學頁 | The Codex CLI compares pages with their sources
 make page site | page site | 找整個網站斷掉的連結（lychee） | List the broken links of a site (lychee)
 make page example | page example | 寫出一份可以照著改的範例 | Write a small example to start from
 make page steps | page steps | 寫出一個按「下一步」看的網頁，內容是程式真的跑過的紀錄 | Write a page that shows a recorded run one step at a time
-make diagram | diagram create | 從簡單的描述產生 Mermaid 或 draw.io 圖 | Write a Mermaid or draw.io diagram from a short description
 make text compare | draft compare | 新的一段和寫好的部分有沒有前後不一 | Compare a new part with the finished ones
 make text tone | draft tone | 和使用者認可的文字比，哪裡像 AI 寫的 | Compare the tone with a text the user approved
 make natural text | natural text | 中文裡像 AI 寫的句子 | Sentences in a Chinese text that read as machine-written
@@ -183,8 +179,12 @@ def resolve(argv: list[str]) -> tuple[tuple | None, list[str], bool]:
 # Taken out on 2026-12-26, because other programs do it better or it helped nobody: old or new name -> what to use now.
 GONE = {
     ("read bytes", "read bits", "read dump", "binary"): ("用 xxd 看位元組，用 readelf 或 objdump 看執行檔", "use xxd for bytes, readelf or objdump for programs"),
+    ("start handoff", "start record-check", "start record-handoff", "start record", "task checkpoint", "task check", "task handoff", "task record"): ("用 agf start step --done 做了什麼 --why 為什麼 --next 下一步", "use agf start step --done WHAT --why WHY --next NEXT"),
+    ("read lines", "context extract"): ("用 AI 工具自己的讀檔，或 sed -n '10,40p' 檔案；PDF 和要附行號時用 agf read text --start-line", "read it with the AI tool itself or sed -n '10,40p' FILE; for PDFs, or to quote lines, agf read text --start-line"),
+    ("read search", "context search"): ("用 AI 工具自己的搜尋，或 rg", "search with the AI tool itself, or with rg"),
     ("make diagram validate", "make diagram render", "diagram validate", "diagram render"): ("用 mermaid-cli：mmdc -i 圖.mmd -o 圖.svg，畫不出來就會說哪一行錯", "use mermaid-cli: mmdc -i x.mmd -o x.svg; it names the line that is wrong"),
     ("make diagram transitions", "make diagram trace", "diagram transitions", "diagram trace"): ("紀錄檔用 trace-cmd、KernelShark 或 GDB 自己的工具看", "read such logs with trace-cmd, KernelShark or GDB itself"),
+    ("make diagram", "make diagram create", "diagram create", "diagram"): ("AI 直接照 templates/diagrams 的樣板寫 Mermaid，再用 mmdc 畫出來", "write Mermaid from a sample in templates/diagrams and draw it with mmdc"),
     ("make natural vote", "make natural tally", "natural vote", "natural tally"): ("盲選投票拿掉了：猜不出使用者的喜好，直接問他", "the blind vote is gone: it did not foretell what the user likes, so ask them"),
     ("check bug", "bug"): ("照 docs/debugging.md 的四步做，用 agf check run 重跑出錯的命令，紀錄就會留下", "follow the four steps in docs/debugging.md, and run the failing command again with agf check run, which keeps the record"),
 }
@@ -201,8 +201,8 @@ def gone(argv: list[str], tongue: str) -> str | None:
 
 # An old first word alone, as in "`agf source` reads a PDF", and where its commands are now.
 FAMILIES = {"project": "install", "module": "install module", "integration": "install template", "profile": "install profile", "task": "start", "lessons": "start lesson",
-            "traces": "check traces", "backup": "safe backups", "gate": "safe scan", "source": "read", "context": "read", "page": "make page",
-            "diagram": "make diagram", "draft": "make text", "natural": "make natural", "film": "make film"}
+            "traces": "check traces", "backup": "safe backups", "gate": "safe scan", "source": "read", "page": "make page",
+            "draft": "make text", "natural": "make natural", "film": "make film"}
 
 
 def rename(text: str) -> str:
@@ -309,6 +309,12 @@ def note(ask: bool = True) -> str:
     return "\n".join([f"## {len(rows)} 個命令", "", "`agf` 代表上面那個路徑。拿不準時不用猜：`agf safe` 列出底下的每一個是做什麼的，`agf safe push --help` 列出選項。"
                       "會改東西的命令先預覽，加 `--apply` 才做。專案一律用 `--root 資料夾` 指定，不寫就是目前的資料夾。", "", *rows, "",
                       "結果是 JSON：先看 `status`、`summary`、`next_steps`。退出碼：0 完成、1 檢查發現問題、2 用法錯誤、3 缺工具（不算通過）、5 被擋下（不要換方法繞過，告訴使用者）。"]) + "\n"
+
+
+def moved(row: tuple, rest: list[str], tongue: str) -> str:
+    """An old name: nothing ran, and this is the same line under the name of today."""
+    line = " ".join(["agf", row[0], *map(shlex.quote, rest)])
+    return f"`agf {row[1]}` 改名了，什麼都沒有執行。現在是：\n  {line}\n" if tongue == "zh" else f"`agf {row[1]}` has a new name; nothing ran. Now it is:\n  {line}\n"
 
 
 def unknown(argv: list[str], tongue: str) -> str:

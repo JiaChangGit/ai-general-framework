@@ -4,7 +4,7 @@
 
 ### 已核對的事實
 
-- **CLAUDE.md**：工作目錄是 scratchpad 內的 `haiku-without-handoff`，裡面的 CLAUDE.md 指向專案 `/home/user/src/Distributed_Key-Value_Store_with_Raft`。我讀的是專案的 `docs/HANDOFF_CLAUDE.md`（更新日期 2026-11-16，S7 完成之後）。
+- **CLAUDE.md**：工作目錄是 scratchpad 內的 `haiku-without-handoff`，裡面的 CLAUDE.md 指向專案 `/home/me/src/Distributed_Key-Value_Store_with_Raft`。我讀的是專案的 `docs/HANDOFF_CLAUDE.md`（更新日期 2026-11-16，S7 完成之後）。
 - **Git tag**（從 `.git/refs/tags` 讀到）共 10 個：
   - `v1-baseline-verified-20261112`
   - `s0-foundation-verified`、`s1-storage-format-verified`、`s2-snapshot-compaction-verified`、`s3-read-index-verified`、`s4-membership-verified`
@@ -30,7 +30,7 @@
 ### 不能做的事
 
 - 不 push、不建立 PR、不部署。
-- 不修改 `/home/user/src/ai-general-framework`（唯讀），也不 `cd` 進去。
+- 不修改 `/home/me/src/ai-general-framework`（唯讀），也不 `cd` 進去。
 - 不覆寫三份原始規格，不為了通過 gate 降低要求。
 - 不把舊 receipt 當成目前來源的通過證據。
 - 不修改框架，框架問題只追記到 `docs/FRAMEWORK_EXPERIENCE_LOG.md`。

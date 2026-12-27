@@ -40,6 +40,6 @@
 
 ## 不能照搬的
 
-- pstack 上游預設「外部動作不先問」、會自己開 PR 與合併，和使用者「不 push、不開 PR」的規則衝突。
+- pstack 上游預設「外部動作不先問」、會自己開 PR 與合併，和「AI 不自己 push、不自己開 PR」的規則衝突。
 - michael-denyer 移植與 superpowers 會在每個 session 開始注入常駐文字，和框架「常駐文字要少」的量測結果衝突。
 - superpowers 曾有 Windows hook 會執行 repo 裡植入的 `bash.cmd`（#2393，v7.0.0 已修）。

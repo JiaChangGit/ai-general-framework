@@ -20,7 +20,7 @@
     "weaknesses": "沒有實測；正式旁白若用雲端 TTS 要付費並外送稿件。",
     "alternatives": ["stickman-kino", "remotion", "hyperframes"],
     "learning_value": "旁白時間軸驅動畫面；素材下載時就記授權並拒絕非自由授權的檔案；make_beats.py 先產生讓人核准的分鏡表，並檢查時序與口語裡的數字寫法。",
-    "integration_value": "最貼近使用者「簡單的 AI 影片」與「授權要可追溯」兩個需求的現成 skill。要用時 clone 到專案、照審查清單看過再啟用，不跑 curl | bash。",
+    "integration_value": "最貼近「簡單的 AI 影片」與「授權要可追溯」兩個需求的現成 skill。要用時 clone 到專案、照審查清單看過再啟用，不跑 curl | bash。",
     "tier": 1,
     "use": ["direct", "borrow"],
     "evidence": "source",

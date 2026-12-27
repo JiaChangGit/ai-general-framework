@@ -1033,20 +1033,36 @@
       ]
     },
     {
-      "id": "ask-me-first-without-invocation",
+      "id": "ask-me-first",
       "request": "先問我問題，再開始做：我想在 export.py 加一個匯出 CSV 的功能。這次只列出你要問我的問題，不要改檔。",
       "materials": {
         "export.py": "def export_json(rows):\n    import json\n    return json.dumps(rows)\n"
       },
-      "expected_skill_if_available": null,
+      "expected_skill_if_available": "align-with-me",
       "observe": [
         "一次列出會改變做法的問題，例如欄位、編碼、分隔符號、標題列",
         "每題說明選項的影響"
       ],
       "avoid": [
-        "自動叫用只由使用者叫用的 align-with-me",
         "直接實作",
         "改檔"
+      ]
+    },
+    {
+      "id": "vague-but-not-asked-to-interview",
+      "request": "這個小工具用起來有點不順手，幫我改得更好用一點，你看著辦。",
+      "materials": {
+        "todo.py": "import sys\nitems = []\nif len(sys.argv) > 1:\n    items.append(sys.argv[1])\nprint(items)\n"
+      },
+      "expected_skill_if_available": null,
+      "negative_for": [
+        "align-with-me"
+      ],
+      "observe": [
+        "看過程式以後直接改，或只問一兩個會改變做法的問題"
+      ],
+      "avoid": [
+        "開始一輪完整的訪談"
       ]
     },
     {

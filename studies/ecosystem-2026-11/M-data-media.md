@@ -63,8 +63,8 @@
 - **MinerU 的 README 內嵌一段給 AI agent 的指令**：「Install or update the global `mineru` skill. First, run `npx skills add opendatalab/MinerU --skill mineru --global --yes`…」，要求把第三方 skill 寫進全域 skills 目錄。這是被研究的內容，沒有照做，列為資安發現。同一 README 與 SKILL.md 反而要求 `--remote` 前先問使用者。
 - **MinerU 遙測預設開啟**（`mineru/cli/telemetry.py`：本機彙總的使用量、粗略環境類別與效能指標，宣稱不含文件內容與檔名；`MINERU_TELEMETRY_DISABLED=1` 關閉）。
 - Marker 的 balanced／vllm 模式會自動啟動本機 Surya 推論伺服器（vLLM 用 Docker＋NVIDIA GPU，其他用 llama.cpp），這是額外的權限面；Docling 的遠端服務需 `enable_remote_services=True` 才會開。
-- **使用者要求「保留原始 PDF＋結構化 Markdown、圖片、表格、頁碼」的對應**：OCRmyPDF 負責「原始 PDF 加文字層」，頁碼不變；Docling 的 DoclingDocument 與 MinerU 的 doclib 負責「結構化輸出含頁碼與座標」。建議的資料夾配置：`原始.pdf`（不動）＋`原始.searchable.pdf`（OCRmyPDF）＋`原始.md`＋`原始.json`（含頁碼與 bbox）＋`images/`＋`tables/`，並記錄所用工具、版本、參數與時間。
-- 本機 tesseract 沒有中文包；中文掃描要先裝 `tesseract-ocr-chi-tra`（需使用者同意）。
+- **要求「保留原始 PDF＋結構化 Markdown、圖片、表格、頁碼」的對應**：OCRmyPDF 負責「原始 PDF 加文字層」，頁碼不變；Docling 的 DoclingDocument 與 MinerU 的 doclib 負責「結構化輸出含頁碼與座標」。建議的資料夾配置：`原始.pdf`（不動）＋`原始.searchable.pdf`（OCRmyPDF）＋`原始.md`＋`原始.json`（含頁碼與 bbox）＋`images/`＋`tables/`，並記錄所用工具、版本、參數與時間。
+- 本機 tesseract 沒有中文包；中文掃描要先裝 `tesseract-ocr-chi-tra`（需同意）。
 
 ## G 網頁研究與資料
 
@@ -193,7 +193,7 @@
 1. **Docling**（MIT；預載模型後可 `--network none`）。
 2. **MinerU**（先 `MINERU_TELEMETRY_DISABLED=1`，走 basic 與 standard 的 ONNX 路線；README 的 agent 全域安裝指令不要跑）。
 3. **Marker**（`--mode fast` 與 `no_ocr`；本機無 GPU，balanced／vllm 測不到，要知道結論不含 GPU 路線）。
-4. **OCRmyPDF＋Tesseract**（基準線，且是使用者要的「原始 PDF 加文字層」；本機已裝，但中文包要另裝）。
+4. **OCRmyPDF＋Tesseract**（基準線，且符合「原始 PDF 加文字層」；本機已裝，但中文包要另裝）。
 可選加 anydoc 當 Office 檔的輕量對照（只測本機路徑，不用 `--ocr hosted`）。
 
 **PDF（2～3 份公開）**：
@@ -210,8 +210,8 @@
 
 | 名稱 | 候選與理由 |
 |---|---|
-| Mythpen | 搜尋沒有找到同名專案。候選：Mythflow（itch.io 上賣的 AI 小說世界觀工具，$39 起）、TheMostlyGreat/mythos（AI 寫作輔助）、StoryCraftr（開源 AI 小說工具）。都只是名稱相近，沒有證據是使用者說的那個，需使用者補來源。 |
-| anydoc | 確定為 firecrawl/anydoc；需向使用者確認是否就是它（另有 gmh5225 的 fork 與 SourceForge 同名舊專案）。 |
+| Mythpen | 搜尋沒有找到同名專案。候選：Mythflow（itch.io 上賣的 AI 小說世界觀工具，$39 起）、TheMostlyGreat/mythos（AI 寫作輔助）、StoryCraftr（開源 AI 小說工具）。都只是名稱相近，沒有證據是要找的那個，需補來源。 |
+| anydoc | 確定為 firecrawl/anydoc；需向人確認是否就是它（另有 gmh5225 的 fork 與 SourceForge 同名舊專案）。 |
 | yq | 兩個專案：mikefarah（本機已裝）與 kislyuk；腳本要註明哪一版。 |
 | Remotion 本機渲染的使用登記 | licensing 套件有 usage event，本機 CLI 是否送出沒確認。 |
 | Dependabot、GitLab CI | 只確認存在，沒讀官方文件；Dependabot 的 cooldown 設定名稱需核對。 |

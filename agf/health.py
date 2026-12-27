@@ -21,10 +21,7 @@ from . import audit, ecosystem, evidence, gate
 from .common import AgfError
 
 SOURCE = Path(__file__).resolve().parents[1]
-# What the user's reference asks a hand-off to carry, and the agf task field that holds it.
-HANDOFF = {"task_id": "task_id", "goal": "goal", "status": "task_status", "done": "done", "decisions": "decisions", "changed_files": "changed_files",
-           "verification": "verification", "open_problems": "unknowns", "risks": "risks", "next_steps": "next_steps",
-           "branch_commit_worktree": "repository"}
+
 STALE_DAYS = 120
 START_KB = 24  # about 8,000 tokens of Chinese, read again in every conversation
 
@@ -54,7 +51,7 @@ def check_hooks(root: Path) -> list[dict]:
                         found.append(finding("hooks", "WARNING", "no-timeout", f"{event} hook has no timeout; a hung hook stalls the session", relative))
     for path in sorted((root / "templates").glob("*hook*.py")) + sorted((root / "templates").glob("*plugin*.js")):
         text = path.read_text(encoding="utf-8", errors="replace")
-        if re.search(r"""["'\[]\s*claude["',\s]""", text) and re.search(r"subprocess|spawn|exec", text):
+        if re.search(r"""(?:run|Popen|call|check_output|spawn\w*|exec\w*)\(\s*\[?\s*["'`]claude["'`\s]""", text):
             found.append(finding("hooks", "WARNING", "calls-claude", "the hook starts Claude itself, which can trigger the same hook again", path.relative_to(root).as_posix()))
     return found
 
@@ -88,11 +85,6 @@ def _step_sets(lines: list[str], index: int, setting: str) -> bool:
     while end < len(lines) and (not lines[end].strip() or indent(lines[end]) > step):
         end += 1
     return any(line.strip() == setting for line in lines[start:end] if not line.lstrip().startswith("#"))
-
-
-def check_handoff() -> list[dict]:
-    return [finding("handoff", "INFO", "missing-field", f"agf task records have no field for {name}; the reference hand-off list asks for it", field=name)
-            for name, field in HANDOFF.items() if field is None]
 
 
 def check_memory(root: Path) -> list[dict]:
@@ -209,7 +201,6 @@ def health(root: str | Path = SOURCE, scan: bool = False) -> dict:
     run("audit", run_audit)
     run("hooks", lambda: check_hooks(root))
     run("ci", lambda: check_ci(root))
-    run("handoff", check_handoff)
     run("memory", lambda: check_memory(root))
     run("research", lambda: check_research(root))
     if scan:

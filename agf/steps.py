@@ -27,10 +27,14 @@ from .common import AgfError, FileLock
 LOG, STATE, LAST_RUN, CONFIG = ".agf/steps.jsonl", ".agf/steps", ".agf/last-run.json", ".agf/steps.json"
 PLACES = (".ai/HANDOFF.md", "HANDOFF.md", "docs/HANDOFF.md")
 SPARE = ".agf/HANDOFF.md"  # when Git tracks the first of them
+CUT = f"{STATE}/cut-off.json"
 BEGIN, END = "<!-- agf:now（agf start step 會改寫這一段，不要手改） -->", "<!-- /agf:now -->"
 # Only whole lines count as markers: a sentence that mentions them once made the block swallow the user's own rules (review 2026-12-25).
 BLOCK = re.compile(rf"^{re.escape(BEGIN)}[ \t]*\r?\n(?:(?!{re.escape(BEGIN)}).*\n)*?{re.escape(END)}[ \t]*(?:\r?\n|\Z)", re.M)
 MARKERS = re.compile(rf"^(?:{re.escape(BEGIN)}|{re.escape(END)})[ \t\r]*$", re.M)
+SAID = 600             # characters of the last message that are kept when a conversation is cut off
+# In a model's last words, which nobody looks at before they are kept: also a line that only talks about a password or hands one over.
+HANDS_OVER = re.compile(r"(?i)passw|passphrase|\bpwd\b|密碼|口令|authorization\s*:|\bcurl\b.*\s-(?:u|-user)\b|\b(?:token|secret|api[ _-]?key)\s*(?:is|=|:|是|為)")
 LONGEST = 240          # characters in one entry: the page is read at the start of every conversation
 DONE_SHOWN, WHY_SHOWN, NAMES_SHOWN = 3, 6, 6
 FILES = 60_000         # a larger tree is compared by its commit and its status only
@@ -387,6 +391,7 @@ def _record(place: Path, settings: dict, done, why, next_steps, wait, answered) 
     _put(page, text, block)
     if state is not None:
         _save(place / STATE / "last.json", state)
+        (place / CUT).unlink(missing_ok=True)
     result = {"status": "RECORDED", "page": str(page), "now": block, "files": entry["files"], "steps": len(entries)}
     if (test := entry.get("test")) and not test["passed"]:
         result["meaning"] = f"The last check ({test['command']}) " + ("ran out of time (agf check run --timeout SECONDS gives it more)" if test.get("timed_out") else "did not pass") + ", and the page says so."
@@ -567,13 +572,19 @@ def opening(root: Path, session: str, source: str = "startup", host: str = "", c
                 old.unlink(missing_ok=True)
     page = page_path(root, settings)
     found = BLOCK.search(_shown(page))
+    cut, drift = _load(root / CUT), ""
+    if cut:
+        drift = f"\n{_clock(cut['at'])} {cut['why']}，那時有 {cut['count']} 個檔還沒記成一步（{'、'.join(cut['files'])}{'…' if cut['count'] > len(cut['files']) else ''}）。" + (
+            f"最後說的話（自動留下的，沒有核對過）：\n{cut['said']}" if cut["said"] else "")
     if not found:
-        return None
-    drift = ""
+        return f"[agf] 這個專案還沒有交接的那一頁，但有做到一半的事。{drift.strip()}" if cut else None
     last = _load(root / STATE / "last.json")
     if state is not None and last and (names := changed(last, state)):
-        drift = (f"\n這一頁寫好以後，又有 {len(names)} 個檔變了（{'、'.join(names[:NAMES_SHOWN])}{'…' if len(names) > NAMES_SHOWN else ''}）："
+        drift += (f"\n這一頁寫好以後，又有 {len(names)} 個檔變了（{'、'.join(names[:NAMES_SHOWN])}{'…' if len(names) > NAMES_SHOWN else ''}）："
                  "以實際的檔案為準，並在三行裡告訴使用者。")
+    from .alerts import monthly
+    if source not in ("resume", "compact") and (news := monthly()):
+        drift += f"\n{news}"
     action = COMPACTED if source in ("compact", "resume") else UNATTENDED if os.environ.get("AGF_UNATTENDED") == "1" else ASK_FIRST
     if action is ASK_FIRST and session:
         _save(_waits(root, session), "")
@@ -584,6 +595,25 @@ def opening(root: Path, session: str, source: str = "startup", host: str = "", c
     entry = root / "CLAUDE.md"
     there = host == "claude" and entry.is_file() and re.search(rf"^@(?:\./)?{re.escape(name)}\s*$", entry.read_text(encoding="utf-8", errors="replace"), re.M)
     return OPENING.format(page=name, action=action, drift=drift, block="（那一頁已經由 CLAUDE.md 讀進來了。）" if there else found[0].strip())
+
+
+def cut_off(root: Path, why: str, said: str = "") -> None:
+    """The limit is reached or the conversation is about to be shortened, and changed files are not in any step yet: keep what a
+    program can know for the next conversation. Only on this computer, not on the page, which may be in Git; the next step ends it."""
+    settings = config(root)
+    if settings.get("hooks") == "off":
+        return
+    from .ask import private_lines
+    said = said.encode("utf-8", "replace").decode("utf-8")  # half a character would stop the whole note
+    state, before = snapshot(root, settings, time.monotonic() + HOOK_SECONDS), _load(root / STATE / "last.json") or _load(root / STATE / "first.json")
+    names = changed(before, state) if state is not None and before else []
+    if names:
+        private = private_lines(said)
+        kept = "\n".join("（這一行像金鑰或密碼，沒有留）" if number in private or HANDS_OVER.search(line) else line for number, line in enumerate(said.split("\n"), 1)).strip()
+        if not (root / STATE / ".gitignore").exists():
+            _save(root / STATE / ".gitignore", "*\n")  # a project may not exclude .agf/ itself
+        _save(root / CUT, {"at": datetime.now().astimezone().isoformat(timespec="seconds"), "why": why, "files": names[:NAMES_SHOWN], "count": len(names),
+                           "said": kept if len(kept) <= SAID else "…" + kept[-SAID:]})
 
 
 def missing(root: Path, session: str, command: str, said: str = "", over: bool = True) -> str | None:

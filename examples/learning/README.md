@@ -5,7 +5,7 @@
 從框架根目錄讀取 [queue_walkthrough.py](queue_walkthrough.py)。可直接檢視檔案，也可用共同 CLI 限制擷取量：
 
 ```text
-python scripts/agf.py read lines examples/learning/queue_walkthrough.py --max-chars 12000
+python scripts/agf.py read text examples/learning/queue_walkthrough.py --max-chars 12000
 ```
 
 本例的輸入限制來自 [教材規格](../research/mini-spec.md)。先讀 `Queue.submit`、`Queue._commit` 與 `observe`，用 `capacity=2`、`pending=["A"]`、`jobs=["B", "C"]` 靜態追蹤一次。依實際 guard 順序說明結果與狀態，不預先執行也能解釋來源支持的路徑。

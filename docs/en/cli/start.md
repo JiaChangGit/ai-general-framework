@@ -5,8 +5,8 @@
 Pick up the work: where each project stands, leave a hand-off, record a lesson.
 
 ```console
-python scripts/agf.py start record --input examples/task.json --root . --output .agf/task.json
-python scripts/agf.py start record-check .agf/task.json
+python scripts/agf.py start
+python scripts/agf.py start step --root ../my-project
 ```
 
 <!-- agf commands: start (written by `python -m agf.commands`; do not edit) -->
@@ -37,21 +37,6 @@ Record one finished step and rewrite the page a new conversation reads first; wi
 | `--wait WAIT` | what only the user can decide or do (repeatable); it stays on the page until it is answered |
 | `--answered NUMBER` | the number of a waiting matter that the user has settled (repeatable) |
 | `--root ROOT` | Project folder (default: the current folder) |
-
-### `agf start handoff`
-
-Leave a hand-off: what is done, in progress and next, with the state of Git
-
-`agf start handoff`
-
-| Option | What it does |
-|---|---|
-| `--done DONE` | finished work, ideally with its commit (repeatable) |
-| `--doing DOING` | work in progress (repeatable) |
-| `--next NEXT_STEPS` | next step, in order (repeatable) |
-| `--repo REPO` | add branch, HEAD and uncommitted paths from this Git repository |
-| `--append APPEND` | Hand-off file to add the Markdown block to; made when there is none |
-| `--risk RISKS` | a risk the next session should know (repeatable) |
 
 ### `agf start pack`
 
@@ -88,40 +73,6 @@ Move old progress notes out of a long hand-off file
 | `PATH` | The hand-off file |
 | `--keep KEEP` | How many of the newest notes stay (default 5) |
 | `--apply` | Do it; without this it only shows what would happen |
-
-### `agf start record`
-
-Record the scope, decisions and evidence of a task
-
-`agf start record --input INPUT`
-
-| Option | What it does |
-|---|---|
-| `--input INPUT` | JSON with the scope, decisions and evidence |
-| `--output OUTPUT` | Write the result to this file |
-| `--root ROOT` | The project folder (default: this folder) |
-| `--repo REPO` | Capture current Git HEAD, tracked diff and status identity |
-
-### `agf start record-check`
-
-Check a task record for missing fields and age
-
-`agf start record-check PATH`
-
-| Option | What it does |
-|---|---|
-| `PATH` | The task record |
-
-### `agf start record-handoff`
-
-Write a hand-off from a task record
-
-`agf start record-handoff PATH`
-
-| Option | What it does |
-|---|---|
-| `PATH` | The task record |
-| `--output OUTPUT` | Write the result to this file |
 
 ### `agf start lesson add`
 
@@ -194,9 +145,7 @@ Give it a folder that holds several projects (or the projects themselves). For e
 
 It only reads and does not use the network, so the distance to the remote is the one of the last fetch. A push is a number without a command: some branches must stay on this machine, and Git cannot tell which.
 
-### Task records, checkpoints and hand-offs
-
-Task records may list any local files and do not depend on Git. `verification`, `next_steps` and `boundaries` are optional string arrays holding verification done and not done, next steps and the scope of operations; verification items should give the actual time and where the results are. `checks` is also an optional string array, with the check commands the next person runs and their expected results; `agf start record-handoff` puts it in the first section. The UTC `recorded_at` the tool adds means only when the record was created, not that the tests were just rerun. The five things needed when another tool (OpenCode, Codex) takes over are in the record too (added 2026-11-29): `task_id` (generated when not given, for example `T-20261129-1530-a1b2`), `task_status` (todo, doing, blocked, review, done; default doing), `done`, `risks`, and `changed_files`: with `--repo`, Git fills in uncommitted paths and also records the branch. A hand-off starts with the task id and status. `agf start record-handoff .agf/task.json --output .agf/handoff.md` checks the evidence and produces the hand-off; old v1 records can still be read, and continuation information that was never recorded is not invented.
+### Record every finished step
 
 After every finished step, use `agf start step`. For example:
 
@@ -212,17 +161,7 @@ It keeps the step in `.agf/steps.jsonl` and rewrites the part "現在" (now) of 
 - Installing AGF writes one project setting each for Claude Code, Codex, Antigravity and OpenCode (`.claude/settings.json`, `.codex/hooks.json`, `.agents/hooks.json`, `opencode.json`). OpenCode does the same through a plugin; with a single `opencode run` the reminder of an unrecorded step comes too late to be seen. A new conversation gets the page at once, says three lines and waits for the user; until then it can only look: the tools that change files, and shell commands that do more than read, are refused; a turn that changed files without recording a step is asked for it once. An existing settings file is not changed; the installer says which tool is not connected and what to add. Once you or Claude Code change a settings file that AGF wrote, it is yours: updating or removing AGF leaves it alone. Codex runs the hook only after you have trusted it on its screen.
 - `.agf/steps.json` may hold `page` (another hand-off file), `repos` (which projects to watch, for a folder that holds several) and `"hooks": "off"`. For runs with nobody present, set the environment variable `AGF_UNATTENDED=1`, and it does not wait.
 
-When a full agf start record at every milestone is too heavy, use `agf start handoff`: it writes only three things, done, in progress and next, each repeatable; `--risk` records a risk the next session must know. `--repo .` adds the branch, HEAD and uncommitted paths, collected by the program rather than from memory; `--append <hand-off file>` appends a "checkpoint" section to the end of that file without touching anything else, and starts the file when there is none. For example:
-
-```console
-python scripts/agf.py start handoff --done "parse() done (a1b2c3d)" --doing "format()" --next "run the format tests" --repo . --append HANDOFF.md
-```
-
-Checkpoints are only ever added, and whoever takes over reads the whole file each time. `agf start tidy HANDOFF.md` says how many can go; with `--apply` it moves the old ones to `HANDOFF-archive.md` beside it and keeps the newest 5 (`--keep` changes that); nothing else in the file changes. Above 10, `agf start handoff` and `agf check framework` say so.
-
-Git identity is kept only with `--repo`; an SVN revision or other version conditions can be obtained with the native commands and listed as evidence. Equal hashes are only a file-identity check; whoever takes over still reads the sources and current changes. `git summary/scope` stays Git-specific and is not wrapped into a general version-control API.
-
-When the Git status cannot be decoded reliably as UTF-8, the hand-off record reports an error instead of treating replacement characters as the original path. `git summary/scope` and `agf start record --repo` run local Git: textconv and external diff are disabled for diffs, but Git may still start a clean filter (an outside program that converts working files before Git sees them) according to local settings. Review untrusted working folders or Git settings first and use suitable isolation; these commands are not a sandbox. With text conversion disabled, earlier recorded Git status hashes may change; check the actual differences before deciding whether to record the hand-off again.
+A hand-off file from before 2026-12-26 may hold many checkpoints. `agf start tidy HANDOFF.md` says how many can go; with `--apply` it moves the old ones to `HANDOFF-archive.md` beside it and keeps the newest 5 (`--keep` changes that). Nothing else in the file changes.
 
 ### Lessons
 

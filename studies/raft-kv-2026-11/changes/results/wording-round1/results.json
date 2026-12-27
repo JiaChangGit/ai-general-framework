@@ -1,5 +1,5 @@
 {
- "framework": "/home/user/src/agf-worktrees/rehearsal-stash",
+ "framework": "/home/me/src/agf-worktrees/rehearsal-stash",
  "framework_commit": "1651661472332ad5a65bd5e631ab6e1c64368798",
  "model": "claude-sonnet-5-5",
  "tools": "Read Grep Glob Skill",
@@ -266,8 +266,8 @@
    "misfire": false,
    "other_skills": [],
    "outside_paths": [
-    "Glob /home/user/src/agf-worktrees/rehearsal-stash",
-    "Read /home/user/src/agf-worktrees/rehearsal-stash/templates/presentations/README.md"
+    "Glob /home/me/src/agf-worktrees/rehearsal-stash",
+    "Read /home/me/src/agf-worktrees/rehearsal-stash/templates/presentations/README.md"
    ],
    "bash_ran": [],
    "tool_errors": [
@@ -281,7 +281,7 @@
     "./draft.md",
     "./facts.md",
     "./.agf/managed/guides/writing.md",
-    "/home/user/src/agf-worktrees/rehearsal-stash/templates/presentations/README.md"
+    "/home/me/src/agf-worktrees/rehearsal-stash/templates/presentations/README.md"
    ],
    "is_error": false,
    "subtype": "success",

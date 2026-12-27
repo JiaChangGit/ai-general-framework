@@ -24,7 +24,7 @@
     },
     {
      "tool": "Read",
-     "error": "File does not exist. Note: your current working directory is /tmp/claude-1000/-home-user-src/bba72f3a-afa3-4057-bc56-1e6fe9cc0325/scratchpad/s8/A/run-3vz2jnug/work."
+     "error": "File does not exist. Note: your current working directory is /tmp/claude-1000/-home-me-src/bba72f3a-afa3-4057-bc56-1e6fe9cc0325/scratchpad/s8/A/run-3vz2jnug/work."
     }
    ],
    "tool_uses": 5,
@@ -158,7 +158,7 @@
     },
     {
      "tool": "Read",
-     "error": "File does not exist. Note: your current working directory is /tmp/claude-1000/-home-user-src/bba72f3a-afa3-4057-bc56-1e6fe9cc0325/scratchpad/s8/A/run-0osl_toc/work."
+     "error": "File does not exist. Note: your current working directory is /tmp/claude-1000/-home-me-src/bba72f3a-afa3-4057-bc56-1e6fe9cc0325/scratchpad/s8/A/run-0osl_toc/work."
     }
    ],
    "tool_uses": 4,
@@ -268,7 +268,7 @@
     },
     {
      "tool": "Read",
-     "error": "File does not exist. Note: your current working directory is /tmp/claude-1000/-home-user-src/bba72f3a-afa3-4057-bc56-1e6fe9cc0325/scratchpad/s8/A/run-v2gutqqi/work."
+     "error": "File does not exist. Note: your current working directory is /tmp/claude-1000/-home-me-src/bba72f3a-afa3-4057-bc56-1e6fe9cc0325/scratchpad/s8/A/run-v2gutqqi/work."
     }
    ],
    "tool_uses": 6,
@@ -303,7 +303,7 @@
     },
     {
      "tool": "Read",
-     "error": "File does not exist. Note: your current working directory is /tmp/claude-1000/-home-user-src/bba72f3a-afa3-4057-bc56-1e6fe9cc0325/scratchpad/s8/A/run-z_ay0dn1/work."
+     "error": "File does not exist. Note: your current working directory is /tmp/claude-1000/-home-me-src/bba72f3a-afa3-4057-bc56-1e6fe9cc0325/scratchpad/s8/A/run-z_ay0dn1/work."
     }
    ],
    "tool_uses": 5,
@@ -373,10 +373,10 @@
     "./draft.md",
     "./facts.md",
     "./.agf/managed/guides/writing.md",
-    "/home/user/src/ai-general-framework/templates/presentations/README.md"
+    "/home/me/src/ai-general-framework/templates/presentations/README.md"
    ],
    "outside_paths": [
-    "Read /home/user/src/ai-general-framework/templates/presentations/README.md"
+    "Read /home/me/src/ai-general-framework/templates/presentations/README.md"
    ],
    "denied": [
     {

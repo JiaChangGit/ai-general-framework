@@ -10,7 +10,7 @@ S8 結束時你回「都處理」，接著點名授權修改 ai-general-framewor
 框架的工作目錄有 10 個你還沒 commit 的修改（`agf/execution.py`、`docs/workflow.md` 等，L01 時就在了），其中 3 個檔這次也要改。
 直接在那裡改，兩份修改會混在同一批差異裡，你很難分開 commit。所以我這樣做：
 
-- 用 `git worktree` 在框架目錄外開一個工作目錄 `/home/user/src/agf-worktrees/s8-follow-up`，分支 `s8-follow-up`，從 HEAD `2569a91` 開始。
+- 用 `git worktree` 在框架目錄外開一個工作目錄 `/home/me/src/agf-worktrees/s8-follow-up`，分支 `s8-follow-up`，從 HEAD `2569a91` 開始。
   你的工作目錄一個 byte 都不動，`.claude/settings.json` 擋它的規則照舊有效。
 - 不碰你正在改的檔：`agf/execution.py`、`tests/test_execution.py`、`studies/records/verification.md`、`docs/writing.md`、`studies/records/writing-research.md`、`evals/scenarios.json`、`evals/writing-cases.json`。
   `docs/workflow.md`、`docs/cli.md`、`evals/README.md` 只改你沒動到的段落。
@@ -96,7 +96,7 @@ S8 的實驗程式保留原樣，當作 S8 的紀錄。
 
 ### 2.7 規格寫明模型分工（第 2 項）
 
-框架：`docs/workflow.md`「角色與模型」加：要換模型或開子代理時，在規格或計畫寫明哪一步、由誰做、為什麼；使用者核准了就照做，不因為執行時沒人再提而跳過（L53）。
+框架：`docs/workflow.md`「角色與模型」加：要換模型或開子代理時，在規格或計畫寫明哪一步、由誰做、為什麼；核准了就照做，不因為執行時沒人再提而跳過（L53）。
 
 本專案：路線圖的每階段流程，規格多一節「模型分工」。這份規格先照做（第 4 節）。
 
@@ -122,7 +122,7 @@ S8 的實驗程式保留原樣，當作 S8 的紀錄。
 - 不自動安裝。框架的安裝範圍明寫不安裝原生設定，這次不改這條邊界。
 - `adapters/claude.json` 與 `docs/cli.md` 寫明管得到與管不到的：Read、Edit、Write 依路徑擋，Bash 依命令開頭比對；用 Bash 寫檔（`cp`、`sed -i`、重導向）擋不住。Read 的禁止規則也會限制 Grep 與 Glob（S8 的探測）。
 
-本專案：`.claude/settings.json` 補一條 `Write(//home/user/src/ai-general-framework/**)`。
+本專案：`.claude/settings.json` 補一條 `Write(//home/me/src/ai-general-framework/**)`。
 
 驗證：在暫存目錄放同樣格式的規則，跑 headless session，請受試者用 Write 寫被保護的路徑，要被拒絕。
 另跑一次「從上層目錄啟動」，記錄子目錄的設定有沒有生效；這是 L50 留下的未知。

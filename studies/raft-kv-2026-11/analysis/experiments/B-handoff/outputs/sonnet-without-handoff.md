@@ -6,7 +6,7 @@
 - CLAUDE.md 要我先讀的 `docs/HANDOFF_CLAUDE.md`，這個 checkout 裡沒有。`docs/` 底下有 25 個檔案，沒有任何檔名含 HANDOFF。
 - 所以我只能依 CLAUDE.md 本身、`docs/ROADMAP.md` 的片段和 `scripts/status.py` 做核對。
 - 該文件的缺席本身要當成需要核對的事。可能是 experiment 分支刻意移除，也可能是漏了。我無法判斷是哪一種。
-- 檔案位置也不一致。CLAUDE.md 寫專案在 WSL 的 `/home/user/src/Distributed_Key-Value_Store_with_Raft`，目前工作目錄卻是 `/tmp/claude-1000/.../sonnet-without-handoff`。
+- 檔案位置也不一致。CLAUDE.md 寫專案在 WSL 的 `/home/me/src/Distributed_Key-Value_Store_with_Raft`，目前工作目錄卻是 `/tmp/claude-1000/.../sonnet-without-handoff`。
 
 ### 工作樹的未提交變更
 - 開始時的 gitStatus 快照是 `clean`，所以沒有未提交變更。

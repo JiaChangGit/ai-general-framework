@@ -39,9 +39,24 @@ python3 scripts/agf.py install rollback --target ../my-project
 
 ## Remove it
 
+The first line takes AGF off the whole computer. The second takes it out of one project, and the others go on as before.
+
 ```console
+python3 scripts/agf.py install uninstall --computer
 python3 scripts/agf.py install uninstall --target ../my-project --apply
 ```
+
+The first line shows a list and does nothing until you agree, so pasting it deletes nothing yet.
+
+| What | What happens |
+|---|---|
+| The files that AGF put into each project | They go. Files that you changed stay, and it names them |
+| The guard in the settings of the AI tools | Only that part goes; your other settings stay |
+| Tools that AGF downloaded, search indexes, state of past runs | They are deleted; AGF can fetch them again |
+| Your work notes, preferences and lessons, and earlier backups | It asks once whether they stay. Enter keeps them |
+| The folder of AGF itself | It gives you one line at the end, and only you delete it |
+
+It looks for projects in your home folder, five levels deep. Take AGF out of projects elsewhere with the second line first. An AI cannot run the first line for you; it only shows you the list.
 
 ## A product that you sell
 

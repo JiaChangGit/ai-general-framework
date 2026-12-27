@@ -178,7 +178,7 @@ class AskTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("docker"), "needs Docker and the pinned Gitleaks image")
     def test_the_real_gitleaks_catches_a_token_the_built_in_rules_miss(self):
-        token = "sk_" + "live_" + "4eC39HqLyjWDarjtT1zdp7dcQbZ9"  # a fake Stripe key, split so this file does not hold one
+        token = "shp" + "at_" + "eee65f53e9421ce50211670eae679f02"  # a made-up Shopify token, split so this file does not hold one
         self.assertIsNone(ask.scan_text(f"The value was {token} in the old setup."))
         found, status = ask._gitleaks([("note.md", f"The value was {token} in the old setup.\n")])
         if "did not run" in status:
@@ -796,7 +796,7 @@ class AskTests(unittest.TestCase):
             with self.subTest(limit=limit), self.assertRaisesRegex(AgfError, "limit"):
                 ask.load_models(self.models(["groq/small"], {"groq/small": limit}))
 
-    # Token counts are not secrets, and nothing else got through (the user's rule, 2026-12-06)
+    # Token counts are not secrets, and nothing else got through (rule of 2026-12-06)
     def test_a_token_count_line_passes_and_every_other_secret_line_still_stops_the_file(self):
         passes = ["CLOUDFLARE_MAX_TOKENS = 4096", "max_tokens: 8000", "TOKEN_LIMIT=8000", "TOKENS_PER_MINUTE=8000",
                   "max_output_tokens = 4096", "maxTokens: 4096", 'export MAX_TOKENS="4096"']
@@ -814,7 +814,7 @@ class AskTests(unittest.TestCase):
         self.assertEqual(ask.classify(root / "settings.py", root)[0], "private")  # one real match stops the whole file
         self.assertNotEqual(ask.classify(ROOT / "agf" / "ask.py", ROOT)[0], "private")  # the module itself can be reviewed
 
-    # A switch is not a key: `vf_token = true;` kept a published kernel file from review (the user's rule, 2026-12-23)
+    # A switch is not a key: `vf_token = true;` kept a published kernel file from review (rule of 2026-12-23)
     def test_a_line_whose_value_is_true_false_or_null_passes_and_nothing_else_does(self):
         for line in ("vf_token = true;", "\t\t\t\tvf_token = true;", "use_api_key: false", "token = NULL;", '"password": null,', "KEEP_SECRET=True", 'export USE_TOKEN="false"'):
             with self.subTest(passes=line):

@@ -309,7 +309,7 @@ def loosens(target: Path, old: str, new: str) -> str | None:
 
 def check_settings_edit(tool: str, data: dict, target: Path, config: dict) -> None:
     """A settings file: never loosen the guard or skip git hooks; a file the guard protects needs the user's settings
-    grant; every edit is backed up first (the user's rule of 2026-12-06)."""
+    grant; every edit is backed up first (a rule since 2026-12-06)."""
     new = resulting_text(tool, data, target)
     if new is None:
         raise Refuse(f"edits the settings file {target} in a way the hook cannot read; use Edit or Write with the whole text")

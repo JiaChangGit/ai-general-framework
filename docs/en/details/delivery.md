@@ -29,6 +29,14 @@ The `30` in the last line means at most 30 US dollars. To see the open permissio
 - 48 hours at most, then it ends by itself. Only the administrator can write the permission file, so the AI cannot forge one.
 - `agf-grant` has to be installed once; the command is at the top of `templates/agf-grant`.
 
+### When a tool has a serious hole
+
+When `agf check alerts` says that a tool has a serious hole and names a repaired version, the AI may update it without asking first. The tool has to be listed in [third-party.json](../../third-party.json) and lie in your home folder without needing an administrator, and only the same tool in the named version is taken. The order: read the notice; compare the publisher's signature or SHA-256 and scan with `agf safe scan`, and stop when one of them fails; keep the old version and its settings beside the new one; start the new one once; tell you at once what changed, why and how to go back, and record it with `agf start step`.
+
+A poisoned release is stopped first, only a version that has been out for 7 days replaces it, and every key it could read counts as stolen. Ordinary updates, new tools and anything that needs an administrator are asked about as before. Another tool in its place needs more than 1,000 stars, upkeep within six months, a usable licence, a clean scan and the official source; otherwise the AI asks.
+
+### Who can say yes
+
 While you are at the computer, saying yes in the conversation is enough for installing, spending and ordinary settings. Changing main, pushing, deleting files and the guard's own settings always need a permission, because the guard cannot tell whether it is you in the conversation.
 
 ## What the AI does with a permission

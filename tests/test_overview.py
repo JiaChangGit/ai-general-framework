@@ -126,7 +126,7 @@ class OverviewTests(unittest.TestCase):
         self.assertNotIn("without_agf", overview.overview([repo]))
 
     def test_the_command_line_prints_json(self):
-        done = subprocess.run([sys.executable, "-B", "scripts/agf.py", "overview", str(self.project())],
+        done = subprocess.run([sys.executable, "-B", "scripts/agf.py", "start", str(self.project())],
                               capture_output=True, text=True, encoding="utf-8", cwd=Path(__file__).resolve().parents[1])
         self.assertEqual((json.loads(done.stdout)["command"], done.returncode), ("start", 0))
 

@@ -46,7 +46,7 @@ Open a permission with a time limit in your own terminal, for 48 hours at most. 
 | `push` | Pushing, opening and merging pull requests, releases |
 | `delete` | Deleting files in the project |
 | `settings` | Settings files that the guard protects |
-| `install` | Software under your own account |
+| `install` | Software under your own account. One exception: when a tool that is already installed has a serious published hole, the AI may update it to the repaired version at once, and tells you right after how to go back |
 | `spend` | Spending more than 10 dollars |
 
 The AI runs `/usr/local/sbin/agf-grant list` to see the permissions, and then uses `agf safe git`, `agf safe push` or `agf safe delete`, which make a backup first. Without a permission it stops and does not look for another way.

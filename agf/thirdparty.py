@@ -310,7 +310,7 @@ def permissions_check(root: Path, paths: dict, found: dict) -> tuple[list[dict],
             permissions.add("run_commands")
         if network:
             permissions.add("network")
-        if declared is None:  # the user's rule (2026-12-19): scripts or commands without a declaration need a person; network
+        if declared is None:  # a rule since 2026-12-19: scripts or commands without a declaration need a person; network
             if runs:          # lines alone stay the network-text warning that --accept-warn covers
                 what = " and ".join(part for part, present in (("scripts", scripts), ("commands for the model or the host", commands)) if present)
                 findings.append({"tool": "agf", "level": "INFO", "rule": "undeclared-permissions", "path": skill_md,  # the approval covers it

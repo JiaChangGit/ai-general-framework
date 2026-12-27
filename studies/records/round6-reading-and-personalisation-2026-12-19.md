@@ -55,10 +55,10 @@ AGF 現在的個人設定（`~/.config/ai-general-framework/profile.json`）只�
 | [stop-slop](https://github.com/hardikpandya/stop-slop) | 19,713 | MIT | 模型依五項各打 1～10 分，總分低於 35 就重寫 |
 | [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) | 1,283 | MIT | 整理 38 種繁體中文的痕跡；README 寫明「改完有沒有人味」沒有辦法自動判分 |
 
-所以不打絕對的分數，改成**數痕跡，和使用者核准的樣本比**。第一次數就看出題庫後來的冊跑掉了：段首粗體每千字從 0 次變成 3～4 次，「所以」開頭從 0.3 次變成約 2 次。
+所以不打絕對的分數，改成**數痕跡，和核准的樣本比**。第一次數就看出題庫後來的冊跑掉了：段首粗體每千字從 0 次變成 3～4 次，「所以」開頭從 0.3 次變成約 2 次。
 
 ## 照這些做了什麼
 
 - `agf source outline`、`source table`：沿章節樹找、照格線讀表格。
 - `agf draft compare`、`draft tone`：查前後矛盾、數痕跡並和核准的樣本比。
-- `agf profile note`、`pending`、`accept`：要求分三層，通用的改框架，個人的依工作種類存在使用者的電腦，其他只屬於那個專案；使用者確認後才生效。
+- `agf profile note`、`pending`、`accept`：要求分三層，通用的改框架，個人的依工作種類存在使用者的電腦，其他只屬於那個專案；確認後才生效。

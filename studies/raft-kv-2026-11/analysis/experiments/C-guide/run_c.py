@@ -14,7 +14,7 @@ sys.path.insert(0, str(HERE.parent / "B-handoff"))
 import run_session  # noqa: E402
 import run_b  # noqa: E402  the same project copy
 
-FRAMEWORK = Path("/home/user/src/ai-general-framework")
+FRAMEWORK = Path("/home/me/src/ai-general-framework")
 BASE = Path(os.environ["S8_BASE"]) / "C"
 LOGS = PROJECT / "artifacts/runs/s8-20261116/C"
 CASES = ["dense-explanation-for-newcomer", "animacy-and-collocation"]

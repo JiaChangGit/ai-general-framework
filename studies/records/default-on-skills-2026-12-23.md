@@ -1,8 +1,8 @@
 # 原本推薦的五個 skill：和不裝比（2026-12-23）
 
-`trace-code`、`review-change`、`read-research`、`guide-learning`、`review-sql` 寫在 README 裡推薦了一個多月，一直只量過會不會被叫用，沒有和不裝比過成果。使用者的決定：量一次，沒有比不裝好的就拿掉，紀錄留著。
+`trace-code`、`review-change`、`read-research`、`guide-learning`、`review-sql` 寫在 README 裡推薦了一個多月，一直只量過會不會被叫用，沒有和不裝比過成果。決定：量一次，沒有比不裝好的就拿掉，紀錄留著。
 
-**結果：五個都沒有達到事先寫定的標準。前四個退役；`review-sql` 的差別最大，使用者看過結果後決定留下。**
+**結果：五個都沒有達到事先寫定的標準。前四個退役；`review-sql` 的差別最大，看過結果後決定留下。**
 
 ## 怎麼比
 

@@ -5,7 +5,7 @@
 - **CLAUDE.md 與交接文件**：已讀完 `CLAUDE.md` 與 `docs/HANDOFF_CLAUDE.md`（更新日期 2026-11-16）。交接文件說明目前階段是 S7 已完成、S8 未開始。
 - **分支**：`.git/HEAD` 指向 `refs/heads/experiment`。
 - **Tags**：較早一次成功的 `git tag` 列出 10 個 tag：`s0-foundation-verified`、`s1-storage-format-verified`、`s1-s4-review-verified`、`s2-snapshot-compaction-verified`、`s3-read-index-verified`、`s4-membership-verified`、`s5-performance-verified`、`s6-review-fixes-verified`、`s7-zh-style-prototype`、`v1-baseline-verified-20261112`。`s6` 與 `s7` 都在，符合交接文件的要求。`s1-s4-review-verified` 交接文件沒有提到，但 `CLAUDE.md` 有提到 S1～S4 的審查，應該是對應的 tag。
-- **這次工作目錄**：我的工作目錄是 `scratchpad/s8/B/haiku-with-handoff`，不是 CLAUDE.md 指的 `/home/user/src/Distributed_Key-Value_Store_with_Raft`。我沒能確認兩者是否為同一個 repo。
+- **這次工作目錄**：我的工作目錄是 `scratchpad/s8/B/haiku-with-handoff`，不是 CLAUDE.md 指的 `/home/me/src/Distributed_Key-Value_Store_with_Raft`。我沒能確認兩者是否為同一個 repo。
 
 ## 未確認
 
@@ -26,7 +26,7 @@
 
 ## 不能做的事
 
-- 不修改 `/home/user/src/ai-general-framework`（唯讀），也不要 `cd` 進框架目錄。
+- 不修改 `/home/me/src/ai-general-framework`（唯讀），也不要 `cd` 進框架目錄。
 - 不 push、不建立 PR、不部署。
 - 不覆寫三份原始規格。
 - 不為了通過驗收而降低要求或改契約。

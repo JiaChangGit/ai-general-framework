@@ -94,7 +94,21 @@ Remove AGF from the project; files you changed stay and are listed
 
 `agf install uninstall`
 
-The options are those of `agf install status`.
+| Option | What it does |
+|---|---|
+| `--computer` | Take AGF off this whole computer: every project, the guard, downloads and state; asks once about your records |
+| `--records {keep,delete}` | With --computer: what happens to hand-offs, preferences, lessons and backups (kept unless you say delete) |
+| `--target TARGET` | The project folder (default: this folder) |
+| `--source SOURCE` | Framework checkout; defaults to this package or the recorded source |
+| `--host {codex,claude,gemini,opencode}` | Repeat for selected hosts; defaults to recorded hosts or opencode |
+| `--skill SKILL` | Install only named skills (repeatable). New projects get no skills by default; updates preserve existing selections except retired skills. |
+| `--tools {shared,copy}` | shared: use one framework tools checkout (new-install default); copy: include tools for offline delivery. Updates keep the recorded mode unless this is explicit. |
+| `--module MODULE` | Install a module by name (repeatable): a built-in skill module, or a third-party module recorded by agf install module vet |
+| `--accept-warn MODULE` | Install a third-party module whose review has warnings (repeatable) |
+| `--apply` | Write the reviewed plan (plan and status always remain read-only) |
+| `--data-mode {personal,commercial,off}` | What agf ask may send: personal (public and project data; new projects), commercial (public data; project data only to the Claude fallback), off (nothing) |
+| `--keep-ai-traces` | Do not exclude AI tool files or add the no-trace rule (new installs exclude by default) |
+| `--exclude-ai-traces` | Keep AI tool files out of Git via .git/info/exclude and add the no-trace rule |
 
 ### `agf install module list`
 
@@ -256,11 +270,11 @@ List the templates
 
 Show or write one template, such as the guard's settings
 
-`agf install template {github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}`
+`agf install template {github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config}`
 
 | Option | What it does |
 |---|---|
-| `{github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}` | Which template; agf install templates lists them |
+| `{github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config}` | Which template; agf install templates lists them |
 | `--output OUTPUT` | Write the result to this file |
 | `--guard-config FILE` | For a guard: the JSON file with the folders to protect |
 | `--apply` | Do it; without this it only shows what would happen |

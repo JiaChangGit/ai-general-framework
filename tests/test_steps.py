@@ -207,6 +207,83 @@ class StepTests(Project):
         self.assertIn("**時間到，沒有跑完**", self.page())
 
 
+class CutOffTests(Project):
+    """The limit is reached, or the conversation is shortened, before the last step was recorded."""
+
+    def transcript(self, *said):
+        path = self.root.parent / "talk.jsonl"
+        rows = [{"message": {"role": "assistant", "content": [{"type": "text", "text": text}]}} for text in said]
+        rows += [{"message": {"role": "user", "content": "x"}}, {"isApiErrorMessage": True, "message": {"role": "assistant", "content": [{"type": "text", "text": "API Error: Rate limit reached"}]}}]
+        path.write_text("not json\n" + "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        return str(path)
+
+    def opening(self, **event):
+        found = self.hook("claude", "SessionStart", **{"source": "startup", **event})
+        return found["hookSpecificOutput"]["additionalContext"] if found else ""
+
+    def test_the_next_conversation_hears_what_was_not_recorded_until_a_step_is(self):
+        steps.record(self.root, ["做完甲"], [], ["做乙"])
+        self.write("a.txt", "two\n")
+        key = "sk-" + "a1B2c3D4" * 5
+        self.assertEqual(self.hook("claude", "StopFailure", error="rate_limit", last_assistant_message="API Error: Rate limit reached",
+                                   transcript_path=self.transcript("舊的一句", f"乙做到一半，剩下第三項。\napi_key = {key}\n先跑測試")), {})
+        text = self.opening()
+        for part in ("額度用完", "1 個檔還沒記成一步（a.txt）", "乙做到一半，剩下第三項。", "先跑測試"):
+            self.assertIn(part, text)
+        for part in ("舊的一句", "API Error", key):
+            self.assertNotIn(part, text)
+        self.assertNotIn("第三項", self.page())  # the page may be in Git
+        if os.name == "posix":
+            self.assertEqual((self.root / steps.CUT).stat().st_mode & 0o777, 0o600)
+        steps.record(self.root, ["做完乙"], [], ["做丙"])
+        self.assertNotIn("額度用完", self.opening())
+
+    def test_nothing_is_kept_when_everything_is_recorded_or_the_hook_is_off(self):
+        steps.record(self.root, ["做完甲"], [], ["做乙"])
+        self.hook("claude", "StopFailure", error="server_error")
+        self.assertFalse((self.root / steps.CUT).exists())
+        self.write("a.txt", "two\n")
+        (self.root / ".agf/steps.json").write_text('{"hooks": "off"}', encoding="utf-8")
+        self.hook("claude", "StopFailure", error="server_error")
+        self.assertFalse((self.root / steps.CUT).exists())
+        self.assertEqual(self.hook("claude", "PreCompact"), {})
+
+    def test_words_that_hand_over_a_login_are_left_out_and_git_does_not_see_the_note(self):
+        steps.record(self.root, ["做完甲"], [], ["做乙"])
+        self.write("a.txt", "two\n")
+        self.write(".gitignore", ".ai/\n")  # it does not exclude .agf/
+        value = "a1B2c3D4" * 5
+        lines = ["glpat-" + value, "hf_" + value, "npm_" + value, "sk_" + "live_" + value, "Authorization: token " + value, "curl " + "-u me:" + "hunter2 x", "--password hunter2",
+                 "the password is hunter2", "密碼是 hunter2"]
+        self.hook("claude", "StopFailure", error="rate_limit", transcript_path=self.transcript("剩下第三項 \ud800\n" + "\n".join(lines)))
+        kept = (self.root / steps.CUT).read_text(encoding="utf-8")
+        self.assertIn("剩下第三項", kept)
+        self.assertNotIn("hunter2", kept)
+        self.assertNotIn(value, kept)
+        self.assertNotIn("cut-off", self.git("status", "--short", "-uall"))
+
+    def test_a_project_without_a_page_hears_it_too(self):
+        self.opening()
+        self.write("a.txt", "two\n")
+        self.hook("claude", "StopFailure", error="rate_limit", transcript_path=self.transcript("做到一半"))
+        self.assertIn("還沒有交接的那一頁", self.opening())
+        self.assertIn("做到一半", self.opening())
+
+    def test_before_a_conversation_is_shortened_the_summary_is_told_what_to_keep(self):
+        steps.record(self.root, ["做完甲"], [], ["做乙"])
+        self.write("a.txt", "two\n")
+        done = subprocess.run([sys.executable, "-B", str(HOOK), "claude"], capture_output=True, text=True, encoding="utf-8", timeout=30,
+                              input=json.dumps({"hook_event_name": "PreCompact", "session_id": "s", "cwd": str(self.root), "trigger": "auto"}))
+        self.assertIn("摘要時務必保留", done.stdout)
+        self.assertFalse(done.stdout.lstrip().startswith("{"))
+        self.assertIn("被壓縮", self.opening(source="compact"))
+
+    def test_only_claude_code_reports_these_two_moments(self):
+        for host, there in (("claude", True), ("codex", False), ("gemini", False)):
+            events = manage.step_hook(host, "python3", ROOT / "scripts/agf.py")
+            self.assertEqual(("PreCompact" in events, "StopFailure" in events), (there, there), host)
+
+
 class HookTests(Project):
     def test_every_host_gets_the_page_and_the_order_to_wait(self):
         self.assertEqual(self.hook("claude", "SessionStart", source="startup"), {})
@@ -335,7 +412,7 @@ class InstallTests(unittest.TestCase):
         script = Path("/x y/scripts/agf.py")
         for host, own in (("claude", "claude"), ("codex", "codex")):
             hooks = json.loads(manage.step_hook(host, "python3", script))["hooks"]
-            self.assertEqual(set(hooks), {"SessionStart", "PreToolUse", "Stop"})
+            self.assertEqual(set(hooks) - {"PreCompact", "StopFailure"}, {"SessionStart", "PreToolUse", "Stop"})
             command = hooks["Stop"][0]["hooks"][0]["command"]
             self.assertIn(f"p='/x y/templates/step-hook.py'; sys.argv=[p,'{own}']", command)
         agy = json.loads(manage.step_hook("gemini", "python3", script))["agf-steps"]

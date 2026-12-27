@@ -9,7 +9,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from agf import manage
+from agf import manage, steps
 from agf.common import AgfError
 from tests.support import GUIDES, write_module, write_modules
 from tests.third_party_support import Registry, git, make_checkout, scanners_ran, skillspector_skipped, trial_clean
@@ -750,11 +750,11 @@ class ProjectTests(unittest.TestCase):
         args = argparse.Namespace(operation="install", target=str(self.root), source=str(self.source), host=["opencode"], skill=["trace"], tools="copy", apply=True)
         manage.project(args)
         cli = self.root / ".agf/managed/runtime/scripts/agf.py"
-        for command in (["doctor", "--host", "opencode"], ["context", "--help"], ["diagram", "--help"]):
+        for command in (["check", "tools", "--host", "opencode"], ["read", "--help"], ["make", "--help"]):
             with self.subTest(command=command):
                 process = subprocess.run([sys.executable, str(cli), *command], cwd=self.root, capture_output=True, encoding="utf-8", timeout=30, check=False)
                 self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
-        result = json.loads(subprocess.run([sys.executable, str(cli), "doctor"], cwd=self.root, capture_output=True, encoding="utf-8", timeout=30, check=True).stdout)
+        result = json.loads(subprocess.run([sys.executable, str(cli), "check", "tools"], cwd=self.root, capture_output=True, encoding="utf-8", timeout=30, check=True).stdout)
         self.assertEqual(result["hosts"]["opencode"]["authentication"], "not_checked")
         manifest = json.loads((self.root / ".agf/manifest.json").read_text(encoding="utf-8"))
         self.assertIn(".agf/managed/runtime/agf/cli.py", manifest["files"])
@@ -938,7 +938,7 @@ class ProjectTests(unittest.TestCase):
         # Third change: details left open were asked again at the start of the next session (T report).
         self.assertIn("附上建議做法", rules)
         self.assertIn("不算開始時要問的事", rules)
-        self.assertIn(".ai/HANDOFF.md", read("templates/claude-continuity-hook.py"), "the hook looks where the rule writes")
+        self.assertIn(".ai/HANDOFF.md", steps.PLACES, "the hook looks where the rule writes")
         for name in ("docs/practices.md", "docs/workflow.md"):
             self.assertIn("之後才要做的決定", read(name), name)
 

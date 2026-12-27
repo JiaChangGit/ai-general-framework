@@ -32,7 +32,7 @@ python3 scripts/agf.py install exact --target ../my-project --host opencode --sk
 | Option | Meaning |
 |---|---|
 | `--host` | The AI tool you use: `claude`, `codex`, `gemini` (also for Antigravity) or `opencode`. You can give it more than once |
-| `--skill` | Adds a skill. `review-sql` looks at slow queries and database changes. `align-with-me` talks through every decision before the work starts, and only you can call it |
+| `--skill` | Adds a skill. `review-sql` looks at slow queries and database changes. `align-with-me` talks through every decision before the work starts; asking to be questioned first is enough to call it |
 | `--data-mode` | Whether unpublished files may go to models of other companies. `personal` allows it, `commercial` keeps them from the free models, `off` sends nothing |
 | `--keep-ai-traces` | Do not keep AI files and signatures out of Git |
 | `--tools copy` | Copies the tools into the project, for a computer without a network. Normally all projects share the AGF folder |

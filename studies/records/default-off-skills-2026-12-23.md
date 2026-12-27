@@ -1,6 +1,6 @@
 # 五個預設關閉的 skill：和不裝比（2026-12-23）
 
-`test-first`、`finish-branch`、`design-ui`、`humanize-text`、`write-skill` 一直是「觸發量過，對成果有沒有幫助沒量過」。使用者的決定：量一次，沒有比不裝好的就拿掉，紀錄留著。
+`test-first`、`finish-branch`、`design-ui`、`humanize-text`、`write-skill` 一直是「觸發量過，對成果有沒有幫助沒量過」。決定：量一次，沒有比不裝好的就拿掉，紀錄留著。
 
 **結果：五個都沒有比不裝好，全部退役。**
 

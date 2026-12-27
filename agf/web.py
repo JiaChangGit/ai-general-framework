@@ -244,7 +244,8 @@ def site(args) -> dict:
     else:
         base, unread = _written(args.base).rstrip("/"), []
         start = base
-        pages = list(dict.fromkeys([base + "/", *_site_map(base)]))
+        mapped = _site_map(base)
+        pages = list(dict.fromkeys([base + "/", *mapped]))
         only = ["--include", rf"^https?://{re.escape(base.partition('://')[2])}(/|$|#|\?)"]
         with tempfile.TemporaryDirectory() as place:
             listing = Path(place) / "sitemap.html"  # a page of the map that is missing is a broken link of the map
@@ -278,13 +279,14 @@ def site(args) -> dict:
     alone = [shown(page) for page in pages if _page(shown(page)) not in reached | {"/404"}]
     read = len(pages) - len(unread) - sum(on == "/sitemap.xml" for _, _, on in broken)
     problems = bool(broken or missing)
-    rest = "" if folder or len(pages) > 1 else " Only the start page was read, because the site has no sitemap.xml: give the folder with the finished site instead."
+    rest = "" if folder or mapped else " Only the start page was read, because the site has no sitemap.xml: give the folder with the finished site instead."
     if unread:
         rest += f" {len(unread)} pages are not UTF-8, and their links were not read: {', '.join(unread[:args.show])}."
-    if not report.get("total"):
+    links = report.get("total", 0) - (0 if folder else len(pages))  # without the ones in our own list of the pages of the map
+    if links <= 0:
         rest = " No link was found at all, so nothing was checked."
     broken, missing, unsure = sorted(broken), sorted(missing), sorted(unsure)
-    return {"status": "PROBLEMS" if problems else "INCOMPLETE" if rest else "CLEAN", "pages": read, "links": report.get("total", 0),
+    return {"status": "PROBLEMS" if problems else "INCOMPLETE" if rest else "CLEAN", "pages": read, "links": max(links, 0),
             "links_to_other_sites_not_opened": 0 if args.outside else sum(not _belongs(row["url"], base) and row["url"].startswith("http") for rows in report.get("excluded_map", {}).values() for row in rows),
             "broken": [{"to": to, "answer": answer, "on": page} for to, answer, page in broken[:args.show]], "anchors_missing": [{"to": to, "on": page} for to, page in missing[:args.show]],
             "nobody_links_to": alone[:args.show], **({"other_sites_that_refuse_programs": [{"to": to, "answer": answer, "on": page} for to, answer, page in unsure[:args.show]]} if unsure else {}),

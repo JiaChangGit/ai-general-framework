@@ -484,12 +484,12 @@ class ImpactTests(unittest.TestCase):
         work.mkdir()
         hooks = self.temp / "hooks.json"
         hooks.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command",
-                         "command": "python3 {framework}/templates/claude-continuity-hook.py stop"}]}]}}), encoding="utf-8")
+                         "command": "python3 {framework}/templates/step-hook.py claude"}]}]}}), encoding="utf-8")
         impact._install_hooks(ROOT, work, hooks)
         settings = (work / ".claude" / "settings.json").read_text(encoding="utf-8")
         self.assertNotIn(str(ROOT), settings)
-        self.assertTrue((work / ".claude" / "agf-hooks" / "claude-continuity-hook.py").is_file())
-        self.assertIn(str(work / ".claude" / "agf-hooks" / "claude-continuity-hook.py"), settings)
+        self.assertTrue((work / ".claude" / "agf-hooks" / "step-hook.py").is_file())
+        self.assertIn(str(work / ".claude" / "agf-hooks" / "step-hook.py"), settings)
 
     def test_rules_only_and_skills_only_split_the_install(self):
         result, data = self.run_impact("--ids", "edit", "--runs", "1", "--group", "rules-only", "--group", "skills-only")

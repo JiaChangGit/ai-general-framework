@@ -33,28 +33,28 @@ class ShowTests(unittest.TestCase):
         self.project.mkdir()
 
     def test_a_pipe_gets_json_and_a_terminal_gets_text(self):
-        code, piped = run(["module", "list"], io.StringIO())
+        code, piped = run(["install", "module", "list"], io.StringIO())
         self.assertEqual((code, json.loads(piped)["command"]), (0, "install module list"))
-        code, shown = run(["module", "list"], Terminal())
+        code, shown = run(["install", "module", "list"], Terminal())
         self.assertEqual(code, 0)
         self.assertTrue(shown.startswith("agf install module list: OK\n"), shown[:80])
         self.assertIn("review-sql", shown)
         self.assertNotIn("{", shown)
-        for argv in (["--json", "module", "list"], ["module", "list", "--json"]):
+        for argv in (["--json", "install", "module", "list"], ["install", "module", "list", "--json"]):
             self.assertEqual(json.loads(run(argv, Terminal())[1]), json.loads(piped))
 
     def test_json_after_two_dashes_belongs_to_the_other_program(self):
-        self.assertEqual(cli._wants_json(["run", "--", "tool", "--json"]), (["run", "--", "tool", "--json"], False))
+        self.assertEqual(cli._wants_json(["check", "run", "--", "tool", "--json"]), (["check", "run", "--", "tool", "--json"], False))
 
     def test_every_view_keeps_errors_findings_and_exit_codes(self):
-        code, shown = run(["project", "status", "--target", str(self.project / "absent")], Terminal())
+        code, shown = run(["install", "status", "--target", str(self.project / "absent")], Terminal())
         self.assertEqual(code, 2)
         self.assertIn("ERROR", shown)
         self.assertIn("absent", shown)
 
     def test_a_first_install_says_what_comes_next_and_the_commands_can_be_pasted(self):
         with mock.patch.object(show.shutil, "which", side_effect=lambda name: None):
-            code, shown = run(["project", "install", "--target", str(self.project), "--host", "claude", "--apply"], Terminal())
+            code, shown = run(["install", "exact", "--target", str(self.project), "--host", "claude", "--apply"], Terminal())
         self.assertEqual(code, 0, shown)
         following = shown.split("接著：")[1]
         self.assertIn("Explain what this project does", following)
@@ -88,7 +88,7 @@ class ShowTests(unittest.TestCase):
     def test_the_overview_shows_what_waits_and_the_command_whole(self):
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.project)], check=True)
         (self.project / "new.txt").write_text("x", encoding="utf-8")
-        shown = run(["overview", str(self.project)], Terminal())[1]
+        shown = run(["start", str(self.project)], Terminal())[1]
         self.assertIn("my project  (main, no remote branch)", shown)
         rows = overview._view({"projects": [{"project": "p", "branch": "main", "waiting": [{"kind": "merge", "what": "w", "command": "c" * 300}]}]})
         self.assertIn("c" * 300, rows[-1])

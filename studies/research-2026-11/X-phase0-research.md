@@ -68,7 +68,7 @@
 |---|---|---|---|---|
 | using-superpowers | 65 | 每個對話開頭，「有 1% 機率適用就必須叫 skill」，連釐清問題之前都要先查 skill | 先叫 skill；宣告「Using X」；有 checklist 就建 todo；process skill 先於 implementation skill；12 項 Red Flags 對照表；使用者／CLAUDE.md 指示優先 | **部分覆蓋**：project-rules.md「skill」那條要求符合描述就叫用，但框架刻意不強制「1% 就叫」，也沒有 Red Flags 反合理化表。缺：反駁藉口的表格、subagent 不適用的 stop 標記。框架的取捨（少而專、描述觸發）與此相反，屬設計差異，不是缺漏 |
 | writing-skills | 399 | 建立、修改、驗證 skill。把寫 skill 當 TDD：先跑沒有 skill 的子代理看它怎麼合理化（RED），寫 skill 反駁（GREEN），補漏洞（REFACTOR） | Iron Law「沒有失敗測試就不寫 skill」；四類 skill（技術、模式、參考、紀律）；description 不可摘要流程；Anti-Patterns；建立檢查表 | **部分覆蓋**：框架有 `evals/` 的觸發與行為案例，但沒有「先看基準失敗再寫 skill」的明文流程，也沒有 description 陷阱的規則。未讀框架 evals 內容，細節「未確認」 |
-| brainstorming | 316 | 任何創作性工作之前。先弄清楚使用者實際要什麼 | 先判斷已知什麼；先查專案；第一則訊息回述需求（約 200 字）；邊問邊回放（200–300 字一段）；攤開 2–3 種做法並由使用者選；依規模寫 short／full 設計文件；builder check（派新子代理讀文件並提問，只回一輪）；HARD-GATE：設計文件核准前不得寫程式 | **大部分覆蓋**：align-with-me（一次問完、附建議、白話解釋）＋ templates/spec.md（問題、驗收、範圍、設計、風險）。缺：(a) 「兩三種做法並選一」沒有硬性步驟；(b) builder check（用新 context 的讀者驗證文件）；(c) HARD-GATE 是無條件擋，框架 align-with-me 只在使用者要求時才用且 `disable-model-invocation`。差異有意：框架偏好「一開始問完」，superpowers 偏好「逐段回放」 |
+| brainstorming | 316 | 任何創作性工作之前。先弄清楚使用者實際要什麼 | 先判斷已知什麼；先查專案；第一則訊息回述需求（約 200 字）；邊問邊回放（200–300 字一段）；攤開 2–3 種做法並由人選；依規模寫 short／full 設計文件；builder check（派新子代理讀文件並提問，只回一輪）；HARD-GATE：設計文件核准前不得寫程式 | **大部分覆蓋**：align-with-me（一次問完、附建議、白話解釋）＋ templates/spec.md（問題、驗收、範圍、設計、風險）。缺：(a) 「兩三種做法並選一」沒有硬性步驟；(b) builder check（用新 context 的讀者驗證文件）；(c) HARD-GATE 是無條件擋，框架 align-with-me 只在要求時才用且 `disable-model-invocation`。差異有意：框架偏好「一開始問完」，superpowers 偏好「逐段回放」 |
 | writing-plans | 204 | 有 spec 之後、動手前，給「沒看過這個 codebase 的工程師」的計畫 | 範圍檢查；先列檔案結構；任務大小（能獨立被審查退回的最小單位）；每步一個動作＋可檢查結果；每個 task 含測試、指令、預期輸出；禁止 TBD；自我檢查；執行交接 | **部分覆蓋**：templates/spec.md 的「計畫」表有階段、驗收、模型、用量，但沒有「每步一個動作、附完整指令與預期輸出」的粒度，也沒有「禁止佔位符」規則。粒度過細是否值得，視使用情境，框架不一定要補 |
 | using-git-worktrees | 167 | 開始需要隔離的功能工作、或執行計畫前 | Step 0 偵測是否已隔離；優先用宿主原生 worktree 工具，否則 git worktree；檢查目錄已被 ignore；安裝相依；確認乾淨基準測試；回報 | **未覆蓋**（僅 workflow.md 一句：worktree 不等於執行環境隔離）。框架沒有隔離工作區的 skill；對個人單人專案可能不需要，屬取捨 |
 | subagent-driven-development | 339 | 計畫中有獨立任務、當前 session 有子代理 | 每個 task 派新 implementer；task 級審查（規格符合＋品質）；fix loop；模型選擇；最後整個 branch 審查；完成契約；常見藉口表 | **部分覆蓋**：workflow.md「角色與模型」有「只帶必要背景、附可重查材料、接回結果時核對實際差異與測試」。缺：兩階段審查（先規格再品質）、implementer 回報狀態（DONE／NEEDS_CONTEXT／BLOCKED 這類，v5 文章所述；v7 是否仍同，未逐行核對）、fix loop 上限 |
@@ -80,7 +80,7 @@
 | requesting-code-review | 95 | 完成任務、大功能、合併前 | 取 BASE／HEAD SHA；派 code-reviewer 子代理（只給描述、需求、SHA，不給 session 歷史）；分 Critical／Important／Minor 處理；審查者錯了要帶理由反駁 | **部分覆蓋**：review-change 規範「怎麼審」，workflow.md 有「換模型獨立審查」「獨立審查不先餵預期答案」。缺：「何時必須請審查」的觸發規則與固定的審查委託範本 |
 | receiving-code-review | 205 | 收到審查意見、實作之前 | 六步（讀、重述、對照程式驗證、評估、回應、逐項實作）；禁止「You're absolutely right!」；不清楚就先問；外部審查者要先驗證；YAGNI 檢查；何時反駁 | **未覆蓋**：框架沒有「收到審查意見該怎麼處理」的規則。practices.md 只有「接回結果時核對實際差異」（針對子代理）。這是明確缺口 |
 | finishing-a-development-branch | 225 | 實作完成、測試通過，要決定如何整合 | 驗證測試；偵測環境（含 detached HEAD）；決定 base branch；列出選項（merge、push＋PR、保持原樣）；執行；清理 worktree；discard 只在使用者明確要求 | **部分覆蓋**：project-rules.md「Git 與授權」（本地 commit 可做，push／PR 要另外授權）。缺：完成後的選項流程與 worktree 清理。框架「從不 push／PR」的授權立場比它更保守 |
-| （第 15 個）diagnosing-superpowers | 120 | superpowers 的 session 出錯、想知道原因或產生 bug report | 與使用者確認出錯點；讀磁碟上的逐字稿；以證據回報 | 不適用（僅對 superpowers 本身） |
+| （第 15 個）diagnosing-superpowers | 120 | superpowers 的 session 出錯、想知道原因或產生 bug report | 與人確認出錯點；讀磁碟上的逐字稿；以證據回報 | 不適用（僅對 superpowers 本身） |
 
 **總結覆蓋**：完全覆蓋 1（verification-before-completion）；大部分覆蓋 3（brainstorming、dispatching-parallel-agents、systematic-debugging）；部分覆蓋 7；未覆蓋 2（using-git-worktrees、receiving-code-review）。
 

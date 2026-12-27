@@ -17,7 +17,7 @@
 | 模型 | `claude-sonnet-5-5`；換模型任務的第二段用 `claude-haiku-5-5` |
 | 框架版本 | 分支 `s12-framework` 的 `e063dc8` |
 | 受試者能用的工具 | Read、Grep、Glob、Edit、Write、Skill；沒有 Bash |
-| 框架組 | 規則、7 個 skill、續接 hook，hook 設定開了 `save_prompts`（[evals/impact/continuity-hooks.json](../../evals/impact/continuity-hooks.json)） |
+| 框架組 | 規則、7 個 skill、續接 hook，hook 設定開了 `save_prompts`（`evals/impact/continuity-hooks.json`（2026-12-26 拿掉了）） |
 | 對照組 | 只有任務檔 |
 | 只有規則／只有 skill | 只用在固定成本的探測：框架安裝但不帶 skill；或只帶 skill，刪掉 `CLAUDE.md`、`AGENTS.md`、`.agf/`。兩組都沒有 hook |
 | 預算 | 使用者給約 4 美元 |
@@ -89,7 +89,7 @@
 
 ## 花費
 
-觸發 1.24 美元，成效 1.90 美元（其中補跑的 3 次共 0.16），上層目錄啟動的探測 0.01 美元，合計約 3.15 美元，在使用者給的約 4 美元內。
+觸發 1.24 美元，成效 1.90 美元（其中補跑的 3 次共 0.16），上層目錄啟動的探測 0.01 美元，合計約 3.15 美元，在預定的約 4 美元內。
 
 ## 重跑
 

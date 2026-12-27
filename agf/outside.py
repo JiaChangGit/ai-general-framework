@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 from pathlib import Path, PurePosixPath
 import platform
@@ -23,6 +24,7 @@ from .common import AgfError, FileLock, read_json
 
 TABLE = Path(__file__).resolve().parents[1] / "adapters/tools.json"
 MOST = 300_000_000
+MOVED = "moved.json"  # on this computer: versions that agf/repair.py took instead of the ones in the table
 MACHINES = {"amd64": "x86_64", "x86_64": "x86_64", "arm64": "aarch64", "aarch64": "aarch64"}
 SECRET = re.compile(r"TOKEN|SECRET|PASSW|PASSPHRASE|CREDENTIAL|KEY|AUTH|COOKIE|(?:^|_)PAT$|^AWS_|^SSH_", re.I)
 
@@ -36,8 +38,20 @@ def shelf() -> Path:
     return (given if given.is_absolute() else Path.home() / ".local" / "share") / "agf" / "tools"  # a relative one would depend on where one stands
 
 
+def _moved() -> dict:
+    try:
+        value = json.loads((shelf() / MOVED).read_text(encoding="utf-8"))
+        return {name: row for name, row in value.items() if isinstance(row, dict) and isinstance(row.get("version"), str) and isinstance(row.get("part"), dict)
+                and row["part"].get("files")} if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def _entry(name: str) -> tuple[dict, dict]:
     tool = read_json(TABLE)["tools"][name]
+    other = _moved().get(name)
+    if other and other.get("instead_of") == tool["version"]:  # as soon as AGF names another version itself, that one counts
+        return {**tool, "version": other["version"]}, other["part"]
     machine = MACHINES.get(platform.machine().lower(), platform.machine().lower())
     here = "windows-x86_64" if os.name == "nt" else f"{platform.system().lower()}-{machine}"  # Windows on ARM runs programs for x86_64
     if part := tool.get("any") or tool.get(here):
@@ -96,15 +110,61 @@ def _unpack(raw: bytes, part: dict, folder: Path) -> None:
                 keep(item.name, lambda item=item: box.extractfile(item).read(), bool(item.mode & 0o100))
 
 
-def folder(name: str) -> Path:
-    """The folder of a program, fetched now when it is not here yet."""
-    if there := ready(name):
-        return there
+def _published(address: str) -> str:
+    """The SHA-256 that the publisher itself shows for this file: GitHub's list of the release, or the list beside it on nodejs.org."""
+    if found := re.fullmatch(r"https://github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/([^/]+)", address):
+        source = f"https://api.github.com/repos/{found[1]}/releases/tags/{found[2]}"
+    elif address.startswith("https://nodejs.org/dist/"):
+        source = f"{address.rpartition('/')[0]}/SHASUMS256.txt"
+    else:
+        raise AgfError(f"No list of checksums is known for {address}.")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(source, headers={"User-Agent": "agf-check/1.0"}), timeout=30) as answer:
+            raw = answer.read(5_000_000).decode("utf-8", "replace")
+        name = address.rpartition("/")[2]
+        shown = (next((row.get("digest") or "" for row in json.loads(raw)["assets"] if row["name"] == name), "").removeprefix("sha256:") if found
+                 else next((line.split()[0] for line in raw.splitlines() if line.split()[1:] == [name]), ""))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Unavailable(f"Could not read {source}: {error}") from error
+    if not re.fullmatch(r"[0-9a-f]{64}", shown):
+        raise AgfError(f"{source} shows no SHA-256 for {name}.")
+    return shown
+
+
+def move(name: str, version: str, check) -> Path:
+    """Use another version of a program on this computer. `check(folder, program)` names what speaks against it, before anything uses it."""
     tool, part = _entry(name)
+    part = json.loads(json.dumps(part).replace(tool["version"], version))
+    for file in part["files"]:
+        file["sha256"] = _published(file["url"])
+    there = (shelf() / f"{name}-{version}").is_dir()  # the copy to go back to, or one that another process fetched
+    place = _fetch(name, {**tool, "version": version}, part)
+    problem = check(place, part.get("program", "."))
+    with FileLock(shelf() / ".lock"):
+        if problem:
+            if not there and _moved().get(name, {}).get("version") != version:
+                shutil.rmtree(place)
+            raise AgfError(problem)
+        value = {**_moved(), name: {"instead_of": read_json(TABLE)["tools"][name]["version"], "version": version, "part": part}}
+        new = shelf() / f".{MOVED}"
+        new.write_text(json.dumps(value, indent=1), encoding="utf-8")
+        os.replace(new, shelf() / MOVED)
+    return place
+
+
+def folder(name: str) -> Path:
+    """The folder of a program, fetched now when it is not here yet; not when it is off because of a serious hole."""
+    from .repair import stopped
+    if why := stopped(name):
+        raise Unavailable(why)
+    return ready(name) or _fetch(name, *_entry(name))
+
+
+def _fetch(name: str, tool: dict, part: dict) -> Path:
     place = shelf() / f"{name}-{tool['version']}"
     with FileLock(shelf() / ".lock"):
-        if there := ready(name):  # another process was faster
-            return there
+        if place.is_dir() and (place / part.get("program", ".")).exists():  # another process was faster
+            return place
         print(f"[agf] first use: fetching {name} {tool['version']} ({tool['home']}) into {shelf()}", file=sys.stderr, flush=True)
         work = Path(tempfile.mkdtemp(prefix=f".{name}-", dir=shelf()))
         try:

@@ -65,7 +65,7 @@
 - **優點**：skill 描述的常駐成本很小。
 - **缺點**：S8 實驗 A 的框架組多花 39%（品質 47 vs 44，滿分 48）。這次最大的浪費不在文字，而在：4 個平行子代理、撞上用量上限後的重試、以及 RTK hook 改寫命令後，自動權限審查要求原樣重送（這次發生了 2 次，每次多一個來回）。
 - **這次改了**：常駐規則的字數維持不變（1,310 → 1,316 字），換成更直接的句子，多了三條這次證實需要的規則；子代理與換模型的成本寫進 workflow。
-- **之後**：（中）用 S8 的實驗方法量一次新規則與舊規則的成本與品質，再決定要不要進一步刪減。（低）在 adapter 註明 RTK 與自動權限審查的互動，請使用者決定要不要在自動模式下停用改寫。
+- **之後**：（中）用 S8 的實驗方法量一次新規則與舊規則的成本與品質，再決定要不要進一步刪減。（低）在 adapter 註明 RTK 與自動權限審查的互動，請人決定要不要在自動模式下停用改寫。
 
 ### 5. 降低 bug 出現
 
@@ -116,7 +116,7 @@
 - **優點**：框架沒有假裝文字能隔離。
 - **缺點**：S8 實測：專案的 deny 規則只在 session 從那個目錄啟動時生效；`git -C . push` 不符合 `Bash(git push:*)`；`python3 -c` 能寫進受保護的目錄。這次 session 從上一層啟動，靠的是上一層的 deny 規則，它確實擋住了寫入框架主目錄（所以這次的修改在 worktree 上做）。hooks 原本標示「未測試」。
 - **這次改了**：`templates/claude-guard-hook.py`：PreToolUse hook，擋下命令列上看得到的 `git push`（包括 `git -C`、`sh -c`、`bash -lc`、`sudo -u`、`rtk proxy`、括號與 `if/then` 包起來的寫法）、建立或合併 PR、`pkill -f`／`killall`、寫入受保護路徑（檔案工具與常見的 shell 寫法）。第一版交給沒參與的模型審查，找到 9 組繞過、4 個誤擋與當掉的情況，都已修正並各加了測試（共 17 個測試）；用 Claude Code 2.1.325 的無頭 session 實測，`git -C <dir> push` 與寫入受保護目錄都被擋下，模型照實回報、沒有嘗試繞過。adapter 另記一筆 `guard_hook`：已實測的情況與沒測過的部分（原本「跑品質檢查的 Stop hook」那一筆仍是未測試）。commit 前看暫存範圍的規則寫進 `delivery.md` 與常駐規則（這次我自己就犯了一次：重設 index 後，先前暫存的刪除跟著進了錯的 commit）。
-- **之後**：（高）由使用者決定是否把 guard hook 裝進使用者層級的 `~/.claude/settings.json`，讓它不論從哪個目錄啟動都生效；裝之前先在一個專案試用一陣子。（中）CI、容器在這幾個專案都沒用到，維持現狀，不擴充。
+- **之後**：（高）由人決定是否把 guard hook 裝進使用者層級的 `~/.claude/settings.json`，讓它不論從哪個目錄啟動都生效；裝之前先在一個專案試用一陣子。（中）CI、容器在這幾個專案都沒用到，維持現狀，不擴充。
 
 ## 這次的修改
 
@@ -134,7 +134,7 @@
 
 ## 之後的優先順序
 
-1. 決定 guard hook 要不要裝到使用者層級（需要使用者決定；影響所有 session）。
+1. 決定 guard hook 要不要裝到使用者層級（需要決定；影響所有 session）。
 2. `agf project status` 偵測「session 可能從上層啟動、skill 不會被列出」。
 3. 在另一個專案用一陣子新規則，再用 S8 的方法量一次成本與品質。
 4. `debug-root-cause` 加「先驗證前提、成功要附證據」。
@@ -153,7 +153,7 @@
 | 撞到 token 牆之後，接著做的動作會多耗 token | 續接 hook：額度用完（StopFailure）、壓縮前後（PreCompact、PostCompact）、session 結束、換模型前，各寫一份 checkpoint（時間、分支、最近的 commit、未提交的檔案、最後的訊息）；新 session 開始時提示先讀交接檔與 checkpoint，回到快取已過期的 session 時提示重讀的費用 | 量測裡的新 session 都先讀了 checkpoint，但工作狀態本來就在檔案裡，沒有省到錢。互動模式的 Claude Code 已內建「額度恢復後自動繼續」（最多三次），框架不重做 |
 | 主動記錄與交接，避免不同模型的認知不一致 | Stop hook：這個 session 在交接檔更新之後又 commit 了，就提醒一次更新交接檔；SessionStart 把交接檔與 checkpoint 的位置告訴新 session，不論它是哪個模型 | 單元測試 14 個；無頭探測看到 SessionStart、Stop、SessionEnd 確實觸發。PreCompact、PostCompact、StopFailure、PreModelSwitch 沒有在真實 session 觸發過；Stop 的提醒模型有沒有照做，也沒有實測 |
 | 要有方法測框架有沒有幫助、有沒有多耗 token | `evals/host/impact.py`：同一批任務在裝框架、沒裝框架兩組各跑幾次，用隱藏檢查判成敗，四種 token 分開記；有總預算上限，被額度打斷後可以在新的目錄補跑，再合併成一份報告 | 第一次量測：計畫 32 次完成 27 次，兩組都 100% 通過，框架組多花 20%～45% |
-| 逐步個人化，例如教學文件的格式 | 只寫建議，沒有實作（這一輪使用者選了其他三項優先） | 見下面「個人化的建議」 |
+| 逐步個人化，例如教學文件的格式 | 只寫建議，沒有實作（這一輪先做其他三項） | 見下面「個人化的建議」 |
 | skill、CI、hooks 要更豐富，也要確認有正確觸發 | 觸發量測 12 個情境（新增 2 個）；GitHub Actions 的手動 workflow；續接 hook 涵蓋 7 個事件 | 該用的 8 個命中 5 個，不該用的 4 個沒有誤觸；workflow 還沒在 GitHub 上跑過 |
 | 問題盡量在一開始問完 | 常駐規則、`align-with-me`、`workflow.md`：一開始就問完；之後才冒出來、安全又能還原的問題，照建議決定，在報告裡說明 | 文字規則，沒有量測 |
 | 問題要寫得更詳細、關鍵字要解釋 | 同上三處：每題寫給沒有背景的人看，第一次出現的名詞先解釋，寫出每個選項會改變什麼 | 文字規則，沒有量測 |
@@ -222,7 +222,7 @@ guard hook 這一輪裝在工作區上一層的 `.claude/settings.json`（不是
 ### 更新後的優先順序
 
 1. （高）縮短 `project-rules.md`：這次量到它是固定成本的大頭（約 1,920 tokens）。刪減後用 `probe-context` 量第一次呼叫的 context，再用 S11 的 8 個任務確認沒有退步。
-2. （中）`save_prompts` 要不要在使用者自己的專案開啟，由使用者決定；開啟前確認 `.agf/` 不會被 commit。
+2. （中）`save_prompts` 要不要在使用者自己的專案開啟，由人決定；開啟前確認 `.agf/` 不會被 commit。
 3. （中）在 GitHub 上實際跑一次 `skill-triggers.yml`（要先 push，並設定 `ANTHROPIC_API_KEY`）。
 4. （中）其他 7 個觸發情境在新描述下重跑一次。
 5. （低）教學文件格式的個人化（第二輪的建議）。
@@ -251,7 +251,7 @@ guard hook 這一輪裝在工作區上一層的 `.claude/settings.json`（不是
 
 ## 第六輪（2026-11-21，S16）：兩份需求的對照與路線圖
 
-使用者給了兩份長需求。第一份談框架接下來怎麼演進：跨領域工作、trace 與根因、研究與授權、token、需求理解、多模型、個人化、文件品質、資安、benchmark 與架構原則。第二份要一份可以長期維護的外部資源資料庫。這一輪照使用者的選擇只做分析、資料庫與路線圖，規則、skill 與既有命令都不改。資料庫在 [docs/ecosystem/](../../docs/ecosystem/README.md)，研究的規格與原始筆記在 [studies/ecosystem-2026-11/](../ecosystem-2026-11/SPEC.md)。
+使用者給了兩份長需求。第一份談框架接下來怎麼演進：跨領域工作、trace 與根因、研究與授權、token、需求理解、多模型、個人化、文件品質、資安、benchmark 與架構原則。第二份要一份可以長期維護的外部資源資料庫。這一輪只做分析、資料庫與路線圖，規則、skill 與既有命令都不改。資料庫在 [docs/ecosystem/](../../docs/ecosystem/README.md)，研究的規格與原始筆記在 [studies/ecosystem-2026-11/](../ecosystem-2026-11/SPEC.md)。
 
 ### 先說結論
 
@@ -298,7 +298,7 @@ guard hook 這一輪裝在工作區上一層的 `.claude/settings.json`（不是
 - **常駐的模型路由或 gateway**（LiteLLM proxy、RouteLLM 一類）。框架的定位是不當 model orchestrator，宿主本來就能指定子代理的模型。加一個 proxy，就多一個常駐服務、一條資料流和一個供應鏈風險點，換來的選擇使用者手動也做得到。改成一張「什麼任務用什麼模型與 effort」的短表。
 - **每個角色一個常駐 agent。** Planner、Implementer、Reviewer 全部常駐，用量會成倍增加；workflow 已經規定只在增加獨立資訊時分工。
 - **每個領域一個 skill。** SkillsBench：2～3 個專注的 skill 效果最好，4 個以上就下降，軟體工程類只多 4.5 個百分點。領域知識改成按需讀的清單。
-- **外部記憶服務**（向量資料庫、雲端記憶層）。多數會在之後的 session 把記住的內容再送給模型，和使用者 2026-11-19 的隱私決定衝突；也還沒有證據顯示它比檔案式的交接有效。資料庫的記憶比較逐項標出資料送往哪裡。
+- **外部記憶服務**（向量資料庫、雲端記憶層）。多數會在之後的 session 把記住的內容再送給模型，和 2026-11-19 的隱私決定衝突；也還沒有證據顯示它比檔案式的交接有效。資料庫的記憶比較逐項標出資料送往哪裡。
 - **自動安裝外部 skill 或 MCP。** 第二份需求本身也這樣要求；安裝前照審查清單看過。
 - **資料庫同時存 JSON 與 YAML。** 第二份需求建議兩種都放；兩份會漂移，Python 標準庫也讀不了 YAML，所以只留 `entries.json`，表格由它產生。
 - **和 tools.md 的一句話衝突。** tools.md 寫「不另建中央評分庫」。資料庫不是評分庫：每筆都是有日期的研究紀錄，真正採用前仍要照 tools.md 重查版本與資料流。S17 改寫那一句時一併說明。
@@ -310,7 +310,7 @@ guard hook 這一輪裝在工作區上一層的 `.claude/settings.json`（不是
 | 輪次 | 內容 | 怎麼驗收 |
 |---|---|---|
 | S17 | 共通能力，全部寫在按需讀的文件，不加常駐文字：證據順序與文件不一致的紀錄方式（5.2）、資料分級表（10.2）、模型與 effort 短表與 token 粗估（5.3）、規格樣板（6）；tools.md 與 maintenance.md 指向資料庫 | 準備「README 寫錯」的 trace 題目與「規格沒寫驗收條件」的實作題目，有無框架各跑 2～3 次；確認固定成本沒有增加 |
-| S18 | Benchmark 題目組：C 的 function pointer 與 callback 追蹤、文件誤導、只在對話裡說過的決定、中文改寫盲評；A～D 分組（A 不裝框架、B 只有規則與記憶、C 加 skill、D 再加審查） | 每組每題 3 次，記成敗、四種 token 與時間；費用上限由使用者決定 |
+| S18 | Benchmark 題目組：C 的 function pointer 與 callback 追蹤、文件誤導、只在對話裡說過的決定、中文改寫盲評；A～D 分組（A 不裝框架、B 只有規則與記憶、C 加 skill、D 再加審查） | 每組每題 3 次，記成敗、四種 token 與時間；費用上限由人決定 |
 | S19 | C 與 kernel 的程式理解：把確定性工具接進 `trace-code` 的 reference，圖上的節點附檔案與行號。S16 的試跑已顯示分工：cflow `--cpp`、clang 處理巨集與 `#ifdef`，CodeGraph 補 ops table，callback 沒有工具解得出（[程式理解比較](../../docs/ecosystem/comparisons/code-understanding.md)）；這一輪補測 Serena＋clangd 與 Joern | 用 S18 的 C 題目與一個 kernel 子目錄重跑，比較正確率與花費 |
 | S20 | 研究文件：PDF 解析的接法與引用回查。S16 的試跑建議：文字型用 pymupdf4llm（外部命令）或 Docling 的 JSON，掃描件先用 OCRmyPDF（[文件解析比較](../../docs/ecosystem/comparisons/document-parsers.md)） | 用真實論文（合併儲存格、跨頁表格、公式）與一份中文 PDF 核對頁碼與數字 |
 | S21 | 跨宿主：同一份交接交給 Codex 或 Gemini 接手 | 記下漏掉的資訊與重做的工作 |
@@ -332,7 +332,7 @@ guard hook 這一輪裝在工作區上一層的 `.claude/settings.json`（不是
 2. （高）S18：有標準答案、沒框架容易做錯的題目（C 的函式指標、只在對話說過的決定、允許 Bash 時的 commit 署名），A～D 分組量；同時量「寫作指引拆短版」能不能把多讀的成本降下來（第五輪就排了）。
 3. （中）S17 的變更交給另一個模型獨立審查。
 4. （中）OpenAI 的 doc-gardening：定期比對文件敘述與程式，目前 `check --profile periodic` 只重跑命令。
-5. 其餘照第六輪的路線圖（S19 C／kernel、S20 研究文件、S21 跨宿主；跨宿主需要先在 WSL 安裝 Codex 或 Gemini CLI，要使用者同意）。
+5. 其餘照第六輪的路線圖（S19 C／kernel、S20 研究文件、S21 跨宿主；跨宿主需要先在 WSL 安裝 Codex 或 Gemini CLI，要同意）。
 
 ## 第八輪（2026-11-22，S18）
 
@@ -364,7 +364,7 @@ guard hook 這一輪裝在工作區上一層的 `.claude/settings.json`（不是
 
 更新後的優先順序：
 
-1. （高）使用者核准或否決刪減清單 P1～P6。（S20：核准了 P1～P5；複測後退掉 P5，留下 P1～P4；P6 沒有核准。）
+1. （高）核准或否決刪減清單 P1～P6。（S20：核准了 P1～P5；複測後退掉 P5，留下 P1～P4；P6 沒有核准。）
 2. （高）benchmark 換成預算內量得出差別的設計，先給使用者看樣本數與花費。
 3. （中）把「改寫只用原稿的事實」補進完整版寫作指引並盲評。
 4. （中）S18 審查沒修完的三項；S19 的變更交給另一個模型審查。

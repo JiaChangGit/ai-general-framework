@@ -13,7 +13,7 @@
 | 模型 | 受試 session 用 `claude-sonnet-5-5`；「換模型接手」的第二段用 `claude-haiku-5-5` |
 | 框架版本 | 分支 `s11-framework` 的 `dd19158`（觸發、成效第一次）與 `96af87e`（成效補跑）。兩者之間改的是 guard hook、CI workflow、量測工具與文件。受試者看得到的規則、skill、續接 hook 都沒變；`docs/workflow.md` 多了一行，受試者沒有讀到 |
 | 受試者能用的工具 | Read、Grep、Glob、Edit、Write、Skill；Bash 整個拿掉（模型有試著叫用 Bash，都被拒絕） |
-| 兩組 | **框架組**：`project install --host claude` 裝規則與 7 個 skill，加上續接 hook（[evals/impact/continuity-hooks.json](../../evals/impact/continuity-hooks.json)）。**對照組**：只有任務檔 |
+| 兩組 | **框架組**：`project install --host claude` 裝規則與 7 個 skill，加上續接 hook（`evals/impact/continuity-hooks.json`（2026-12-26 拿掉了））。**對照組**：只有任務檔 |
 | 兩組相同的東西 | 使用者層級的設定照樣載入：全域 `CLAUDE.md`、使用者層級的 skill（受試 session 的清單裡共 37 個 skill，其中 7 個來自框架）、使用者層級的 hook |
 | 預算 | 每個 session 0.4 美元；成效整體 2.6 美元，後來補跑另設 0.9 美元 |
 

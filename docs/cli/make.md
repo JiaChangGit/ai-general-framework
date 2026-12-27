@@ -15,7 +15,6 @@ python scripts/agf.py make page example lessons
 python scripts/agf.py make page check chapter.md --pdf B=spec.pdf --conditions
 python scripts/agf.py make page chapter.md --out chapter.html
 python scripts/agf.py make page review chapter.md --source B=spec.pdf --sources-may-be-sent
-python scripts/agf.py make diagram examples/diagrams/files-transaction.json --format mermaid
 ```
 
 <!-- agf commands: start (written by `python -m agf.commands`; do not edit) -->
@@ -96,18 +95,6 @@ python scripts/agf.py make diagram examples/diagrams/files-transaction.json --fo
 | 選項 | 說明 |
 |---|---|
 | `FOLDER` | 新的資料夾 |
-
-### `agf make diagram`
-
-從簡單的描述產生 Mermaid 或 draw.io 圖
-
-`agf make diagram INPUT --format {mermaid,drawio}`
-
-| 選項 | 說明 |
-|---|---|
-| `INPUT` | 描述方塊和連線的 JSON |
-| `--format {mermaid,drawio}` | 圖的格式 |
-| `--output OUTPUT` | 把結果寫進這個檔 |
 
 ### `agf make text compare`
 
@@ -237,7 +224,7 @@ python scripts/agf.py make film check my-film --image 有ffmpeg的映像
 
 `agf make text compare` 找新稿子用到的技術名稱（欄位、狀態、命令），把寫完的部分怎麼說同一個名稱並排列出，少見的在前面；`--name` 指定名稱，`--common` 調整「太常見就不列」的門檻。它不判斷有沒有矛盾，要人或模型讀。`agf make text tone` 數十二種常見的 AI 中文習慣（段首粗體、自問自答的小標、空泛的形容等）每千字出現幾次，和使用者核准的文字比，多出兩倍以上又多出 `--margin` 次就列出來（`DRIFTED`，退出碼 1）；粗體佔全文的比例也比（Markdown 和 HTML 的標記，不含標題；樣式表設定的粗體看不出來）。它量不出文字好不好；種類參考 [speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw) 與 [stop-slop](https://github.com/hardikpandya/stop-slop)（都是 MIT），規則是自己寫的。
 
-`natural` 指出一份作品裡像 AI 做的地方，不給分數：2026-12-22 的盲測裡，分數和使用者的感覺對不上，照分數改寫也沒有比較自然。`agf make natural text` 列出三種習慣在哪幾句（「不是…而是…」、三項以上並列、用引號強調；真人和模型的作品相比，模型在這三種明顯較多），和兩種錯（回 `WARN`）：夾在中文字中間的半形標點、一句話裡有兩個冒號。`agf make natural motion` 讀 Lottie 檔或動作清單（JSON：`element`、`property`、`start`、`duration`、`easing`），列出用最多次的長度和間隔、哪些動作同時開始。`agf make natural voice` 讀 16-bit WAV，列出每個停頓和說話的速度；給 `--heard`（`templates/voice/listen.py` 聽寫的結果）就核對有沒有念錯字，聽起來不同就回 `MISREAD`，退出碼 1，因為那是錯誤，不是風格；聽寫自己也會聽錯，所以要去聽那幾個地方。數字聽寫出來都是「2024」，分不出念的是年份還是數量，所以另外列在 `listen_yourself`，要自己聽。`agf make natural page` 用 [Impeccable](https://github.com/pbakaus/impeccable)（Apache-2.0，容器、斷網）找常見的 AI 網頁樣子，沒有那個映像回 3。習慣只提醒，不擋；**它不能證明是誰做的**，真人也會這樣寫。
+`natural` 指出一份作品裡像 AI 做的地方，不給分數：2026-12-22 的盲測裡，分數和人的感覺對不上，照分數改寫也沒有比較自然。`agf make natural text` 列出三種習慣在哪幾句（「不是…而是…」、三項以上並列、用引號強調；真人和模型的作品相比，模型在這三種明顯較多），和兩種錯（回 `WARN`）：夾在中文字中間的半形標點、一句話裡有兩個冒號。`agf make natural motion` 讀 Lottie 檔或動作清單（JSON：`element`、`property`、`start`、`duration`、`easing`），列出用最多次的長度和間隔、哪些動作同時開始。`agf make natural voice` 讀 16-bit WAV，列出每個停頓和說話的速度；給 `--heard`（`templates/voice/listen.py` 聽寫的結果）就核對有沒有念錯字，聽起來不同就回 `MISREAD`，退出碼 1，因為那是錯誤，不是風格；聽寫自己也會聽錯，所以要去聽那幾個地方。數字聽寫出來都是「2024」，分不出念的是年份還是數量，所以另外列在 `listen_yourself`，要自己聽。`agf make natural page` 用 [Impeccable](https://github.com/pbakaus/impeccable)（Apache-2.0，容器、斷網）找常見的 AI 網頁樣子，沒有那個映像回 3。習慣只提醒，不擋；**它不能證明是誰做的**，真人也會這樣寫。
 
 `agf make page 資料夾` 把一個資料夾的 Markdown 和圖做成網站：網頁由 [VitePress](https://vitepress.dev/) 產生，圖由 [D2](https://d2lang.com/) 畫，亮色、暗色和手機寬度都有，不從別的網站載入東西。第一次用時下載兩個工具（固定版本，和清單上的雜湊一樣才留下）；電腦上沒有夠新的 Node.js 也會下載一份，只給 AGF 用。`--base /專案名/` 給 GitHub Pages，`--base ./` 讓網頁不用伺服器就能打開。`--out` 指到放著別的東西的資料夾會停下來，因為 VitePress 會先清空它。它會執行那個資料夾自己的設定檔，只用在信得過的資料夾。
 
@@ -249,4 +236,4 @@ python scripts/agf.py make film check my-film --image 有ffmpeg的映像
 
 `agf make page review` 請另一家的模型（Codex CLI）拿來源核對教學頁，可以一次給好幾頁、好幾份來源（`--source 代號=檔案`，PDF、HTML、純文字或程式碼）。它在暫存資料夾裡只放這幾個檔，對方只能讀、不能連網路，並且每比對一句就要附頁碼和原文；程式再把每段原文找一次：在那一頁（`on-the-page`；沒有頁碼的來源另外列出行號 `line`）、在別頁（`on-another-page`）、找不到（`not-found`，放進 `not_counted`，不算數）。`to_decide` 是對方認為有問題的，`pages_without_a_statement` 是沒有人看過的頁。超過三分之一的原文找不到時，`next_steps` 會請你一次少送幾頁再問；`--focus` 不要規定「每段至少幾句」，那樣會換來編造的原文。沒有任何一句對得上、沒有一個命令印出來源的文字、或沒跑完，都回 `NOT_A_REVIEW`（退出碼 1）。**來源的全文會送出去**，很多規格和論文不允許，所以沒加 `--sources-may-be-sent` 就只回 `BLOCKED`（5），不會送；`--dry-run` 只顯示要送的提示。頁面裡有像金鑰或個人資料的內容、或專案不是 `personal` 模式時也不送；來源被擋下時，`blocked` 會說是檔名還是內容，內容列出行號（`lines`），不印出那一行寫了什麼。`--focus "先看哪裡、哪些已經談定"` 會附在提示後面。它核對的是「原文有沒有這句話」，頁面對不對還是要你讀。
 
-`agf make diagram` 將 flowchart／sequence／state 的 JSON 模型轉成圖源；`--format mermaid` 預設採 `look: neo`。模型需有 1–15 個節點、每個標籤 1–12 個顯示字元（不計 `<br/>` 換行），超過就拆圖或明確映射短別名，不自動截斷。流程圖節點可加 `"shape": "decision"` 畫菱形，所有出線都需非空條件標籤；draw.io 也保留菱形。其他圖型直接改[圖解樣板](../../templates/diagrams/README.md)，不另外包 JSON 語法。轉成圖片用 mermaid-cli：`mmdc -i 圖.mmd -o 圖.svg`；成功的輸出仍要看過意思和版面。[圖解範例](../../examples/diagrams/README.md)列出它看了什麼。
+流程圖、時序圖和狀態圖，直接照[圖解樣板](../../templates/diagrams/README.md)寫 Mermaid，再用 mermaid-cli 轉成圖片：`mmdc -i 圖.mmd -o 圖.svg`。成功的輸出仍要看過意思和版面。

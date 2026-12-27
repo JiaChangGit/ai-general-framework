@@ -11,9 +11,8 @@
     python evals/host/impact.py regrade OUT_DIR --tasks FILE --out NEW_DIR
 
 Each task in evals/impact/tasks.json is run --runs times in each group. The
-framework group gets `project install --host claude` with the chosen skills,
-and, with --hooks, a .claude/settings.json built from that file (for example
-the continuity hooks); the control group gets the task files only. Two more
+framework group gets `install exact --host claude` with the chosen skills,
+and, with --hooks, a .claude/settings.json built from that file; the control group gets the task files only. Two more
 groups split the framework's fixed cost: rules-only (the install without
 skills) and skills-only (the skills without CLAUDE.md, AGENTS.md and .agf/).
 Neither gets the hooks. Each part records first_context_tokens, what the
@@ -128,7 +127,7 @@ def _install_like_a_user(framework: Path, work: Path, packs: list[str]) -> None:
 
 
 def _install(framework: Path, work: Path, skills: list[str], hosts: tuple[str, ...] = ("claude",)) -> None:
-    argv = [sys.executable, "-B", str(framework / "scripts/agf.py"), "project", "install", "--target", str(work),
+    argv = [sys.executable, "-B", str(framework / "scripts/agf.py"), "install", "exact", "--target", str(work),
             *[part for host in hosts for part in ("--host", host)], *[part for skill in skills for part in ("--skill", skill)], "--apply"]
     subprocess.run(argv, cwd=work.parent, check=True, stdout=subprocess.DEVNULL)
 

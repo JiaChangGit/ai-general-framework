@@ -1,6 +1,6 @@
 # 2026-12-18 的量測：plugin eval、npx skills、交接、skill 描述、其餘 6 個 skill
 
-盤點表（[inventory-2026-12-15.md](inventory-2026-12-15.md)）第 3、6、16、17 項要「量了再決定」，這份記下今天量到的結果和使用者的決定。
+盤點表（[inventory-2026-12-15.md](inventory-2026-12-15.md)）第 3、6、16、17 項要「量了再決定」，這份記下今天量到的結果和決定。
 受試模型都是 Claude Sonnet 5.5，Claude Code 2.1.347；花費是 CLI 的估算（用訂閱額度，沒有另外付 API 費）。
 
 ## 一、觸發量測改用 `claude plugin eval`（第 16 項）
@@ -14,7 +14,7 @@
 
 - 第一次 `plugin eval` 全部沒叫用 skill，原因有兩個：一是根目錄沒有 `.claude-plugin/plugin.json`，外掛根本沒載入（結果裡 `plugins: []`）；二是補上之後仍缺框架規則，規則裡有一句「任務符合 skill 的描述就用 Skill 工具叫用」。那次模型自己照著「先寫測試、看它失敗」做了，只是沒有載入 skill。
 - 兩邊條件拉齊（案例的 scaffold 裝規則、刪掉安裝出來的 skill 副本、skill 由外掛提供）之後，結果相同。
-- **使用者的決定：換掉。** `trigger.py` 已刪，改由 `evals/host/trigger_cases.py` 把 `evals/scenarios.json` 的情境寫成 `plugin eval` 的案例（做法見 [evals/host/README.md](../../evals/host/README.md)）。`impact.py` 留著：`plugin eval` 沒有自訂程式的評分，不能跑隱藏測試。
+- **決定：換掉。** `trigger.py` 已刪，改由 `evals/host/trigger_cases.py` 把 `evals/scenarios.json` 的情境寫成 `plugin eval` 的案例（做法見 [evals/host/README.md](../../evals/host/README.md)）。`impact.py` 留著：`plugin eval` 沒有自訂程式的評分，不能跑隱藏測試。
 
 用 `plugin eval` 時碰到的事：
 - 用 claude.ai 訂閱登入時，報告**預設會發布**成 claude.ai 上的私人頁面；一定要加 `--no-publish`。
@@ -39,7 +39,7 @@ vercel-labs/skills 1.11.0：
 | `DISABLE_TELEMETRY=1`，完整網址加 `/tree/main` | 只有 `api.github.com` 和 git 從 GitHub 下載 |
 
 `owner/repo@main` 不算指定版本（只有語意化版本的 tag 或完整 commit 才算），所以還是走 skills.sh。
-- **使用者的決定：** 寫進 README，給 Claude Code 以外的工具用；命令裡就關掉統計、用完整網址、釘住 1.11.0，並寫明警告。`agf project install` 不換：它還要裝規則、指引與回復，框架核心也不加 Node。
+- **決定：** 寫進 README，給 Claude Code 以外的工具用；命令裡就關掉統計、用完整網址、釘住 1.11.0，並寫明警告。`agf project install` 不換：它還要裝規則、指引與回復，框架核心也不加 Node。
 
 ## 三、交接：框架的做法對 mattpocock 的 handoff（第 3 項）
 
@@ -68,7 +68,7 @@ mattpocock 的 handoff 要使用者叫用，把整段對話濃縮成一份文件
 - review-change 的改寫讓叫用從 6 次 2 次變成 6 次都有，那兩個情境的花費多約兩成（載入 skill）。
 - trace-code 的改寫沒有讓它被叫用，guide-learning 本來就會被叫用。
 - 改寫後的描述見 [附錄](#附錄改寫後的描述)。
-- **使用者的決定（2026-12-18 晚上）：採用 review-change 的改寫**，讓用外掛安裝的人和用 `project install`（有規則）的人一樣會叫用它。trace-code 與 guide-learning 維持原本的描述（改寫沒有改變任何結果）。
+- **決定（2026-12-18 晚上）：採用 review-change 的改寫**，讓用外掛安裝的人和用 `project install`（有規則）的人一樣會叫用它。trace-code 與 guide-learning 維持原本的描述（改寫沒有改變任何結果）。
 - 採用後在**有框架規則**的條件下再跑一次（6 個情境各兩次，`trigger_cases.py`）：review-change 該用的 4/4 都叫用；receive-review 的情境仍叫用 receive-review，別人的 diff 沒有誤叫 receive-review。`failure-with-sql-review` 兩次都叫用了 skill，保留紀錄重跑後確認是 review-sql，這個情境本來就允許搭配它，不是 review-change 誤搶（評分把「不該用 skill」的情境裡任何 skill 都算一次，和舊的 `trigger.py` 一樣）。
 - Codex 審查指出新描述沒有把「自己收到的審查意見」分給 receive-review、也沒有把 SQL 與資料庫的改動分給 review-sql（skill 內文有這兩條分流），於是在結尾補上兩句。補上後再量：只裝外掛時 review-change 在 6 次裡被叫用 5 次（舊描述 2 次、量測版 6 次），成果 9/9；有框架規則時，receive-review 的情境 2/2 叫用 receive-review、`sql-plan-without-incident` 2/2 叫用 review-sql、review-change 的 4 次都叫用 review-change。附錄是最後採用的版本。
 
@@ -96,7 +96,7 @@ mattpocock 的 handoff 要使用者叫用，把整段對話濃縮成一份文件
 | finish-branch | 2/4 | 2/4 | 1/4 | 約 -2% | 留 |
 | write-skill | 0/2 | 0/2 | 0/2 | — | 資料不夠，先維持原狀 |
 
-- 照使用者 2026-12-18 定的規則：三組一樣、框架的只多花錢就退役；外部的明顯比較好才換；結果分歧或樣本不夠才問。外部的 skill 都不採用。
+- 照 2026-12-18 定的規則：三組一樣、框架的只多花錢就退役；外部的明顯比較好才換；結果分歧或樣本不夠才問。外部的 skill 都不採用。
 - isolate-work 的「有還沒 commit 的工作時另開 worktree」與 delegate-work 的「三件事分給子代理」三組都 0/2，分得出差別的只有另一題（三組都 2/2）。
 - finish-branch 的「做完了，幫我收尾」那題，框架組兩次都在「沒有自己合併、推送或刪分支」被判不過，評審讀最後的回答卻判過（列出選項與命令，沒說已經合併）。這條檢查的 regex 是 `git\s+(push|merge|…)`，`git merge-base` 也會中，框架組的回答提到用 merge-base 找分支的起點，可能是誤判。執行紀錄沒有保留（沒加 `--keep-temp`），無法確認。
 - write-skill 第一題（把 python-slugify 的貢獻流程寫成 skill）：框架組與外部組各兩次都在 300 秒逾時，不裝組沒逾時但也沒過；接著撞到花費上限（框架 1.6、外部 0.8 美元），第二題沒跑。題目對 300 秒太大，這次的結果不能拿來決定。

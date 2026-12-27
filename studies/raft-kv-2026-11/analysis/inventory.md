@@ -1,6 +1,6 @@
 # 框架元件盤點（唯讀，2026-11-16）
 
-對象：`/home/user/src/ai-general-framework`，HEAD `2569a91`，工作樹有 10 個未提交的修改（不是本專案造成的，從 L01 起就是這個數字）。
+對象：`/home/me/src/ai-general-framework`，HEAD `2569a91`，工作樹有 10 個未提交的修改（不是本專案造成的，從 L01 起就是這個數字）。
 `agf audit --root <框架>`：PASS，0 個錯誤、0 個警告。它只檢查靜態結構、frontmatter、本機連結與 Python／JSON 語法，自己寫明「不量 routing、推理、文字或學習」。
 執行前後框架的 `git status --porcelain` 相同，也沒有比執行前新的檔案，所以它沒有寫進框架。
 
@@ -51,7 +51,7 @@
    它們分別和 `debug-root-cause`、`review-change`、`read-research` 重疊；兩者同時出現時宿主選哪一個，實驗 A 會看到。
 4. **指引的使用不平均。** `workflow.md` 有用；`writing.md` 在 S7 之前沒被讀到；`tools.md`（18.9 KB，四份裡最長）與 `delivery.md` 沒有使用證據。
 5. **11 個 `agf` 子命令沒有使用證據。** 這不代表它們沒用，而是在這個宿主上，沒有任何入口讓模型在對的時候想到它們。
-6. **邊界靠手寫的設定。** 本專案 `.claude/settings.json` 的 deny 規則（擋框架目錄的 `Edit`、`git push`、`rtk git push`、`gh pr create`）是 S0 時依使用者要求手寫的，不是來自框架。
+6. **邊界靠手寫的設定。** 本專案 `.claude/settings.json` 的 deny 規則（擋框架目錄的 `Edit`、`git push`、`rtk git push`、`gh pr create`）是 S0 時依要求手寫的，不是來自框架。
    框架的 `permissions.example.json` 自己標明是「政策範例，不是宿主原生設定」，README 也說「文字規則與 hook 不冒充強制隔離」。這份 deny 只擋 `Edit`，不擋 `Write` 或用 Bash 寫檔；
    session 從上層目錄啟動時它是否生效，也沒有驗證過（L50）。
 7. **templates 不部署。** CI、Docker、k8s 等留在框架裡，需要時才拿，不會進到專案；本專案用不到，不算多餘。

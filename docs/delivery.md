@@ -44,7 +44,7 @@
 | `push` | 推送、開 PR、合併、發布 |
 | `delete` | 刪專案裡的檔 |
 | `settings` | 改守衛保護的設定檔 |
-| `install` | 裝到你帳號底下的軟體 |
+| `install` | 裝到你帳號底下的軟體。已經裝了、而且被公布嚴重漏洞的工具例外：AI 可以直接更新到修好的版本，做完馬上告訴你怎麼退回 |
 | `spend` | 花超過 10 美元 |
 
 AI 執行 `/usr/local/sbin/agf-grant list` 看有哪些許可，再用 `agf safe git`、`agf safe push`、`agf safe delete` 做，每次都先備份。沒有許可就停下來，不換別的方法繞過去。

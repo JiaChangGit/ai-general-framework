@@ -198,6 +198,16 @@ class SiteTest(unittest.TestCase):
         self.assertEqual([(row["to"], row["on"]) for row in result["broken"]], [("/lost", "/sitemap.xml"), ("/no", "/")])
         self.assertEqual((result["pages"], result["links_to_other_sites_not_opened"], result["broken"][0]["answer"]), (2, 2, "404 Not Found"))
 
+    def test_the_list_that_agf_makes_of_a_site_map_is_not_a_link_of_the_site(self):  # 2026-12-26: two pages without a link came out clean, "2 links"
+        for pages in (("/",), ("/", "/b")):
+            answers = {page: b"<p>no link</p>" for page in pages}
+            base = f"http://127.0.0.1:{served(self, answers)}"
+            answers["/sitemap.xml"] = f"<urlset>{''.join(f'<loc>{base}{page}</loc>' for page in pages)}</urlset>".encode()
+            result = self.look(base=base)
+            self.assertEqual((result["status"], result["links"], result["pages"]), ("INCOMPLETE", 0, len(pages)))
+            self.assertIn("No link was found", result["summary"])
+            self.assertNotIn("has no sitemap.xml", result["summary"])
+
     def test_a_live_site_without_a_map_says_that_only_the_start_was_read(self):
         port = served(self, {"/": b'<a href="/ok">x</a>', "/ok": b'<a href="/no">x</a>'})
         result = self.look(base=f"http://127.0.0.1:{port}")

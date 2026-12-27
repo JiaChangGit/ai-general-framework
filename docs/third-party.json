@@ -744,6 +744,30 @@
       }
     },
     {
+      "name": "codegraph",
+      "url": "https://github.com/colbymchenry/codegraph",
+      "version": "1.6.7",
+      "pin": "downloaded at first use, fixed version and SHA-256 per platform in adapters/tools.json (the files of the GitHub release)",
+      "license": {
+        "spdx": "MIT",
+        "basis": "LICENSE in the repository"
+      },
+      "use": "tool",
+      "tier": 2,
+      "where": "agf read callers",
+      "obligations": "None: running it as a separate program has no obligation. The package brings its own Node.js (MIT, with the notices of its parts). Its usage telemetry is on by default; AGF switches it off.",
+      "checked": "2026-12-26",
+      "status": "in use",
+      "covers": [
+        "tool:codegraph"
+      ],
+      "watch": {
+        "ecosystem": "npm",
+        "name": "@colbymchenry/codegraph",
+        "github": "colbymchenry/codegraph"
+      }
+    },
+    {
       "name": "VitePress",
       "url": "https://github.com/vuejs/vitepress",
       "version": "2.0.0-alpha.21",

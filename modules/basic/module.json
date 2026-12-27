@@ -272,6 +272,44 @@
       "removal": "刪掉 ~/.local/share/agf/tools，下次用到會再下載"
     },
     {
+      "name": "leave",
+      "kind": "cli",
+      "paths": [
+        "agf/leave.py"
+      ],
+      "purpose": "把整台電腦的 AGF 移除：專案、守衛、下載的工具、索引和狀態；紀錄問一次要不要留",
+      "trigger": "執行 agf install uninstall --computer",
+      "io": "找家目錄往下五層的專案；刪 ~/.local/share/agf、~/.local/state/agf、~/.cache/agf，和專案裡 AGF 裝的檔",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "project_files"
+      ],
+      "failure": "一樣失敗就列出來，其他照做；AI 執行時只列清單",
+      "validation": "tests/test_leave.py",
+      "removal": "不常駐，不執行就沒有作用"
+    },
+    {
+      "name": "self-repair",
+      "kind": "cli",
+      "paths": [
+        "agf/repair.py"
+      ],
+      "purpose": "AGF 自己下載的工具有嚴重漏洞時，換到沒有漏洞的版本；換不了就停用",
+      "trigger": "執行 agf check alerts；要用到那個工具之前看一次紀錄",
+      "io": "讀上次查到的資安消息；寫 ~/.local/share/agf/tools/moved.json 和 ~/.local/state/agf/alerts-own.json；換版本時向 GitHub 或 nodejs.org 要檔案和它們公布的 SHA-256",
+      "dependencies": [
+        "agf core CLI"
+      ],
+      "permissions": [
+        "network"
+      ],
+      "failure": "新版本有任何一項檢查沒過就丟掉，舊版留著但停用",
+      "validation": "tests/test_repair.py",
+      "removal": "agf check alerts --by-itself off 關掉；刪掉 moved.json 就回到 AGF 寫的版本"
+    },
+    {
       "name": "skill spec check",
       "kind": "cli",
       "paths": [
@@ -330,42 +368,6 @@
       ],
       "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
       "validation": "tests/test_integrations.py",
-      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
-    },
-    {
-      "name": "context",
-      "kind": "cli",
-      "paths": [
-        "agf/context.py"
-      ],
-      "purpose": "從大檔只取需要的行與片段",
-      "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀檔",
-      "dependencies": [
-        "agf core CLI"
-      ],
-      "permissions": [],
-      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
-      "validation": "tests/test_context.py",
-      "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
-    },
-    {
-      "name": "diagram",
-      "kind": "cli",
-      "paths": [
-        "agf/diagrams.py"
-      ],
-      "purpose": "從簡單的描述寫出 Mermaid 或 draw.io 的文字；轉成圖片用 mermaid-cli 或 draw.io",
-      "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀描述的 JSON；寫出圖的文字檔",
-      "dependencies": [
-        "agf core CLI"
-      ],
-      "permissions": [
-        "project_files"
-      ],
-      "failure": "錯誤時回傳 status ERROR、退出碼 2，不留下半套的結果",
-      "validation": "tests/test_diagrams.py",
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
@@ -464,8 +466,8 @@
       "paths": [
         "agf/gittools.py"
       ],
-      "purpose": "Git 狀態快照與改動路徑，給 agf start record 與 agf check 的來源指紋用（agf git 命令已在 Phase 6 封存）",
-      "trigger": "agf start record --repo、agf start record-check、agf check 執行時",
+      "purpose": "Git 狀態快照與改動路徑，給 agf check 的來源指紋用",
+      "trigger": "agf check 執行時",
       "io": "讀 Git 狀態",
       "dependencies": [
         "agf core CLI"
@@ -496,14 +498,14 @@
       "removal": "basic 的一部分，不能單獨移除；不用就不會執行"
     },
     {
-      "name": "task records",
+      "name": "old progress notes",
       "kind": "cli",
       "paths": [
         "agf/evidence.py"
       ],
-      "purpose": "任務紀錄、交接與里程碑檢查點",
-      "trigger": "使用者或 agent 執行這個 agf 子命令時",
-      "io": "讀證據檔；寫交接檔或檢查點",
+      "purpose": "把交接檔裡太多的舊進度移到旁邊的檔",
+      "trigger": "執行 agf start tidy；agf check framework 看到舊進度太多時會提醒",
+      "io": "讀寫交接檔和它旁邊的 -archive 檔",
       "dependencies": [
         "agf core CLI"
       ],
@@ -599,8 +601,8 @@
         "templates/step-hook.py",
         "templates/opencode-step-plugin.js"
       ],
-      "purpose": "每做完一步記一次，改寫交接檔裡新對話先讀的「現在」；漏記時在那一輪結束前提醒",
-      "trigger": "執行 agf start step；Claude Code、Codex、Antigravity 的 SessionStart 和 Stop；OpenCode 的外掛",
+      "purpose": "每做完一步記一次，改寫交接檔裡新對話先讀的「現在」；漏記時在那一輪結束前提醒；Claude Code 上額度用完或壓縮時，留下還沒記的檔名和最後一句話",
+      "trigger": "執行 agf start step；Claude Code、Codex、Antigravity 的 SessionStart 和 Stop；Claude Code 的 PreCompact 和 StopFailure；OpenCode 的外掛",
       "io": "讀 Git 狀態與檔案的雜湊；寫交接檔的 agf:now 區塊、.agf/steps.jsonl、.agf/steps/、.agf/last-run.json；不連網",
       "dependencies": [
         "agf core CLI",
@@ -613,26 +615,6 @@
       "failure": "出錯時不輸出、不擋對話；AI 補記失敗時，同一輪不再擋第二次",
       "validation": "tests/test_steps.py；studies/records/takeover-2026-12-25.md",
       "removal": "在 .agf/steps.json 寫 {\"hooks\": \"off\"} 關掉；agf install uninstall 會拿掉三家的設定檔"
-    },
-    {
-      "name": "continuity hook",
-      "kind": "hook",
-      "paths": [
-        "templates/claude-continuity-hook.py",
-        "templates/claude-continuity-settings.example.json"
-      ],
-      "purpose": "session 開始時提醒讀交接檔，中斷前留下檢查點",
-      "trigger": "Claude Code 的 SessionStart、Stop、SessionEnd 等事件",
-      "io": "讀交接檔與 Git 狀態；寫 .agf/checkpoints/",
-      "dependencies": [
-        "Python 3"
-      ],
-      "permissions": [
-        "project_files"
-      ],
-      "failure": "沒有交接檔或檢查點時什麼都不輸出",
-      "validation": "tests/test_continuity_hook.py",
-      "removal": "從 settings.json 的 hooks 拿掉這一段"
     },
     {
       "name": "git pre-commit hook",

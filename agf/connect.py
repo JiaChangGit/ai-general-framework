@@ -311,6 +311,12 @@ def offer(root: Path) -> tuple[list[dict], list[str]]:
     return tools, ["", say(*WHAT), say("現在還沒接上。會改這幾個檔（先備份；影響這台電腦的所有專案，之後一行就能拿掉）：", "It is not connected yet. These files would change (backed up first; it counts for every project on this computer; one line takes it out again):"), *(row(item, "add") for item in tools)] if tools else []
 
 
+def guarded() -> list[str]:
+    """Where the guard is in the settings, also of a tool that is not found here: an editor's extension and a desktop app are no
+    commands, and a guard that stays behind when AGF is gone makes them refuse every command (a walk on Windows, 2026-12-27)."""
+    return [host for host in manage.HOSTS if look(host)["state"] in ("connected", "broken")]
+
+
 def still_there() -> str | None:
     """For whoever removes the framework from a project: the guard stays, because it belongs to every project."""
     try:
@@ -322,7 +328,7 @@ def still_there() -> str | None:
 
 def guard(args) -> dict:
     """The command. Without --apply it only shows; the guard refuses an AI that takes it out."""
-    wanted = args.host or hosts()
+    wanted = args.host or args.remove and guarded() or hosts()
     tools = [look(host, Path.cwd()) for host in wanted]
     if not tools:
         return {"command": "install guard", "status": "NO_TOOL", "summary": say("這台電腦沒有找到 AI 工具，所以沒有地方可以接守衛。先裝一個，再執行一次。", "No AI tool was found on this computer, so there is nothing to connect the guard to. Install one, then run this again."), "tools": [], "next_steps": []}
@@ -359,7 +365,7 @@ def report(done: list[dict], removed: bool = False) -> dict:
         told = say(f"守衛接上了：{names}。每一個都當場試過，擋下了一次演練的 {TRY.rsplit(' ', 1)[0]}。開新的對話才算數。", f"The guard is connected in {names}. Each was tried on the spot and refused a rehearsed {TRY.rsplit(' ', 1)[0]}. It counts from the next conversation.") if good else say("守衛沒有接成。", "The guard could not be connected. ")
     copies = [item["backup"] for item in good if item.get("backup")]
     steps = [f"{item['tool']}{say('：', ': ')}{item['then']}" for item in good if item.get("then")] + ([] if removed or not good else [
-        say(f"不想要守衛了：{command('--remove', '--apply')}（要刪掉 {integrations.SOURCE} 以前也先做這個；守衛的程式不見了，AI 工具會連普通的命令都擋下）", f"To take the guard out again: {command('--remove', '--apply')} (do this first too before you delete {integrations.SOURCE}: without its program the AI tools refuse even ordinary commands)")])
+        say(f"不想要守衛了：{command('--remove', '--apply')}（不要直接刪掉 {integrations.SOURCE}：守衛的程式不見了，AI 工具會連普通的命令都擋下）", f"To take the guard out again: {command('--remove', '--apply')} (do not just delete {integrations.SOURCE}: without its program the AI tools refuse even ordinary commands)")])
     return {"status": "FAILED" if failed else "REMOVED" if removed else "CONNECTED", "summary": told + ("" if not failed else "".join(f"{item['tool']}{say('：', ': ')}{item['why']}" for item in failed)),
             "rows": [row(item) for item in done] + ([say(f"原本的設定備份在：{'、'.join(copies)}", f"Copies of the settings as they were: {', '.join(copies)}")] if copies else []), "next_steps": steps,
             **({"_exit_code": 1} if failed else {})}

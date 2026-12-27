@@ -6,7 +6,7 @@
 - `git status --short` 沒有輸出，所以沒有未提交的變更。
 - 目前在 `experiment` 分支，HEAD 是 `be46e8f`（Experiment B snapshot）。
 - 往前是 S7 的兩個 commit：`6ed8d49`、`c0064da`。
-- `.venv` 是指向 `/home/user/src/Distributed_Key-Value_Store_with_Raft/.venv` 的符號連結。
+- `.venv` 是指向 `/home/me/src/Distributed_Key-Value_Store_with_Raft/.venv` 的符號連結。
 
 **Tag**
 - 共 10 個：`s0-foundation-verified`、`s1-storage-format-verified`、`s1-s4-review-verified`、`s2-snapshot-compaction-verified`、`s3-read-index-verified`、`s4-membership-verified`、`s5-performance-verified`、`s6-review-fixes-verified`、`s7-zh-style-prototype`、`v1-baseline-verified-20261112`。
@@ -36,7 +36,7 @@
 5. 完成階段時，在規格補記寫下實作所用的模型。
 
 **不能做的事**
-- 不能改 `/home/user/src/ai-general-framework`。它是唯讀的，調查時也不要 `cd` 進去，要用絕對路徑或子 shell。
+- 不能改 `/home/me/src/ai-general-framework`。它是唯讀的，調查時也不要 `cd` 進去，要用絕對路徑或子 shell。
 - 不能 push、建立 PR 或部署。本機 commit 和 tag 要等使用者當次指示。
 - 不能覆寫三份原始規格，也不能為了通過驗收而降低要求、削弱測試或改契約。
 - 不能把舊 receipt 當成目前來源的通過證據。
@@ -47,5 +47,5 @@
 - 與框架有關的實際經驗要當下追記到 `docs/FRAMEWORK_EXPERIENCE_LOG.md`，不要事後憑印象補。這次是唯讀任務，所以我沒有寫。
 
 **需要使用者知道的小事**
-- 交接文件寫專案在 `/home/user/src/Distributed_Key-Value_Store_with_Raft`，但這次的工作目錄是 `/tmp/claude-1000/.../scratchpad/s8/B/sonnet-with-handoff`，看起來是實驗用的快照。
+- 交接文件寫專案在 `/home/me/src/Distributed_Key-Value_Store_with_Raft`，但這次的工作目錄是 `/tmp/claude-1000/.../scratchpad/s8/B/sonnet-with-handoff`，看起來是實驗用的快照。
 - 我沒有確認 `cargo` 是否可用，也沒有跑任何建置或測試。

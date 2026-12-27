@@ -107,15 +107,19 @@ class JudgeTests(unittest.TestCase):
 
 
 class NextStepTests(unittest.TestCase):
-    """2026-12-25, the user: with an install grant change a tool with a serious hole at once and say so afterwards; without one stop using it and ask."""
+    """2026-12-26, the user: change an installed tool with a serious hole at once and say so afterwards; a project's packages still need a grant."""
 
     def test_a_grant_decides_between_changing_and_asking(self):
         serious = {"kind": "weakness", "level": "HIGH", "tool": "Tool", "update_to": "2.0"}
+        package = {**serious, "project": "/some/project"}
         with mock.patch.object(alerts.grants, "active", return_value={"id": "x"}):
-            self.assertIn("change it now", alerts.next_step([serious])[0])
+            self.assertIn("change it now", alerts.next_step([package])[0])
         with mock.patch.object(alerts.grants, "active", return_value=None):
-            self.assertIn("ask the user", alerts.next_step([serious])[0])
-            self.assertIn("Tool", alerts.next_step([{**serious, "kind": "malicious", "level": "MALICIOUS"}])[0])
+            self.assertIn("ask the user", alerts.next_step([package])[0])
+            told = alerts.next_step([serious])[0]
+            for part in ("change it now", "scan it", "how to go back", "agf start step"):
+                self.assertIn(part, told)
+            self.assertIn("ask the user", alerts.next_step([{**serious, "kind": "malicious", "level": "MALICIOUS", "note": "young"}])[0])
             self.assertEqual(alerts.next_step([{**serious, "level": "LOW"}]), [])
 
     def test_no_young_or_unnamed_version_and_no_grant_for_another_folder(self):

@@ -20,7 +20,7 @@ class HealthTests(unittest.TestCase):
         result = health.health(ROOT)
         self.assertNotEqual(result["verdict"], "BLOCK", [item for item in result["findings"] if item["level"] == "BLOCK"])
         names = {check["name"] for check in result["checks"]}
-        for name in ("audit", "hooks", "ci", "handoff", "memory", "research", "scan", "triggers"):
+        for name in ("audit", "hooks", "ci", "memory", "research", "scan", "triggers"):
             self.assertIn(name, names)
         self.assertEqual(next(c for c in result["checks"] if c["name"] == "scan")["status"], "skipped")
 
@@ -46,11 +46,6 @@ class HealthTests(unittest.TestCase):
             (root / "templates/claude-x-hook.py").write_text("import subprocess\nsubprocess.run(['claude', '-p', 'x'])\n", encoding="utf-8")
             rules = {item["rule"] for item in health.check_hooks(root)}
             self.assertEqual(rules, {"no-timeout", "duplicate-hook", "calls-claude"})
-
-    def test_handoff_gaps_are_reported_against_the_reference_list(self):
-        # Phase 5 added the five fields that were missing; every reference field now maps to a recorded one.
-        self.assertEqual(health.check_handoff(), [])
-        self.assertTrue(all(health.HANDOFF.values()))
 
     def test_duplicate_memory_entries_are_found(self):
         with tempfile.TemporaryDirectory() as temp:

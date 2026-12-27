@@ -30,7 +30,7 @@ python3 scripts/agf.py install exact --target ../my-project --host opencode --sk
 | 選項 | 意思 |
 |---|---|
 | `--host` | 你用哪個 AI 工具：`claude`、`codex`、`gemini`（Antigravity 也用這個）、`opencode`。可以寫好幾次 |
-| `--skill` | 多裝一個 skill。`review-sql` 看很慢的查詢和資料庫變更，`align-with-me` 在動手前把決定一題一題談完，只有你能叫它 |
+| `--skill` | 多裝一個 skill。`review-sql` 看很慢的查詢和資料庫變更，`align-with-me` 在動手前把決定一題一題談完；你說「先問我問題再開始」就會用到它 |
 | `--data-mode` | 能不能把還沒公開的檔送給別家的模型。`personal` 可以，`commercial` 不給免費模型，`off` 什麼都不送 |
 | `--keep-ai-traces` | 不要在 Git 裡擋 AI 的檔案和署名 |
 | `--tools copy` | 把工具整份複製進專案，給沒有網路的電腦用。平常共用 AGF 資料夾那一份 |

@@ -39,9 +39,9 @@ LOCK = ".agf/agf.lock"
 POLICY = ".agf/policy.json"
 # Append-only record of what agf did; history is not part of rollback.
 EVENTS = ".agf/history/events.jsonl"
-HANDOFF_SENTENCE = ("Before continuing earlier work, open each of these four paths directly (listings may hide folders; most projects have only one, "
-                    "so a missing one is normal, and no `&&` between them): `.ai/HANDOFF.md`, `HANDOFF.md`, `docs/HANDOFF.md`, "
-                    "`.agf/checkpoints/latest.md`. None of them there: nothing to continue, so start on the request at once. "
+HANDOFF_SENTENCE = ("Before continuing earlier work, open each of these three paths directly (listings may hide folders; most projects have only one, "
+                    "so a missing one is normal, and no `&&` between them): `.ai/HANDOFF.md`, `HANDOFF.md`, `docs/HANDOFF.md`. "
+                    "None of them there: nothing to continue, so start on the request at once. "
                     "Otherwise read the newest one and run the checks it lists first; in a new conversation the first reply is then three lines (where the work stands, "
                     "what comes next, whether something waits for the user), and you wait for the user's go-ahead, even when the first message already says what to do. "
                     "A plain question is answered directly.")
@@ -247,7 +247,7 @@ def _handoff_notices(root: Path, hosts: list[str]) -> list[str]:
         text = _path(root, "AGENTS.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
         text = ""
-    if re.search(r"(?:^|[\s`(/])(?:HANDOFF\.md|checkpoints/latest\.md)", text, re.I):  # a file it can open, not the word
+    if re.search(r"(?:^|[\s`(/])HANDOFF\.md", text, re.I):  # a file it can open, not the word
         return []
     names = " and ".join(HOST_NAMES[host] for host in readers)
     return [f"AGENTS.md does not point to a hand-off file, so {names} start without the last session's state. Add a sentence such as: {HANDOFF_SENTENCE}"]
@@ -699,7 +699,8 @@ def step_hook(host: str, interpreter: str, script: Path) -> str | None:
     handler = {"type": "command", "command": command, "timeout": 20}
     if host == "gemini":  # a list of handlers under each event, and a name for the whole
         return json.dumps({"agf-steps": {"SessionStart": [handler], "PreToolUse": [{"matcher": EDITS[host], "hooks": [handler]}], "Stop": [handler]}}, indent=2, ensure_ascii=False) + "\n"
-    return json.dumps({"hooks": {"SessionStart": [{"hooks": [handler]}], "PreToolUse": [{"matcher": EDITS[host], "hooks": [handler]}], "Stop": [{"hooks": [handler]}]}},
+    more = {"PreCompact": [{"hooks": [handler]}], "StopFailure": [{"hooks": [handler]}]} if host == "claude" else {}
+    return json.dumps({"hooks": {"SessionStart": [{"hooks": [handler]}], "PreToolUse": [{"matcher": EDITS[host], "hooks": [handler]}], "Stop": [{"hooks": [handler]}], **more}},
                       indent=2, ensure_ascii=False) + "\n"
 
 
@@ -900,7 +901,7 @@ def _plan(root: Path, source: Path, hosts: list[str], old: dict | None, selected
         "ready": not drift and not conflicts and not violations,
         "outside_managed_files": _outside(root, ai_traces, (old or {}).get("ai_traces")),
         "scope": "Managed rules, skills and guides; shared references the source tools, copy includes a Python tools snapshot. "
-                 "Outside them only what outside_managed_files lists is written. No host settings, guard or continuity hooks, "
+                 "Outside them only what outside_managed_files lists is written. No host settings, guard, "
                  "dependencies or credentials are installed.",
     }
     return report, desired
@@ -1083,6 +1084,9 @@ def first_mode(root: Path) -> str:
 
 
 def project(args: argparse.Namespace) -> dict:
+    if getattr(args, "computer", False):
+        from . import leave  # it uses this module
+        return leave.computer(args)
     root = Path(args.target).resolve()
     if not root.is_dir():
         raise AgfError(f"Target must be an existing project directory: {root}")
@@ -1494,7 +1498,7 @@ def _removal(root: Path, old: dict, names: list[str]) -> tuple[set, set, list[st
 def _notes_of_the_hook(root: Path) -> list[str]:
     """What the step hook keeps for itself: which files a conversation began with. Nobody reads it afterwards; until 2026-12-26 it stayed behind without a word."""
     folder = _path(root, ".agf/steps")
-    names = [item.name for item in folder.glob("*") if item.is_file() and (item.name in ("first.json", "last.json") or item.name.startswith("session-"))] if folder.is_dir() else []
+    names = [item.name for item in folder.glob("*") if item.is_file() and (item.name in ("first.json", "last.json", "cut-off.json", "lock", ".gitignore") or item.name.startswith("session-"))] if folder.is_dir() else []
     return [f".agf/steps/{name}" for name in sorted(names)] + ([".agf/last-run.json"] if _path(root, ".agf/last-run.json").is_file() else [])
 
 
@@ -1517,6 +1521,8 @@ def _yours(root: Path) -> list[str]:
 
 
 def _uninstall_view(value: dict) -> list[str]:
+    if "rows" in value:  # the whole computer (agf/leave.py)
+        return value["rows"]
     done, rows = value["applied"], []
     if value["kept_changed"]:
         rows += [say("你改過的檔，留著：", "Files you changed; they stay:"), *(f"  {name}" for name in value["kept_changed"][:12]), *(["  …"] if len(value["kept_changed"]) > 12 else [])]
@@ -1755,6 +1761,9 @@ def register(subparsers) -> None:
     operations = command.add_subparsers(dest="operation", required=True)
     for operation in ("plan", "install", "update", "status", "rollback", "remove", "uninstall"):
         parser = operations.add_parser(operation)
+        if operation == "uninstall":
+            from . import leave
+            leave.options(parser)
         parser.add_argument("--target", default=".")
         parser.add_argument("--source", help="Framework checkout; defaults to this package or the recorded source")
         parser.add_argument("--host", type=host_name, choices=HOSTS, action="append", help="Repeat for selected hosts; defaults to recorded hosts or opencode")

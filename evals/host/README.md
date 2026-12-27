@@ -27,7 +27,7 @@ claude plugin eval . --eval-dir evals/host/cases --ablation none --scaffold --tr
 - 不給 `--ids` 就寫出所有帶材料的情境。每次執行都會先清掉 `evals/host/cases/` 再重寫。
 - `plugin eval` 把 `.claude-plugin/plugin.json` 所在的資料夾當成受測的外掛（`agf-skills`），案例也必須放在那個資料夾裡面，所以要在根目錄跑。
 - **一定要加 `--no-publish`**：用 claude.ai 訂閱登入時，報告預設會發布成 claude.ai 上的私人頁面；加了就只留在本機。
-- `--scaffold` 讓每個案例的 `fixture.sh` 執行。它在沙箱外、用你的身分跑，只做三件事：用 `agf project install` 裝好規則（`CLAUDE.md`、`AGENTS.md`、`.agf/managed/`），刪掉安裝出來的 skill 副本（skill 由外掛提供），再複製情境的材料。
+- `--scaffold` 讓每個案例的 `fixture.sh` 執行。它在沙箱外、用你的身分跑，只做三件事：用 `agf install exact` 裝好規則（`CLAUDE.md`、`AGENTS.md`、`.agf/managed/`），刪掉安裝出來的 skill 副本（skill 由外掛提供），再複製情境的材料。
 - `--ablation none` 只跑「裝外掛」那一組。沒裝外掛的那組本來就叫不到框架的 skill，觸發量測用不到；要比有沒有框架的差別，用 `impact.py`。
 - WSL 裝了 Docker Desktop 時，`~/.docker/contexts` 是指到 Windows 的連結，會讓要用 Bash 的案例停在沙箱檢查。換成一般的副本才能跑；那是全域設定，由使用者決定。不要改用 `DOCKER_CONFIG` 指到別處繞過，真的設定在沙箱裡仍然讀得到。
 - 寫一整套題目之前，先用最便宜的模型試三、四題，低於門檻才寫其餘的；用程式評分的格式檢查，先拿試跑的答案驗一次。
@@ -60,7 +60,7 @@ token（input、cache creation、cache read、output 分開）與費用取自 CL
 ```console
 python evals/host/impact.py run --framework . --base /tmp/agf-impact-base --out /tmp/agf-impact-out \
   --model claude-sonnet-5-5 --switch-model claude-haiku-5-5 --runs 2 \
-  --hooks evals/impact/continuity-hooks.json --budget 0.5 --total-budget 3
+  --budget 0.5 --total-budget 3
 python evals/host/impact.py report /tmp/agf-impact-out
 ```
 
@@ -71,7 +71,7 @@ python evals/host/impact.py report /tmp/agf-impact-out
 - 被用量上限打斷時，用 `--ids` 只補跑缺的任務、寫到新的 `--out`，再用 `impact.py report <目錄一> <目錄二> --md <檔案>` 合併；模型、工具、skill、hook 或任務檔不同的目錄不會合併。受試 session 和你自己的對話用同一個額度。
 - 報告的表格另有兩欄：有計畫截斷的任務，第一段實際被截斷了幾次（沒截斷就沒測到「接手」）；受試者讀了幾次工作目錄以外的檔。
 - `--group` 另有 `rules-only`（框架安裝但不帶 skill）與 `skills-only`（只帶 skill，刪掉 `CLAUDE.md`、`AGENTS.md`、`.agf/`），兩組都不裝 hook，用來拆開固定成本。還有 `reviewed`（S18）：和 `framework` 一樣安裝，做完之後再開一個 `--review-model` 的新 session，給它原本的指示與上一段的最後回覆，請它自己讀檔核對、修正並給出最後答案；隱藏檢查看審查之後的結果，花費也算進去。每一段記錄 `first_context_tokens`，也就是第一次呼叫模型時讀進去的 token 數；`probe-context` 任務只要求回覆 OK，最適合拿來比較。
-- `decision-only-in-chat` 與 `decision-only-in-chat-switch` 的關鍵決定只在第一段的對話裡，量的是續接 hook 的 `save_prompts`（`evals/impact/continuity-hooks.json` 已開啟）。
+- `decision-only-in-chat` 與 `decision-only-in-chat-switch` 的關鍵決定只在第一段的對話裡，當初量的是續接 hook 的 `save_prompts`；那個 hook 2026-12-26 拿掉了，題目留著。
 - `--hooks` 用到的框架檔案會複製進受試目錄，設定檔不寫框架的路徑。但 shared 模式的安裝仍會把框架路徑寫進 `.agf/managed/agf-cli.md`（見上面「框架本身的路徑」），所以每次都要看讀取工作目錄以外的次數。
 - 受試者能用 Read、Grep、Glob、Edit、Write、Skill（只有這次安裝的 skill），Bash 整個拿掉；讀寫只限工作目錄。`--base` 必須在家目錄以外（否則家目錄的 `CLAUDE.md` 會被當成上層規則載入，開跑前會擋下）；不載入使用者層的設定、外掛 MCP 與自動記憶，所以和 S18 以前的數字不能直接比。開跑前做 `preflight.py` 的預檢。
 - 任務可以用 `source`（任務檔旁的目錄）當材料、用 `sandbox`（image 與命令）給受試者一個不收參數的 `run_tests`、用 `checks.hidden` 與 `checks.command` 放隱藏測試。所有會執行受試者程式的檢查都只在容器裡跑（Python 片段以隔離模式執行、要印出跑到最後的記號才算通過；隱藏測試命令只覆蓋測試檔，擋不住受試者改 conftest、建置設定或故意造假，量測後要看 `files_changed`）：要先有 Docker 與 `python:3.12-slim`，缺了就在花錢之前停下。

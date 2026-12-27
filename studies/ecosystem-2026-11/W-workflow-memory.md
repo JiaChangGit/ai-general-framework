@@ -150,7 +150,7 @@
 - **讀文件：** DeepEval、Ragas、LiteLLM、RouteLLM、DSPy、GEPA、SWE-bench、Terminal-Bench、LongMemEval 的 README；DeepEval、Ragas 的 telemetry 原始檔；LiteLLM issue #24512、SafeDep 分析；Promptfoo 收購公告。
 - **沒查到：** DeepEval、Ragas 沒讀原始碼結構；Terminal-Bench 2 的資源需求沒查；SWE-bench 系列只讀主 repo，SWE-bench Pro 等其他團隊的版本沒查。
 
-### LiteLLM 的供應鏈事件（使用者要求查）
+### LiteLLM 的供應鏈事件（要求查）
 
 **2026 年發生兩次 PyPI 發版被攻破。**
 
@@ -198,7 +198,7 @@
 | 跨 agent | 交接檔是一般 Markdown，任何宿主可讀 | 多宿主 adapter；部分只能搜尋 | SDK／MCP | 同一 agent 可在多台機器、多頻道 | 檔案＋MCP，任何讀 AGENTS.md 的工具 | Claude Code、Grok、Pi | 只有 Hermes |
 | context 注入 | session-start 只印「先讀哪些檔」，不注入內容 | session 開頭注入索引；PreToolUse 也會注入 | 應用自己決定 | 記憶區塊常駐 system prompt | managed block 寫進 CLAUDE.md 等（常駐） | SessionStart 注入最多 32 KB | 每輪 pre_llm_call 注入；SOUL／rulebook 常駐 |
 | token 成本 | 低：提示幾行，讀檔才付 | 每次工具呼叫多一次 observer 呼叫；注入的索引大小可設預算 | 作者自報檢索約 7K token／次 | 常駐記憶區塊＋做夢的背景呼叫 | 寫入零模型呼叫；常駐決策區塊隨條數增加 | 每 session 最多約 32 KB 常駐 | 第 1、7 層每輪常駐＋寫入時 LLM 與 embedding |
-| 寫入時是否另外送模型 | 否（檢查點是 script 收的事實；`save_prompts` 預設關、使用者決定不開） | **是**（預設 Anthropic 方案或付費雲端 observer；可改本機端點） | **是**（預設 OpenAI） | **是** | 否 | 否 | **是**（預設 OpenRouter embedding＋LLM 抽取） |
+| 寫入時是否另外送模型 | 否（檢查點是 script 收的事實；`save_prompts` 預設關、決定不開） | **是**（預設 Anthropic 方案或付費雲端 observer；可改本機端點） | **是**（預設 OpenAI） | **是** | 否 | 否 | **是**（預設 OpenRouter embedding＋LLM 抽取） |
 | telemetry | 無 | 預設開 | 預設開（PostHog） | 沒查 | README 說沒有 | 沒有 | 沒查 |
 | 本機部署 | 是（標準庫 Python） | 是（Node／Bun＋Chroma；要本機模型才全本機） | 是（self-host Docker；預設仍用 OpenAI） | 是（`letta server`） | 是（npx 或單檔） | 是（Node 22） | 是（Docker；預設 embedding 在雲端） |
 

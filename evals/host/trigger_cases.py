@@ -9,7 +9,7 @@ This replaced evals/host/trigger.py on 2026-12-18. On the same six scenarios wit
 expected result 12 times out of 12; plugin eval cost 0.81 USD and trigger.py 1.20 USD.
 
 Each case is one scenario that carries its materials. Its scaffold script does three things. It runs
-`agf project install` with every skill, so the session gets the CLAUDE.md, AGENTS.md and .agf/managed rules of an
+`agf install exact` with every skill, so the session gets the CLAUDE.md, AGENTS.md and .agf/managed rules of an
 installed project. It then removes the installed skill copies, because the plugin (this checkout's
 .claude-plugin/plugin.json) supplies the skills. Last, it copies the materials. The prompt is the startup text
 from evals/paired/tasks.json followed by the request.
@@ -59,7 +59,7 @@ def _scaffold(depth: int, skills: list[str]) -> str:
         "set -euo pipefail",
         'case_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
         f'framework="$(cd "$case_dir/{up}" && pwd)"',
-        f'python3 -B "$framework/scripts/agf.py" project install --target . --host claude {picks} --apply > /dev/null',
+        f'python3 -B "$framework/scripts/agf.py" install exact --target . --host claude {picks} --apply > /dev/null',
         "rm -rf .claude/skills .agents/skills  # the plugin supplies the skills",
         'cp -R "$case_dir/materials/." .',
         "",

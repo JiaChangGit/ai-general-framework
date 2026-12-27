@@ -27,7 +27,7 @@ class ResultTests(unittest.TestCase):
         isolate_user_settings(self)
 
     def test_every_result_has_the_common_fields_and_keeps_its_own(self):
-        code, value = run("doctor", "--host", "opencode")
+        code, value = run("check", "tools", "--host", "opencode")
         self.assertEqual(code, 0)
         for key in COMMON:
             self.assertIn(key, value)
@@ -36,20 +36,20 @@ class ResultTests(unittest.TestCase):
         self.assertEqual(list(value)[:len(COMMON)], list(COMMON), "common fields come first")
 
     def test_existing_fields_win_over_the_defaults(self):
-        code, value = run("module", "list")
+        code, value = run("install", "module", "list")
         self.assertEqual(code, 0)
         self.assertEqual(value["command"], "install module list")
         self.assertTrue(value["summary"].endswith("modules"))
         with tempfile.TemporaryDirectory() as temp:
-            code, value = run("project", "status", "--target", temp)
+            code, value = run("install", "status", "--target", temp)
         self.assertEqual((code, value["command"], value["status"]), (0, "install status", "NOT_INSTALLED"))
 
     def test_the_command_path_is_filled_in_when_a_tool_does_not_name_itself(self):
-        code, value = run("profile", "show", "--no-user")
+        code, value = run("install", "profile", "show", "--no-user")
         self.assertEqual((code, value["command"], value["status"]), (0, "install profile show", "RESOLVED"))
 
     def test_an_operation_error_keeps_exit_code_2(self):
-        code, value = run("project", "status", "--target", str(Path(tempfile.gettempdir()) / "agf-missing-target-for-test"))
+        code, value = run("install", "status", "--target", str(Path(tempfile.gettempdir()) / "agf-missing-target-for-test"))
         self.assertEqual((code, value["exit_code"], value["status"]), (2, 2, "ERROR"))
         self.assertIn("error", value)
         self.assertEqual(value["findings"][0]["kind"], "error")
@@ -58,14 +58,14 @@ class ResultTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / ".agf").mkdir()
             (Path(temp) / ".agf/policy.json").write_text(json.dumps({"version": 1, "deny": ["network"]}), encoding="utf-8")
-            code, value = run("project", "plan", "--target", temp, "--data-mode", "off")  # model-routing also needs network
+            code, value = run("install", "plan", "--target", temp, "--data-mode", "off")  # model-routing also needs network
             self.assertEqual((code, value["status"]), (5, "POLICY_BLOCKED"))
-            code, value = run("project", "install", "--target", temp, "--data-mode", "off", "--apply")
+            code, value = run("install", "exact", "--target", temp, "--data-mode", "off", "--apply")
             self.assertEqual((code, value["exit_code"], value["status"]), (5, 5, "POLICY_BLOCKED"))
             self.assertEqual(value["policy"]["violations"], [{"module": "basic", "permission": "network"}])
             self.assertIn("error", value)
             self.assertFalse((Path(temp) / ".agf/manifest.json").exists())
-            code, value = run("project", "plan", "--target", temp)  # personal mode, the default, adds model-routing
+            code, value = run("install", "plan", "--target", temp)  # personal mode, the default, adds model-routing
             self.assertIn({"module": "other-models", "permission": "network"}, value["policy"]["violations"])
 
 

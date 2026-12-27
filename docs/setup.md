@@ -12,7 +12,7 @@ python3 scripts/agf.py install guard --apply
 python3 scripts/agf.py install guard --remove --apply
 ```
 
-第一行只列出要改哪幾個設定檔，第二行才改，第三行是拿掉，只有你能做。要刪掉 AGF 的資料夾以前，也先執行第三行。
+第一行只列出要改哪幾個設定檔，第二行才改，第三行是拿掉，只有你能做。要刪掉 AGF 的資料夾以前，先照下面的「移除」做，不然 AI 工具會一直找不到守衛。
 
 - 用 Codex 的話，啟動時它會說有 hook 要你看過，按 `t` 信任，守衛才會開始作用。
 - 想確認接上了，開新的對話，請 AI 執行 `git push --dry-run`。看到「agf guard refused this call」才算。
@@ -37,9 +37,24 @@ python3 scripts/agf.py install rollback --target ../my-project
 
 ## 移除
 
+第一行把整台電腦的 AGF 都拿掉。第二行只拿掉一個專案的，其他專案照常用。
+
 ```console
+python3 scripts/agf.py install uninstall --computer
 python3 scripts/agf.py install uninstall --target ../my-project --apply
 ```
+
+第一行會先列清單，你答應才動手，所以貼了也不會馬上刪東西。
+
+| 東西 | 會怎樣 |
+|---|---|
+| 每個專案裡 AGF 裝的檔 | 拿掉。你改過的檔留著，並列出是哪些 |
+| AI 工具設定裡的守衛 | 只拿掉那一段，其他設定不動 |
+| AGF 下載的工具、搜尋索引、執行狀態 | 直接刪，要用時可以再抓 |
+| 你的交接、喜好、經驗，還有以前的備份 | 問你一次要不要留。直接按 Enter 就是留著 |
+| AGF 自己的資料夾 | 最後給你一行，你貼了才刪 |
+
+它只找家目錄往下五層的專案。放在別處的，先用第二行一個一個拿掉。AI 不能替你執行第一行，它只會把清單列給你看。
 
 ## 要拿去賣的產品
 

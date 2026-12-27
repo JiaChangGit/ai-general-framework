@@ -24,7 +24,7 @@ def _check_line_count(text: str) -> None:
     count = sum(text.count(character) for character in _LINE_BREAKS) - text.count("\r\n")
     count += bool(text and text[-1] not in _LINE_BREAKS)
     if count > MAX_SOURCE_UNITS:
-        raise AgfError(f"Source exceeds {MAX_SOURCE_UNITS} lines; select a smaller local source or use context extract for a known range")
+        raise AgfError(f"Source exceeds {MAX_SOURCE_UNITS} lines; select a smaller local source or read a known range with sed -n")
 
 
 class SourceUnavailable(AgfError):

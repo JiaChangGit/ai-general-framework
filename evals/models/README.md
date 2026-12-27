@@ -41,7 +41,7 @@ python3 -B evals/models/run.py --model claude-haiku-5-5 --backend claude --only 
 | gemini/gemma-4-31b-it | 3 | 0 | 量到一半一直被限速（429），不算數 |
 | claude-haiku-5-5（真的叫一次備援） | — | 5 | 0.0015 美元 |
 
-2026-12-04 晚上量 Cloudflare Workers AI（使用者的免費方案，每天 10,000 neurons）：
+2026-12-04 晚上量 Cloudflare Workers AI（免費方案，每天 10,000 neurons）：
 
 | 模型 | README 12 題 | 埋好的 bug | 結果 |
 |---|---|---|---|

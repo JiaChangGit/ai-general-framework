@@ -247,7 +247,7 @@ class TriggerCaseTests(unittest.TestCase):
         scenarios = json.loads((SOURCE / "evals/scenarios.json").read_text(encoding="utf-8"))["scenarios"]
         positive = {item["expected_skill_if_available"] for item in scenarios}
         skills = {path.parent.name for path in (SOURCE / "skills").glob("*/SKILL.md")}
-        self.assertEqual(sorted(skills - positive - {"align-with-me"}), [], "align-with-me is only called by the user")
+        self.assertEqual(sorted(skills - positive), [])
         for item in scenarios:
             for skill in item.get("negative_for", []):
                 self.assertNotEqual(item["expected_skill_if_available"], skill, item["id"])

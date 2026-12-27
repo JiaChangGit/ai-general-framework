@@ -14,7 +14,7 @@
 
 創作類 2026-12-23 又讀了一輪，影片和小說先看[各主題先看哪個](README.md#各主題先看哪個)。之前的結論：Stickman Kino（全本機、旁白長度決定畫面，TTS 用 Kokoro）、Remotion（個人與三人以下公司免費）、music-composition-skills（純文字的編曲規格，不產生音訊）、Novel Studio（長篇小說的角色、伏筆與章節狀態機）、Open Notebook（NotebookLM 的自架替代，預設綁所有網路介面且沒有密碼，要改綁 127.0.0.1）。
 
-## 使用者要求的標示
+## 需要的標示
 
 只列代表性的項目；完整的標記在 `entries.json` 的 `use` 欄，可以用 `jq` 篩。
 
@@ -30,7 +30,7 @@
 
 ## 待確認的名稱
 
-2026-11-22 使用者確認：FastCtx 是 [yc-duan/fastctx](https://github.com/yc-duan/fastctx)、Mythpen 是 [niyongsheng/mythpen](https://github.com/niyongsheng/mythpen)，兩者都以最新版為準，已寫進資料庫（Fastctx 在 MCP 分類、Mythpen 在寫作分類）。下面是還沒確定的。
+2026-11-22 確認：FastCtx 是 [yc-duan/fastctx](https://github.com/yc-duan/fastctx)、Mythpen 是 [niyongsheng/mythpen](https://github.com/niyongsheng/mythpen)，兩者都以最新版為準，已寫進資料庫（Fastctx 在 MCP 分類、Mythpen 在寫作分類）。下面是還沒確定的。
 
 | 名稱 | 目前的判斷 | 需要使用者做的 |
 |---|---|---|

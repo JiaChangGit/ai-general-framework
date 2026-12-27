@@ -3,7 +3,7 @@
   "note": "Programs that AGF downloads the first time a command needs them (agf/outside.py), each compared with the SHA-256 below before anything of it runs. They are kept in ~/.local/share/agf/tools. Versions, licences and checksums were compared with the publishers on 2026-12-26.",
   "tools": {
     "lychee": {
-      "version": "0.24.2",
+      "listed": "lychee", "version": "0.24.2",
       "for": "links of a finished site (agf make page site)",
       "home": "https://github.com/lycheeverse/lychee",
       "linux-x86_64": {
@@ -47,7 +47,7 @@
       }
     },
     "d2": {
-      "version": "0.12.0",
+      "listed": "D2", "version": "0.12.0",
       "for": "drawings from text (agf make page)",
       "home": "https://github.com/d2lang/d2",
       "linux-x86_64": {
@@ -91,7 +91,7 @@
       }
     },
     "node": {
-      "version": "24.24.0",
+      "listed": "Node.js (for agf make page)", "version": "24.24.0",
       "for": "VitePress (agf make page), when the computer has no Node.js that is new enough",
       "home": "https://nodejs.org",
       "linux-x86_64": {
@@ -138,7 +138,7 @@
       }
     },
     "skills-ref": {
-      "version": "0.1.0-f130f348",
+      "listed": "skills-ref", "version": "0.1.0-f130f348",
       "for": "the format of a skill (agf install module vet)",
       "home": "https://github.com/agentskills/agentskills",
       "any": {
@@ -189,6 +189,56 @@
             "as": "six-1.17.0-py2.py3-none-any.whl"
           }
         ]
+      }
+    },
+    "codegraph": {
+      "listed": "codegraph", "version": "1.6.7",
+      "for": "who calls a function (agf read callers)",
+      "home": "https://github.com/colbymchenry/codegraph",
+      "linux-x86_64": {
+        "files": [
+          {
+            "url": "https://github.com/colbymchenry/codegraph/releases/download/v1.6.7/codegraph-linux-x64.tar.gz",
+            "sha256": "55910bef8053997c5ffd0224e87d6543a498f0ad7ac320458fb33df662217a16",
+            "strip": "codegraph-linux-x64/",
+            "take": [
+              "bin/",
+              "lib/",
+              "node"
+            ]
+          }
+        ],
+        "program": "bin/codegraph"
+      },
+      "linux-aarch64": {
+        "files": [
+          {
+            "url": "https://github.com/colbymchenry/codegraph/releases/download/v1.6.7/codegraph-linux-arm64.tar.gz",
+            "sha256": "bc1628a1c1aed58db08976fcbf7f297c9a166b6a112c09ca08c588549c4e4dec",
+            "strip": "codegraph-linux-arm64/",
+            "take": [
+              "bin/",
+              "lib/",
+              "node"
+            ]
+          }
+        ],
+        "program": "bin/codegraph"
+      },
+      "windows-x86_64": {
+        "files": [
+          {
+            "url": "https://github.com/colbymchenry/codegraph/releases/download/v1.6.7/codegraph-win32-x64.zip",
+            "sha256": "b2c7c9d71ecb7616103f50b9592e15cbc21877667d3c4f530a48ed354060ad2c",
+            "strip": "codegraph-win32-x64/",
+            "take": [
+              "bin/",
+              "lib/",
+              "node.exe"
+            ]
+          }
+        ],
+        "program": "bin/codegraph.cmd"
       }
     }
   }

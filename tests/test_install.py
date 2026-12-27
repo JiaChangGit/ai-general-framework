@@ -27,8 +27,8 @@ class PackTests(unittest.TestCase):
         self.registry = modules.load(SOURCE)
         self.packs = modules.packs(self.registry)
 
-    def test_the_six_packs_the_user_chose(self):
-        self.assertEqual(set(self.packs), {"firmware", "web", "teaching", "creative", "other-models", "adopt-open-source"})
+    def test_the_packs_the_user_chose(self):  # memory was added on 2026-12-26, after ten questions
+        self.assertEqual(set(self.packs), {"memory", "firmware", "web", "teaching", "creative", "other-models", "adopt-open-source"})
 
     def test_every_guide_is_in_the_core_or_in_a_pack(self):
         installed = {guide for module in self.registry.values() for guide in module["guides"]}
@@ -149,7 +149,7 @@ class FirstInstallTests(Project):
         self.write("boot.S")
         self.agf("--yes")
         rows = [line for line in self.rules().split(manage.PACKS_HEAD)[1].splitlines() if line.startswith("| ")][1:]
-        self.assertEqual([("還沒裝" in row) for row in rows], [False] * 3 + [True] * 4, "two guides of firmware, and the pack that comes with sending")
+        self.assertEqual([("還沒裝" in row) for row in rows], [False] * 3 + [True] * 5, "two guides of firmware, and the pack that comes with sending")
         self.assertIn(f'"{SOURCE / "scripts/agf.py"}" install --add', self.rules())
 
     def test_a_guide_that_two_packs_bring_has_one_row(self):

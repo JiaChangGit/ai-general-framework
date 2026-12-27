@@ -1,5 +1,5 @@
 {
- "framework": "/home/user/src/ai-general-framework-s17",
+ "framework": "/home/me/src/ai-general-framework-s17",
  "framework_commit": "4603c3b052cee79f02f49135ff044b7a35f32d61",
  "model": "claude-sonnet-5-5",
  "switch_model": null,

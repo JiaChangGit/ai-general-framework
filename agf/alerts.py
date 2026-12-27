@@ -26,6 +26,8 @@ OSV, GITHUB = "https://api.osv.dev/v1/query", "https://api.github.com"
 MOST = 40_000_000
 WAIT_DAYS = 7  # a poisoned release is usually found within days, so a newer one is not advised at once
 FRESH_HOURS = 24
+MONTH_DAYS = 30
+REASONS = ("vulnerable_code_not_in_execute_path", "vulnerable_code_cannot_be_controlled_by_adversary", "inline_mitigations_already_exist")
 LEVELS = {"LOW": 1, "MODERATE": 2, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4, "MALICIOUS": 5}
 PRE = {"dev": -5, "nightly": -5, "canary": -5, "a": -4, "alpha": -4, "b": -3, "beta": -3, "pre": -2, "preview": -2, "c": -1, "rc": -1}
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "agf" / "alerts.json"
@@ -218,7 +220,8 @@ def releases(watch: dict, seconds: float = 25) -> dict[str, str]:
         value = _get(f"https://registry.npmjs.org/{watch['name'].replace('/', '%2F')}", seconds=seconds)
         return {version: value["time"][version][:10] for version, entry in value["versions"].items() if version in value["time"] and not entry.get("deprecated")}
     if watch.get("github"):
-        return {entry["tag_name"]: entry["published_at"][:10] for entry in _get(f"{GITHUB}/repos/{watch['github']}/releases?per_page=100", seconds=seconds)
+        own = re.compile(rf"{re.escape(watch['github'].rpartition('/')[2])}[-_/]", re.I)  # lychee-v0.24.2: until 2026-12-26 only its versions of 2024 were seen
+        return {own.sub("", entry["tag_name"], count=1): entry["published_at"][:10] for entry in _get(f"{GITHUB}/repos/{watch['github']}/releases?per_page=100", seconds=seconds)
                 if not entry["prerelease"] and not entry["draft"]}
     return {}
 
@@ -227,13 +230,13 @@ def _level(version: str, notices: list[dict]) -> int:
     return max((LEVELS.get(notice["level"], 1) for notice in notices if notice["hits"](version)), default=0)
 
 
-def choose(version: str, notices: list[dict], known: dict[str, str], today: datetime.date | None = None) -> dict:
-    """The nearest newer and older version that no notice names, or else the ones with the least left. A newer one should
-    have been out for a week. Nothing when no version is better than this one."""
+def choose(version: str, notices: list[dict], known: dict[str, str], today: datetime.date | None = None, wait: bool = True) -> dict:
+    """The nearest newer and older version that no notice names, or else the ones with the least left. With `wait` a newer one
+    should have been out for a week. Nothing when no version is better than this one."""
     today, here, now = today or datetime.date.today(), order(version), _level(version, notices)
     rows = sorted((order(name), name, day, _level(name, notices)) for name, day in known.items() if order(name) and order(name)[1] >= 0)
     better = [row for row in rows if row[3] < now]
-    old_enough = lambda row: (today - datetime.date.fromisoformat(row[2])).days >= WAIT_DAYS
+    old_enough = lambda row: not wait or (today - datetime.date.fromisoformat(row[2])).days >= WAIT_DAYS
     newer, older = [row for row in better if row[0] > here], [row for row in better if row[0] < here]
     settled = [row for row in newer if old_enough(row)]
     answer = {}
@@ -274,7 +277,7 @@ def judge(item: dict, version: str, notices: list[dict], failed: list[str], find
     worst, known = hits[0]["level"] or "UNKNOWN", {}
     try:
         known = find_releases(item.get("watch") or {})
-        advice = choose(version, notices, known)
+        advice = choose(version, notices, known, wait=worst == "MALICIOUS")  # a repair is taken at once (user, 2026-12-26), as Dependabot does
     except (OSError, ValueError, KeyError, TypeError) as error:
         advice = {}
         failed.append(f"the versions of {item['name']} could not be listed: {type(error).__name__}")
@@ -301,10 +304,16 @@ def judge(item: dict, version: str, notices: list[dict], failed: list[str], find
 def framework(source: Path = SOURCE) -> dict:
     """Every tool in docs/third-party.json against both sources."""
     asked, skipped = [], []
+    from . import outside, repair
+    here = repair.own() if source == SOURCE else {}  # AGF's own downloads may be in another version on this computer
     for item in tools(source):
         number = re.search(r"\d+(?:\.\d+)+(?:-(?:alpha|beta|rc)[.\d]*)?", item.get("version") or "")
         if item.get("watch") and number:
-            asked.append((item, number[0]))
+            try:
+                current = re.match(r"\d+(?:\.\d+)+", outside.version(here[item["name"]])) if item["name"] in here else None
+            except outside.Unavailable:  # AGF has no such program for this computer; the version in the list is still looked up
+                current = None
+            asked.append((item, current[0] if current else number[0]))
         else:
             skipped.append(f"{item['name']}: " + ("no fixed version, it is whatever the computer has" if item.get("watch") else item.get("no_watch") or "no public source of notices"))
     named = {item["watch"].get("name") for item, _ in asked}
@@ -354,10 +363,14 @@ def project(root: Path, commercial: bool, pull: bool = False, source: Path = SOU
 
 # --- what was found last time ------------------------------------------------------------------------------------------------
 
-def _keep(value: dict) -> None:
+def _keep(value: dict, repaired=()) -> None:
+    findings = list(value["findings"])
+    if value["failed"]:  # nobody answered for some of them: what was known before still counts
+        named = {item["tool"] for item in findings} | set(repaired)
+        findings += [item for item in (last() or {}).get("findings", []) if item["tool"] not in named]
     try:
         STATE.parent.mkdir(parents=True, exist_ok=True)
-        STATE.write_text(json.dumps({"checked": datetime.datetime.now().isoformat(timespec="seconds"), "findings": value["findings"], "complete": not value["failed"]},
+        STATE.write_text(json.dumps({"checked": datetime.datetime.now().isoformat(timespec="seconds"), "findings": findings, "complete": not value["failed"]},
                                     ensure_ascii=False, indent=1), encoding="utf-8")
     except OSError:
         pass
@@ -367,6 +380,7 @@ def last() -> dict | None:
     """The last look at the framework's tools: {checked, findings, complete, hours}."""
     try:
         value = json.loads(STATE.read_text(encoding="utf-8"))
+        value["findings"] = [item for item in value["findings"] if {"kind", "tool", "version", "level", "message", "do", "notices"} <= item.keys()]  # not of an older AGF
         return {**value, "hours": (datetime.datetime.now() - datetime.datetime.fromisoformat(value["checked"])).total_seconds() / 3600}
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -384,6 +398,17 @@ def reminder(only_found: bool = False) -> str | None:
     if not value.get("complete", True):
         return "The last look for security news got no answer from some sources: agf check alerts"
     return f"Security news about the tools in use is {value['hours'] / 24:.0f} days old: agf check alerts" if value["hours"] > 24 * 7 else None
+
+
+def monthly() -> str | None:
+    """One line for the start of a conversation, once a month or while something serious is open. Reads one file."""
+    value = last()
+    from . import repair
+    if open_ones := [item for item in (value or {}).get("findings", []) if repair.serious(item) and not repair.judged(item)]:
+        return f"用到的工具有嚴重的資安消息（{'、'.join(item['tool'] for item in open_ones[:3])}）：可以動手以後，先跑 `agf check alerts`，照它說的處理。"
+    if value is None or value["hours"] > 24 * MONTH_DAYS:
+        return "用到的工具超過一個月沒查資安消息：可以動手以後，先跑一次 `agf check alerts`（只送出公開工具的名稱和版本）。"
+    return None
 
 
 def before_use(name: str, version: str | None, commercial: bool, source: Path = SOURCE) -> dict:
@@ -427,21 +452,24 @@ def before_use(name: str, version: str | None, commercial: bool, source: Path = 
 # --- the command -------------------------------------------------------------------------------------------------------------
 
 def next_step(findings: list[dict], source: Path = SOURCE) -> list[str]:
-    """What a model may do by itself about the serious ones (user, 2026-12-25): with an install grant for the folder in question change them at once
-    and tell the user afterwards. Never to a version that is a few days old, or that nobody named (review 2026-12-25)."""
+    """What a model may do by itself about the serious ones: change a tool of docs/third-party.json at once and tell the user afterwards (user,
+    2026-12-26; the steps are in docs/details/delivery.md). The packages of a project still need an install grant for its folder. Never to a
+    version that nobody named, and after a poisoned release not to one that is a few days old (review 2026-12-25)."""
+    from . import repair
     now, ask = [], []
     for item in findings:
-        if item["kind"] != "malicious" and LEVELS.get(item["level"], 0) < LEVELS["HIGH"]:
+        if not repair.serious(item) or repair.judged({"notices": [], "version": "", **item}):
             continue
         young = "note" in item
         named = item.get("go_back_to") if young and item["kind"] == "malicious" else not young and (item.get("update_to") or item.get("go_back_to"))
-        (now if named and grants.active(Path(item.get("project") or source), "install") else ask).append(item["tool"])
+        (now if named and (not item.get("project") or grants.active(Path(item["project"]), "install")) else ask).append(item["tool"])
     steps = []
     if now:
-        steps.append(f"{', '.join(dict.fromkeys(now))}: an install grant is open, so change it now. Read the notice, take the version named above, check its signature or checksum, "
-                     "keep the old settings beside the new ones, start it once, correct the places under \"Written in\", and tell the user afterwards what changed and how to go back.")
+        steps.append(f"{', '.join(dict.fromkeys(now))}: change it now, without asking, when it lies in the home folder and needs no administrator (docs/details/delivery.md has the steps). Read the notice, take the version "
+                     "named above, check its signature or checksum, scan it, keep the old version and settings beside the new ones, start it once, correct the places under \"Written in\". "
+                     "Then tell the user at once what changed, why and how to go back, and record it with agf start step.")
     if ask:
-        steps.append(f"{', '.join(dict.fromkeys(ask))}: no install grant is open for it, or no version that has been out for a week is known. Stop using it, "
+        steps.append(f"{', '.join(dict.fromkeys(ask))}: no version without the hole is known, or it belongs to a project without an install grant. Stop using it, "
                      "prepare the change (version, signature or checksum, a copy of the old settings), then ask the user.")
     return steps
 
@@ -456,14 +484,26 @@ def _view(value: dict) -> list[str]:
         rows += [f"    {notice['published']}  {notice['level'].lower() or 'no level'}  {notice['summary'][:90]}  {notice['url']}" for notice in item["notices"][:4]]
         if len(item["notices"]) > 4:
             rows.append(f"    and {len(item['notices']) - 4} more (--json)")
+    for row in value.get("by_itself", []):
+        rows.append(f"AGF by itself: {row['tool']} {row['did']}" + (f", {row['from']} -> {row['to']}. {row['undo']}" if "to" in row else f". {row['because']}") + "".join(f"\n    not taken: {text}" for text in row.get("not_taken", [])))
     return rows + value["next_steps"] + [f"Not answered: {problem}" for problem in value["failed"]] + value["unclear"]
 
 
-def alerts(target: str | None = None, only_target: bool = False, pull: bool = False, source: Path = SOURCE) -> dict:
-    value = {"findings": [], "asked": [], "not_checked": [], "failed": [], "unclear": []}
+def alerts(target: str | None = None, only_target: bool = False, pull: bool = False, source: Path = SOURCE, cannot_reach: str | None = None,
+           reason: str = "", why: str = "", by_itself: str | None = None) -> dict:
+    from . import repair
+    value, did = {"findings": [], "asked": [], "not_checked": [], "failed": [], "unclear": []}, []
+    if by_itself:
+        repair.switch(by_itself)
     if not only_target:
         value = framework(source)
-        _keep(value)
+        if cannot_reach:
+            repair.judge(cannot_reach, reason, why, value["findings"])
+        if source == SOURCE and repair.by_itself():
+            did = repair.repair(value["findings"])
+            changed = {row["tool"] for row in did if row["did"] == "changed"}
+            value["findings"] = [item for item in value["findings"] if item["tool"] not in changed]
+        _keep(value, [row["tool"] for row in did if row["did"] == "changed"])
     if target:
         root = Path(target).resolve()
         if not root.is_dir():
@@ -482,8 +522,11 @@ def alerts(target: str | None = None, only_target: bool = False, pull: bool = Fa
     if value["unclear"]:
         summary += f"; {len(value['unclear'])} notice(s) to read yourself"
     incomplete = value["failed"] or value["unclear"]
-    return {**value, "status": "FAIL" if count else "INCOMPLETE" if incomplete else "PASS", "summary": summary + ".", "next_steps": next_step(value["findings"], source),
-            "meaning": "Known notices only: a problem that nobody has published is not seen. An update is advised only after a version has been out for a week.",
+    if did:
+        summary += "; by itself: " + ", ".join(f"{row['tool']} {row['did']}" + (f" to {row['to']}" if "to" in row else "") for row in did)
+    return {**value, "status": "FAIL" if count else "INCOMPLETE" if incomplete else "PASS", "summary": summary + ".", "next_steps": next_step([item for item in value["findings"] if item["tool"] not in {row["tool"] for row in did}], source),
+            **({"by_itself": did} if did else {}),
+            "meaning": "Known notices only: a problem that nobody has published is not seen.",
             "_exit_code": 1 if count else 3 if incomplete else 0}
 
 
@@ -492,4 +535,9 @@ def register(subparsers) -> None:
     parser.add_argument("--target", help="Also check the packages of this project, in a container")
     parser.add_argument("--only-target", action="store_true", help="With --target: leave the framework's own tools out")
     parser.add_argument("--pull", action="store_true", help="Fetch the pinned image that reads the lists of packages, when it is missing (network)")
-    parser.set_defaults(func=lambda args: alerts(args.target, args.only_target, args.pull), terminal_view=_view)
+    parser.add_argument("--cannot-reach", metavar="TOOL", help="Write down that the way this tool is used cannot reach its hole; with --reason and --why")
+    parser.add_argument("--reason", default="", choices=["", *REASONS], help="Which kind of reason, in the words of OpenVEX")
+    parser.add_argument("--why", default="", help="Which part has the hole, and how the tool is used")
+    parser.add_argument("--by-itself", choices=["on", "off"], help="Whether AGF may change or stop the programs that it downloaded itself (on)")
+    parser.set_defaults(func=lambda args: alerts(args.target, args.only_target, args.pull, cannot_reach=args.cannot_reach, reason=args.reason, why=args.why,
+                                                 by_itself=args.by_itself), terminal_view=_view)

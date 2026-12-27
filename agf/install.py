@@ -264,7 +264,7 @@ def _first(root: Path, registry: dict, args) -> dict:
             "notices": [text for text in (done.get("event_warning"), done.get("ai_traces_warning")) if text] + _not_connected(plan, root) + guard.get("notices", []) + (_get_a_tool() if nobody else []),
             **({} if nobody else {"try_now": _try(registry, packs)}),
             "next_steps": [say(f"{'裝好一個 AI 工具以後，' if nobody else ''}在 {place} 開一個新對話，照平常交代工作就好。", f"{'Once an AI tool is installed, start' if nobody else 'Start'} a new conversation in {place} and work as you always do."), *([say(f"到時候也可以接上守衛：{connect.command()}", f"Then you can connect the guard too: {connect.command()}")] if nobody else []), *guard.get("steps", []),
-                           say(f"這個專案不想要 AGF 了：agf install uninstall --target {place}（先預覽，加 --apply 才移除）", f"If this project should not have AGF any more: agf install uninstall --target {place} (a preview; --apply removes it)")]}
+                           say("以後不想要 AGF 了：agf install uninstall --computer（先列清單，你答應才移除）", "If you do not want AGF any more: agf install uninstall --computer (it shows a list first and waits for your yes)")]}
 
 
 def _guard(root: Path, args) -> dict:

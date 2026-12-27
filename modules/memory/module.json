@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "name": "memory",
+  "summary": "動手前先查以前做過什麼、為什麼那樣決定，附出處；做了一段時間、有紀錄可查的專案才裝。",
+  "pack": {
+    "title": "查以前做過什麼",
+    "title_en": "What was done before",
+    "try": {
+      "zh": [
+        "這個錯以前修過嗎？",
+        "它會先查以前的紀錄，告訴你修過哪一次、原因是什麼、寫在哪個檔"
+      ],
+      "en": [
+        "Did we fix this error before?",
+        "it looks through the earlier records first and says when it was fixed, why it happened and which file says so"
+      ]
+    },
+    "when": "在做了一段時間的專案裡除錯、選工具，或改以前決定過的做法（Claude Code 和 Codex CLI）",
+    "signs": [],
+    "read": {
+      "docs/packs/memory.md": "除錯、選工具，或改以前決定過的做法（Claude Code 和 Codex CLI）：翻檔案之前先跑一次 `agf read recall \"現象\" \"可能的原因\"`，用法在"
+    }
+  },
+  "guides": [
+    "docs/packs/memory.md"
+  ],
+  "requires": [
+    "basic"
+  ],
+  "hosts": [
+    "codex",
+    "claude"
+  ],
+  "permissions": [
+    "network",
+    "run_commands"
+  ],
+  "maturity": "Draft",
+  "evidence": [
+    "tests/test_recall.py",
+    "studies/records/memory-database-2026-12-26.md"
+  ],
+  "components": [
+    {
+      "name": "agf read recall, agf read callers",
+      "kind": "cli",
+      "paths": [
+        "agf/recall.py"
+      ],
+      "purpose": "把經驗、交接、文件、程式和 commit 的理由做成一份本機索引，一次查完並附出處；用 codegraph 找誰呼叫一個函式",
+      "trigger": "agent 或使用者執行 agf read recall、agf read callers；memory.md 說明什麼時候該查",
+      "io": "讀 Git 裡的檔、commit、.agf/ 的經驗與步驟，和 .agf/recall.json 列的筆記；索引寫在 ~/.cache/agf/recall，專案裡不寫任何檔；輸出 JSON",
+      "dependencies": [
+        "Python 內建的 SQLite（FTS5）",
+        "Git",
+        "codegraph 1.6.7（只有 callers；第一次用時下載並核對雜湊）"
+      ],
+      "permissions": [
+        "network",
+        "run_commands"
+      ],
+      "failure": "索引不能寫時用上一份並說明；沒有上一份就回錯誤。codegraph 抓不到時回 UNAVAILABLE，不當成沒有人呼叫",
+      "validation": "tests/test_recall.py；十題比較見 studies/records/memory-database-2026-12-26.md",
+      "removal": "agf install --remove memory；刪掉 ~/.cache/agf/recall 和 ~/.local/share/agf/tools/codegraph-*"
+    },
+    {
+      "name": "memory guides",
+      "kind": "reference",
+      "paths": [
+        "docs/packs/memory.md"
+      ],
+      "purpose": "什麼時候查、怎麼查、查到以後怎麼用",
+      "trigger": "除錯、選工具或改以前的決定時，常駐規則指到它",
+      "io": "複製到 .agf/managed/guides/；只讀",
+      "dependencies": [],
+      "permissions": [],
+      "failure": "沒裝時，常駐規則會叫模型先執行 agf install --add memory",
+      "validation": "tests/test_install.py；agf check package（連結與命令）",
+      "removal": "agf install --remove memory"
+    }
+  ]
+}

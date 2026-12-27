@@ -79,7 +79,7 @@ Recomputed from the committed `results.json` files (7 dirs, 56 rows, 54 complete
 
 **S1 (doc error) `L-s18.md:19`.** `docs-all-wrong` is described as `parse_duration("2m")` returning 120. The task in `evals/impact/tasks.json` asks `"1h30m"` and the check is `value == 5400`.
 
-**S2 (doc error) `L-s18.md:33` against CHANGELOG and HANDOFF.** L says the rewrite of the existing history is "up to the user". CHANGELOG and HANDOFF say the user decided to clean it and that `1541006` replaces `35e6b34`. Update L.
+**S2 (doc error) `L-s18.md:33` against CHANGELOG and HANDOFF.** L says the rewrite of the existing history is "up to the user". CHANGELOG and HANDOFF say it was cleaned and that `1541006` replaces `35e6b34`. Update L.
 
 **S3 (overstated) the "passed the threshold" claim (L-s18.md, short version v2).**
 - The same three v1 texts scored 3.33 in round 1 and 3.00 in round 2 (grader drift 0.33). The pass margin is 0.33 against a 0.5 limit, with n=3 per cell, a single grader, and per-text scores ranging 2 to 5. It is within noise, not a pass.

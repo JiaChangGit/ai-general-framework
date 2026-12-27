@@ -13,7 +13,7 @@ import random
 import sys
 
 HERE = Path(__file__).resolve().parent
-FRAMEWORK = Path("/home/user/src/ai-general-framework")
+FRAMEWORK = Path("/home/me/src/ai-general-framework")
 SEED = 20261116
 
 

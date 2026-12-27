@@ -64,11 +64,11 @@
 - **資安掃描分不出「對方的 CI 有問題」和「我們要用的程式有問題」。** 深查的 18 個專案，`gate scan` 全部是 BLOCK。來源幾乎都是對方自己的 GitHub Actions 設定（zizmor），或是測試用的假金鑰（gitleaks），沒有一個來自安裝腳本。所以第 2、3 級的判斷要看 BLOCK 出現在哪些檔案，而不是只看總結果。提案：`gate scan` 依檔案位置把結果分成 CI 設定、測試與範例、會發佈的程式三組。
 - **預設開啟遙測很常見**：superpowers、OpenSpec、impeccable、promptfoo 都是。「接進來」之前一律先找出關閉的方法並寫進 adapter。
 
-## 精簡清單（等使用者核准）
+## 精簡清單（等核准）
 
 依據：
 
-- 真實專案（Raft、shm_ipc、cxl-fw、micro-os、sriov-fw-lab）的文件、腳本與事件紀錄裡出現幾次。
+- 真實專案（Raft、shm_ipc、一個韌體專案、micro-os、另一個韌體專案）的文件、腳本與事件紀錄裡出現幾次。
 - 框架自己有沒有在用。
 - 有沒有量到效果。
 - 上面的研究結果。
@@ -95,7 +95,7 @@
   - 看不到 `~/.ssh` 與金鑰目錄。
   - 不能連網。
   - 只能寫專案資料夾；寫其他地方會被拒絕。
-- sandbox-runtime 本身沒有跑。它要裝到主機（npm 套件加 socat），屬於第 3 級，要使用者決定。
+- sandbox-runtime 本身沒有跑。它要裝到主機（npm 套件加 socat），屬於第 3 級，要決定。
 - 結論：WSL2 上可以用。
 
 **cc-safety-net（MIT，2.9.1）**：
@@ -110,8 +110,8 @@
 
 - 它和框架的 guard 是互補的。它擋的是明顯會毀損的命令與讀取機密路徑，guard 沒有涵蓋讀機密；push、main、目標專案的刪除、sudo 與臨時授權，它不管。
 - 它的自訂規則（rulebook，自己寫的 JSON）格式說明在網站上，這次沒有離線驗證「擋所有 git push」的寫法。
-- 建議：臨時授權上線後，把它當第二層裝在 guard 前面；它的設定在 `~/.cc-safety-net` 與專案的 `.cc-safety-net/`，也要列進 guard 保護的路徑。安裝是第 3 級，要使用者決定。
+- 建議：臨時授權上線後，把它當第二層裝在 guard 前面；它的設定在 `~/.cc-safety-net` 與專案的 `.cc-safety-net/`，也要列進 guard 保護的路徑。安裝是第 3 級，要決定。
 
 **Vale（MIT，3.29.0）**：已接進來（`templates/vale`）。壞樣本抓到 7 處，好樣本 0 處，框架自己的英文文件沒有誤報。
 
-**promptfoo（MIT）**：沒有跑。它的 Claude 測試要用 Anthropic API key，或把 Claude Code 的登入憑證掛進執行第三方程式、而且要連網的容器；後者違反「不碰憑證」，要使用者決定。
+**promptfoo（MIT）**：沒有跑。它的 Claude 測試要用 Anthropic API key，或把 Claude Code 的登入憑證掛進執行第三方程式、而且要連網的容器；後者違反「不碰憑證」，要決定。

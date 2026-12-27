@@ -94,7 +94,21 @@
 
 `agf install uninstall`
 
-選項和 `agf install status` 相同。
+| 選項 | 說明 |
+|---|---|
+| `--computer` | 把整台電腦的 AGF 都移除：每個專案、守衛、下載的工具和執行狀態；你的紀錄會問一次 |
+| `--records {keep,delete}` | 和 --computer 一起用：交接、喜好、經驗和備份要留（keep）還是刪（delete）；沒說就留 |
+| `--target TARGET` | 專案資料夾（預設：目前的資料夾） |
+| `--source SOURCE` | 框架的資料夾；預設是現在這一份，或紀錄的來源 |
+| `--host {codex,claude,gemini,opencode}` | 要接哪個 AI 工具，可以重複；預設是紀錄的，或 opencode |
+| `--skill SKILL` | 只裝寫出來的 skill（可以重複）。新專案預設不裝；更新時保留原本選的，退役的除外 |
+| `--tools {shared,copy}` | shared：共用一份框架（新裝的預設）；copy：把工具複製進專案，離線也能用。更新時照紀錄的，除非在這裡寫明 |
+| `--module MODULE` | 用名稱裝模組（可以重複）：內建的，或審查過的第三方模組 |
+| `--accept-warn MODULE` | 審查有警告的第三方模組也要裝（可以重複） |
+| `--apply` | 照預覽的計畫寫入（plan 和 status 永遠只讀） |
+| `--data-mode {personal,commercial,off}` | agf ask 可以送什麼：personal 公開和專案的資料（新專案）；commercial 只送公開資料，專案資料只給備援的 Claude；off 都不送 |
+| `--keep-ai-traces` | 不排除 AI 工具的檔，也不加「不留痕跡」的規則（新裝的預設會排除） |
+| `--exclude-ai-traces` | 用 .git/info/exclude 讓 Git 看不到 AI 工具的檔，並加上「不留痕跡」的規則 |
 
 ### `agf install module list`
 
@@ -256,11 +270,11 @@
 
 印出或寫出一份範本，例如守衛的設定
 
-`agf install template {github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}`
+`agf install template {github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config}`
 
 | 選項 | 說明 |
 |---|---|
-| `{github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config,claude-continuity-hook,claude-continuity-settings}` | 哪一份範本；agf install templates 會列出來 |
+| `{github-actions,gitlab-ci,profile,quality,quality-framework,permissions,claude-permissions,dockerfile,dockerfile-ignore,docker-compose,dockerignore,k8s-job,gdb,qemu-gdb,bug-record,project-rules,spec,spec-architecture,spec-change,opencode-plugin,git-hook-runner,claude-guard-hook,claude-guard-settings,claude-sandbox-settings,srt-settings,cc-safety-net-policy,codex-guard-hooks,antigravity-guard-hooks,opencode-guard-plugin,agf-grant,pre-commit,vale-config}` | 哪一份範本；agf install templates 會列出來 |
 | `--output OUTPUT` | 把結果寫進這個檔 |
 | `--guard-config FILE` | 給守衛用：寫著要保護哪些資料夾的 JSON 檔 |
 | `--apply` | 真的做；沒寫就只列出會做什麼 |

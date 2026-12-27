@@ -1,4 +1,4 @@
-"""Eight commands since 2026-12-25: every option has a help text in two languages, old names still work, a wrong name is answered with the right one."""
+"""Eight commands since 2026-12-25: every option has a help text in two languages, an old or a wrong name is answered with the right one."""
 import argparse
 import contextlib
 import io
@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -91,16 +92,32 @@ class TableTests(unittest.TestCase):
             self.assertIn(f"- `agf {name}`", note)
 
 
+class OldNameTests(unittest.TestCase):
+    def test_no_list_of_words_in_the_repository_starts_an_old_name(self):
+        """Review of 2026-12-26: the CI's own settings still held "scripts/agf.py", "audit" when old names stopped working."""
+        seen = 0
+        for path in [*(ROOT / "templates").rglob("*.json"), *(ROOT / "templates").glob("*.yml"), *(ROOT / ".github").rglob("*.yml"), ROOT / ".gitlab-ci.yml"]:
+            for words in re.findall(r"agf\.py[\"',]*\s+((?:[\"']?[a-z-]+[\"']?,?[ ]*){1,3})", path.read_text(encoding="utf-8")) if path.is_file() else ():
+                row, _, old = commands.resolve(re.findall(r"[a-z-]+", words))
+                self.assertTrue(row and (not old or row[0] == " ".join(row[1].split())), f"{path.name}: {words}")
+                seen += 1
+        self.assertGreater(seen, 4)
+
+
 class UseTests(unittest.TestCase):
     def setUp(self):
         isolate_user_settings(self)
 
-    def test_an_old_name_works_and_says_the_new_one(self):
-        code, out, _ = run("module", "list")
-        value = json.loads(out)
-        self.assertEqual((code, value["command"], value["renamed"]), (0, "install module list", "agf module list -> agf install module list"))
-        self.assertNotIn("renamed", json.loads(run("install", "module", "list")[1]))
-        self.assertNotIn("renamed", json.loads(run("limits")[1]))  # a name that did not change
+    def test_an_old_name_runs_nothing_and_gives_the_same_line_under_the_new_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            note = Path(folder) / "ran"
+            for tongue, said in (("zh", "什麼都沒有執行"), ("en", "nothing ran")):
+                code, out, err = run("run", "--", sys.executable, "-c", f"open({str(note)!r}, 'w')", tongue=tongue)
+                self.assertEqual((code, out, note.exists()), (2, "", False))
+                self.assertIn(said, err)
+                self.assertIn("agf check run -- ", err)
+        self.assertEqual(run("limits")[0], 0)  # a name that did not change
+        self.assertEqual(run("install", "module", "list")[0], 0)
 
     def test_the_project_can_be_said_with_any_of_the_four_words(self):
         """Claude Haiku wrote --root for every command, and 4 of its 10 commands were refused (2026-12-25)."""

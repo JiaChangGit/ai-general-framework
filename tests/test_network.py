@@ -26,15 +26,16 @@ KNOWN = {
     "agf/alerts.py:": "check alerts", "agf/alerts.py:project": "check alerts", "agf/ask.py:": "ask", "agf/ask.py:visibility": "ask", "agf/ask.py:call_claude": "ask", "agf/ask.py:call_codex": "ask", "agf/ask.py:_git": LOCAL,
     "agf/review.py:_run": "ask review", "agf/review.py:_raw": LOCAL,
     "agf/gate.py:available": "safe scan", "agf/gate.py:run_scanner": "safe scan", "agf/gate.py:trial": LOCAL,
-    "agf/fresh.py:_docker": "limits fresh", "agf/film.py:_runner": LOCAL, "agf/web.py:": "make page site", "agf/web.py:_lychee": "make page site", "agf/pages.py:_run": "make page", "agf/pages.py:_node": LOCAL, "agf/outside.py:": "make page", "agf/skillspec.py:read": LOCAL,
+    "agf/fresh.py:_docker": "limits fresh", "agf/film.py:_runner": LOCAL, "agf/web.py:": "make page site", "agf/web.py:_lychee": "make page site", "agf/pages.py:_run": "make page", "agf/pages.py:_node": LOCAL, "agf/outside.py:": "make page", "agf/recall.py:_make_code": "read callers", "agf/recall.py:Place.__init__": LOCAL, "agf/repair.py:_tried": LOCAL, "agf/recall.py:_git": LOCAL, "agf/recall.py:_top": LOCAL, "agf/recall.py:Place.state": LOCAL, "agf/skillspec.py:read": LOCAL,
     "agf/backup.py:_git": "safe push", "agf/backup.py:safe_remote": "safe push", "agf/backup.py:_still_named": LOCAL,
     "agf/steps.py:_git": LOCAL, "agf/execution.py:run_command": "check run", "agf/execution.py:_terminate": LOCAL, "agf/limits.py:run": "limits run", "agf/limits.py:_ask": LOCAL,
     "agf/ecosystem.py:_gh": "python -m agf.ecosystem refresh, candidate", "agf/ecosystem.py:_scorecard": "python -m agf.ecosystem refresh, candidate",
     "agf/citations.py:_readings.read": LOCAL, "agf/citations.py:_facts": LOCAL, "agf/sources.py:_open_pdf.run": LOCAL, "agf/integrations.py:hook": LOCAL, "agf/integrations.py:interpreter": LOCAL,
+    "agf/leave.py:_own_folder": LOCAL, "agf/leave.py:_in_git": LOCAL,
     "agf/connect.py:_refuses": LOCAL,  # the hook that was just written; the push it is asked about is text and never runs
     "agf/natural.py:page": LOCAL, "agf/thirdparty.py:_git": LOCAL, "agf/thirdparty.py:skillspector": LOCAL, "agf/traces.py:_git": LOCAL,
     "agf/trial_harness.py:run_python": LOCAL, "agf/trial_harness.py:run_shell": LOCAL,
-    "scripts/run_tests.py:git": LOCAL, "scripts/run_tests.py:one": LOCAL, "scripts/run_tests.py:main.run": LOCAL, "templates/claude-continuity-hook.py:git": LOCAL,
+    "scripts/run_tests.py:git": LOCAL, "scripts/run_tests.py:one": LOCAL, "scripts/run_tests.py:main.run": LOCAL,
     "templates/steps/record.py:record": LOCAL,
     "templates/claude-guard-hook.py:judge_apart": LOCAL,  # itself, for a long command
 }

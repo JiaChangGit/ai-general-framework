@@ -31,8 +31,8 @@ def parser():
                                      epilog="At a terminal the result is short text; add --json (first or last) for the full JSON. A pipe always gets JSON.")
     result.add_argument("--version", action="version", version=__version__)
     children = result.add_subparsers(dest="command", required=True)
-    from . import alerts, ask, audit, backup, carry, context, diagrams, drafts, evidence, execution, film, fresh, gate, health, install, lessons, limits, integrations, manage, modules, natural, overview, pages, profiles, review, sources, steps, traces
-    for module in (install, manage, modules, gate, health, overview, limits, fresh, ask, review, profiles, integrations, context, execution, evidence, steps, carry, backup, lessons, diagrams, pages, sources, drafts, natural, film, traces, audit, alerts):
+    from . import alerts, ask, audit, backup, carry, drafts, evidence, execution, film, fresh, gate, health, install, lessons, limits, integrations, manage, modules, natural, overview, pages, profiles, recall, review, sources, steps, traces
+    for module in (install, manage, modules, gate, health, overview, limits, fresh, ask, review, profiles, integrations, execution, evidence, steps, carry, backup, lessons, pages, sources, drafts, natural, film, traces, audit, alerts, recall):
         module.register(children)
     return result
 
@@ -46,7 +46,7 @@ def _wants_json(argv: list[str]) -> tuple[list[str], bool]:
     return argv, False
 
 
-def _choose(argv: list[str], tongue: str) -> tuple[tuple, list[str], bool]:
+def _choose(argv: list[str], tongue: str) -> tuple[tuple, list[str]]:
     """The command that was meant, or help on the screen and the end."""
     helps = {"-h", "--help", "help"}
     if not argv or argv[0] in helps:
@@ -76,7 +76,10 @@ def _choose(argv: list[str], tongue: str) -> tuple[tuple, list[str], bool]:
     if row is None or alone and rest and not rest[0].startswith("-") and not (group in ("install", "start") and _a_place(rest[0], group)):
         sys.stderr.write(commands.unknown(argv, tongue))
         raise SystemExit(2)
-    return row, rest, old and " ".join(row[1].split()) != row[0]
+    if old and " ".join(row[1].split()) != row[0]:
+        sys.stderr.write(commands.moved(row, rest, tongue))
+        raise SystemExit(2)
+    return row, rest
 
 
 def _a_place(word: str, group: str) -> bool:
@@ -90,7 +93,7 @@ def main(argv=None):
         sys.stderr.reconfigure(encoding="utf-8")
     argv, as_json = _wants_json(sys.argv[1:] if argv is None else list(argv))
     tongue = commands.language()
-    row, rest, old = _choose(argv, tongue)
+    row, rest = _choose(argv, tongue)
     root = parser()
     leaf = commands.leaf(root, row, tongue)
     root.error = leaf.error  # an option that does not exist is explained with this command's usage
@@ -100,8 +103,6 @@ def main(argv=None):
 
     def write(result: dict, code: int) -> None:
         value = {**envelope(result, code, command), "command": command}
-        if old:
-            value["renamed"] = f"agf {row[1]} -> agf {row[0]}"
         person = not as_json and getattr(sys.stdout, "isatty", lambda: False)()
         sys.stdout.write(show.text(value, commands.GROUPS, command, getattr(args, "terminal_view", None)) if person else json_text(value))
 

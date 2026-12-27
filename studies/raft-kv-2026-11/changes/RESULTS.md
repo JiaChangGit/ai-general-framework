@@ -1,13 +1,13 @@
 # S8 後續：依報告修改框架的結果
 
 2026-11-16。實作 `claude-opus-5-5`；受試 session 與獨立審查 Sonnet 5.5；盲評 Opus 5.5。規格：[SPEC.md](SPEC.md)（已核准）。
-框架只改在分支 `s8-follow-up`（worktree `/home/user/src/agf-worktrees/s8-follow-up`，從 `2569a91` 開始），沒有 merge，沒有 push。
+框架只改在分支 `s8-follow-up`（worktree `/home/me/src/agf-worktrees/s8-follow-up`，從 `2569a91` 開始），沒有 merge，沒有 push。
 
 ## 先說結論
 
 - **規則入口接上了。** `project status` 會指出沒接上的入口；本專案的 `CLAUDE.md` 加了 import 之後，全新 session 讀得到協作約定，改之前讀不到。
 - **skill 改走宿主的機制，但用得更少。** 重跑實驗 A 的 6 個情境：Skill 工具從 0 次變 2 次，也不再去讀 `.agents/skills` 的副本；可是該用 skill 的 4 個情境只用到 1 個（S8 是 3 個）。每格只跑一次，這可能是雜訊，但方向和預期相反，照實寫。
-- **最重要的發現不在規格裡：本專案的 deny 規則在這整個對話裡從沒生效。** 這個 session 的 Claude Code 是在 `/home/user/src` 啟動的，子目錄的 `.claude/settings.json` 不會被載入（探測證實），在專案裡執行 `git push -h` 也沒有被擋。「框架唯讀」「不 push」一直只靠模型自己遵守。要怎麼補，見最後一節。
+- **最重要的發現不在規格裡：本專案的 deny 規則在這整個對話裡從沒生效。** 這個 session 的 Claude Code 是在 `/home/me/src` 啟動的，子目錄的 `.claude/settings.json` 不會被載入（探測證實），在專案裡執行 `git push -h` 也沒有被擋。「框架唯讀」「不 push」一直只靠模型自己遵守。要怎麼補，見最後一節。
 - **權限的實際行為和預想不同。** 探測 10 次後，文件只寫實測過的：Read、Edit、Write 的路徑規則有效，`cp` 寫進被保護的路徑也會被擋，`python3 -c` 卻寫得進去；`git -C . push` 繞得過 `Bash(git push:*)`；沒有允許 Bash 時，`find`、`head` 照樣會在工作目錄裡執行。
 - **獨立審查找到 10 項問題**，包括 `usage.py` 會把任意字原樣輸出的隱私問題，全部修正並補測試。
 
@@ -144,19 +144,19 @@ CLI 估算共 1.19 美元、18 次 session：規則探測 2 次（0.05）、權�
 
 ## 要你決定的事
 
-（2026-11-16 使用者回「全部依你建議」，執行結果見下一節。）
+（執行結果見下一節。）
 
-1. **讓 deny 規則真的生效。** 這個對話從 `/home/user/src` 啟動，專案的設定沒有載入。可以改從專案目錄啟動 Claude Code，或把規則放進 `/home/user/src/.claude/settings.json`（從那裡啟動的 session 會載入）或使用者層的 `~/.claude/settings.json`。後兩個會影響其他專案，所以沒有替你改。另外，`git -C . push` 這類寫法繞得過前綴規則。
+1. **讓 deny 規則真的生效。** 這個對話從 `/home/me/src` 啟動，專案的設定沒有載入。可以改從專案目錄啟動 Claude Code，或把規則放進 `/home/me/src/.claude/settings.json`（從那裡啟動的 session 會載入）或使用者層的 `~/.claude/settings.json`。後兩個會影響其他專案，所以沒有替你改。另外，`git -C . push` 這類寫法繞得過前綴規則。
 2. **框架分支要不要 merge。** 預演顯示：先 commit 你的 10 個修改，再 merge，沒有衝突。merge 後在本專案跑一次 `agf project update --target . --host claude`，部署的規則才會換成新句子。
 3. **skill 叫用的措辭。** 新措辭讓 skill 走宿主的機制，但這次用得比較少。可以先重複幾輪再決定，或改成更明確的說法（例如「列出的 skill 符合任務時就要叫用」），再用同一個工具量。
 
-## 使用者決定之後（2026-11-16，「全部依你建議」）
+## 決定之後（2026-11-16，「全部依你建議」）
 
 ### 1. deny 規則放到啟動目錄
 
-新增 `/home/user/src/.claude/settings.json`，內容和本專案的規則相同（擋框架目錄的 Edit 與 Write、`git push`、`rtk git push`、`gh pr create`），另加 `glab mr create`。
-從 `/home/user/src` 啟動的全新 session 跑 `git push -h`，被規則擋下（`probes/probe_start_dir_settings.py`，0.05 美元）。這個對話本身沒有重新載入設定，同一個命令照樣執行，所以要等下一個 session 才受保護。
-這個檔影響所有從 `/home/user/src` 啟動的 session：Claude 在那裡都不能 push，也不能用 Edit、Write 改框架目錄（要改框架時，像這次一樣在框架目錄外開 worktree）。`git -C <目錄> push` 這類寫法仍然擋不住。不要了就刪掉這個檔。
+新增 `/home/me/src/.claude/settings.json`，內容和本專案的規則相同（擋框架目錄的 Edit 與 Write、`git push`、`rtk git push`、`gh pr create`），另加 `glab mr create`。
+從 `/home/me/src` 啟動的全新 session 跑 `git push -h`，被規則擋下（`probes/probe_start_dir_settings.py`，0.05 美元）。這個對話本身沒有重新載入設定，同一個命令照樣執行，所以要等下一個 session 才受保護。
+這個檔影響所有從 `/home/me/src` 啟動的 session：Claude 在那裡都不能 push，也不能用 Edit、Write 改框架目錄（要改框架時，像這次一樣在框架目錄外開 worktree）。`git -C <目錄> push` 這類寫法仍然擋不住。不要了就刪掉這個檔。
 
 ### 2. 框架分支已經併進 main
 

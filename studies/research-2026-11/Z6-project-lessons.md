@@ -1,4 +1,4 @@
-# Z6：從 cxl-fw、micro-os、shm_ipc 的開發過程找框架的改進（2026-12-04）
+# Z6：從 一個韌體專案、micro-os、shm_ipc 的開發過程找框架的改進（2026-12-04）
 
 從這三個專案的開發過程，找出 ai-general-framework 可以改進的地方。前半是提案，最後兩節是採用了哪些與量測結果。
 
@@ -7,7 +7,7 @@
 | 專案 | 怎麼做出來的 | 讀的材料 |
 |---|---|---|
 | shm_ipc | 用框架做（shared 模式），C11／C++20 的 Linux IPC，15 個 commit | `docs/framework/observations.json`（F001～F024 二十四筆觀察）、`docs/framework/ai-general-framework-recommendations.md`（專案自己寫給框架的五項建議）、AGENTS.md、CLAUDE.md |
-| cxl-fw | 沒有裝這個框架；用 Codex 加 PAEF（一套外部的品質檢查流程，只取了幾個檔）做 | `.paef/quality.json` 與 `quality_gate.py`、`.agents/skills/` 的 5 個 skill（bug-rca、code-review、cpp-rust-safety、kernel-rca、qemu-gdb-tracing）、`scripts/check_foundation.py` |
+| 一個韌體專案 | 沒有裝這個框架；用 Codex 加 PAEF（一套外部的品質檢查流程，只取了幾個檔）做 | `.paef/quality.json` 與 `quality_gate.py`、`.agents/skills/` 的 5 個 skill（bug-rca、code-review、cpp-rust-safety、kernel-rca、qemu-gdb-tracing）、`scripts/check_foundation.py` |
 | micro-os | 沒有裝這個框架；AArch64 微核心，用專案自己的 skill 與工具 | `docs/bugs.md`（11 筆缺陷紀錄）、`skills/microkernel-engineering/SKILL.md`、`tools/` 的 phase、context、gates 工具 |
 
 另外加上今天在這些專案與量測裡自己碰到的問題。
@@ -16,8 +16,8 @@ shm_ipc 的建議報告要求「先逐項核對框架是不是已經有了，只
 
 ## 已經有的，不用改
 
-- **專案自訂的檢查清單**：`agf check --config .agf/quality.json`（quick、full、periodic）就是 cxl-fw 的 PAEF 品質檢查那一套。
-- **kernel 與 GDB 的除錯參考**：`skills/debug-root-cause/references/kernel-and-gdb.md` 已經寫了「每個觀察點記錄物件身分、generation、位址空間與時間」；`trace-code` 有 C 與 kernel 工具的參考；`templates/qemu-gdb.md`；`docs/micro-os-guide.md`。cxl-fw 的 kernel-rca 與 qemu-gdb-tracing 大多已涵蓋，不需要另開 skill。
+- **專案自訂的檢查清單**：`agf check --config .agf/quality.json`（quick、full、periodic）就是 一個韌體專案 的 PAEF 品質檢查那一套。
+- **kernel 與 GDB 的除錯參考**：`skills/debug-root-cause/references/kernel-and-gdb.md` 已經寫了「每個觀察點記錄物件身分、generation、位址空間與時間」；`trace-code` 有 C 與 kernel 工具的參考；`templates/qemu-gdb.md`；`docs/micro-os-guide.md`。一個韌體專案 的 kernel-rca 與 qemu-gdb-tracing 大多已涵蓋，不需要另開 skill。
 - **交接核對來源有沒有變**：`agf/evidence.py` 會把記錄過的檔重新算雜湊，標出 `STALE_OR_MISSING`（shm_ipc 建議第 4 項）。
 - **原始輸出完整保存**：`agf run` 分開記摘要截斷與擷取是否完整（`capture_complete`），shm_ipc 的 F010 確認有用。
 - **安裝時不覆蓋專案自己的檔案**：保留專案的 AGENTS.md、CLAUDE.md（F003）；全新 clone 裡沒有 manifest 的 skill 副本，即使內容相同也不覆蓋（F006）。
@@ -28,9 +28,9 @@ shm_ipc 的建議報告要求「先逐項核對框架是不是已經有了，只
 
 ### P1. guard 的刪除保護，路徑寫成 shell 變數就擋不到（資安，小）
 
-今天在 Raft 刪自己建的探測檔時，`rm $R/.opencode/probe`（`R` 是 Raft 的路徑）沒有被擋；同一晚 `rm -rf` 加上 sriov-fw-lab 的字面路徑就被擋了。guard hook（框架裝在工作區上一層、在每個命令執行前檢查的程式）看到的是還沒展開的 `$R/...`，當成相對路徑，判斷不在受保護的專案裡。
+今天在 Raft 刪自己建的探測檔時，`rm $R/.opencode/probe`（`R` 是 Raft 的路徑）沒有被擋；同一晚 `rm -rf` 加上 另一個韌體專案 的字面路徑就被擋了。guard hook（框架裝在工作區上一層、在每個命令執行前檢查的程式）看到的是還沒展開的 `$R/...`，當成相對路徑，判斷不在受保護的專案裡。
 
-提案：刪除類命令的路徑參數含有 `$`、反引號或 `$(`，而且 cwd 或任何受保護專案可能被指到時，一律當成「無法確定」而擋下，請使用者確認。先寫會失敗的測試（`tests/test_guard_hook.py`）。這不會讓 guard 變成沙箱，限制照舊寫明。
+提案：刪除類命令的路徑參數含有 `$`、反引號或 `$(`，而且 cwd 或任何受保護專案可能被指到時，一律當成「無法確定」而擋下，請人確認。先寫會失敗的測試（`tests/test_guard_hook.py`）。這不會讓 guard 變成沙箱，限制照舊寫明。
 
 ### P2. `agf check` 分不出「沒跑」與「失敗」，也不知道跑的途中來源變了（中）
 
@@ -41,7 +41,7 @@ shm_ipc 的建議報告要求「先逐項核對框架是不是已經有了，只
 
 1. 每一項的狀態分成 PASS、FAIL、BLOCKED（工具不在）；有 BLOCKED 時整體是 BLOCKED，不是 PASS 也不是 FAIL，其他項照樣跑完。工作目錄寫錯維持開跑前報錯（設定錯誤，不是環境缺工具）。
 2. 開始與結束各記一次 git HEAD、是否有未 commit 的改動，以及改動內容的雜湊；兩次不同就整體標 STALE，要求重跑受影響的部分。
-3. `--report PATH` 把結果寫成收據檔，像 cxl-fw 的 `.paef/reports/latest-full.json`。
+3. `--report PATH` 把結果寫成收據檔，像 一個韌體專案 的 `.paef/reports/latest-full.json`。
 4. 每一項可以在 quality.json 寫 `proves`（這項證明了什麼、不證明什麼），結果原樣帶出。micro-os 的 `run_qemu.py` 就標明自己只是 `qemu_transport`、`semantic_validation=false`，不能當完成的證據。
 
 驗證：缺工具、跑到一半改檔、全過三種情況各一個測試。
@@ -52,7 +52,7 @@ shm_ipc 的建議報告要求「先逐項核對框架是不是已經有了，只
 
 - shm_ipc F022：同一塊共享記憶體映射到兩個不同位址，ThreadSanitizer（找 data race 的工具）跑過了，但它根本看不到那些存取的關係。
 - F023：兩個 worker 都正常結束、計數一致，收集器卻在 300 秒的邊界再取一次樣而失敗；取樣的時間窗沒有對齊程序的生命週期。F015：初版把讀到零長度的 SOCK_SEQPACKET 記錄當成對端關閉，最後改成看 HUP／RDHUP 事件。
-- cxl-fw 的 cpp-rust-safety：「sanitizer 通過不等於記憶體安全」。micro-os 的 QEMU 執行器明確標示不做語意驗證。
+- 一個韌體專案 的 cpp-rust-safety：「sanitizer 通過不等於記憶體安全」。micro-os 的 QEMU 執行器明確標示不做語意驗證。
 
 框架的 kernel 參考有這個觀念，但 `debug-root-cause` 本文沒有，所以一般的除錯不會讀到。提案：在 SKILL.md 第 3 步後加一句，說明每份證據要寫出觀察的對象（哪個 process、fd、位址）、時間窗與實際回報的事件，以及這份證據不能支持什麼。加一個正反情境到 `evals/scenarios.json`。
 
@@ -60,7 +60,7 @@ shm_ipc 的建議報告要求「先逐項核對框架是不是已經有了，只
 
 - shm_ipc F008、F018～F021：驗證工具在「缺預期結果、缺統計欄位、只跑了部分案例、外層命令中斷、還有殘留程序」時曾經回報成功。
 - micro-os 004、007：測試輸出格式和 validator 不一致，或展示誤套單項測試的計數規則；修正方式都是改測試或展示，不放寬 validator。
-- cxl-fw 的 `check_foundation.py` 會實際測 gate 拒絕失敗的情況（`check_gate_rejections`）。
+- 一個韌體專案 的 `check_foundation.py` 會實際測 gate 拒絕失敗的情況（`check_gate_rejections`）。
 
 提案：`review-change` 加一段，改動涉及驗證工具時，逐項看它的拒絕條件：空的、缺欄位、只有部分結果、命令沒啟動、輸出擷取不完整、非零退出、逾時、殘留程序；每一種要有一個會失敗的 fixture。明寫「不靠放寬驗證器或自動重試讓檢查通過」。`test-first` 補一句：測驗證器時，先寫它應該拒絕的輸入。加一個情境。
 
@@ -82,7 +82,7 @@ micro-os 的 `docs/bugs.md` 每筆都有重現、症狀、定位、根因、修�
 
 ### P7. 產生的檔案與雜湊，要在全新 clone 上驗（小）
 
-- sriov-fw-lab：14 個產生的 SVG 在工作目錄是 CRLF，commit 時被 `.gitattributes` 轉成 LF，manifest 記的是工作目錄的雜湊，所以全新 clone 跑自己的檢查會失敗。今天已在該專案修好。
+- 另一個韌體專案：14 個產生的 SVG 在工作目錄是 CRLF，commit 時被 `.gitattributes` 轉成 LF，manifest 記的是工作目錄的雜湊，所以全新 clone 跑自己的檢查會失敗。今天已在該專案修好。
 - shm_ipc F006：全新 clone 有 skill 副本、卻沒有被忽略的 manifest，要靠記下來的安裝命令重建；原本的 checkout 能用，不代表全新 clone 能用。F014：`reports/phase-2/build` 的證據檔被 `build/` 的忽略規則吃掉，沒有出現在 `git status`。
 
 提案：`docs/practices.md` 的驗證段落加兩句：記錄雜湊的產物，交付前在全新 clone 跑一次檢查；要 commit 的證據檔先用 `git check-ignore` 確認沒被忽略。`agf task record` 記錄的證據路徑被 git 忽略時，在結果裡加一個 WARNING。
@@ -99,7 +99,7 @@ shm_ipc F001、F002、F005、F007：Python 用 argv 清單、不經 shell 呼叫
 
 ### P10. kernel 參考補三句（很小）
 
-從 cxl-fw 的 qemu-gdb-tracing 與 kernel-rca 補進 `kernel-and-gdb.md`：guest 與 host 的時鐘不要混用；QEMU 上的結果不能推論真實硬體的行為；sanitizer 通過只代表它涵蓋的路徑沒有被抓到。
+從 一個韌體專案 的 qemu-gdb-tracing 與 kernel-rca 補進 `kernel-and-gdb.md`：guest 與 host 的時鐘不要混用；QEMU 上的結果不能推論真實硬體的行為；sanitizer 通過只代表它涵蓋的路徑沒有被抓到。
 
 ## 不建議搬進框架
 
@@ -113,7 +113,7 @@ shm_ipc F001、F002、F005、F007：Python 用 argv 清單、不經 shell 呼叫
 ## 沒有驗證的
 
 - 提案的效果都還沒量。P3、P4 加的情境要用 `trigger.py` 或 `impact.py` 量才知道 skill 會不會照著做（每次約 1～2 美元，做之前先問）。
-- shm_ipc 的觀察只來自一個專案、一台 WSL；cxl-fw 與 micro-os 沒有裝這個框架，它們的作法是參考，不是用過框架之後的回饋。
+- shm_ipc 的觀察只來自一個專案、一台 WSL；一個韌體專案 與 micro-os 沒有裝這個框架，它們的作法是參考，不是用過框架之後的回饋。
 
 ## 採用的提案（2026-12-04）
 

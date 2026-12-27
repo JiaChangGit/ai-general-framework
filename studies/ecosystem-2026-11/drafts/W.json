@@ -115,7 +115,7 @@
         "note": "讀 MIRROR.md、SYNC-LOG.md，並與 cursor/plugins@792440e 的 pstack 逐檔 diff"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/docs/link-study.md",
+        "url": "/home/me/src/ai-general-framework-s16/docs/link-study.md",
         "level": "READ",
         "note": "框架 11-09 讀過 a6342de 的 correct skill"
       }
@@ -287,7 +287,7 @@
         "note": "確認 HEAD 與 11-09 相同；gh api：196,019 stars、pushed 2026-10-29"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
+        "url": "/home/me/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
         "level": "READ",
         "note": "既有詳細紀錄（階梯、benchmark、批評）"
       }
@@ -404,7 +404,7 @@
         "note": "讀目錄結構、templates/commands 大小、converge.md frontmatter、plan-template 的 Constitution Check、extensions/README 的審查聲明、events/__init__.py 開頭、CHANGELOG 版本"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
+        "url": "/home/me/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
         "level": "READ",
         "note": "既有紀錄 2.4 節"
       }
@@ -465,7 +465,7 @@
         "note": "讀目錄、plugin.json、claude-handoff、git-guardrails-claude-code、teach、software-factory、diagnosing-bugs 開頭"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
+        "url": "/home/me/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
         "level": "READ",
         "note": "既有紀錄 2.1 節"
       }
@@ -536,7 +536,7 @@
         "note": "gh search：#609、#641、#618、#2407、#3857、plan-14～22 的標題與留言數"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
+        "url": "/home/me/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
         "level": "READ",
         "note": "既有紀錄 2.13 節"
       }
@@ -1544,7 +1544,7 @@
         "note": "README：變體、v5 CLI、資源需求"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/studies/research-2026-11/F-hooks-evals-ci.md",
+        "url": "/home/me/src/ai-general-framework-s16/studies/research-2026-11/F-hooks-evals-ci.md",
         "level": "READ",
         "note": "既有 ETH AGENTS.md 研究用 SWE-bench Lite 的紀錄"
       }
@@ -2063,7 +2063,7 @@
         "note": "v7.0.0 release notes 前 40 行"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
+        "url": "/home/me/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
         "level": "READ",
         "note": "既有紀錄 2.2 節"
       }
@@ -2123,7 +2123,7 @@
         "note": "v2.0.0 release notes"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
+        "url": "/home/me/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
         "level": "READ",
         "note": "既有紀錄 2.5 節"
       }
@@ -2181,7 +2181,7 @@
         "note": "MIT＋商標聲明"
       },
       {
-        "url": "/home/user/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
+        "url": "/home/me/src/ai-general-framework-s16/studies/research-2026-11/A-projects.md",
         "level": "READ",
         "note": "既有紀錄 2.6 節"
       }

@@ -14,7 +14,6 @@ python scripts/agf.py make natural page cover.html
 python scripts/agf.py make page example lessons
 python scripts/agf.py make page check chapter.md --pdf B=spec.pdf --conditions
 python scripts/agf.py make page chapter.md --out chapter.html
-python scripts/agf.py make diagram examples/diagrams/files-transaction.json --format mermaid
 ```
 
 <!-- agf commands: start (written by `python -m agf.commands`; do not edit) -->
@@ -95,18 +94,6 @@ Write a page that shows a recorded run one step at a time
 | Option | What it does |
 |---|---|
 | `FOLDER` | A new folder |
-
-### `agf make diagram`
-
-Write a Mermaid or draw.io diagram from a short description
-
-`agf make diagram INPUT --format {mermaid,drawio}`
-
-| Option | What it does |
-|---|---|
-| `INPUT` | JSON that describes the nodes and lines |
-| `--format {mermaid,drawio}` | Format of the diagram |
-| `--output OUTPUT` | Write the result to this file |
 
 ### `agf make text compare`
 
@@ -248,4 +235,4 @@ It can run before anything is drawn: without a film file, the plan, captions and
 
 `agf make page review` asks another vendor's model (Codex CLI) to compare teaching pages with their sources; it takes several pages and several sources (`--source NAME=FILE`: PDF, HTML, plain text or program code). Only these files are put into a temporary folder, the reviewer can only read and has no network, and for every statement it has to give the page and the exact words. The program then looks each quote up itself: on that page (`on-the-page`; for a source without pages the line is given as `line`), on another page (`on-another-page`), or nowhere (`not-found`, listed in `not_counted` and not counted). `to_decide` holds what the reviewer thinks is wrong, `pages_without_a_statement` the pages nobody looked at. When no quote is found, no command printed text of a source, or it did not finish, the status is `NOT_A_REVIEW` (exit 1). **The whole text of the sources is sent**, which many specifications and papers do not allow, so without `--sources-may-be-sent` the answer is `BLOCKED` (5) and nothing goes out; `--dry-run` only shows the prompt. Pages with something that looks like a key or personal data, and projects not in `personal` mode, are not sent either; for a source that was stopped, `blocked` says whether its name or its content was the reason, with the line numbers (`lines`) but never what the line holds. `--focus "what to look at first, what is settled"` is added to the prompt. It checks whether the source says so; whether the page is right is still yours to read.
 
-`agf make diagram` turns a JSON model of a flowchart, sequence or state diagram into diagram source; `--format mermaid` uses `look: neo` by default. The model needs 1–15 nodes, each label 1–12 display characters (not counting `<br/>` line breaks); beyond that, split the diagram or map to short aliases explicitly; nothing is truncated automatically. Flowchart nodes can use `"shape": "decision"` to draw a diamond, and all its outgoing edges need non-empty condition labels; draw.io keeps the diamond too. For other diagram types edit the [diagram templates](../../../templates/diagrams/README.md) directly; there is no separate JSON syntax for them. mermaid-cli makes the picture: `mmdc -i FILE.mmd -o FILE.svg`; meaning and layout still have to be looked at. The [diagram examples](../../../examples/diagrams/README.md) list what they observe.
+For flowcharts, sequence and state diagrams, write Mermaid from the [diagram templates](../../../templates/diagrams/README.md) and let mermaid-cli make the picture: `mmdc -i FILE.mmd -o FILE.svg`. Meaning and layout still have to be looked at.

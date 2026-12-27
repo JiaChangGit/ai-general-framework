@@ -55,6 +55,10 @@ python scripts/agf.py check --root . --config templates/quality.framework.json -
 | `--target TARGET` | 也查這個專案用到的套件，在容器裡讀 |
 | `--only-target` | 配合 --target：不查框架自己用的工具 |
 | `--pull` | 沒有讀套件清單的映像檔時下載固定的那一版（會連網） |
+| `--cannot-reach TOOL` | 寫下照我們的用法碰不到這個漏洞；要一起寫 --reason 和 --why |
+| `--reason {,vulnerable_code_not_in_execute_path,vulnerable_code_cannot_be_controlled_by_adversary,inline_mitigations_already_exist}` | 哪一種理由，用 OpenVEX 的說法 |
+| `--why WHY` | 漏洞在哪個部分、我們怎麼用這個工具 |
+| `--by-itself {on,off}` | AGF 可不可以自己更換或停用它下載的工具（預設是 on） |
 
 ### `agf check traces`
 
@@ -149,7 +153,10 @@ python scripts/agf.py check alerts --target ../my-project
 
 - **兩邊都查**：OSV.dev 是公開的漏洞資料庫，會把中毒的版本另外標出來；GitHub 上各專案自己的公告常常更早。2026-12-25 查 LiteLLM 1.111.0，一週前公布的嚴重漏洞只有第二邊有。
 - **結果**：`malicious` 是有人在裡面放了惡意程式，要馬上停用、換掉它讀得到的金鑰；`weakness` 是一般漏洞。`do` 寫該更新到哪一版、或退回哪一版，`pinned_in` 列出要改的檔和行號。
-- **怎麼挑版本**：沒有任何公告、而且發布滿 7 天的最近一版；中毒的版本通常幾天內會被發現，所以不建議一出來就換。沒有完全乾淨的，就挑剩下問題最輕的，並寫明還剩什麼。它只建議，不會自己更新。
+- **怎麼挑版本**：沒有任何公告的最近一版。修好漏洞的版本不用等，Dependabot 對資安更新也是這樣；被人下毒的版本例外，只換到發布滿 7 天的。沒有完全乾淨的，就挑剩下問題最輕的，並寫明還剩什麼。
+- **AGF 自己下載的工具，它會自己換**：lychee、D2、Node.js、codegraph 有嚴重漏洞時，`agf check alerts` 會換到沒有漏洞的版本。換之前核對發行者公布的 SHA-256，用 Trivy 掃描，再到斷網的容器裡啟動一次；沒有 Docker 就只換到滿 7 天的版本。不行就退回舊版，再不行就停用那個工具。舊版的檔案都留著。不想要就跑 `agf check alerts --by-itself off`。
+- **照我們的用法碰不到那個漏洞**：用 `--cannot-reach 工具 --reason 理由 --why 說明` 寫下來，工具就能繼續用。出現新的公告會再問一次。
+- **多久查一次**：超過一個月沒查，或還有嚴重的沒處理，新對話一開始就會提醒 AI 去查。
 - **什麼時候會自己查**：`agf ask` 要用閘道之前，一天查一次閘道的程式，中毒就不送，有漏洞會提醒；商用專案有重大漏洞或查不到時也不送。`agf start` 會提醒上次查到什麼、多久沒查。公開的 repository 每天早上由 GitHub 查一次，有事會寄信給擁有者。
 - **看不到的**：沒有人公布的問題；沒有固定版本的工具（列在 `not_checked`）。有一邊沒回答就是 `INCOMPLETE`、退出碼 3，不算通過。
 
@@ -174,7 +181,7 @@ python scripts/agf.py check traces exclude --target ../my-project --apply
 python scripts/agf.py check traces remove --target ../my-project --apply
 ```
 
-新配置預設不留 AI 痕跡（使用者 2026-11-22 的決定）：`agf install exact --apply` 在專案規則加一行「commit 不加 AI 署名、公開文件不提工具名、AI 工具檔不進版本庫」，並在該 clone 的 `.git/info/exclude` 寫一段有標記的排除清單（CLAUDE.md、AGENTS.md、GEMINI.md、`.claude/`、`.agents/`、`.agf/`、`.ai/` 等）。這個檔案只在本機生效、不會被 commit，也不會影響已經被追蹤的檔案。`agf install plan` 的 `outside_managed_files` 列出這段清單與 commit-msg hook 這兩樣管理檔案以外的寫入，以及關掉的方法。`--keep-ai-traces` 關掉這個預設；沒有這個欄位的舊配置維持原樣，更新時加 `--exclude-ai-traces` 才開啟。回復（rollback）會依還原後的配置拿掉或保留那段清單。目標目錄不是 Git work tree 的根目錄（例如在另一個 repo 底下）時，不會去改外層 repo 的檔案。
+新配置預設不留 AI 痕跡（2026-11-22 起）：`agf install exact --apply` 在專案規則加一行「commit 不加 AI 署名、公開文件不提工具名、AI 工具檔不進版本庫」，並在該 clone 的 `.git/info/exclude` 寫一段有標記的排除清單（CLAUDE.md、AGENTS.md、GEMINI.md、`.claude/`、`.agents/`、`.agf/`、`.ai/` 等）。這個檔案只在本機生效、不會被 commit，也不會影響已經被追蹤的檔案。`agf install plan` 的 `outside_managed_files` 列出這段清單與 commit-msg hook 這兩樣管理檔案以外的寫入，以及關掉的方法。`--keep-ai-traces` 關掉這個預設；沒有這個欄位的舊配置維持原樣，更新時加 `--exclude-ai-traces` 才開啟。回復（rollback）會依還原後的配置拿掉或保留那段清單。目標目錄不是 Git work tree 的根目錄（例如在另一個 repo 底下）時，不會去改外層 repo 的檔案。
 
 `agf install profile note "一句話" --layer framework|personal|project` 記下使用者的要求或糾正，`--work spec-teaching` 表示只用在某一種工作。它只寫進使用者設定旁邊的 `pending.json`，不會生效。`agf install profile pending` 分層列出，給使用者看過之後，`agf install profile accept 編號 --apply` 放進對應的一層：個人的進使用者設定（`rules`，或 `work` 裡的那一種工作），專案的進 `.agf/profile.json` 的 `project_rules`，框架的只提示要改哪裡或記成 `lessons`。改寫前留一份 `.bak`；`agf install profile drop 編號 --apply` 拿掉。`agf install profile show --work spec-teaching` 才會帶出那一種工作的習慣，其他種類只列名稱。
 

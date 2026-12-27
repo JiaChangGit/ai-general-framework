@@ -295,7 +295,7 @@ jobs:
         out = Terminal()
         with mock.patch.object(fresh, "_docker", Docker(b"\x1eagf-step WORD 1 2 0 make check\nboom\n")), \
                 mock.patch.object(fresh, "_client", return_value="docker"), contextlib.redirect_stdout(out):
-            code = cli.main(["fresh", "--root", str(self.root), "--section", "Run it"])
+            code = cli.main(["limits", "fresh", "--root", str(self.root), "--section", "Run it"])
         self.assertEqual(code, 1)
         self.assertIn("line 9: STOPPED", out.getvalue())
         self.assertIn("boom", out.getvalue())

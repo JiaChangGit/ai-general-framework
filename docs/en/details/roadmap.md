@@ -17,6 +17,7 @@ AGF has three parts: rules that the AI reads, a guard that checks a command befo
 | A new conversation, or another vendor's AI, can carry on | `agf start step` notes every finished step; a new conversation reads that page first |
 | Another vendor's AI reviews the code, or a cheaper model does small things | `agf ask review`, `agf ask` |
 | Read a long specification, check pages and quotes | `agf read` |
+| Look up what was done before when debugging or changing an earlier decision | `agf read recall`, with the optional pack "What was done before". For Claude Code and Codex CLI so far |
 | Turn notes into teaching pages, or into a page to step through | `agf make page`, `agf make page steps` |
 | Be sure that a command really worked, and keep the record | `agf check run` |
 | Check a skill written by someone else before installing it | `agf install module vet` |
@@ -25,8 +26,8 @@ AGF has three parts: rules that the AI reads, a guard that checks a command befo
 
 | How much is in it | |
 |---|---|
-| 11 modules and 2 skills | Only what you choose is installed. A new project gets no skills by default |
-| 390 [outside resources](../../ecosystem/README.md) (in Chinese) | Each with its licence, what it sends, and its limits |
+| 12 modules and 2 skills | Only what you choose is installed. A new project gets no skills by default |
+| 404 [outside resources](../../ecosystem/README.md) (in Chinese) | Each with its licence, what it sends, and its limits |
 
 ## Is it really better?
 
@@ -61,6 +62,6 @@ The tasks are short and were not repeated often, and a new model means measuring
 
 ## What comes next
 
-The ten directions of December 2026 are finished; what counted as done and what came out is in [this record](../../../studies/records/directions-2026-12.md) (in Chinese). The work now is to let the AI read less at the start, to bring the extra cost down.
+The ten directions of December 2026 are finished; what counted as done and what came out is in [this record](../../../studies/records/directions-2026-12.md) (in Chinese). Since then came the index of earlier records, and one item-by-item look that removed what overlapped or was never used. Next: a computer that never had AGF follows the guide from installing to removing, and the way of working for firmware and the kernel becomes one pack.
 
 Not planned: a program of our own that directs models, a separate set of the same skills for every kind of work, skills written automatically by the AI, and claims of savings that nobody measured.

@@ -3258,7 +3258,7 @@
         "hyperframes"
       ],
       "learning_value": "旁白時間軸驅動畫面；素材下載時就記授權並拒絕非自由授權的檔案；make_beats.py 先產生讓人核准的分鏡表，並檢查時序與口語裡的數字寫法。",
-      "integration_value": "最貼近使用者「簡單的 AI 影片」與「授權要可追溯」兩個需求的現成 skill。要用時 clone 到專案、照審查清單看過再啟用，不跑 curl | bash。",
+      "integration_value": "最貼近「簡單的 AI 影片」與「授權要可追溯」兩個需求的現成 skill。要用時 clone 到專案、照審查清單看過再啟用，不跑 curl | bash。",
       "tier": 1,
       "use": [
         "direct",
@@ -3920,7 +3920,7 @@
         "awesome-novel-studio"
       ],
       "learning_value": "把長篇小說的一致性拆成角色、關係、伏筆、時間線、敘事記憶幾種結構化資料，並由匯入流程從既有稿件反推出來；Payoff Board 把伏筆與回收排成看板。和 Novel Studio 的狀態機是兩種做法：一個是給人操作的介面，一個是給 agent 跑的引擎。",
-      "integration_value": "使用者 2026-11-22 確認指的是這個專案、以最新版為準。寫長篇小說時可以直接用，記得先關匿名統計，AI 端點盡量設成本機模型；框架不整合它（GPL、桌面應用），只借它的資料分類設計小說專案的設定檔。",
+      "integration_value": "2026-11-22 確認指的是這個專案、以最新版為準。寫長篇小說時可以直接用，記得先關匿名統計，AI 端點盡量設成本機模型；框架不整合它（GPL、桌面應用），只借它的資料分類設計小說專案的設定檔。",
       "tier": 2,
       "use": [
         "direct",
@@ -5726,7 +5726,7 @@
         "trail-code-trailhq"
       ],
       "learning_value": "保存解析 coverage gap：`check_index_coverage` 明說「乾淨結果代表沒有已記錄的缺口，不代表完整」。USAGE 與 CALLS 分開（目標不唯一就不算呼叫）。資源上限三件組（檔案數、來源大小、RSS、時間），超過整次失敗而不是發佈半張圖。共享快照的提醒很實際：每次重建都是新 blob，有團隊因此累積約 6 GB 歷史。",
-      "integration_value": "不當預設 adapter，不加 daemon、不預設 hooks。對 C／kernel 只當選用的候選產生器（結果標推論，「沒有呼叫者」要回原始碼確認），kernel 追路徑仍優先 ctags／cscope／cflow --cpp／clangd＋compile_commands.json。可借 coverage 查詢與 CALLS／USAGE 分級的用語，寫進 tools.md 對索引結果的判讀。若試用：Docker 或獨立帳號、--skip-config、--no-hooks、CBM_ALLOWED_ROOT、CBM_MEM_BUDGET_MB、index_max_rss_mb，只索引 kernel 子目錄用 fast 模式。",
+      "integration_value": "不當預設 adapter，不加 daemon、不預設 hooks。對 C／kernel 只當選用的候選產生器（結果標推論，「沒有呼叫者」要回原始碼確認），kernel 追路徑仍優先 ctags／cscope／cflow --cpp／clangd＋compile_commands.json。可借 coverage 查詢與 CALLS／USAGE 分級的用語，寫進 tools.md 對索引結果的判讀。若試用：Docker 或獨立帳號、--skip-config、--no-hooks、CBM_ALLOWED_ROOT、CBM_MEM_BUDGET_MB、index_max_rss_mb，只索引 kernel 子目錄用 fast 模式。 2026-12-26 選查詢工具時沒有再試：五則資安公告，而且 11 月的五題沒有一題全對。",
       "tier": 1,
       "use": [
         "study-only",
@@ -5776,7 +5776,7 @@
           "note": "S16 在 Docker 裡用答案已知的 C 專案試跑（0.12.1）"
         }
       ],
-      "checked": "2026-11-29",
+      "checked": "2026-12-26",
       "github": {
         "archived": false,
         "full_name": "DeusData/codebase-memory-mcp",
@@ -5980,10 +5980,10 @@
         "serena-oraios"
       ],
       "learning_value": "C 的 dispatch 邊：用（型別、欄位）當鍵連註冊與呼叫，並標成 heuristic，與確定的 calls 分開。`#ifdef` 用三值（true／false／unknown），只有能確定沒有任何地方設定該 flag 時才判為關閉。benchmark 方法：對照組也要擋住 CLI，否則 26/28 次會偷用工具。",
-      "integration_value": "沿用 studies/records/link-study.md 的結論（按需查、不預設全庫索引），這次新增 C 的 fn-pointer 與 `#ifdef` 能力，值得在 Docker 用 kernel 子目錄試跑。仍不預設接入，因為 telemetry 預設開、安裝是 curl | sh。 S16 試跑（1.6.4，斷網、關 telemetry）：唯一解出 ops table 函式指標的工具（dev->ops->open 對到 uart_open、spi_open），137 MB、0.3 秒建圖。",
+      "integration_value": "沿用 studies/records/link-study.md 的結論（按需查、不預設全庫索引），這次新增 C 的 fn-pointer 與 `#ifdef` 能力，值得在 Docker 用 kernel 子目錄試跑。仍不預設接入，因為 telemetry 預設開、安裝是 curl | sh。 S16 試跑（1.6.4，斷網、關 telemetry）：唯一解出 ops table 函式指標的工具（dev->ops->open 對到 uart_open、spi_open），137 MB、0.3 秒建圖。 2026-12-26 採用 1.6.7 的命令列（agf read callers）：固定版本與雜湊、關統計、給一份程式的副本，不裝它的 MCP server 和 hook。OSV 沒有已知漏洞；三個函式的呼叫者和原始碼數的一致；從組合語言跳進 C 的呼叫找不到。",
       "tier": 1,
       "use": [
-        "study-only",
+        "direct",
         "learn"
       ],
       "evidence": "ran",
@@ -6020,7 +6020,7 @@
           "note": "S16 在 Docker 裡用答案已知的 C 專案試跑"
         }
       ],
-      "checked": "2026-11-21",
+      "checked": "2026-12-26",
       "github": {
         "archived": false,
         "full_name": "colbymchenry/codegraph",
@@ -8690,7 +8690,7 @@
       "weaknesses": "1.0 仍是 beta，只發在 GitHub 的 pre-release；GitHub API 的「最新 release」與 npm 上的 `fastctx`、`codex-fastctx` 都還是 0.2.6（舊的 repo 工具 MCP）。macOS 與 ARM64 的系統服務沒在實機驗證過。把機器的 agent 借給其他帳號是否符合模型廠商的使用條款，README 說由使用者自己判斷。",
       "alternatives": [],
       "learning_value": "Activity 把 agent 透過工具做的每件事記在執行的那台機器上；Workbench 在背景工作完成時喚醒 agent，接續長時間任務；Connect 前逐項顯示 diff 的做法。",
-      "integration_value": "使用者 2026-11-22 確認指的是這個專案、以 1.0 新版為準。和框架的保護機制衝突：關掉內建 shell 後，guard hook 看不到命令；背景 session 用 bypassPermissions。只研究設計，不建議在使用者的環境安裝；真的需要跨機器執行時，先在隔離的機器上試，並把 guard hook 的 matcher 擴大到 `run` 工具。",
+      "integration_value": "2026-11-22 確認指的是這個專案、以 1.0 新版為準。和框架的保護機制衝突：關掉內建 shell 後，guard hook 看不到命令；背景 session 用 bypassPermissions。只研究設計，不建議在使用者的環境安裝；真的需要跨機器執行時，先在隔離的機器上試，並把 guard hook 的 matcher 擴大到 `run` 工具。",
       "tier": 4,
       "use": [
         "study-only"
@@ -9302,7 +9302,7 @@
         "official": null,
         "docs": null
       },
-      "read_at": "README（2026-11-21；pushed 2026-11-20）",
+      "read_at": "1.1.0，2026-12-26 在容器裡試跑",
       "summary": "本機優先的 Markdown 知識庫，透過 MCP 讓 AI 與人讀寫同一批檔案；observations 與 wikilink 形成知識圖，支援語意搜尋與可選的 cross-encoder rerank，雲端同步可選。",
       "architecture": null,
       "integration": [
@@ -9323,18 +9323,18 @@
         "label": "conditional",
         "notes": "AGPL：網路提供服務也要開源；本機自用沒問題，不能併進 MIT 框架。"
       },
-      "weaknesses": "README 首段推雲端試用；embedding 與同步細節沒讀。",
+      "weaknesses": "預設會在原本的檔案開頭寫入 permalink：兩分鐘內改了 4,650 份副本中的 1,200 份。README 首段推雲端試用。有兩則資安公告。",
       "alternatives": [
         "mem-agent-firstbatch",
         "openhuman-tinyhumans"
       ],
       "learning_value": "Markdown＋wikilink 是 PKM 與 agent 記憶的交會點（vocus 文章也觀察到這個共識）；工具上標行為提示可減少試錯。",
-      "integration_value": "AGPL：只能當獨立程式執行，不能併進 MIT 框架；記憶存成 Markdown 的做法與 AGF 的檔案式紀錄相近，可借「人可讀、git 可管」的格式想法。2026-12-05 只更新 metadata（v1.0.0）。",
+      "integration_value": "AGPL：只能當獨立程式執行，不能併進 MIT 框架；記憶存成 Markdown 的做法與 AGF 的檔案式紀錄相近，可借「人可讀、git 可管」的格式想法。2026-12-05 只更新 metadata（v1.0.0）。 2026-12-26 試跑後不採用：文字檔是正本，工具不能改它。",
       "tier": 3,
       "use": [
         "study-only"
       ],
-      "evidence": "docs",
+      "evidence": "ran",
       "confidence": "medium",
       "references": [
         {
@@ -9348,7 +9348,7 @@
           "note": "2026-12-05 只用 gh api 更新 metadata"
         }
       ],
-      "checked": "2026-12-05",
+      "checked": "2026-12-26",
       "github": {
         "archived": false,
         "full_name": "basicmachines-co/basic-memory",
@@ -9357,6 +9357,86 @@
         "stars": 4834,
         "fetched": "2026-12-05"
       }
+    },
+    {
+      "id": "qmd",
+      "name": "qmd",
+      "category": "memory-context",
+      "also": [
+        "code-understanding"
+      ],
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/tobi/qmd"
+      },
+      "read_at": "npm @tobilu/qmd 2.9.0，2026-12-26 在沒有網路的容器裡試跑",
+      "summary": "在本機搜尋 Markdown：全文搜尋、語意比對、再用小模型重排，用命令列或 MCP 查。",
+      "integration": [
+        "cli",
+        "mcp"
+      ],
+      "runs": "local",
+      "privacy": "索引和模型都在本機；只有把模型設成 typesafe: 才會連 api.typesafe.ai。",
+      "security": "OSV 查到 22 則公告，都在 tar，只有編譯時的 cmake-js 會用到。",
+      "resources": "要另外下載模型；沒有顯示卡時，四千多段建語意索引估計要一個多小時。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "npm 套件的 license 欄位",
+        "label": "usable",
+        "notes": "預設的 embeddinggemma 模型用 Gemma 自己的條款；試跑時換成 Apache-2.0 的 Qwen3 模型。"
+      },
+      "weaknesses": "中文專案紀錄的十題，語意比對只有兩題排在前五，加上重排也一樣；SQLite 內建的全文搜尋有五題。",
+      "learning_value": "把關鍵字、語意和重排分成三種查詢，讓呼叫的人自己選。",
+      "integration_value": "不採用：排得比較差，還要多下載模型。",
+      "tier": 2,
+      "use": [
+        "study-only",
+        "learn"
+      ],
+      "evidence": "ran",
+      "confidence": "medium",
+      "references": [
+        {
+          "url": "https://github.com/tobi/qmd",
+          "level": "READ",
+          "note": "README 與試跑"
+        }
+      ],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "arxiv-2605-15184-grep",
+      "name": "Is Grep All You Need? How Agent Harnesses Reshape Agentic Search",
+      "category": "memory-context",
+      "type": "paper",
+      "urls": {
+        "source": "https://arxiv.org/abs/2605.15184"
+      },
+      "read_at": "2026-12-26",
+      "summary": "用 116 題英文對話記憶比較 grep 和語意搜尋接到幾種 AI 工具的結果。",
+      "license": {
+        "spdx": null,
+        "basis": "論文頁面，未見授權",
+        "label": "usable",
+        "notes": "只引用數據與結論，不轉載。"
+      },
+      "learning_value": "哪一種好要看結果怎麼交給 AI：Claude Code 上，直接回傳時 grep 76.7、語意 75.0；改成寫進檔案再讀，grep 68.1、語意 79.3。",
+      "weaknesses": "題目是英文的對話紀錄，不是專案文件。",
+      "integration_value": "搜尋結果直接印出摘錄，不寫成檔再請 AI 去讀。",
+      "tier": 2,
+      "use": [
+        "learn"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "references": [
+        {
+          "url": "https://arxiv.org/abs/2605.15184",
+          "level": "READ",
+          "note": "主要結果的表格"
+        }
+      ],
+      "checked": "2026-12-26"
     },
     {
       "id": "claude-mem-thedotmack",
@@ -20123,7 +20203,7 @@
         "notes": null
       },
       "weaknesses": "常駐服務加數十個 Python 相依；HuggingFace 模型首次下載；雲端後端會外送；預設監聽與驗證未驗證。",
-      "integration_value": "只借概念：知識圖邊類型、來源 agent 標記、增量存檔；不引入常駐服務。",
+      "integration_value": "只借概念：知識圖邊類型、來源 agent 標記、增量存檔；不引入常駐服務。 2026-12-26 因資安公告不採用，沒有試跑。",
       "tier": 3,
       "use": [
         "study-only",
@@ -20138,7 +20218,7 @@
           "note": "讀 README 前段、pyproject.toml、NOTICE、offline_mode.py；gate scan BLOCK 為文件範例 curl header 與假 key"
         }
       ],
-      "checked": "2026-12-05",
+      "checked": "2026-12-26",
       "github": {
         "archived": false,
         "full_name": "doobidoo/mcp-memory-service",
@@ -20146,7 +20226,8 @@
         "pushed_at": "2026-12-04T16:55:53Z",
         "stars": 2185,
         "fetched": "2026-12-05"
-      }
+      },
+      "security": "2026-12-26 查 GitHub：24 則公開的資安公告，有幾則是最嚴重的等級。"
     },
     {
       "id": "mcp-servers-memory",

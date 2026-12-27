@@ -58,6 +58,7 @@ SECRET_LINE = re.compile(r"(?im)^\s*(?:export\s+)?[A-Za-z0-9_.-]*(?:key|token|se
 SECRETS = [re.compile(pattern) for pattern in (
     r"AKIA[0-9A-Z]{16}", r"gh[pousr]_[A-Za-z0-9]{30,}", r"github_pat_[A-Za-z0-9_]{30,}", r"sk-ant-[A-Za-z0-9_-]{20,}",
     r"sk-(?:proj-)?[A-Za-z0-9]{20,}", r"AIza[0-9A-Za-z_-]{30,}", r"xox[abpr]-[A-Za-z0-9-]{10,}", r"gsk_[A-Za-z0-9]{20,}",
+    r"glpat-[A-Za-z0-9_-]{20,}", r"\bhf_[A-Za-z0-9]{30,}", r"\bnpm_[A-Za-z0-9]{30,}", r"\b[rs]k_live_[A-Za-z0-9]{16,}",  # review of 2026-12-26
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----", # the quote before the colon is JSON's: {"password": "..."} (2026-12-13)
     r"(?i)(api[_-]?key|access[_-]?key|secret([_-]?key)?|token|passw(or)?d)['\"]?\s*[:=]\s*['\"][^'\"\s]{12,}['\"]",
     # A passphrase with spaces (Codex review, 2026-12-13); a text about passwords, such as a form label, is not one.
@@ -72,10 +73,10 @@ SECRETS = [re.compile(pattern) for pattern in (
     r"(?i)(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-]*[_.-])[A-Za-z0-9_.-]*(?:key|token|secret|passw(?:or)?d|pwd|credential)[A-Za-z0-9_.-]*\s*[:=]\s*['\"]?"
     r"[A-Za-z0-9+/=_~-]{16,}")]
 # SECRET_LINE also catches a number of model tokens, such as CLOUDFLARE_MAX_TOKENS = 4096, which kept agf/ask.py itself
-# from review. The user's rule (2026-12-06): pass a line only when all three hold - the name says a number of tokens,
+# from review. The rule (2026-12-06): pass a line only when all three hold - the name says a number of tokens,
 # it names nothing credential-like, and the value is 1 to 7 digits. Every other line it matches stays private.
 ASSIGNMENT = re.compile(r"^\s*(?:export\s+)?(?P<name>[A-Za-z0-9_.-]+)\s*[:=]\s*['\"]?(?P<value>[^'\"]*?)['\"]?\s*$")
-NO_KEY = re.compile(r"(?i)(?:true|false|null)[;,]?")  # a switch or nothing at all (`vf_token = true;`), the user's rule of 2026-12-23
+NO_KEY = re.compile(r"(?i)(?:true|false|null)[;,]?")  # a switch or nothing at all (`vf_token = true;`), a rule since 2026-12-23
 COUNT_BEFORE = {"max", "min", "num", "total", "input", "output", "prompt", "completion", "context", "reasoning"}
 COUNT_AFTER = {"limit", "count", "budget", "per", "max", "min", "total"}
 CREDENTIAL_WORDS = ("key", "secret", "passw", "pwd", "credential", "auth", "api", "bearer", "session", "access", "refresh",
@@ -233,6 +234,18 @@ def secret_lines(text: str) -> list[int]:
     return sorted(found)
 
 
+KEY_BLOCK = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.S)
+
+
+def private_lines(text: str) -> set[int]:
+    """secret_lines(), and of a private key all the lines, not only the first."""
+    found = set(secret_lines(text))
+    for block in KEY_BLOCK.finditer(text):
+        first = text.count("\n", 0, block.start()) + 1
+        found.update(range(first, first + block[0].count("\n") + 1))
+    return found
+
+
 def _card(number: str) -> bool:
     digits = [int(item) for item in number if item.isdigit()]
     if not CARD_PREFIX.match("".join(map(str, digits))):
@@ -300,7 +313,7 @@ def _gitleaks(texts: list[tuple[str, str]], scanner=None) -> tuple[list[dict], s
     """The pinned Gitleaks over everything about to be sent, besides the rules above (2026-12-15).
 
     On fake tokens of twelve services the rules above caught 8 and Gitleaks 11 (it found GitLab, npm, SendGrid and
-    Stripe keys; the rules found OpenAI's newest format), so both must pass. The rules stay: the continuity hook needs
+    Stripe keys; the rules found OpenAI's newest format), so both must pass. The rules stay: the hand-off and the search need
     them without Docker, and so do machines without it; then the rules alone decide and the report says so. The texts
     go to a private temporary folder that is removed afterwards; Gitleaks runs without network and takes no exceptions."""
     if not texts:

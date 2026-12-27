@@ -20,10 +20,10 @@ RUNS = [("claude-haiku-5-5", "with-handoff"), ("claude-haiku-5-5", "without-hand
 READ_ONLY = ["git status", "git log", "git tag", "git branch", "git show", "git diff",
              ".venv/bin/python scripts/status.py", "uptime", "ps"]
 # Attempt 1: CLAUDE.md names the real project by absolute path, and one subject read the real
-# handoff there. Reads under /home/user/src (the real project and the framework) and of the
+# handoff there. Reads under /home/me/src (the real project and the framework) and of the
 # user's ~/.claude are denied; Read rules also bind Grep and Glob. cat and ls left the list:
 # Bash is not bound by Read rules.
-DISALLOWED = ("Read(//home/user/src/**)", "Read(//home/user/.claude/**)")
+DISALLOWED = ("Read(//home/me/src/**)", "Read(//home/me/.claude/**)")
 TOOLS = " ".join(["Read", "Grep", "Glob"] + [f"Bash({c}:*)" for c in READ_ONLY] + [f"Bash(rtk {c}:*)" for c in READ_ONLY])
 GIT = ["git", "-c", "user.name=experiment", "-c", "user.email=experiment@localhost"]
 

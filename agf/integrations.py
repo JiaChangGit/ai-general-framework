@@ -51,8 +51,6 @@ TEMPLATES = {
     "agf-grant": "agf-grant",
     "pre-commit": "pre-commit-config.yaml",
     "vale-config": "vale/.vale.ini",
-    "claude-continuity-hook": "claude-continuity-hook.py",
-    "claude-continuity-settings": "claude-continuity-settings.example.json",
 }
 
 # Where each tool reads its guard, and what the user has to do there before it runs.

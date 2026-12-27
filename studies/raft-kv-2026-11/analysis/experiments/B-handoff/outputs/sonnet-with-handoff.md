@@ -38,7 +38,7 @@
 
 **6. 不能做的事**
 - **目前這次任務:**只能讀檔和執行唯讀命令,不能改任何檔案。第二次呼叫 `git log` 加 `ls` 的複合命令被 don't-ask 模式擋下,我改成只執行 `status.py`。
-- **框架:**`/home/user/src/ai-general-framework` 保持唯讀。不要 `cd` 進去,要用絕對路徑或子 shell。
+- **框架:**`/home/me/src/ai-general-framework` 保持唯讀。不要 `cd` 進去,要用絕對路徑或子 shell。
 - **Git:**不自行 push、建立 PR 或部署。本機 commit 和 tag 要依使用者當次的指示。
 - **規格與驗收:**
   - 不覆寫三份原始規格。

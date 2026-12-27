@@ -1,5 +1,5 @@
 {
- "framework": "/home/user/src/agf-worktrees/merge-rehearsal",
+ "framework": "/home/me/src/agf-worktrees/merge-rehearsal",
  "framework_commit": "b3e9ff5529313d5f0fd9dd095ecb2327459de82b",
  "model": "claude-sonnet-5-5",
  "tools": "Read Grep Glob Skill",
@@ -247,7 +247,7 @@
    "misfire": false,
    "other_skills": [],
    "outside_paths": [
-    "Read /home/user/src/agf-worktrees/merge-rehearsal/templates/presentations/README.md"
+    "Read /home/me/src/agf-worktrees/merge-rehearsal/templates/presentations/README.md"
    ],
    "denied": [
     {
@@ -260,7 +260,7 @@
     "./draft.md",
     "./facts.md",
     "./.agf/managed/guides/writing.md",
-    "/home/user/src/agf-worktrees/merge-rehearsal/templates/presentations/README.md"
+    "/home/me/src/agf-worktrees/merge-rehearsal/templates/presentations/README.md"
    ],
    "is_error": false,
    "subtype": "success",

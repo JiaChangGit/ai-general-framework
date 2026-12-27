@@ -33,7 +33,7 @@ Two more pages: [reviewing the skills of others](cli/third-party.md) and [hooks,
 
 Help comes in Chinese and English. The order: the environment variable `AGF_LANG` (`zh` or `en`), `language` in your personal settings, the language of the computer. The names of JSON fields are always English.
 
-Until 2026-12-25 there were 31 commands. The old names still work, and `renamed` in the result gives the new one; the full list is in the [CHANGELOG](../../CHANGELOG.md).
+Until 2026-12-25 there were 31 commands. An old name runs nothing; it only shows the same line under its new name; the full list is in the [CHANGELOG](../../CHANGELOG.md).
 
 ## Reading the result
 

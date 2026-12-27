@@ -1,7 +1,6 @@
 ---
 name: align-with-me
-description: Interview the user until a plan, design or idea is settled before any building starts. Use only when the user asks for it, for example "grill me", "align with me" or 「先問我問題再開始」.
-disable-model-invocation: true
+description: Interview the user until a plan, design or idea is settled before any building starts. Use only when the user asks to be questioned first, for example "grill me", "align with me" or 「先問我問題再開始」. Not for a request that is merely unclear; ask that one question directly.
 ---
 
 # 先對齊，再動手

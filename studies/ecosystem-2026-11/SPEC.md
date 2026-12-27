@@ -11,7 +11,7 @@
 
 ## 使用環境（評估硬體需求時用）
 
-Windows 11 ＋ WSL2 Ubuntu 26。WSL 看得到 8 GB 記憶體（筆電 16 GB），沒有 GPU 可用的紀錄；Docker 29.10 可用；以 CLI 與本機開發為主。使用者的隱私決定：存下的對話或專案內容，之後再送給模型服務也算上雲端，需要使用者同意（見 HANDOFF「save_prompts」）。
+Windows 11 ＋ WSL2 Ubuntu 26。WSL 看得到 8 GB 記憶體（筆電 16 GB），沒有 GPU 可用的紀錄；Docker 29.10 可用；以 CLI 與本機開發為主。使用者的隱私決定：存下的對話或專案內容，之後再送給模型服務也算上雲端，需要同意（見 HANDOFF「save_prompts」）。
 
 ## 不要重複研究
 
