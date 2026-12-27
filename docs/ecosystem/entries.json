@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-26",
+  "updated": "2026-12-27",
   "categories": {
     "agent-workflows": {
       "title": "AI coding 工作流程",
@@ -23431,6 +23431,132 @@
         "pushed_at": "2026-12-14T00:00:00Z",
         "stars": 4242,
         "fetched": "2026-12-26"
+      }
+    },
+    {
+      "id": "virtme-ng",
+      "name": "virtme-ng",
+      "category": "code-understanding",
+      "also": [
+        "shell-utilities"
+      ],
+      "type": "cli",
+      "urls": {
+        "source": "https://github.com/arighi/virtme-ng",
+        "official": "https://github.com/arighi/virtme-ng",
+        "docs": "https://github.com/arighi/virtme-ng#readme"
+      },
+      "read_at": "2026-12-27（1.41，實際用過）",
+      "summary": "用 QEMU 開一台丟棄式的虛擬機，直接拿現在這台的檔案當內容，幾十秒就能試一個 kernel 或 kernel 模組。",
+      "architecture": null,
+      "integration": [
+        "cli"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": null
+      },
+      "runs": "local",
+      "privacy": "本機。沒有看到使用統計。",
+      "security": "模組載進虛擬機的 kernel，不碰電腦自己的。放在容器裡跑時不用 root，只要 /dev/kvm 的使用權。",
+      "resources": "加上 Fedora 的除錯 kernel，容器映像檔 439 MB；有硬體加速時一次約 14 秒，沒有加速會慢很多。",
+      "license": {
+        "spdx": "GPL-2.0-only",
+        "basis": "GitHub 的 LICENSE；Fedora 套件另外列出內含的 GPL-3.0、MIT 部分",
+        "label": "usable",
+        "notes": "只當工具執行，沒有放進 AGF 的程式"
+      },
+      "weaknesses": "開機時 udev 會看過每一個裝置，除錯 kernel 要多花 23 秒，要自己擋掉。kernel 7.3.6 的 kmemleak 在裡面沒有抓到故意漏掉的記憶體。",
+      "alternatives": [
+        "sparse",
+        "smatch"
+      ],
+      "learning_value": "不用做磁碟映像檔，也能在另一個 kernel 裡試東西。",
+      "integration_value": "韌體那一包的 `templates/kernel-vm` 用它：建置、載入、測試、拿掉，最後一行說通過或原因。",
+      "tier": 2,
+      "use": [
+        "direct"
+      ],
+      "evidence": "ran",
+      "confidence": "high",
+      "references": [
+        {
+          "url": "https://github.com/arighi/virtme-ng#readme",
+          "level": "READ",
+          "note": "vng -r、--user、--append 的用法"
+        }
+      ],
+      "checked": "2026-12-27",
+      "github": {
+        "archived": false,
+        "full_name": "arighi/virtme-ng",
+        "license": "GPL-2.0",
+        "pushed_at": "2026-12-11T07:01:13Z",
+        "stars": 953,
+        "fetched": "2026-12-27"
+      }
+    },
+    {
+      "id": "review-prompts-masoncl",
+      "name": "review-prompts（Chris Mason）",
+      "category": "agent-workflows",
+      "also": [
+        "code-understanding"
+      ],
+      "type": "skill",
+      "urls": {
+        "source": "https://github.com/masoncl/review-prompts",
+        "official": "https://github.com/masoncl/review-prompts",
+        "docs": "https://github.com/masoncl/review-prompts#readme"
+      },
+      "read_at": "2026-12-27（kernel 的審查和除錯提示）",
+      "summary": "kernel 開發者寫給 AI 的提示：怎麼審 kernel 的修改、怎麼從當機訊息找到原因，每個子系統另有要注意的事。",
+      "architecture": "一疊 Markdown。",
+      "integration": [
+        "skill"
+      ],
+      "hosts": {
+        "claude_code": "yes",
+        "others": null
+      },
+      "runs": "local",
+      "privacy": "純文字。",
+      "security": null,
+      "resources": "很長，整份讀進來會佔掉不少額度。",
+      "license": {
+        "spdx": "MIT",
+        "basis": "GitHub 的 LICENSE",
+        "label": "usable",
+        "notes": null
+      },
+      "weaknesses": "只講 Linux kernel；沒有看到用和不用的比較。",
+      "alternatives": [
+        "embedded-review-ylongw"
+      ],
+      "learning_value": "先把訊息照時間排、找第一個不正常的地方；說不出哪條規則被打破，就還沒找到原因。",
+      "integration_value": "`docs/packs/firmware-crash.md` 借了步驟，改成不只 kernel 能用，用自己的話寫。",
+      "tier": 2,
+      "use": [
+        "borrow",
+        "learn"
+      ],
+      "evidence": "docs",
+      "confidence": "medium",
+      "references": [
+        {
+          "url": "https://github.com/masoncl/review-prompts",
+          "level": "READ",
+          "note": "kernel 資料夾的除錯和審查提示"
+        }
+      ],
+      "checked": "2026-12-27",
+      "github": {
+        "archived": false,
+        "full_name": "masoncl/review-prompts",
+        "license": "MIT",
+        "pushed_at": "2026-11-17T20:56:01Z",
+        "stars": 1015,
+        "fetched": "2026-12-27"
       }
     }
   ],

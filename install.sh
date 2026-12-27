@@ -32,8 +32,8 @@ if ! sh "$here/scripts/agf.sh" --version >/dev/null 2>&1; then
     echo "下載不了：連不上 github.com。公司的網路可能擋住它。可以換個網路再執行一次，或自己裝 Python 3.11 以上，AGF 就不用下載任何東西。專案還沒有改。" "Could not download from github.com. Try another network, or install Python 3.11 or later yourself. The project was not changed." >&2
     exit 3
   }
-  if command -v curl >/dev/null; then curl -fsSL -o "$file" "$url" || offline
-  elif command -v wget >/dev/null; then wget -q -O "$file" "$url" || offline
+  if command -v curl >/dev/null; then curl -fsSL --retry 3 --retry-delay 2 -o "$file" "$url" || offline
+  elif command -v wget >/dev/null; then wget -q -t 3 -O "$file" "$url" || offline
   else echo "需要 curl 或 wget 才能下載；請先裝其中一個，再執行一次。" "curl or wget is needed; install one and run this again." >&2; exit 3; fi
   if command -v sha256sum >/dev/null; then found=$(sha256sum "$file"); else found=$(shasum -a 256 "$file"); fi
   if [ "${found%% *}" != "$sum" ]; then

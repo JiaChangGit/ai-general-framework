@@ -23,7 +23,7 @@ What you already agreed to in this piece of work is done within that agreement, 
 |---|---|
 | Public code and documents | Yes, with attention to the licence |
 | Your preferences and writing samples | Only the part that the work needs |
-| The project's source code | To the models you already use. For free models it depends on the `--data-mode` you installed with |
+| The project's source code | To the models you already use. For free models it depends on whether the project is [loose or strict](setup.md#loose-and-strict) |
 | Company documents, customer data | Only when you say yes |
 | Passwords, keys, tokens | No, and they are not written into notes |
 

@@ -24,6 +24,11 @@ Install into a project; in an installed one, compare with the newer version and 
 | `--host {codex,claude,gemini,opencode}` | Connect only these AI tools (default: every one found on this computer) |
 | `--skill SKILL` | Also install this skill (repeatable) |
 | `--data-mode {personal,commercial,off}` | What agf ask may send; commercial also asks about the licence of everything added |
+| `--standard {loose,strict}` | loose (the default) or strict: who may see unpublished files, which sites may be reached, and asking about every licence |
+| `--readers {claude,codex,gemini,local}` | Strict: who may see files that are not published; local means models on the company's own computers (repeatable) |
+| `--model-host COMPUTER` | Strict, with --readers local: the computer that the company's own model runs on (repeatable) |
+| `--web {all,except,only,none}` | Strict: every site, every site except those named, only those named, or none |
+| `--site SITE` | Strict, with --web except or only: a site and what is below it; search stands for searching the web (repeatable) |
 | `--keep-ai-traces` | Let the files of AI tools into Git |
 | `--guard, --no-guard` | Connect the guard too, or do not ask about it; it changes the settings of your AI tools for every project |
 | `--source SOURCE` | Framework checkout; defaults to this one, or the one recorded in the project |
@@ -313,7 +318,7 @@ The first run looks at the file names in the project to guess what kind of produ
 | Pack | When it is installed | What is in it |
 |---|---|---|
 | core | every project | rules, way of working, hand-off, grants, tools |
-| `firmware` | assembly, linker scripts, C, device trees | binaries, call relations, GDB and QEMU, reading specifications |
+| `firmware` | assembly, linker scripts, C, device trees | writing code from a specification, finding why it crashes, kernel modules, understanding large programs, reading specifications |
 | `web` | HTML, CSS, `package.json`, Dockerfile | checking the page, data and back end, deployment, safety limits of chatbots |
 | `teaching` | `tutorial/`, `lessons/`, notebooks | reading code and specifications with someone, the format of teaching pages |
 | `creative` | subtitles, scores, `film.json`, chapters | tools and licences, the order of the work, whether it looks machine-made |

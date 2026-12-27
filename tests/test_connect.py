@@ -228,14 +228,14 @@ class QuestionTests(Home):
         return root
 
     def at_terminal(self, *answers, words=()):
-        given, asked = iter(answers), []
+        given, asked = iter(("", *answers)), []  # the first question is loose or strict: Enter
 
         def answer(question):
             asked.append(question)
             return next(given)
         with patch("sys.stdin.isatty", return_value=True, create=True), patch("builtins.input", answer), patch("sys.stdout", Terminal()) as out:
             cli.main(["install", str(self.project()), *words])
-        return out.getvalue(), asked
+        return out.getvalue(), asked[1:]
 
     def test_enter_connects_it_and_the_file_is_named_before(self):
         text, asked = self.at_terminal("", "")
@@ -254,7 +254,7 @@ class QuestionTests(Home):
         self.assertIn("install guard --apply", text)
 
     def test_a_closed_terminal_is_no_answer(self):
-        def answer(question, given=iter([""])):
+        def answer(question, given=iter(["", ""])):
             try:
                 return next(given)
             except StopIteration:

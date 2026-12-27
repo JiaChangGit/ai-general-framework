@@ -18,7 +18,7 @@ import subprocess
 import urllib.error
 import urllib.request
 
-from . import gate, grants
+from . import gate, grants, standards
 from .common import AgfError, user_folder
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -336,6 +336,9 @@ def project(root: Path, commercial: bool, pull: bool = False, source: Path = SOU
     ok, reason = gate.available(entry, pull)
     if not ok:
         return {"findings": [], "failed": [f"packages of {root.name} were not checked: {reason}"]}
+    news = "https://osv-vulnerabilities.storage.googleapis.com"  # the whole list is fetched and searched here, so no name of a package leaves
+    if not standards.allows(standards.of(root), news):
+        return {"findings": [], "failed": [f"packages of {root.name} were not checked: this strict project does not allow {news.removeprefix('https://')}. The user can add it with --site, or look elsewhere"]}
     offline = ["--offline-vulnerabilities", "--download-offline-databases"] if commercial else []
     command = ["docker", "run", "--rm", "--init", "--pull", "never", "--memory", "2g", "--cpus", "2", *gate._user(), "-e", "HOME=/tmp", *gate._mount(root, "/src"),
                gate._reference(entry), "scan", "source", "--format", "json", "--no-resolve", "--recursive", *offline, "/src"]

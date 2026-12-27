@@ -33,9 +33,9 @@ python -m agf.ecosystem candidate zenstory-ai/oh-story
 <!-- ecosystem:index -->
 | 分類 | 項目 | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 |---|---|---|---|---|---|
-| [AI coding 工作流程](categories/agent-workflows.md) | 46 | 6 | 16 | 19 | 5 |
+| [AI coding 工作流程](categories/agent-workflows.md) | 47 | 6 | 17 | 19 | 5 |
 | [記憶與 context 管理](categories/memory-context.md) | 25 | 1 | 8 | 12 | 4 |
-| [程式理解與 code graph](categories/code-understanding.md) | 27 | 5 | 11 | 10 | 1 |
+| [程式理解與 code graph](categories/code-understanding.md) | 28 | 5 | 12 | 10 | 1 |
 | [Agent skills 與規則](categories/agent-skills.md) | 27 | 3 | 11 | 10 | 3 |
 | [MCP、CLI 與 API 整合](categories/mcp-cli-api.md) | 12 | 1 | 3 | 6 | 2 |
 | [Shell 工具與格式轉換](categories/shell-utilities.md) | 52 | 0 | 17 | 23 | 12 |

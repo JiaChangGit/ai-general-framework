@@ -20,7 +20,7 @@ import subprocess
 import tempfile
 import time
 
-from . import ask, execution
+from . import ask, execution, standards
 from .common import AgfError
 
 NOTHING_SENT = "Private data is never sent; nothing was sent."
@@ -189,7 +189,10 @@ def _elsewhere(commands: list[str], own: tuple) -> list[str]:
 
 def review(args) -> dict:
     root = Path(_git(Path(args.repo).expanduser(), "rev-parse", "--show-toplevel").strip()).resolve()
-    if ask.mode_of(root) != "personal":
+    standard = standards.of(root)
+    if standards.strict(standard) and "codex" not in standard["readers"]:
+        return {"status": "BLOCKED", "_exit_code": 5, "meaning": f"{root.name} is a strict project, and Codex (OpenAI) is not among those who may see it. Only the user changes that: agf install --standard strict --readers codex, with the others."}
+    if not standards.strict(standard) and ask.mode_of(root) != "personal":
         return {"status": "BLOCKED", "_exit_code": 5, "meaning": f"The data mode of this project is {ask.mode_of(root)}; its files go to Codex (OpenAI) only in personal mode (the user turns it on: agf install --add other-models --data-mode personal)."}
     try:
         intent = Path(args.intent_file).expanduser().read_text(encoding="utf-8").strip()

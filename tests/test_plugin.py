@@ -33,8 +33,7 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(command, 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh"')
         settings = json.loads((ROOT / "templates/claude-guard-settings.example.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
         for entry in (hooks[0], settings[0]):
-            self.assertIn("mcp__.*", entry["matcher"])
-            self.assertIn("PowerShell", entry["matcher"].split("|"))  # the first shell of Claude Code on Windows
+            self.assertEqual(entry["matcher"], "")  # every tool: PowerShell and MCP, and since 2026-12-27 reading and the web, for strict projects
             self.assertEqual(entry["hooks"][0]["onFailure"], "block")  # else a guard that cannot start lets everything through
 
     @unittest.skipIf(os.name == "nt", "sh")

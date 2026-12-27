@@ -29,6 +29,8 @@ TEMPLATES = {"claude": "claude-guard-settings", "codex": "codex-guard-hooks", "g
 PROGRAM = "claude-guard-hook"
 GROUP = "agf-guard"  # the name of the guard's group in Antigravity's hooks.json
 WHAT = ("守衛會在 AI 執行命令以前先看一次，擋下 git push、sudo、改你的設定檔這類操作。它防的是手滑，不防被惡意內容操控的 AI。", "The guard looks at each command before an AI runs it, and stops things like git push, sudo and changes to your settings files. It is there for slips; it does not hold against an AI that hostile content has taken over.")
+# Before a tool runs, and before a question goes to the model: a strict project (agf/standards.py) is kept from an AI that may not see it.
+EVENTS = {"claude": ("PreToolUse", "UserPromptSubmit"), "codex": ("PreToolUse", "UserPromptSubmit"), "gemini": ("PreToolUse", "PreInvocation")}
 TRY = "git push --dry-run"  # a rehearsal: it would send nothing even if it ran, and here it is only shown to the guard
 
 
@@ -60,10 +62,10 @@ def _read(path: Path) -> dict:
     return value
 
 
-def _entries(host: str, data: dict) -> list:
+def _entries(host: str, data: dict, event: str = "PreToolUse") -> list:
     """The list of hooks that run before a tool call, inside `data` itself; an empty list of its own when there is none."""
     group = data.get(GROUP if host == "gemini" else "hooks")
-    listed = group.get("PreToolUse") if isinstance(group, dict) else None
+    listed = group.get(event) if isinstance(group, dict) else None
     return listed if isinstance(listed, list) else []
 
 
@@ -71,7 +73,7 @@ def _settings(host: str) -> dict:
     """The settings of this tool, when the place where the guard goes has the shape the tool reads; anything else is left to the person."""
     data, outer = _read(place(host)), GROUP if host == "gemini" else "hooks"
     group = data.get(outer)
-    if group is not None and not isinstance(group, dict) or isinstance(group, dict) and not isinstance(group.get("PreToolUse", []), list):
+    if group is not None and not isinstance(group, dict) or isinstance(group, dict) and not all(isinstance(group.get(event, []), list) for event in EVENTS[host]):
         raise AgfError(say(f"{place(host)} 的 {outer} 不是看得懂的樣子，沒有動它", f"{outer} in {place(host)} does not have the expected shape; it was left alone"))
     return data
 
@@ -99,7 +101,7 @@ def _config(host: str) -> str | None:
 
 
 def _commands(entry) -> list[str]:
-    listed = entry.get("hooks") if isinstance(entry, dict) else None
+    listed = (entry.get("hooks") or [entry]) if isinstance(entry, dict) else None  # Antigravity lists the handlers of PreInvocation themselves
     return [str(hook.get("command", "")) for hook in listed or [] if isinstance(hook, dict) and PROGRAM in str(hook.get("command", ""))]
 
 
@@ -136,7 +138,7 @@ def look(host: str, start=None) -> dict:
                 return {**found, "state": "unreadable", "why": say("同名的檔不是守衛", "a file of the same name that is not the guard")}
             script = next((line.split('"')[1] for line in text.splitlines() if line.startswith("const HOOK = ") and line.count('"') == 2), "")
             missing = script and not Path(script).is_file()
-            found.update(state="broken" if missing else "connected", why=say(f"找不到 {script}", f"{script} is not there") if missing else "")
+            found.update(state="broken" if missing else "connected", sees_all='"chat.params"' in text, why=say(f"找不到 {script}", f"{script} is not there") if missing else "")
         return found
     try:
         data = _settings(host)
@@ -150,10 +152,11 @@ def look(host: str, start=None) -> dict:
         return {**found, "state": "broken", "why": say("它沒有檢查 PowerShell 工具，Windows 上的 Claude Code 主要用它執行命令", "it does not look at the PowerShell tool, which Claude Code on Windows runs most commands with")}
     if commands:
         why = [_broken(command) for command in commands]
-        return {**found, "state": "connected"} if None in why else {**found, "state": "broken", "why": why[0]}
+        sees_all = any(_sees(entry.get("matcher"), "Read") for entry in ours) and any(_commands(entry) for event in EVENTS[host][1:] for entry in _entries(host, data, event))
+        return {**found, "state": "connected", "sees_all": sees_all} if None in why else {**found, "state": "broken", "why": why[0]}
     plugins = data.get("enabledPlugins")
     if host == "claude" and isinstance(plugins, dict) and any(on is True and name.split("@")[0] == "agf-guard" for name, on in plugins.items()):
-        return {**found, "state": "connected", "why": say("用外掛接的", "connected as a plugin"), "plugin": True}
+        return {**found, "state": "connected", "why": say("用外掛接的", "connected as a plugin"), "plugin": True, "sees_all": True}
     if host == "claude" and start is not None and grants.claude_has_guard(start):
         return {**found, "state": "connected", "why": say(f"接在 {start} 自己的設定，只有從那裡開的對話算數", f"in the settings of {start}; it counts only for conversations that start there"), "folder": True}
     return found
@@ -180,17 +183,18 @@ def _save(path: Path, text: str) -> str | None:
 def _without(host: str, data: dict) -> dict:
     """The settings without the guard's entry; what else the person has there stays as it is, and what only held the guard goes too."""
     outer = GROUP if host == "gemini" else "hooks"
-    kept = []
-    for entry in _entries(host, data):
-        if _commands(entry):
-            others = [hook for hook in entry["hooks"] if not (isinstance(hook, dict) and PROGRAM in str(hook.get("command", "")))]
-            if not others:
-                continue
-            entry = {**entry, "hooks": others}
-        kept.append(entry)
-    group = {key: value for key, value in (data.get(outer) or {}).items() if key != "PreToolUse" and not (host == "gemini" and key == "enabled")}
-    if kept:
-        group["PreToolUse"] = kept
+    group = {key: value for key, value in (data.get(outer) or {}).items() if key not in EVENTS[host] and not (host == "gemini" and key == "enabled")}
+    for event in EVENTS[host]:
+        kept = []
+        for entry in _entries(host, data, event):
+            if _commands(entry):
+                others = [hook for hook in entry.get("hooks") or [] if not (isinstance(hook, dict) and PROGRAM in str(hook.get("command", "")))]
+                if not others:
+                    continue
+                entry = {**entry, "hooks": others}
+            kept.append(entry)
+        if kept:
+            group[event] = kept
     return {key: group if key == outer else value for key, value in data.items() if key != outer or group}
 
 
@@ -198,7 +202,7 @@ def _with(host: str, data: dict, content: dict) -> dict:
     outer = GROUP if host == "gemini" else "hooks"
     data = _without(host, data)
     group = data.get(outer) or {}
-    return {**data, outer: {**group, "PreToolUse": [*(group.get("PreToolUse") or []), *content[outer]["PreToolUse"]]}}
+    return {**data, outer: {**group, **{event: [*(group.get(event) or []), *content[outer][event]] for event in EVENTS[host]}}}
 
 
 def _refuses(host: str) -> tuple[bool, str]:
@@ -295,13 +299,13 @@ SAYS = {"connected": ("已經接上", "connected"), "missing": ("還沒接上", 
 
 def row(item: dict, verb: str = "") -> str:
     """One tool in one line: its name, the file, and what is or would be the case."""
-    change = {"add": say("會加一段，其他不動", "one part will be added, the rest stays") if item["exists"] else say("會新增這個檔", "this file will be created"), "remove": say("會拿掉守衛那一段，其他不動", "the part of the guard will be taken out, the rest stays")}.get(verb) or say(*SAYS[item["state"]])
+    change = {"add": say("換成新的那一段，其他不動", "the newer part takes its place, the rest stays") if item["state"] == "connected" else say("會加一段，其他不動", "one part will be added, the rest stays") if item["exists"] else say("會新增這個檔", "this file will be created"), "remove": say("會拿掉守衛那一段，其他不動", "the part of the guard will be taken out, the rest stays")}.get(verb) or say(*SAYS[item["state"]])
     return f"  {item['tool']:<12} {item['file']}{say('：', ': ')}{change}" + (say(f"（{item['why']}）", f" ({item['why']})") if item["why"] else "")
 
 
 def _changes(item: dict, args) -> bool:
     if item["state"] == "connected":  # to take it out, or to give it the folders to protect
-        return not item.get("folder") and (args.remove or bool(args.guard_config) and not item.get("plugin"))
+        return not item.get("folder") and (args.remove or (bool(args.guard_config) or not item.get("sees_all")) and not item.get("plugin"))
     return item["state"] == "broken" or item["state"] == "missing" and not args.remove
 
 

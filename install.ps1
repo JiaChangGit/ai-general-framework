@@ -26,7 +26,10 @@ if ($LASTEXITCODE -ne 0) {
     $zip = Join-Path $tools 'uv.zip'
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -UseBasicParsing -OutFile $zip -Uri "https://github.com/astral-sh/uv/releases/download/$version/uv-x86_64-pc-windows-msvc.zip"
+        foreach ($wait in 2, 5, 0) {  # a busy server is asked again; Windows PowerShell 5 has no option for it
+            try { Invoke-WebRequest -UseBasicParsing -OutFile $zip -Uri "https://github.com/astral-sh/uv/releases/download/$version/uv-x86_64-pc-windows-msvc.zip"; break }
+            catch { if (-not $wait) { throw }; Start-Sleep -Seconds $wait }
+        }
     } catch {
         Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
         Write-Host "下載不了：連不上 github.com（$($_.Exception.Message)）。公司的網路可能擋住它。可以換個網路再執行一次，或自己裝 Python 3.11 以上，AGF 就不用下載任何東西。專案還沒有改。 Could not download from github.com. Try another network, or install Python 3.11 or later yourself. The project was not changed."

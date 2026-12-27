@@ -31,7 +31,7 @@ python3 scripts/agf.py install exact --target ../my-project --host opencode --sk
 |---|---|
 | `--host` | 你用哪個 AI 工具：`claude`、`codex`、`gemini`（Antigravity 也用這個）、`opencode`。可以寫好幾次 |
 | `--skill` | 多裝一個 skill。`review-sql` 看很慢的查詢和資料庫變更，`align-with-me` 在動手前把決定一題一題談完；你說「先問我問題再開始」就會用到它 |
-| `--data-mode` | 能不能把還沒公開的檔送給別家的模型。`personal` 可以，`commercial` 不給免費模型，`off` 什麼都不送 |
+| `--data-mode` | 只管 `agf ask` 能送什麼。`personal` 可以送還沒公開的檔，`commercial` 不給免費模型，`off` 什麼都不送。選了「嚴」就不用管它，會自己跟著變 |
 | `--keep-ai-traces` | 不要在 Git 裡擋 AI 的檔案和署名 |
 | `--tools copy` | 把工具整份複製進專案，給沒有網路的電腦用。平常共用 AGF 資料夾那一份 |
 | `--source` | AGF 的資料夾搬了位置，用這個指到新的地方 |
@@ -41,6 +41,23 @@ python3 scripts/agf.py install exact --target ../my-project --host opencode --sk
 你自己的習慣，例如用什麼語言回答，寫在 `~/.config/ai-general-framework/profile.json` 的 `rules`。安裝時會接在專案規則後面，不會進 Git。
 
 專案裡原本就有的 `CLAUDE.md`、`GEMINI.md` 不會被改，所以 AI 也不會自動讀到 AGF 的規則。想讓它每次都讀，自己加一行 `@.agf/managed/project-rules.md`。
+
+## 「嚴」的選項
+
+這些接在 `agf install 專案資料夾` 後面。專案已經是嚴的時候，只寫要改的那一項，其他照舊。
+
+| 選項 | 意思 |
+|---|---|
+| `--standard` | `loose` 是鬆，`strict` 是嚴 |
+| `--readers` | 誰可以看還沒公開的檔：`claude`、`codex`、`gemini`（Antigravity），或 `local`（公司自己的模型）。可以寫好幾次 |
+| `--model-host` | 公司的模型在哪一台電腦，例如 `llm.example.com`；就在這台的話寫 `localhost` |
+| `--web` | `all` 都可以，`except` 擋掉 `--site` 列的，`only` 只開放 `--site` 列的，`none` 都不可以 |
+| `--site` | 一個網站，它底下的也算。寫 `search` 是指網路搜尋。可以寫好幾次 |
+
+- **只給公司自己的模型時**，用 OpenCode，或把 `ANTHROPIC_BASE_URL` 指到公司電腦的 Claude Code。守衛看的是模型在哪一台，不是工具叫什麼名字，所以指到別處一樣會擋。Codex 不會告訴守衛它用哪個模型，這種專案就不能用它。
+- **對話讀過嚴的專案，就一直照那個專案的上網規則**，換到別的資料夾也一樣，因為內容已經在對話裡了。要做別的事，開新的對話。
+- Codex 自己的網路搜尋不經過守衛，所以 AGF 另外寫一行在專案的 `.codex/config.toml`。那個檔原本就有的話不會動它，只告訴你要加哪一行。
+- 連到別的服務的 MCP（讓 AI 用外部工具的外掛），守衛只看得懂寫著網址的那種。嚴的專案不要接不需要的。
 
 ## 確認裝好了
 

@@ -102,8 +102,8 @@ def _guard(name: str, content: str, config: str | None) -> tuple[str, list[str]]
         content = content.replace('const CONFIG = "";', f'const CONFIG = "{paths[1]}";') if config else content
     else:
         data = json.loads(content)
-        for entry in (data.get("hooks") or data["agf-guard"])["PreToolUse"]:
-            for hook in entry["hooks"]:
+        for entry in (entry for listed in (data.get("hooks") or data["agf-guard"]).values() for entry in listed):
+            for hook in entry.get("hooks") or [entry]:  # Antigravity lists the handlers of PreInvocation themselves
                 words = [program if word.endswith("/claude-guard-hook.py") else word for word in [python, *hook["command"].split()[1:]]] + paths[1:]
                 hook["command"] = " ".join(f'"{word}"' if re.search(r"[^\w@%+=:,./-]", word) else word for word in words)  # a folder can be called R&D
         content = json_text(data)

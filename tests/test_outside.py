@@ -6,6 +6,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+import urllib.error
 from unittest import mock
 import zipfile
 
@@ -89,6 +90,22 @@ class OutsideTests(unittest.TestCase):
         self.table(raw.getvalue(), name="x.zip", strip="t/", take=["bin/x", ""])
         folder = Path(outside.program("x")).parents[1]
         self.assertEqual([item.name for item in folder.rglob("*") if item.is_file()], ["x"])
+
+    def test_a_busy_server_is_asked_again_and_a_missing_file_is_not(self):
+        """GitHub answered 503 to one of five computers on 2026-12-27, and its tests failed there."""
+        def failing(code, times):
+            answers = [urllib.error.HTTPError("https://example.invalid/x", code, "no", None, None)] * times + [io.BytesIO(b"file")]
+            return mock.patch.object(outside.urllib.request, "urlopen", side_effect=answers)
+        good = hashlib.sha256(b"file").hexdigest()
+        with mock.patch.object(outside.time, "sleep") as slept:
+            for code, times in ((503, 1), (503, 3), (429, 2)):
+                with failing(code, times):
+                    self.assertEqual(outside._download("https://example.invalid/x", good), b"file")
+            self.assertEqual(slept.call_count, 6)
+            for code, times in ((503, 4), (404, 1)):
+                with failing(code, times), self.assertRaisesRegex(outside.Unavailable, str(code)):
+                    outside._download("https://example.invalid/x", good)
+            self.assertEqual(slept.call_count, 9)
 
     def test_no_network_or_an_unknown_computer_is_not_a_result(self):
         self.table(b"")

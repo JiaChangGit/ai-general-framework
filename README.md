@@ -49,7 +49,7 @@ powershell -ExecutionPolicy Bypass -File "$HOME\ai-general-framework\scripts\agf
 ## 裝之前先知道
 
 - 只寫你指定的資料夾。同名的檔已經在，就停下來告訴你，不會蓋掉。Git 專案會多一個檢查，不讓 AI 的檔案和署名進到版本裡，不要就加 `--keep-ai-traces`。
-- AI 可以把瑣碎的工作交給別家的免費模型，**還沒公開的檔案也可能送出去**，那些公司可能拿去改進產品。不要就在安裝那一行最後加 `--data-mode off`。要拿去賣的產品加 `--data-mode commercial`。密碼、金鑰和個人資料一律不送。
+- AI 可以把瑣碎的工作交給別家的免費模型，**還沒公開的檔案也可能送出去**，那些公司可能拿去改進產品。不要就在安裝那一行最後加 `--data-mode off`。公司的專案或要賣的產品，安裝問你「鬆還是嚴」時選[嚴](docs/setup.md#鬆和嚴)，就由你決定誰看得到、可以上哪些網站。密碼、金鑰和個人資料一律不送。
 - 沒有使用統計，AGF 也不會自己更新。只有一個例外：它下載的工具有嚴重漏洞時，會換成修好的版本，並告訴你。不要就執行 `agf check alerts --by-itself off`。會連網的命令都列在[這張表](docs/details/network.md)。
 
 ## 卡住了

@@ -10,14 +10,25 @@ const HOOK = "FRAMEWORK/templates/claude-guard-hook.py";
 const CONFIG = "";
 const PYTHON = process.env.AGF_PYTHON || (process.platform === "win32" ? "python" : "python3");
 
+// The computer that each conversation's model runs on: OpenCode takes any model, so its own name says nothing about who reads the files.
+const address = new Map();
+
+const judge = (event) => {
+  const result = spawnSync(PYTHON, [HOOK, "--host", "opencode", ...(CONFIG ? [CONFIG] : [])], {
+    input: JSON.stringify(event), encoding: "utf8", timeout: 10000, windowsHide: true,
+  });
+  if (result.status !== 0) {
+    throw new Error((result.stderr || "").trim() || `agf guard could not check this call (${result.error?.message || "no exit code"})`);
+  }
+};
+
 export const AgfGuard = async ({ directory }) => ({
+  // Right before each request to a model: a strict project stops one that may not see it, before anything is sent.
+  "chat.params": async ({ sessionID, model, provider }) => {
+    address.set(sessionID, provider?.options?.baseURL || model?.api?.url || "https://unknown.invalid");
+    judge({ hook_event_name: "UserPromptSubmit", cwd: directory, session_id: sessionID, model_address: address.get(sessionID) });
+  },
   "tool.execute.before": async (input, output) => {
-    const event = { tool: input.tool, args: output.args, cwd: directory, session_id: input.sessionID };
-    const result = spawnSync(PYTHON, [HOOK, "--host", "opencode", ...(CONFIG ? [CONFIG] : [])], {
-      input: JSON.stringify(event), encoding: "utf8", timeout: 10000, windowsHide: true,
-    });
-    if (result.status !== 0) {
-      throw new Error((result.stderr || "").trim() || `agf guard could not check this call (${result.error?.message || "no exit code"})`);
-    }
+    judge({ tool: input.tool, args: output.args, cwd: directory, session_id: input.sessionID, model_address: address.get(input.sessionID) });
   },
 });

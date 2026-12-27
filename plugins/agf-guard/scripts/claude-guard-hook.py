@@ -104,6 +104,7 @@ import re
 import shlex
 import sys
 import threading
+import time
 from pathlib import Path
 
 DEFAULTS = {"protected_paths": [], "block_push": True, "block_pull_requests": True, "block_pkill": True,
@@ -226,6 +227,7 @@ def guard_switch(path: str, cwd: Path, removal: bool = False) -> Path | None:
 
 
 def refuse_switch(path: str, cwd: Path, how: str, removal: bool = False) -> None:
+    refuse_loosening(path, cwd, how, removal)
     if (target := guard_switch(path, cwd, removal)):
         raise Refuse(f"{how} {target}, a settings file that can switch the guard off; use Edit or Write with the whole text, which is "
                      "checked and backed up first, or leave it to the user")
@@ -1536,6 +1538,9 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
                 raise Refuse(f"redirects output into the protected path {root}")
             if rest:
                 refuse_switch(rest[0] if target is None else target, cwd, "redirects output into")
+        for match in re.finditer(r"(?<![0-9<&])<(?![<(&])", blank_quotes(segment)):
+            if (rest := words(segment[match.end():])) and (source := expand(rest[0], variables, cwd)):
+                reads_from(place_of(source, cwd))
         # Redirections are not arguments: drop a bare operator with its target, and
         # an operator written together with its target (>file, 2>&1, <in).
         tokens, skip = [], False
@@ -1599,6 +1604,9 @@ def check_bash(command: str, cwd: Path, config: dict, depth: int = 0, variables:
                 if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", token):
                     check_bash(argv[index + 1] if index + 1 < len(argv) else "", cwd, config, depth + 1, variables)
                     break
+            else:
+                agf_standard(argv, cwd)
+                check_strict(name, argv, cwd, variables)
             continue
         if WINDOWS_SHELL.fullmatch(name):
             check_windows_shell(name, argv, cwd, config, depth, variables)
@@ -1738,6 +1746,7 @@ def check_powershell(text: str, cwd: Path, config: dict, depth: int, variables: 
         if not words:
             continue
         first, known = words[0].lower(), None
+        check_strict(first, words, cwd, variables)
         if first in PS_LISTS:
             plain, named, *_ = _ps_operands(words)
             known = str(resolved((named or plain or ["."])[0], cwd))
@@ -1927,6 +1936,8 @@ def check_simple(name: str, argv: list[str], cwd: Path, config: dict, variables:
             raise Refuse("runs agf safe delete, git or push, but this session may not use grants (three sudo attempts) "
                          "or the grant check is unavailable")
     never_granted(name, argv, variables)
+    agf_standard(argv, cwd)
+    check_strict(name, argv, cwd, variables)
     agf_removal(argv, cwd, config, variables)
     agf_guard_settings(argv, cwd, config)
 
@@ -2138,6 +2149,377 @@ def check_mcp(tool: str, data: dict, cwd: Path, config: dict) -> None:
                     refuse_switch(path, base, f"uses the MCP tool {tool} on", bool(words & {"delete", "remove", "rm", "move", "mv"}))
 
 
+# Strict projects (2026-12-27) ---------------------------------------------------------------------------------------
+# `agf install --standard strict` writes into .agf/manifest.json who may see the files of a project and which sites may be reached from
+# it. The rules of a project are words; this is what holds them for every AI tool alike. What a script reaches from inside itself is
+# not seen here: only a sandbox of the system stops that (docs/setup.md says so).
+READER = {"antigravity": "gemini"}
+READER_NAMES = {"claude": "Claude", "codex": "Codex", "gemini": "Antigravity", "opencode": "OpenCode", "local": "a model on the company's own computers"}
+LOCALHOST = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+SEARCH = "search"  # the word that stands for searching the web in the list of sites
+UNTOLD = ""  # a command that reaches a site which its words do not tell
+CONVERSATION: list[str] = []  # folders of strict projects this conversation has read from before
+ENDPOINT: list[str] = []  # the computer that the host's model runs on, when the host tells
+RAW: list[str] = []  # the whole command of the call being judged
+READS_BELOW = {"grep", "egrep", "rg", "ug", "ugrep", "ag", "ack", "tar", "cp", "rsync", "zip", "7z", "diff"}  # they go into the folders below
+LISTS_BELOW = {"find", "fd", "fdfind", "tree"}  # and these show only names there
+SITE = re.compile(r"(?:[a-z][a-z0-9+.-]*://)?(?:[^@/\s:]+@)?(\[[0-9a-f:]+\]|[^/:\s?#]+)", re.I)
+ADDRESS = re.compile(r"\b(?:https?|ftp|wss?|ssh|git)://[^\s'\"<>()`\\]+", re.I)
+CODE = re.compile(r"(?:python[\d.]*|node|deno|bun|ruby|perl|php|lua)(?:\.exe)?")
+CODE_REACHES = re.compile(r"urlopen|urllib|requests\.|httpx|aiohttp|http\.client|socket\.|fetch\s*\(|https?\.(?:get|request)|Net::HTTP|LWP|file_get_contents\s*\(\s*['\"]http")
+# What each program reaches when the words do not name it. A set of words: only with one of them does the program reach anything.
+REACHES = {**dict.fromkeys(("pip", "pip3"), ({"install", "download", "search", "index", "wheel"}, "pypi.org")), "pipx": ({"install", "run", "upgrade", "upgrade-all"}, "pypi.org"),
+           "uv": ({"pip", "sync", "add", "lock", "tool", "run", "python"}, "pypi.org"), "poetry": ({"install", "add", "update", "lock"}, "pypi.org"),
+           **dict.fromkeys(("npm", "pnpm", "yarn"), ({"install", "i", "ci", "add", "update", "up", "outdated", "audit", "view", "info", "exec", "dlx", "create", "search"}, "registry.npmjs.org")),
+           "bun": ({"install", "add", "update", "x"}, "registry.npmjs.org"), "cargo": ({"install", "fetch", "update", "search", "add"}, "crates.io"),
+           "go": ({"get", "install", "mod"}, "proxy.golang.org"), "gem": ({"install", "update", "search", "fetch"}, "rubygems.org"),
+           **dict.fromkeys(("docker", "podman"), ({"pull", "push", "login", "search"}, "docker.io")), "brew": ({"install", "update", "upgrade", "search"}, "formulae.brew.sh"),
+           **dict.fromkeys(("npx", "bunx"), (None, "registry.npmjs.org")), "uvx": (None, "pypi.org"), "gh": (None, "github.com"), "glab": (None, "gitlab.com"),
+           **dict.fromkeys(("conda", "mamba", "micromamba"), ({"install", "create", "update", "search"}, "conda.anaconda.org")), "rustup": ({"update", "install", "toolchain", "target", "component"}, "static.rust-lang.org"),
+           **dict.fromkeys(("hf", "huggingface-cli"), (None, "huggingface.co")), "ollama": ({"pull", "push"}, "ollama.com"), "aws": (None, "amazonaws.com"), "az": (None, "azure.com"),
+           **dict.fromkeys(("gcloud", "gsutil"), (None, "googleapis.com")), "rclone": (None, UNTOLD),
+           **dict.fromkeys(("apt", "apt-get", "dnf", "yum", "zypper", "apk", "snap", "flatpak", "winget", "choco", "scoop"), ({"install", "update", "upgrade", "download", "search", "add", "refresh"}, UNTOLD))}
+SEARCHERS = {"brave", "tavily", "exa", "serper", "serpapi", "duckduckgo", "ddg", "perplexity", "google", "bing", "kagi", "searxng", "firecrawl"}
+DIALS = {"curl", "wget", "http", "https", "xh", "axel", "aria2c", "lynx", "w3m", "links", "ssh", "scp", "sftp", "telnet", "nc", "ncat", "ping", "dig", "nslookup", "host",
+         "traceroute", "whois", "ftp", "mosh", "yt-dlp", "iwr", "irm", "invoke-webrequest", "invoke-restmethod", "start-bitstransfer"}  # programs whose words name a computer
+DIAL_VALUES = {"-o", "-O", "-d", "-H", "-X", "-A", "-u", "-e", "-b", "-c", "-m", "-w", "-F", "-T", "-K", "-P", "-p", "-i", "-l", "-L", "-R", "-D", "-J", "--output", "--data", "--data-raw",
+               "--data-binary", "--header", "--request", "--user-agent", "--user", "--max-time", "--connect-timeout", "--retry", "--write-out", "--form", "--config", "--output-document",
+               "-outfile", "-method", "-headers", "-body", "-useragent", "-timeoutsec"}
+GIT_REACHES = {"clone", "fetch", "pull", "push", "ls-remote", "submodule"}
+KNOWN: dict[str, list[Path]] = {}  # "all": the strict projects of this computer, looked up once for one call
+TREES: dict[Path, Path | None] = {}  # the main folder of each worktree that was looked at
+PASSED: set[tuple] = set()  # what this call was already found to be allowed to read
+
+
+STANDARDS: dict[Path, dict | None] = {}  # what this call has looked up already
+
+
+def standard_of(folder: Path) -> dict | None:
+    if folder not in STANDARDS:
+        STANDARDS[folder] = _standard(folder)
+    return STANDARDS[folder]
+
+
+def _standard(folder: Path) -> dict | None:
+    """What the manifest in this folder says, when the project is strict. One that is there and cannot be read is an error: main() refuses
+    the call. A word that can be no path (`*.o` on Windows, a text of 300 letters) has no manifest."""
+    file = folder / ".agf" / "manifest.json"
+    try:
+        text = file.read_text(encoding="utf-8", errors="replace")
+    except PermissionError:
+        try:
+            there = os.path.isfile(file)
+        except OSError:
+            there = False
+        if there:
+            raise
+        return None
+    except (OSError, ValueError):
+        return None
+    if '"standard"' not in text or '"strict"' not in text:  # a damaged one that does not say strict stops nobody
+        return None
+    standard = json.loads(text).get("standard")
+    return standard if isinstance(standard, dict) and standard.get("name") == "strict" else None
+
+
+def main_tree(folder: Path) -> Path | None:
+    """The main folder of the repository when `folder` is a worktree of it: Git copies no .agf into a worktree, but it is the same project."""
+    if folder not in TREES:
+        try:
+            found = repository(folder) if (folder / ".git").is_file() else None
+            main = project_of(found) if found else None
+        except (OSError, ValueError):
+            main = None
+        TREES[folder] = main if main != folder else None
+    return TREES[folder]
+
+
+def strict_at(target: Path) -> list[tuple[Path, dict]]:
+    """The strict projects that hold this place; one around a looser one still counts, and so does the project of a worktree."""
+    found = []
+    for folder in (target, *target.parents):
+        standard = standard_of(folder)
+        if not standard and (main := main_tree(folder)):
+            standard = next((item for item in map(standard_of, (main, *main.parents)) if item), None)
+        if standard:
+            found.append((folder, standard))
+    return found
+
+
+def known() -> list[Path]:
+    """The strict projects that agf install wrote down on this computer (agf/standards.py). Looking through the folders instead took
+    eight seconds in a large one, and the guard then refused the call (review 2026-12-27)."""
+    if "all" not in KNOWN:
+        given = Path(os.environ.get("XDG_STATE_HOME") or "")
+        try:
+            listed = json.loads(((given if given.is_absolute() else Path.home() / ".local" / "state") / "agf" / "strict.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, RuntimeError):
+            listed = []
+        KNOWN["all"] = [Path(item) for item in listed if isinstance(item, str)] if isinstance(listed, list) else []
+    return KNOWN["all"]
+
+
+def strict_below(folder: Path) -> list[tuple[Path, dict]]:
+    return [(root, standard) for root in known() if folder in root.parents and (standard := standard_of(root))]
+
+
+def strict_matching(word: str, cwd: Path, below: bool) -> list[tuple[Path, dict]]:
+    """The strict projects that a pattern such as ../*/src/a.c reaches into."""
+    if not known() or len(word) > 1024 or not re.search(r"[*?\[]", word):
+        return []
+    parts = Path(os.path.normpath(os.path.join(cwd, os.path.expanduser(word)))).parts
+    deep = "**" in parts
+    parts = parts[:parts.index("**")] if deep else parts
+    return [(root, standard) for root in known() if (deep or below or len(parts) >= len(root.parts)) and all(fnmatch.fnmatch(own, part) for part, own in zip(parts, root.parts))
+            and (standard := standard_of(root))]
+
+
+def place_of(word: str, cwd: Path) -> Path | None:
+    """The place that a word names, or None when it can be none: `~nobody/x`, a null byte, a text of many lines."""
+    if not word or len(word) > 1024 or "\n" in word:
+        return None
+    try:
+        return resolved(word, cwd)
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+def may_read(standard: dict, host: str) -> bool:
+    readers, own = standard.get("readers") or [], [str(name).lower() for name in standard.get("model_hosts") or []]
+    place = ENDPOINT[0] if ENDPOINT else ""
+    if place:  # the tool talks to another computer than its maker's: then its name says nothing about who reads
+        return "local" in readers and place in own
+    return READER.get(host, host) in readers
+
+
+def told_by_host(host: str, event: dict) -> str:
+    """The computer that this tool's model runs on, when it is not the maker's own."""
+    address = os.environ.get("ANTHROPIC_BASE_URL") if host == "claude" else event.get("model_address") if host == "opencode" else None
+    found = SITE.match(address) if isinstance(address, str) and address else None
+    name = found[1].lower().strip("[]") if found else ""
+    return "" if host == "claude" and (name == "anthropic.com" or name.endswith(".anthropic.com")) else name
+
+
+def readers_of(standard: dict) -> str:
+    return " and ".join(READER_NAMES.get(name, str(name)) for name in standard.get("readers") or []) or "nobody"
+
+
+def shows(found: list[tuple[Path, dict]], names: bool = False) -> None:
+    """This call shows the AI something of these strict projects: refused when one does not let it, and remembered for the web. Of names
+    alone nothing is remembered: a list of all projects would otherwise end every search of that conversation."""
+    for root, standard in found:
+        if not may_read(standard, HOST):
+            own = f", and this model runs on {ENDPOINT[0]}" if ENDPOINT else ""
+            raise Refuse(f"shows files of {root} to {READER_NAMES.get(READER.get(HOST, HOST), HOST)}. That project is strict: only {readers_of(standard)} may see them{own}. "
+                         "Do not read them another way; only the user changes this, with agf install --standard")
+        if not names and str(root) not in CONVERSATION:
+            CONVERSATION.append(str(root))
+
+
+def reads_from(target: Path | None, below: bool = False, names: bool = False) -> None:
+    if target is not None and (given := (str(target), below, names)) not in PASSED:
+        shows(strict_at(target))
+        if below:
+            shows(strict_below(target), names)
+        PASSED.add(given)
+
+
+def reads_word(word: str, cwd: Path, below: bool = False, names: bool = False) -> None:
+    if (given := (word, str(cwd), below, names)) not in PASSED:
+        shows(strict_matching(word, cwd, below), names)
+        reads_from(place_of(word, cwd), below, names)
+        PASSED.add(given)
+
+
+def reaches(site: str, how: str) -> None:
+    """This call reaches `site`; refused when a strict project that this conversation has read from does not allow it."""
+    site = site.lower().strip("[]").rstrip(".")
+    if site in LOCALHOST:
+        return
+    for place in CONVERSATION:
+        standard = standard_of(Path(place))
+        web = (standard or {}).get("web") or {}
+        mode, sites = web.get("mode", "none"), [str(name).lower() for name in web.get("sites") or []]
+        listed = any(site == name or site.endswith("." + name) for name in sites)
+        if standard is None or mode == "all" or site in [str(name).lower() for name in standard.get("model_hosts") or []]:
+            continue
+        if mode == "except" and site != UNTOLD and not listed or mode == "only" and listed:
+            continue
+        what = "the web search" if site == SEARCH else f"the site {site}" if site else "a site that its words do not tell"
+        rule = {"none": "nothing on the web", "only": f"only {', '.join(sites) or 'no site'}", "except": f"every site but {', '.join(sites)}"}.get(mode, "nothing on the web")
+        raise Refuse(f"{how} {what}. This conversation has read from {place}, a strict project that allows {rule}. "
+                     "Do not reach it another way; the user can change this with agf install --standard, or start a new conversation for other work")
+
+
+def site_of(word: str) -> str:
+    found = SITE.match(word)
+    return found[1] if found else UNTOLD
+
+
+def git_remote(directory: Path, args: list[str]) -> list[str]:
+    """The computers that git fetch, pull or push reach: named in the words, or the addresses of the remotes."""
+    named = [word for word in args if not word.startswith("-") and (ADDRESS.match(word) or re.match(r"[^/\s]+@[^/\s:]+:", word))]
+    if named:
+        return [site_of(word) for word in named]
+    found = repository(directory)
+    try:
+        text = (Path(found[0]) / "config").read_text(encoding="utf-8", errors="replace") if found else ""
+    except OSError:
+        text = ""
+    addresses = re.findall(r"^\s*url\s*=\s*(\S+)", text, re.M)
+    return [site_of(address) for address in addresses if not address.startswith(("/", ".", "~"))] if addresses else [UNTOLD]
+
+
+def check_strict(name: str, argv: list[str], cwd: Path, variables: dict | None) -> None:
+    """One simple command: the files that it names or works beside, and then the sites that it reaches."""
+    names = name in LISTS_BELOW and not any(word.startswith(("-exec", "-ok", "-x", "--exec")) for word in argv) or name == "ls"
+    below = name in READS_BELOW or name in LISTS_BELOW or name == "ls" and "R" in short_flags(argv)
+    reads_from(cwd, below and not any(not word.startswith("-") for word in argv[2:] or argv[1:]), names)
+    for word in argv[1:]:
+        word = word.split("=", 1)[1] if word.startswith("--") and "=" in word else word.split("=@", 1)[1] if "=@" in word else word.removeprefix("@")  # curl -d @file
+        word = expand(word, variables, cwd) or ""
+        if word and not word.startswith("-") and not ADDRESS.match(word):
+            reads_word(word, cwd, below, names)
+    if CONVERSATION:
+        check_sites(name, argv, cwd, variables)
+
+
+def check_sites(name: str, argv: list[str], cwd: Path, variables: dict | None) -> None:
+    low = os.path.basename(name).lower().removesuffix(".exe")
+    plain = [word for index, word in enumerate(argv[1:], 1) if not word.startswith("-") and argv[index - 1] not in DIAL_VALUES and argv[index - 1].lower() not in DIAL_VALUES]
+    if CODE.fullmatch(low) and "-m" in argv[1:-1]:  # python3 -m pip install x
+        at = argv.index("-m") + 1
+        if argv[at] in REACHES or argv[at] in DIALS:
+            return check_sites(argv[at], argv[at:], cwd, variables)
+    if low in RUNNERS or low == "xargs":  # find . -exec curl ... ;
+        for index, word in enumerate(argv[1:], 1):
+            if (inner := os.path.basename(word).lower().removesuffix(".exe")) in DIALS or inner in REACHES or inner in ("git", "rsync"):
+                return check_sites(inner, [item for item in argv[index:] if item not in (";", "+", "{}")], cwd, variables)
+    if low in DIALS:
+        if low == "scp":
+            plain = [word for word in plain if ":" in word]
+        for site in [site_of(expand(word, variables, cwd) or "") for word in (plain if low not in ("ssh", "telnet", "nc", "ncat", "mosh", "ftp", "sftp") else plain[:1])] or ([UNTOLD] if low != "scp" else []):
+            reaches(site, f"uses {name} to reach")
+    elif low == "rsync":
+        for word in plain:
+            if re.match(r"(?:[^/\s:]+@)?[^/\s:]+:|rsync://", word):
+                reaches(site_of(word), "uses rsync to reach")
+    elif low == "git":
+        sub, args, directories = git_parts(argv)
+        if sub in GIT_REACHES or sub == "remote" and {"update", "show", "prune"} & set(args):
+            local = sub == "clone" and any(not word.startswith("-") and not ADDRESS.match(word) and not re.match(r"[^/\s]+@", word) and (at := place_of(word, cwd)) and at.exists() for word in args)
+            for site in [] if local else git_remote(place_of(directories[-1], cwd) or cwd if directories else cwd, args):
+                reaches(site, f"uses git {sub} to reach")
+    elif low in REACHES:
+        needs, site = REACHES[low]
+        if needs is None or needs & set(plain) or low == "yarn" and not plain:  # yarn alone installs
+            for place in [site_of(word) for word in argv[1:] if ADDRESS.match(word)] or [site]:
+                reaches(place, f"uses {name} to reach")
+    elif CODE.fullmatch(low) and RAW and CODE_REACHES.search(RAW[0]):
+        for site in [site_of(address) for address in ADDRESS.findall(RAW[0])] or [UNTOLD]:
+            reaches(site, "runs code that reaches")
+
+
+def check_strict_tool(tool: str, data: dict, cwd: Path) -> None:
+    """Tools other than the shell: reading, searching in files, fetching a page, searching the web, MCP."""
+    low, said = tool.rsplit("__", 1)[-1].lower(), _words(tool)
+    names = low in ("glob", "find_by_name", "list_dir") or bool(said & {"tree", "list"})
+    below = names or low in ("grep", "grep_search", "codebase_search") or tool.startswith("mcp__") and bool(said & {"search", "find", "grep", "glob"})
+    pathless = not any(key in data for key in ("path", "Path", "SearchPath", "SearchDirectory", "file_path"))
+    reads_from(cwd, below and pathless and not tool.startswith("mcp__"), names)
+    if re.search(r"web[_-]?search|search[_-]?(?:the_)?web", low) or tool.startswith("mcp__") and "search" in said and said & (SEARCHERS | {"web"}):
+        reaches(SEARCH, "uses")
+    for key, value, holder in _mcp_fields(data):
+        for word in [value] if isinstance(value, str) else [item for item in value if isinstance(item, str)] if isinstance(value, list) else []:
+            if key in MCP_PATH_KEYS or key in ("filepath", "notebook_path", "absolutepath", "searchpath", "searchdirectory", "directorypath"):
+                reads_word(word.removeprefix("file://"), cwd, below, names)
+            if key == "pattern" and low == "glob":
+                base = place_of(holder["path"], cwd) if isinstance(holder.get("path"), str) else cwd
+                shows(strict_matching(word, base or cwd, False), True)
+            if key in ("url", "uri", "urls", "href", "address") and (ADDRESS.match(word) or "://" not in word and re.match(r"[\w-]+(?:\.[\w-]+)+(?:[:/?#]|$)", word)):
+                reaches(site_of(word), f"uses {tool} to reach")
+
+
+def conversation_file() -> Path | None:
+    import hashlib
+    return Path.home() / ".cache" / "agf" / "strict" / f"{hashlib.sha256(f'{HOST}:{SESSION}'.encode()).hexdigest()[:32]}.json" if SESSION else None
+
+
+def conversation(write: bool = False) -> None:
+    """A conversation that has read a strict project keeps that project's web rule, wherever it works afterwards: what it read can
+    leave through any later search. Kept beside AGF's other caches for 30 days."""
+    try:
+        file = conversation_file()
+        if file is None:
+            return
+        if not write:
+            known = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else []
+            CONVERSATION[:] = [item for item in known if isinstance(item, str)] if isinstance(known, list) else []
+        elif CONVERSATION:
+            text = json.dumps(CONVERSATION)
+            if not file.is_file() or file.read_text(encoding="utf-8") != text:
+                file.parent.mkdir(parents=True, exist_ok=True)
+                for old in file.parent.glob("*.json"):
+                    if old.stat().st_mtime < time.time() - 30 * 86400:
+                        old.unlink()
+                file.write_text(text, encoding="utf-8")
+    except (OSError, ValueError, RuntimeError):
+        return
+
+
+def refuse_loosening(path: str, cwd: Path, how: str, removal: bool = False) -> None:
+    """The manifest of a strict project says who may read it: no AI writes or removes it."""
+    if path.startswith("-") or not path or len(path) > 1024:
+        return
+    if re.search(r"[*?\[]", path):  # .agf/* and .agf/*.json
+        target = Path(os.path.normpath(os.path.join(cwd, os.path.expanduser(path))))
+    elif (target := place_of(path, cwd)) is None:
+        return
+    folder = target.parent if target.parent.name == ".agf" and fnmatch.fnmatch("manifest.json", target.name) else target if removal and target.name == ".agf" else None
+    if folder is not None and standard_of(folder.parent):
+        raise Refuse(f"{how} {target}, which says that this project is strict; only the user changes that, with agf install --standard")
+
+
+STANDARD_OPTIONS = ("--standard", "--readers", "--web", "--site", "--model-host")
+INSTALLERS = {"install.sh", "install.ps1"}
+
+
+def agf_standard(argv: list[str], cwd: Path) -> None:
+    """An AI may make a loose project strict. Once it is strict, only the user changes it, takes AGF out of it, or goes back to before."""
+    at = next((index for index, word in enumerate(argv[:8]) if word.replace("\\", "/").rsplit("/", 1)[-1] in INSTALLERS), None)
+    rest = ["install", *argv[at + 1:]] if at is not None else argv[start + 1:] if (start := agf_at(argv)) is not None else []
+    changes = {"install", "project"} & set(rest) and any(_long_option(word, name) for word in rest if word.startswith("--") for name in STANDARD_OPTIONS)
+    undoes = {"rollback", "uninstall"} & set(rest) and any(_long_option(word, name) for word in rest if word.startswith("--") for name in ("--apply", "--yes"))
+    places = [cwd, *(place_of(word, cwd) for word in [*option_values(argv, set(AGF_PLACE)), *(word for word in rest if not word.startswith("-"))])] if changes or undoes else []
+    if argv and os.path.basename(argv[0]) == "git":
+        sub, args, directories = git_parts(argv)
+        flags = short_flags(["clean", *args]) if sub == "clean" else ""
+        if set("xX") & set(flags) and ("f" in flags or "--force" in args) and not ("n" in flags or "--dry-run" in args):  # it takes the ignored .agf away
+            places = [place_of(directories[-1], cwd) if directories else cwd]
+    for place in filter(None, places):
+        if (found := strict_at(place)):
+            raise Refuse(f"changes the standard of {found[0][0]}, a strict project; only the user does that, in their own terminal")
+
+
+def refused_prompt(event: dict, host: str) -> str | None:
+    """A question in a strict project that this AI may not see: stopped before anything goes out. The user reads this, so it is in both languages."""
+    STANDARDS.clear()
+    KNOWN.clear()
+    TREES.clear()
+    PASSED.clear()
+    place = told_by_host(host, event)
+    ENDPOINT[:] = [place] if place else []
+    places = [event.get("cwd"), *(event.get("workspacePaths") if isinstance(event.get("workspacePaths"), list) else [])]
+    for place in places:
+        for root, standard in strict_at(Path(place).resolve()) if isinstance(place, str) and place else []:
+            if not may_read(standard, host):
+                who = "、".join({"local": "公司自己的模型"}.get(name, READER_NAMES.get(name, str(name))) for name in standard.get("readers") or []) or "沒有人"
+                runs = (f"；現在的模型在 {ENDPOINT[0]}，不算在內", f"; the model now runs on {ENDPOINT[0]}, which is not one of them") if ENDPOINT else ("", "")
+                return (f"agf guard：這句話沒有送出去。{root} 設成「嚴」，只有{who}可以看{runs[0]}。要改，自己在終端機執行 agf install --standard strict --readers 名稱。\n"
+                        f"This was not sent. {root} is a strict project that only {readers_of(standard)} may see{runs[1]}. To change that, run agf install --standard strict --readers NAME yourself.")
+    return None
+
+
 PATCH_FILE = re.compile(r"^\*\*\* (Add|Update|Delete) File: (.+?)\s*$|^\*\*\* Move to: (.+?)\s*$", re.M)
 
 
@@ -2223,10 +2605,24 @@ def decide(event: dict, config: dict, host: str = "claude") -> str | None:
     SESSION = session if isinstance(session, str) and session else None
     HOST = host
     HEAVY.clear()
+    STANDARDS.clear()
+    KNOWN.clear()
+    TREES.clear()
+    PASSED.clear()
+    place = told_by_host(host, event)
+    ENDPOINT[:] = [place] if place else []
     tool, data, patch = normalize(event, host)
     cwd_value = event.get("cwd")
     cwd = Path(cwd_value) if isinstance(cwd_value, str) and cwd_value else Path(os.getcwd())
+    conversation()
+    RAW[:] = [str(data.get("command", ""))] if tool in ("Bash", "PowerShell") else []
     try:
+        if tool not in ("Bash", "PowerShell"):
+            asked = event.get("toolCall") if isinstance(event.get("toolCall"), dict) else {}
+            given = asked.get("args") or event.get("tool_input") or event.get("args") or {}
+            check_strict_tool(str(asked.get("name") or event.get("tool_name") or event.get("tool") or ""), given if isinstance(given, dict) else {}, cwd)
+            for _, path in patch:
+                reads_from(place_of(path, cwd))
         if tool == "Bash":
             if isinstance(data.get("dir"), str) and data["dir"]:
                 cwd = (cwd / data["dir"]).resolve()
@@ -2236,6 +2632,7 @@ def decide(event: dict, config: dict, host: str = "claude") -> str | None:
         elif tool in {"Edit", "Write", "MultiEdit", "NotebookEdit"}:
             path = data.get("file_path") or data.get("notebook_path") or ""
             target = (cwd / Path(str(path)).expanduser()).resolve() if path else None
+            refuse_loosening(str(path), cwd, "changes")
             if target is not None and settings_file(target):
                 check_settings_edit(tool, data, target, config)
             elif (root := protected(str(path), cwd, config)):
@@ -2248,6 +2645,8 @@ def decide(event: dict, config: dict, host: str = "claude") -> str | None:
             check_tool_delete(tool, data, cwd, config)
     except Refuse as refusal:
         return str(refusal)
+    finally:
+        conversation(write=True)
     return None
 
 
@@ -2274,13 +2673,17 @@ def remind(host: str, event: dict) -> None:
         "start heavy work with `agf limits run --need SIZE -- COMMAND`, one at a time. A small build can go on."}}))
 
 
-def answer(host: str, refusal: str | None) -> int:
+PROMPTS = {"UserPromptSubmit", "PreInvocation"}  # a question on its way to the model; Antigravity calls it for each call of the model
+
+
+def answer(host: str, refusal: str | None, prompt: bool = False) -> int:
     """Claude Code, Codex, Gemini CLI and OpenCode read exit code 2 and stderr. Antigravity reads a JSON decision on
     stdout ({"decision": "deny", "reason": ...}, antigravity.google/docs/hooks), so it gets that as well (2026-12-06)."""
     if refusal:
         print(refusal, file=sys.stderr)
     if host == "antigravity":
-        print(json.dumps({"decision": "deny", "reason": refusal} if refusal else {"decision": "allow"}))
+        print(json.dumps(({"terminationBehavior": "terminate", "injectSteps": [{"errorMessage": {"userMessage": refusal}}]} if refusal else {}) if prompt
+                         else {"decision": "deny", "reason": refusal} if refusal else {"decision": "allow"}))
         return 0
     return 2 if refusal else 0
 
@@ -2326,10 +2729,6 @@ def main() -> int:
     if arguments[:1] == ["--host"] and len(arguments) > 1:
         host, arguments = arguments[1], arguments[2:]
     try:
-        config = load_config(arguments[0] if arguments else None)
-    except (OSError, ValueError, TypeError) as error:
-        return answer(host, f"agf guard: cannot read the configuration ({error}); refusing every tool call until it is fixed")
-    try:
         raw = sys.stdin.read()
         event = json.loads(raw)
     except ValueError:  # every host sends JSON; anything else means the check did not happen
@@ -2338,6 +2737,16 @@ def main() -> int:
         return answer(host, f"agf guard could not read this call ({type(error).__name__}); refusing it")
     if not isinstance(event, dict):
         return answer(host, "agf guard could not read this call (not an object); refusing it")
+    if (event.get("hook_event_name") or event.get("hookEventName")) in PROMPTS:
+        try:
+            return answer(host, refused_prompt(event, host), prompt=True)
+        except Exception as error:  # only a manifest that names a standard and cannot be read
+            return answer(host, f"agf guard：讀不了這個專案的 .agf/manifest.json（{type(error).__name__}），不知道誰可以看，所以沒有送出。\n"
+                                f"agf guard cannot read .agf/manifest.json here, so it cannot tell who may see this project; nothing was sent.", prompt=True)
+    try:
+        config = load_config(arguments[0] if arguments else None)
+    except (OSError, ValueError, TypeError) as error:
+        return answer(host, f"agf guard: cannot read the configuration ({error}); refusing every tool call until it is fixed")
     if len(raw) > LONG and not apart:
         return judge_apart(host, raw)
     watch = threading.Timer(TIME_LIMIT, too_late, [host])

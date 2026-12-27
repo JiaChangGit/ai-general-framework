@@ -20,7 +20,7 @@ import time
 import unicodedata
 import uuid
 
-from . import commands, grants, modules as catalog, profiles, thirdparty, traces
+from . import commands, grants, modules as catalog, profiles, standards, thirdparty, traces
 from .commands import say
 from .common import AgfError, PolicyError, digest, json_text, read_json, within
 from .modules import BASIC, HOSTS, host_name
@@ -67,6 +67,7 @@ PACKS_HEAD = "## 依工作讀的指引"
 # Each host's own settings file with the hook that hands over between conversations (agf/steps.py). A file that is there
 # already belongs to the person: it is left alone, and the notice says what to add.
 STEP_HOOKS = {"claude": ".claude/settings.json", "codex": ".codex/hooks.json", "gemini": ".agents/hooks.json", "opencode": "opencode.json"}
+CODEX_CONFIG = ".codex/config.toml"  # only in a strict project: the one switch for a search that no hook sees
 EDITS = {"claude": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell", "codex": "apply_patch|Edit|Write|Bash", "gemini": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command"}  # their tools that can change a file
 STEP_COMMAND = re.compile(r'"command": "(.*)",\n')  # the hook's command in the file that step_hook() makes
 STEP_HOOK_NAMES = {"claude": "claude", "codex": "codex", "gemini": "antigravity"}
@@ -96,7 +97,7 @@ def _path(root: Path, name: str) -> Path:
 
 
 def _managed_name(name: str) -> bool:
-    return isinstance(name, str) and (name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", LOCK, *(door for door, _ in DOORS.values()), *STEP_HOOKS.values()) or name.startswith(
+    return isinstance(name, str) and (name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", LOCK, *(door for door, _ in DOORS.values()), *STEP_HOOKS.values(), CODEX_CONFIG) or name.startswith(
         (".agents/skills/", ".claude/skills/", ".agf/managed/")
     ))
 
@@ -483,7 +484,7 @@ def _user_rules() -> tuple[list[str], Path | None]:
 
 
 def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selected: list[str], tools_mode: str, ai_traces: str,
-             registry: dict, third: dict | None = None, data_mode: str = "off", packs=()) -> tuple[dict, list[str]]:
+             registry: dict, third: dict | None = None, data_mode: str = "off", packs=(), standard: dict | None = None) -> tuple[dict, list[str]]:
     third = third or {}
     skills = source / "skills"
     if not skills.is_dir() or not (source / "scripts/agf.py").is_file():
@@ -573,12 +574,8 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
                      f"這個專案的資料模式是「{'個人' if data_mode == 'personal' else '商用'}」：{level}；"
                      "私人資料（金鑰、`.env`、個人資料、對話紀錄、記憶檔）一律不送。\n")
     add(CLI_NOTE, cli_note.encode("utf-8"), "generated:agf-cli")
-    if data_mode == "commercial":  # the user, 2026-12-15: in a commercial product every licence is pointed out
-        instructions += ("這是商用產品：加入或使用任何第三方的程式碼、套件、skill、素材、模型或資料集之前，先列出它的授權與商用要注意的義務，"
-                         "請使用者確認再用。寬鬆授權也要提醒：MIT、BSD、ISC 要保留版權聲明，Apache-2.0 另要保留 NOTICE 並附專利條款；"
-                         "MPL-2.0 改過的那些檔要公開原始碼；GPL 會要求整個發佈的產品公開原始碼，LGPL 只在連結方式不對時，"
-                         "AGPL 連提供網路服務都算；CC0 不授予專利權；沒有授權或寫著非商用的不能用。"
-                         "加入或換版本之後、交付之前，執行 `agf check alerts --target .` 查資安消息，有中毒或重大漏洞的版本不能用。\n")
+    if data_mode == "commercial" and not standards.strict(standard):  # the user, 2026-12-15: in a commercial product every licence is pointed out
+        instructions += f"這是商用產品：{standards.LICENCES}\n"
     instructions += f"執行 `agf` 前先讀 `{CLI_NOTE}`。\n"
     instructions += "其他指引在 `.agf/managed/guides/`（writing、workflow、tools、delivery、practices），需要時才讀。\n"
     if ai_traces == "exclude":
@@ -592,6 +589,8 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
         instructions += "做給使用者看的成品（畫面、網頁、文章、教學、影片、程式的操作方式）動手前，先讀 `.agf/managed/guides/likes.md`：他喜歡什麼、不喜歡什麼、為什麼。\n"
     elif likes.is_file():
         notices.append("The user's own likes.md was not copied: this project keeps AI files in Git, and that list is private.")
+    if standards.strict(standard):  # a section of its own, so that a change of the standard changes nothing else (_packs_only)
+        instructions = instructions.rstrip("\n") + "\n\n" + standards.rules(standard)
     if section := _pack_section(registry, packs, f'{_interpreter(source)} -B "{script}"'):
         instructions = instructions.rstrip("\n") + "\n\n" + section
     add(RULES, instructions.encode("utf-8"), basic["rules"])
@@ -656,6 +655,8 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
         if text is None:
             unsafe.append(HOST_NAMES[host])
             continue
+        if host == "claude" and (more := standards.claude_settings(standard)):
+            text = json.dumps({**json.loads(text), **more}, indent=2, ensure_ascii=False) + "\n"
         if any((root / part).is_symlink() for part in (name, str(PurePosixPath(name).parent))):
             continue
         if name in managed or not _path(root, name).exists():
@@ -663,6 +664,11 @@ def _desired(source: Path, root: Path, hosts: list[str], old: dict | None, selec
         elif (STEP_COMMAND.search(text)[1] if host != "opencode" else json.loads(text)["plugin"][0]) not in _path(root, name).read_text(encoding="utf-8", errors="replace"):
             notices.append(f"Preserved existing {name}, so {HOST_NAMES[host]} does not get the hand-off page by itself and is not asked to record a step. "
                            f"To connect it, add this to the file: {json.dumps(json.loads(text), ensure_ascii=False)}")
+    if "codex" in hosts and (text := standards.codex_settings(standard)):
+        if any((root / part).is_symlink() for part in (CODEX_CONFIG, str(PurePosixPath(CODEX_CONFIG).parent))) or CODEX_CONFIG not in managed and _path(root, CODEX_CONFIG).exists():
+            notices.append(f"Preserved existing {CODEX_CONFIG}. Codex searches the web where the guard cannot see it, so add this line there: {text.splitlines()[1]}")
+        else:
+            add(CODEX_CONFIG, text.encode("utf-8"), "generated:standard")
     readers = {"AGENTS.md": [host for host in hosts if host not in IMPORT_ENTRIES], "CLAUDE.md": ["claude"]}
     for name in kept:
         if name in doors and len(doors[name]) == len(readers[name]):
@@ -726,13 +732,15 @@ def _pack_section(registry: dict, packs, command: str) -> str:
             f"加裝不用先問，在專案資料夾執行 `{command} install --add 名稱`，跟使用者說一行，再讀它列出的指引。\n\n| 這次要 | 先讀（在 `.agf/managed/guides/`）|\n|---|---|\n" + "\n".join(rows) + "\n")
 
 
-def _packs_only(root: Path, old: dict, desired: dict, registry: dict, before, after, data_mode: str, source: Path) -> dict:
+def _packs_only(root: Path, old: dict, desired: dict, registry: dict, before, after, data_mode: str, source: Path, standard: dict | None = None) -> dict:
     """Adding or taking out a pack changes that pack alone: a newer framework is never let in by the side door."""
     def guides(names):
         return {f".agf/managed/guides/{PurePosixPath(guide).name}" for name in names for guide in registry[name]["guides"]}
     changed = guides(set(before) ^ set(after)) - guides(set(before) & set(after)) | (guides(after) - set(old["files"]))
     if data_mode != old.get("data_mode", "off"):
         changed.add(CLI_NOTE)  # it says what may be sent to other models
+    if (standard or standards.LOOSE) != (old.get("standard") or standards.LOOSE):
+        changed |= {STEP_HOOKS["claude"], CODEX_CONFIG}
     result = {name: entry for name, entry in desired.items() if name in changed}
     for name, entry in old["files"].items():
         if name in changed or name == LOCK:
@@ -742,11 +750,11 @@ def _packs_only(root: Path, old: dict, desired: dict, registry: dict, before, af
             continue  # reported as drift
         data = path.read_bytes()
         if name == RULES:
-            head = data.decode("utf-8", "replace").split("\n" + PACKS_HEAD)[0].rstrip("\n")
+            head = data.decode("utf-8", "replace").split("\n" + PACKS_HEAD)[0].split("\n" + standards.HEAD)[0].rstrip("\n")
             text = desired[RULES]["data"].decode("utf-8")
             if ".agf/managed/runtime/agf/install.py" not in old["files"]:  # a copy from before agf install existed cannot run it
                 text = text.replace('"' + RUNTIME_SCRIPT + '"', f'"{source / "scripts/agf.py"}"')
-            data = f"{head}\n\n{text[text.index(PACKS_HEAD):]}".encode("utf-8")
+            data = f"{head}\n\n{text[text.index(standards.HEAD if standards.HEAD in text else PACKS_HEAD):]}".encode("utf-8")
         result[name] = {"data": data, "sha256": _sha(data) if name == RULES else entry["sha256"], "source": entry.get("source", "preserved"),
                         "module": desired.get(name, {}).get("module", BASIC)}
     return result
@@ -820,12 +828,12 @@ def _policy(root: Path) -> dict | None:
 
 
 def _plan(root: Path, source: Path, hosts: list[str], old: dict | None, selected: list[str], tools_mode: str, ai_traces: str,
-          registry: dict, third: dict | None = None, data_mode: str = "off", dropped=frozenset(), packs=(), packs_before=None) -> tuple[dict, dict]:
+          registry: dict, third: dict | None = None, data_mode: str = "off", dropped=frozenset(), packs=(), packs_before=None, standard: dict | None = None) -> tuple[dict, dict]:
     """packs_before is given when only the packs may change; everything else then keeps the bytes it has."""
     third = third or {}
-    desired, notices = _desired(source, root, hosts, old, selected, tools_mode, ai_traces, registry, third, data_mode=data_mode, packs=packs)
+    desired, notices = _desired(source, root, hosts, old, selected, tools_mode, ai_traces, registry, third, data_mode=data_mode, packs=packs, standard=standard)
     if packs_before is not None:
-        desired, notices = _packs_only(root, old, desired, registry, packs_before, packs, data_mode, source), []
+        desired, notices = _packs_only(root, old, desired, registry, packs_before, packs, data_mode, source, standard), []
     builtin_owners = catalog.skill_owners(registry)
     registry = {**registry, **_third_definitions(third)}
     owners = catalog.skill_owners(registry)
@@ -889,7 +897,7 @@ def _plan(root: Path, source: Path, hosts: list[str], old: dict | None, selected
         "command": "project", "target": str(root), "source": str(source),
         "mode": "update" if old else "install", "hosts": hosts, "applied": False,
         "tools_mode": tools_mode, "previous_tools_mode": old.get("tools_mode", "copy") if old else None,
-        "ai_traces": ai_traces, "ai_traces_exclude": traces.exclude(root) if ai_traces == "exclude" else None, "data_mode": data_mode,
+        "ai_traces": ai_traces, "ai_traces_exclude": traces.exclude(root) if ai_traces == "exclude" else None, "data_mode": data_mode, "standard": standard or dict(standards.LOOSE),
         "refresh_skills": selected,
         "available_skills": sorted(skill for skill in builtin_owners if (source / "skills" / skill / "SKILL.md").is_file()),
         "modules": enabled,
@@ -1083,6 +1091,13 @@ def first_mode(root: Path) -> str:
     return ask.mode_of(root.parent)
 
 
+def _write_down(root: Path, standard: dict | None, report: dict) -> None:
+    try:
+        standards.remember(root, standard)
+    except OSError as error:  # the project itself is done; what is missing is only the help for commands that read a whole tree
+        report.setdefault("notices", []).append(f"Could not write {standards.written_down()} ({type(error).__name__}), so the guard does not notice commands that read this project from a folder above it.")
+
+
 def project(args: argparse.Namespace) -> dict:
     if getattr(args, "computer", False):
         from . import leave  # it uses this module
@@ -1136,13 +1151,14 @@ def project(args: argparse.Namespace) -> dict:
                 "tools_mode": tools_mode, "tools_available": tools_available,
                 "ready": old is not None and not drift and tools_available,
                 "skills": (old or {}).get("skills", []), "ai_traces": (old or {}).get("ai_traces", "keep") if old else None,
-                "data_mode": (old or {}).get("data_mode", "off") if old else None,
+                "data_mode": (old or {}).get("data_mode", "off") if old else None, "standard": (old.get("standard") or dict(standards.LOOSE)) if old else None,
                 "third_party": (old or {}).get("third_party", {}),
                 "source": (old or {}).get("source"), "_exit_code": 1 if drift or third_failed or (old and not tools_available) else 0}
-    if args.operation == "rollback":
-        return _rollback(root, old, args.apply)
-    if args.operation == "uninstall":
-        return _uninstall(root, old, args.apply)
+    if args.operation in ("rollback", "uninstall"):
+        done = (_rollback if args.operation == "rollback" else _uninstall)(root, old, args.apply)
+        if args.apply:
+            _write_down(root, (_manifest(root) or {}).get("standard"), done)
+        return done
     old = _handed_over(root, old)
     removing, drop_third, released = set(), set(), []
     if args.operation == "remove":  # an update without these skills (round 4, 2026-12-19)
@@ -1206,7 +1222,12 @@ def project(args: argparse.Namespace) -> dict:
     # New projects leave no AI traces by default; older installs keep what they recorded until asked.
     ai_traces = getattr(args, "ai_traces", None) or ((old.get("ai_traces", "keep") if old else "exclude"))
     # New projects send mechanical work to free models in personal mode; older installs stay off until asked (2026-11-29).
+    # A folder in a strict project is strict too; what may be sent follows from the standard, and can only be made less.
+    standard = getattr(args, "standard", None) or (old.get("standard") if old else standards.of(root))
     data_mode = getattr(args, "data_mode", None) or ((old.get("data_mode", "off") if old else first_mode(root)))
+    if standards.strict(standard):
+        from . import ask
+        data_mode = max(data_mode, standards.data_mode(standard), key=ask.STRICTNESS.get)
     routing = catalog.by_option(registry, "--data-mode")
     known_packs = set(catalog.packs(registry))
     packs_before = set((old or {}).get("modules") or []) & known_packs
@@ -1218,7 +1239,7 @@ def project(args: argparse.Namespace) -> dict:
         packs.discard(routing)  # --data-mode off takes the pack out that the mode had brought; without a mode it is only a guide
     only = bool(old) and bool(getattr(args, "packs_only", False))
     report, desired = _plan(root, source, hosts, old, selected, tools_mode, ai_traces, registry, third, data_mode=data_mode, dropped=removing,
-                            packs=packs, packs_before=packs_before if only else None)
+                            packs=packs, packs_before=packs_before if only else None, standard=standard)
     report["packs"] = sorted(packs)
     if getattr(args, "sink", None) is not None:  # agf install compares the contents, not only the names
         args.sink.update(desired)
@@ -1262,7 +1283,7 @@ def project(args: argparse.Namespace) -> dict:
     changed = [item for item in report["operations"] if item["action"] != "keep"]
     if (not changed and old and old["version"] == SCHEMA and old.get("hosts") == hosts and old.get("source") == str(source)
             and old.get("tools_mode", "copy") == tools_mode and old.get("ai_traces", "keep") == ai_traces and old.get("third_party", {}) == third_record
-            and old.get("data_mode", "off") == data_mode):
+            and old.get("data_mode", "off") == data_mode and (old.get("standard") or standards.LOOSE) == (standard or standards.LOOSE)):
         report.update({"applied": False, "unchanged": True, "status": "UNCHANGED", "summary": "Already up to date; no transaction was written."})
         return report
     before = {}
@@ -1277,7 +1298,7 @@ def project(args: argparse.Namespace) -> dict:
     transaction = uuid.uuid4().hex
     # The absolute source stays here: Git hooks and OpenCode plugins installed by
     # earlier versions read it on every run (templates/git-hook.py, opencode-plugin.js).
-    new_manifest = {"version": SCHEMA, "source": str(source), "hosts": hosts, "tools_mode": tools_mode, "ai_traces": ai_traces, "data_mode": data_mode,
+    new_manifest = {"version": SCHEMA, "source": str(source), "hosts": hosts, "tools_mode": tools_mode, "ai_traces": ai_traces, "data_mode": data_mode, "standard": standard or dict(standards.LOOSE),
                     "skills": sorted({name.split("/")[2] for name in desired if name.startswith(".agents/skills/")}),
                     "modules": report["modules"], "third_party": third_record, "transaction": transaction,
                     "source_version": (old.get("source_version") if only else _source_version(source)),
@@ -1321,6 +1342,7 @@ def project(args: argparse.Namespace) -> dict:
     report.update({"applied": True, "transaction": transaction, "manifest": str(manifest_path), "status": "APPLIED",
                    "summary": f"Applied {len(changed)} changes in transaction {transaction}; agf install rollback --apply restores the previous state."})
     report.update(_event(root, "install" if old is None else "remove" if removing else "update", transaction, report["modules"], registry, changed=len(changed)))
+    _write_down(root, standard, report)
     # The exclude block lives in the clone's own .git/info/exclude, outside the managed files; keep it in step.
     report.update(_sync_traces(root, ai_traces, (old or {}).get("ai_traces")))
     report["next_steps"] = _after(root, hosts, report["refresh_skills"], old is None)

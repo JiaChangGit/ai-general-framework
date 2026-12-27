@@ -276,6 +276,27 @@ class RunTest(unittest.TestCase):
         handle.close()
         self.assertEqual(self.python("pass")["status"], "PASS")
 
+    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "needs a folder that cannot be written")
+    def test_a_sandbox_that_writes_nothing_there_still_runs_it(self):
+        """Codex could not start any heavy command through agf (trial of 2026-12-27)."""
+        for made in (False, True):  # no lock file yet, and one that an earlier command left
+            with self.subTest(made=made):
+                if made:
+                    limits._hold("earlier")[0].close()
+                limits.STATE.mkdir(parents=True, exist_ok=True)
+                limits.STATE.chmod(0o500)
+                if made:
+                    (limits.STATE / "heavy.lock").chmod(0o400)
+                try:
+                    self.assertEqual(self.python("pass")["status"], "PASS")
+                    if made:
+                        with (limits.STATE / "heavy.lock").open(encoding="utf-8") as other:
+                            import fcntl
+                            fcntl.flock(other, fcntl.LOCK_EX)
+                            self.assertEqual(self.python("pass")["status"], "NOT_STARTED")
+                finally:
+                    limits.STATE.chmod(0o700)
+
     def test_a_container_needs_a_limit_of_its_own(self):
         for words in (["docker", "run", "--rm", "image"], ["podman", "container", "run", "image"], ["docker.exe", "create", "image"]):
             self.assertIn("--memory", limits._needs_limit(words) or "")
@@ -283,6 +304,8 @@ class RunTest(unittest.TestCase):
             self.assertIsNone(limits._needs_limit(words))
 
     def test_the_command_line(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["limits", "--root", "."]), 0)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             code = cli.main(["limits", "run", "--need", "100m", "--log", str(self.root / "log"), "--", sys.executable, "-c", "print('--json')", "--json"])

@@ -149,7 +149,7 @@ class FirstInstallTests(Project):
         self.write("boot.S")
         self.agf("--yes")
         rows = [line for line in self.rules().split(manage.PACKS_HEAD)[1].splitlines() if line.startswith("| ")][1:]
-        self.assertEqual([("還沒裝" in row) for row in rows], [False] * 3 + [True] * 5, "two guides of firmware, and the pack that comes with sending")
+        self.assertEqual([("還沒裝" in row) for row in rows], [False] * 6 + [True] * 5, "five guides of firmware, and the pack that comes with sending")
         self.assertIn(f'"{SOURCE / "scripts/agf.py"}" install --add', self.rules())
 
     def test_a_guide_that_two_packs_bring_has_one_row(self):
@@ -308,7 +308,7 @@ class LanguageTests(Project):
         return out.getvalue(), asked
 
     def test_a_person_is_asked_once_and_the_answer_counts_for_every_command(self):
-        screen, asked = self.person(["1", "y"], str(self.root), "--no-guard")
+        screen, asked = self.person(["1", "", "y"], str(self.root), "--no-guard")
         self.assertIn("中文", asked[0])
         self.assertIn("裝好了", screen)
         screen, asked = self.person([], "uninstall", "--target", str(self.root), "--apply")
@@ -316,15 +316,15 @@ class LanguageTests(Project):
         self.assertIn("移除好了", screen)
 
     def test_nobody_is_asked_when_the_language_is_known_or_nobody_is_there(self):
-        self.assertEqual(len(self.person(["y"], str(self.root), "--no-guard", LANG="zh_TW.UTF-8")[1]), 1)
+        self.assertEqual(len(self.person(["", "y"], str(self.root), "--no-guard", LANG="zh_TW.UTF-8")[1]), 2, "loose or strict, and the packs")
         self.assertEqual(self.person([], str(self.root), "--yes")[1], [])
 
     def test_an_english_screen_holds_no_chinese(self):
         self.write("boot/start.S")
         from agf import connect
         with patch.object(connect, "hosts", return_value=["claude"]):
-            screens = [self.person(["", "y", "n"], str(self.root))]
-            self.assertEqual(len(screens[0][1]), 3, "the language, the packs, the guard")
+            screens = [self.person(["", "", "y", "n"], str(self.root))]
+            self.assertEqual(len(screens[0][1]), 4, "the language, loose or strict, the packs, the guard")
             screens.append(self.person([], str(self.root)))
             rules = self.root / manage.RULES
             rules.write_text(rules.read_text(encoding="utf-8") + "one line of my own\n", encoding="utf-8")
@@ -337,7 +337,8 @@ class LanguageTests(Project):
                 self.assertEqual(self.CHINESE.findall(line), [], line)
 
     def args(self):
-        return argparse.Namespace(folder=str(self.root), yes=False, product=None, add=None, remove=None, host=None, skill=None, data_mode=None, ai_traces=None, guard=None, source=None, as_json=True)
+        return argparse.Namespace(folder=str(self.root), yes=False, product=None, add=None, remove=None, host=None, skill=None, data_mode=None, ai_traces=None, guard=None, source=None, as_json=True,
+                                  standard=None, readers=None, web=None, site=None, model_host=None)
 
 
 class TryTests(Project):
@@ -460,10 +461,10 @@ class MidwayTests(Project):
     def test_the_comparison_says_what_the_project_would_notice(self):
         self.newer("docs/packs/web.md", "# 網頁、App 與部署", "# 網頁")  # not installed here: no concern of this project
         self.assertEqual(self.agf()["status"], "CURRENT")
-        self.newer("docs/packs/firmware.md", "## 找呼叫關係、找卡住的地方", "## 找呼叫關係、找卡住的地方\n\n多一段。")
+        self.newer("docs/packs/firmware.md", "## 照規格寫\n", "## 照規格寫\n\n多一段。\n")
         result = self.agf()
         self.assertEqual((result["status"], result["advice"]), ("UPDATE_AVAILABLE", "later"))
-        self.assertEqual((result["affects"][0]["sections"], result["affects"][0]["lines_added"]), (["找呼叫關係、找卡住的地方"], 2))
+        self.assertEqual((result["affects"][0]["sections"], result["affects"][0]["lines_added"]), (["照規格寫"], 2))
         self.assertIn("韌體與系統程式", result["affects"][0]["what"])
         self.newer("templates/project-rules.md", "# 專案協作約定", "# 專案協作約定\n\n先看天氣。")
         result = self.agf()

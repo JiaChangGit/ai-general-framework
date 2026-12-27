@@ -58,9 +58,27 @@ The first line shows a list and does nothing until you agree, so pasting it dele
 
 It looks for projects in your home folder, five levels deep, without hidden folders. For a project elsewhere, add `--target` and its folder to the first line. When something cannot be removed, it says why; repair that and run the line again. An AI cannot run the first line for you; it only shows you the list.
 
-## A product that you sell
+## Loose and strict
 
-Add `--data-mode commercial` at the end when you install. Files that are not public yet are then not sent to free models, and the AI lists the licence before it uses other people's work. To send nothing at all, use `--data-mode off`.
+Each project is loose or strict. The installer asks once, and Enter means loose. Loose fits your own small projects; strict fits a company's project or a product that you sell.
+
+| | Loose | Strict |
+|---|---|---|
+| Files that are not public yet | Free models may help with them | Only the AIs you choose see them, or only your company's own model |
+| The web | Every site | You choose: every site, all but a few, only a few, or none |
+| Other people's code and material | AGF checks the licence | The licence is listed first and waits for your yes |
+| The text of a specification | May go into notes | Never copied, only the section number and own words |
+
+Passwords, keys and personal data are never sent in either. You can change it at any time, and AGF then lists what becomes different:
+
+```console
+python3 scripts/agf.py install ../my-project --standard strict --readers claude --web only --site docs.kernel.org
+python3 scripts/agf.py install ../my-project --standard loose
+```
+
+The first line makes it strict: only Claude sees it, and only `docs.kernel.org` may be reached. The second makes it loose again. An AI can make a project strict for you, but only you can make it loose again.
+
+Strict needs the guard. Without it, it is only a rule for the AI to read. The guard sees which file the AI reads and which site it goes to, but not where a program goes once it runs. What must never leave belongs on a computer without a network.
 
 ## Move to another computer
 

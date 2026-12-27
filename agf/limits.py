@@ -9,6 +9,7 @@ Windows, and `agf limits give-back` returns what Linux only keeps as a cache of 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import ctypes
 import os
 from pathlib import Path
@@ -307,9 +308,16 @@ def report(args) -> dict:
 
 def _hold(name: str):
     """One heavy command at a time on this computer: an open, locked file, freed by the system when this process ends."""
-    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path = STATE / "heavy.lock"
-    handle = path.open("a+", encoding="utf-8")
+    path, may_write = STATE / "heavy.lock", True
+    try:
+        STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+        handle = path.open("a+", encoding="utf-8")
+    except OSError:  # the sandbox of Codex lets nothing be written there; a file that can only be read can still be locked (trial 2026-12-27)
+        may_write = False
+        try:
+            handle = path.open(encoding="utf-8")
+        except OSError:
+            return contextlib.nullcontext(), ""
     try:
         if os.name == "nt":
             import msvcrt
@@ -321,6 +329,8 @@ def _hold(name: str):
     except OSError:
         handle.close()
         return None, _read(path).strip() or "another command"
+    if not may_write:
+        return handle, ""
     handle.seek(0)
     handle.truncate()
     handle.write(f"{name}, process {os.getpid()}, since {time.strftime('%H:%M')}")
@@ -574,6 +584,7 @@ def _give_back(args) -> dict:
 def register(children) -> None:
     parser = children.add_parser("limits", help="What this computer can take now; run heavy work so that it stops before the computer does")
     actions = parser.add_subparsers(dest="operation")
+    parser.add_argument("--root", help=argparse.SUPPRESS)  # every other command takes it, so it is given here too; this one looks at the whole computer
     parser.set_defaults(func=report, operation=None)
     actions.add_parser("give-back", help="On WSL, return the memory that Linux only uses as a cache of files to Windows").set_defaults(func=_give_back)
     start = actions.add_parser("run", help="Start one heavy command if there is room, watch the memory, end the command when too little is left")

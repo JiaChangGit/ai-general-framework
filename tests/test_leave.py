@@ -90,6 +90,7 @@ class LeaveTests(unittest.TestCase):
 
     def test_a_no_deletes_the_records_too_and_nothing_else(self):
         root = self.project()
+        (root.parent / ".git").mkdir()  # an empty one, as the sandbox of Codex leaves behind
         value = self.run_it(["y", "n"])
         self.assertEqual(value["failed"], [])
         self.assertEqual(self.there(*self.FETCHED, *self.RECORDS, ".local/share/agf"), [])
@@ -200,7 +201,8 @@ class LeaveTests(unittest.TestCase):
 
     def test_git_that_refuses_to_look_deletes_nothing(self):
         root = self.project()
-        (root / ".git").mkdir()  # Git answers 128: not a repository it can read
+        (root / ".git").mkdir()
+        (root / ".git/HEAD").write_text("damaged", encoding="utf-8")  # Git answers 128: not a repository it can read
         value = self.run_it(["y", "n"])
         self.assertTrue((root / ".agf/steps.jsonl").is_file())
         self.assertIn(str(root / ".agf/steps.jsonl"), value["kept"])
@@ -243,7 +245,7 @@ class LeaveTests(unittest.TestCase):
     def test_nothing_but_the_hooks_of_agf_leaves_a_settings_file(self):
         hook = {"type": "command", "command": "python3 C:\\\\agf\\\\templates\\\\step-hook.py"}
         mine = {"statusLine": None, "env": {"HTTP_PROXY": None}, "permissions": {"allow": ["Bash(python3 -m pytest templates/step-hook.py:*)"], "deny": []},
-                "hooks": {"Stop": [], "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo"}]}]}}
+                "hooks": {"Stop": [], "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo"}, {"type": "command", "command": "python3 templates/step-hook.py"}]}]}}  # the second is a program of their own (review 2026-12-27)
         data = json.loads(json.dumps(mine))
         data["hooks"]["PreToolUse"][0]["hooks"].append(hook)
         data["hooks"]["SessionStart"] = [{"hooks": [hook]}]

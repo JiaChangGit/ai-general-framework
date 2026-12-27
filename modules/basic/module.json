@@ -275,7 +275,8 @@
       "name": "leave",
       "kind": "cli",
       "paths": [
-        "agf/leave.py"
+        "agf/leave.py",
+        "agf/standards.py"
       ],
       "purpose": "把整台電腦的 AGF 移除：專案、守衛、下載的工具、索引和狀態；紀錄問一次要不要留",
       "trigger": "執行 agf install uninstall --computer",

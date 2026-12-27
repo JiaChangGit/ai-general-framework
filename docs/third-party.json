@@ -337,9 +337,9 @@
     },
     {
       "name": "Vale",
-      "url": "https://github.com/errata-ai/vale",
-      "version": "3.29.0",
-      "pin": "jdkato/vale@sha256:6cc1dc7b094ff1d93cee6af6a7ae7e46edf5a81fa4eb775e01e05bda0f2260a9",
+      "url": "https://github.com/vale-cli/vale",
+      "version": "3.33.2",
+      "pin": "jdkato/vale@sha256:44df32de81a633335c5c4c3c3431afee884ed6495e66b23367b84b035990d127",
       "license": {
         "spdx": "MIT",
         "basis": "LICENSE at commit cloned 2026-12-05; GitHub metadata"
@@ -348,14 +348,14 @@
       "tier": 2,
       "where": "templates/vale (English prose rules for docs)",
       "obligations": "Keep the license notice if code is ever copied; running it as a separate program has no obligation.",
-      "checked": "2026-12-05",
+      "checked": "2026-12-27",
       "status": "in use",
       "covers": [],
-      "notes": "Trivy 2026-12-05: 14 HIGH in the Alpine base (busybox, libcrypto3, libssl3), none in bin/vale. Accepted: run offline (--network none), read-only, as a normal user, with read-only mounts.",
+      "notes": "3.33.2 since 2026-12-27, because of GHSA-2rjx-pr55-38x5 in `vale sync`, which AGF never runs. Trivy 2026-12-27: 13 HIGH in the Alpine base (busybox, libcrypto3, libssl3), none in bin/vale. Accepted: run offline (--network none), read-only, as a normal user, with read-only mounts.",
       "watch": {
         "ecosystem": "Go",
-        "name": "github.com/errata-ai/vale/v3",
-        "github": "errata-ai/vale"
+        "name": "github.com/vale-cli/vale/v3",
+        "github": "vale-cli/vale"
       }
     },
     {

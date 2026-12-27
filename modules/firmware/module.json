@@ -1,15 +1,21 @@
 {
   "schema": 1,
   "name": "firmware",
-  "summary": "二進位、規格、呼叫關係與 QEMU 除錯的指引；寫韌體、驅動、kernel 這類程式的專案才裝。",
+  "summary": "照規格寫程式、找當機的原因、寫 kernel 模組、看懂大型程式的做法；寫韌體、驅動、kernel 這類程式的專案才裝。",
   "pack": {
     "title": "韌體與系統程式",
     "title_en": "Firmware and systems",
     "try": {
-      "zh": ["這個暫存器的每個位元是什麼意思？規格書在 docs 裡", "它會附上規格的頁碼，而且先用程式核對過那一頁真的有這句話"],
-      "en": ["What does each bit of this register mean? The specification is in docs", "it gives the page, and a program has checked that the sentence is really on it"]
+      "zh": [
+        "這個暫存器的每個位元是什麼意思？規格書在 docs 裡",
+        "它會附上規格的頁碼，而且先用程式核對過那一頁真的有這句話"
+      ],
+      "en": [
+        "What does each bit of this register mean? The specification is in docs",
+        "it gives the page, and a program has checked that the sentence is really on it"
+      ]
     },
-    "when": "寫韌體、驅動、kernel、模擬器，讀二進位檔或規格",
+    "when": "寫韌體、驅動、kernel、模擬器，找當機的原因，看懂大型的 C 程式，讀二進位檔或規格",
     "signs": [
       "*.S",
       "*.s",
@@ -35,12 +41,18 @@
       "drivers/"
     ],
     "read": {
-      "docs/packs/firmware.md": "看二進位檔的 byte 或 bit、用 GDB 或 QEMU、找 C 的呼叫關係、燒錄裝置",
+      "docs/packs/firmware.md": "寫或改韌體、驅動、kernel、模擬器；看二進位檔的 byte 或 bit；燒錄裝置",
+      "docs/packs/firmware-crash.md": "當機、卡住、第 N 次才錯、兩個程式共用記憶體時偶爾出錯",
+      "docs/packs/kernel-module.md": "寫或改 Linux kernel 模組、驅動",
+      "docs/packs/read-big-program.md": "說明一個大型程式怎麼運作、誰呼叫誰",
       "docs/packs/spec-reading.md": "從 PDF 規格或論文找答案、寫引用"
     }
   },
   "guides": [
     "docs/packs/firmware.md",
+    "docs/packs/firmware-crash.md",
+    "docs/packs/kernel-module.md",
+    "docs/packs/read-big-program.md",
     "docs/packs/spec-reading.md"
   ],
   "requires": [
@@ -50,7 +62,8 @@
   "maturity": "Draft",
   "evidence": [
     "studies/research-2026-11/W-s24-result.md",
-    "studies/records/three-kinds-2026-12-25.md"
+    "studies/records/three-kinds-2026-12-25.md",
+    "studies/records/firmware-pack-2026-12-27.md"
   ],
   "components": [
     {
@@ -58,7 +71,12 @@
       "kind": "reference",
       "paths": [
         "docs/packs/firmware.md",
-        "docs/packs/spec-reading.md"
+        "docs/packs/firmware-crash.md",
+        "docs/packs/kernel-module.md",
+        "docs/packs/read-big-program.md",
+        "docs/packs/spec-reading.md",
+        "templates/kernel-vm/Dockerfile",
+        "templates/kernel-vm/try.sh"
       ],
       "purpose": "韌體與系統程式要讀的指引",
       "trigger": "寫韌體、驅動、kernel、模擬器，讀二進位檔或規格時，常駐規則指到它",

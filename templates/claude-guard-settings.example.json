@@ -2,13 +2,24 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+        "matcher": "",
         "hooks": [
           {
             "type": "command",
             "command": "python3 /ABSOLUTE/PATH/TO/claude-guard-hook.py",
             "timeout": 10,
             "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /ABSOLUTE/PATH/TO/claude-guard-hook.py",
+            "timeout": 10
           }
         ]
       }

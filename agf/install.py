@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 import re
 import sys
 
-from . import commands, connect, manage, modules as catalog
+from . import commands, connect, manage, modules as catalog, standards
 from .commands import say
 from .common import AgfError
 from .gittools import git
@@ -214,18 +214,76 @@ def _blocked(report: dict, root: Path) -> dict | None:
             "next_steps": [say(f"看細節：agf install status --target {manage._quote(root)}", f"Details: agf install status --target {manage._quote(root)}")], "_exit_code": 1}
 
 
+def _standard(root: Path, args, old: dict | None = None) -> dict | None:
+    """The standard that was said on the command line, or that a person at the terminal chooses. None: nobody said anything."""
+    said = standards.make(args.standard, args.readers, args.web, args.site, args.model_host, (old or {}).get("standard"))
+    if said or old or args.data_mode or args.yes or getattr(args, "as_json", False) or not (sys.stdin.isatty() and sys.stdout.isatty()) or standards.strict(standards.of(root)):
+        return said
+    try:
+        return standards.ask(input)
+    except EOFError:
+        return None
+
+
+def _held(standard: dict | None) -> tuple[list[str], list[str]]:
+    """What a strict project still needs so that something holds it: a guard that sees reading, searching and questions. (notices, steps)"""
+    if not standards.strict(standard):
+        return [], []
+    open_ = [item["tool"] for item in map(connect.look, connect.hosts()) if item["state"] != "connected" or not item.get("sees_all")]
+    if not open_:
+        return [], []
+    return ([say(f"還沒有人擋：{'、'.join(open_)} 的守衛沒接上，或是舊的，看不到讀檔、上網和提問。現在「嚴」在那裡只是寫給 AI 看的規則。",
+                 f"Nothing holds it yet in {', '.join(open_)}: the guard there is missing or an old one that does not see reading, the web and questions. For now strict is only words for the AI there.")],
+            [say(f"接上守衛（會改 AI 工具的個人設定，由使用者決定）：{connect.command('--apply')}", f"Connect the guard (it changes the personal settings of the AI tools, so the user decides): {connect.command('--apply')}")])
+
+
+def _switch(root: Path, old: dict, registry: dict, args) -> dict:
+    """Loose or strict for a project that has AGF already. Only what the standard says changes; the guard lets an AI go one way only."""
+    was, new = old.get("standard") or dict(standards.LOOSE), _standard(root, args, old)
+    here = set(old.get("modules") or []) & set(catalog.packs(registry))
+    mode, data_mode = old.get("data_mode", "off"), args.data_mode or standards.data_mode(new)
+    if new == was and data_mode == mode:
+        notices, steps = _held(new)
+        return {"status": "UNCHANGED", "target": str(root), "standard": new, "summary": say(f"{root.name} 本來就是「{standards.title(new)}」，沒有改。", f"{root.name} is {standards.title(new)} already; nothing changed."),
+                "means": standards.table(new), "notices": notices, "next_steps": steps}
+    packs = here | ({"adopt-open-source"} & set(catalog.packs(registry)) if standards.strict(new) else set())
+    choices = {"packs": sorted(packs), "packs_only": True, "data_mode": data_mode, "standard": new, "source": args.source}
+    plan = _engine(root, "plan", False, **choices)
+    if problem := _blocked(plan, root):
+        return problem
+    done = _engine(root, "update", True, **choices)
+    told = (say(f"{root.name} 從「{standards.title(was)}」改成「{standards.title(new)}」了。", f"{root.name} went from {standards.title(was)} to {standards.title(new)}.") if standards.strict(was) != standards.strict(new)
+            else say(f"{root.name} 還是「{standards.title(new)}」，內容改了。", f"{root.name} is still {standards.title(new)}, with other choices."))
+    notices, steps = _held(new)
+    return {"status": "CHANGED", "target": str(root), "standard": new, "data_mode": data_mode, "summary": told, "means": standards.table(new, was),
+            "notices": [text for text in done.get("notices", []) if _standard_note(text)] + notices,
+            "next_steps": [*steps, say("開一個新的對話才算數；開著的對話讀的還是舊的規則。", "It counts from the next conversation; one that is open has read the old rules.")]}
+
+
+def _standard_note(text: str) -> bool:
+    return any(text.startswith(f"Preserved existing {name}") for name in (manage.CODEX_CONFIG, manage.STEP_HOOKS["claude"]))
+
+
+def _standard_words(standard: dict) -> list[str]:
+    if not standards.strict(standard):
+        return ["--standard", "loose"]
+    return ["--standard", "strict", *(word for name in standard["readers"] for word in ("--readers", name)), *(word for name in standard.get("model_hosts", []) for word in ("--model-host", name)),
+            "--web", standard["web"]["mode"], *(word for name in standard["web"]["sites"] for word in ("--site", name))]
+
+
 def _first(root: Path, registry: dict, args) -> dict:
     found = detect(root, registry)
     asked = _pack_names(registry, args.product)
     guess = say("你選的", "your choice") if asked else say("看檔案猜的", "guessed from the files") if found else say("看不出來是哪一類，所以先都裝；用不到的不會被讀", "no sign of what kind of project this is, so all of them; one that is not needed is never read")
     packs = asked or set(found) or {name for name, module in catalog.packs(registry).items() if module["pack"]["signs"]}
-    data_mode = args.data_mode or manage.first_mode(root)
-    if data_mode == "commercial" and "adopt-open-source" in catalog.packs(registry):
+    standard = _standard(root, args) or standards.of(root)
+    data_mode = args.data_mode or (standards.data_mode(standard) if standards.strict(standard) or args.standard else manage.first_mode(root))
+    if (data_mode == "commercial" or standards.strict(standard)) and "adopt-open-source" in catalog.packs(registry):
         packs.add("adopt-open-source")  # every licence matters in a product that is sold
     hosts = sorted(set(args.host or [])) or _hosts()
     nobody = not hosts
     hosts = hosts or sorted(manage.HOSTS)
-    choices = {"host": hosts, "skill": args.skill, "packs": sorted(packs), "data_mode": data_mode, "ai_traces": args.ai_traces, "source": args.source}
+    choices = {"host": hosts, "skill": args.skill, "packs": sorted(packs), "data_mode": data_mode, "standard": standard, "ai_traces": args.ai_traces, "source": args.source}
     sink: dict = {}
     plan = _engine(root, "plan", False, sink, **choices)
     if problem := _blocked(plan, root):
@@ -237,15 +295,18 @@ def _first(root: Path, registry: dict, args) -> dict:
     again = ["--yes"] + [part for name in sorted(asked) for part in ("--product", name)] + [part for host in args.host or [] for part in ("--host", host)]
     again += [part for name in args.skill or [] for part in ("--skill", name)] + (["--data-mode", args.data_mode] if args.data_mode else [])
     again += (["--keep-ai-traces"] if args.ai_traces == "keep" else []) + (["--source", args.source] if args.source else [])
-    question = say(f"{root.name} 會裝核心，加上{_titles(registry, packs)}，對嗎？", f"{root.name} gets the core and {_titles(registry, packs)}. Is that right?")
+    again += _standard_words(standard) if args.standard or args.readers else []
+    question = say(f"{root.name} 會裝核心，加上{_titles(registry, packs)}，標準是「{standards.title(standard)}」，對嗎？", f"{root.name} gets the core and {_titles(registry, packs)}, and is {standards.title(standard)}. Is that right?")
     result = {"status": "ASK", "target": str(root), "summary": say(f"還沒有改任何檔案。{question}", f"No file was changed yet. {question}"), "question": question, "packs_from": guess,
               "packs": [{"name": name, "title": _title(registry, name), "because": found.get(name, [])} for name in sorted(packs)],
               "left_out": [{"name": name, "title": catalog.title(module)}
                            for name, module in sorted(catalog.packs(registry).items()) if name not in packs and name not in plan["packs"]],
               "ai_tools": [manage.HOST_NAMES[host] for host in hosts], "ai_tools_found": not nobody, **({"get_an_ai_tool": _get_a_tool()} if nobody else {}), "files": len(sink), "your_files_kept": own,
-              "data_mode": data_mode, "sends": say(*SENDS[data_mode]),
+              "data_mode": data_mode, "sends": say(*SENDS[data_mode]), "standard": standard, "means": standards.table(standard),
               "outside_the_folder_of_agf": plan["outside_managed_files"],
-              "next_steps": [say(f"對的話：{_command(root, *again)}", f"If it is right: {_command(root, *again)}"), say(f"想換：{_command(root)} --product 名稱 --yes（可以重複）", f"To choose others: {_command(root)} --product NAME --yes (repeatable)")]}
+              "next_steps": [say(f"對的話：{_command(root, *again)}", f"If it is right: {_command(root, *again)}"), say(f"想換：{_command(root)} --product 名稱 --yes（可以重複）", f"To choose others: {_command(root)} --product NAME --yes (repeatable)"),
+                             *([] if standards.strict(standard) else [say(f"先問使用者這個專案要「鬆」還是「嚴」。鬆就照上面；嚴（公司的專案、要賣的產品）要再問誰可以看、可以上哪些網站：{_command(root, '--standard', 'strict', '--readers', 'claude', '--web', 'only', '--site', 'docs.kernel.org', '--yes')}",
+                                 f"Ask the user first: loose or strict? Loose is the line above. Strict (a company's project, a product) needs two more answers, who may see the files and which sites may be reached: {_command(root, '--standard', 'strict', '--readers', 'claude', '--web', 'only', '--site', 'docs.kernel.org', '--yes')}")])]}
     if not args.yes:
         if getattr(args, "as_json", False) or not sys.stdin.isatty() or not sys.stdout.isatty():
             return result
@@ -259,11 +320,12 @@ def _first(root: Path, registry: dict, args) -> dict:
     if result.get("already_shown"):
         print(say("\n專案裝好了。", "\nThe project is ready."))
     guard = {} if nobody else _guard(root, args)
+    held, steps = ([], []) if nobody else _held(standard)
     return {**result, "status": "INSTALLED", "question": None, "summary": told, **({"guard": guard["guard"]} if "guard" in guard else {}),
             "transaction": done.get("transaction"),
-            "notices": [text for text in (done.get("event_warning"), done.get("ai_traces_warning")) if text] + _not_connected(plan, root) + guard.get("notices", []) + (_get_a_tool() if nobody else []),
+            "notices": [text for text in (done.get("event_warning"), done.get("ai_traces_warning")) if text] + _not_connected(plan, root) + [text for text in done.get("notices", []) if standards.strict(standard) and _standard_note(text)] + guard.get("notices", []) + held + (_get_a_tool() if nobody else []),
             **({} if nobody else {"try_now": _try(registry, packs)}),
-            "next_steps": [say(f"{'裝好一個 AI 工具以後，' if nobody else ''}在 {place} 開一個新對話，照平常交代工作就好。", f"{'Once an AI tool is installed, start' if nobody else 'Start'} a new conversation in {place} and work as you always do."), *([say(f"到時候也可以接上守衛：{connect.command()}", f"Then you can connect the guard too: {connect.command()}")] if nobody else []), *guard.get("steps", []),
+            "next_steps": [say(f"{'裝好一個 AI 工具以後，' if nobody else ''}在 {place} 開一個新對話，照平常交代工作就好。", f"{'Once an AI tool is installed, start' if nobody else 'Start'} a new conversation in {place} and work as you always do."), *([say(f"到時候也可以接上守衛：{connect.command()}", f"Then you can connect the guard too: {connect.command()}")] if nobody else []), *(steps if held and not guard.get("steps") else guard.get("steps", [])),
                            say("以後不想要 AGF 了：agf install uninstall --computer（先列清單，你答應才移除）", "If you do not want AGF any more: agf install uninstall --computer (it shows a list first and waits for your yes)")]}
 
 
@@ -472,7 +534,10 @@ def _view(value: dict) -> list[str]:
         if value["your_files_kept"]:
             rows.append(say(f"你原本的 {'、'.join(value['your_files_kept'])} 不會改；規則用另外的檔接上", f"Your own {', '.join(value['your_files_kept'])} will not be changed; the rules are connected through files of their own"))
         rows.append(say("AGF 的檔不會進 Git", "The files of AGF stay out of Git") if value["outside_the_folder_of_agf"] else say("AGF 的檔照專案現有的 Git 設定處理", "Git treats the files of AGF as the project is set up now"))
-        rows += ["", value["sends"]]
+        rows += ["", say(f"標準：{standards.title(value['standard'])}", f"Standard: {standards.title(value['standard'])}"), *value["means"]]
+        rows += [] if standards.strict(value["standard"]) else ["", value["sends"]]
+    elif value.get("means"):
+        rows += value["means"]
     elif value.get("affects"):
         rows.insert(0, say("已經裝的：", "Installed now:"))
         rows += ["", say("新的 AGF 會影響這個專案的：", "What the new AGF changes in this project:")]
@@ -502,7 +567,11 @@ def install(args) -> dict:
     source = Path(args.source or (old or {}).get("source") or manage.SOURCE)
     registry = catalog.load(source)
     if args.add or args.remove:
+        if args.standard or args.readers or args.web or args.site or args.model_host:
+            raise AgfError(say("一次做一件事：先換標準，再加裝或拿掉。", "One thing at a time: first the standard, then the packs."))
         return _change(root, old, registry, args)
+    if old and (args.standard or args.readers or args.web or args.site or args.model_host):
+        return _switch(root, old, registry, args)
     if not old:
         return _first(root, registry, args)
     result = _refresh(root, old, registry, args)
@@ -524,6 +593,11 @@ def register(subparsers) -> None:
     parser.add_argument("--host", type=manage.host_name, choices=manage.HOSTS, action="append", help="Connect only these AI tools (default: every one found on this computer)")
     parser.add_argument("--skill", action="append", help="Also install this skill (repeatable)")
     parser.add_argument("--data-mode", choices=("personal", "commercial", "off"), help="What agf ask may send; commercial also asks about the licence of everything added")
+    parser.add_argument("--standard", choices=standards.NAMES, help="loose (the default) or strict: who may see unpublished files, which sites may be reached, and asking about every licence")
+    parser.add_argument("--readers", choices=tuple(standards.READERS), action="append", help="Strict: who may see files that are not published; local means models on the company's own computers (repeatable)")
+    parser.add_argument("--model-host", action="append", metavar="COMPUTER", help="Strict, with --readers local: the computer that the company's own model runs on (repeatable)")
+    parser.add_argument("--web", choices=tuple(standards.WEB), help="Strict: every site, every site except those named, only those named, or none")
+    parser.add_argument("--site", action="append", metavar="SITE", help="Strict, with --web except or only: a site and what is below it; search stands for searching the web (repeatable)")
     parser.add_argument("--keep-ai-traces", dest="ai_traces", action="store_const", const="keep", help="Let the files of AI tools into Git")
     parser.add_argument("--guard", action=argparse.BooleanOptionalAction, default=None, help="Connect the guard too, or do not ask about it; it changes the settings of your AI tools for every project")
     parser.add_argument("--source", help="Framework checkout; defaults to this one, or the one recorded in the project")

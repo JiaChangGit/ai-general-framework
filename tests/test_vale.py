@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = "jdkato/vale@sha256:6cc1dc7b094ff1d93cee6af6a7ae7e46edf5a81fa4eb775e01e05bda0f2260a9"
+IMAGE = "jdkato/vale@sha256:44df32de81a633335c5c4c3c3431afee884ed6495e66b23367b84b035990d127"
 
 
 def image_present():

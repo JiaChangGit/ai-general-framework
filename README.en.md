@@ -49,7 +49,7 @@ It first lists what it will take away, and does nothing until you agree. It asks
 ## Before you install
 
 - It writes only into the folder you name. When a file with the same name is already there, it stops and tells you, and does not replace it. A Git project also gets a check that keeps the AI's files and signatures out of the history. Add `--keep-ai-traces` if you do not want that.
-- The AI may give small jobs to free models of other companies. **Files that are not public yet may be sent too**, and those companies may use them to improve their products. If you do not want this, add `--data-mode off` at the end of the install line. For a product that you sell, add `--data-mode commercial`. Passwords, keys and personal data are never sent.
+- The AI may give small jobs to free models of other companies. **Files that are not public yet may be sent too**, and those companies may use them to improve their products. If you do not want this, add `--data-mode off` at the end of the install line. For a company's project or a product that you sell, choose [strict](docs/en/setup.md#loose-and-strict) when the installer asks: you then decide who sees the files and which sites may be reached. Passwords, keys and personal data are never sent.
 - There are no usage statistics, and AGF does not update itself. There is one exception: when a tool that it downloaded has a serious hole, it changes to a repaired version and tells you. To switch that off, run `agf check alerts --by-itself off`. [This table](docs/details/network.md) (Chinese) lists every command that uses the network.
 
 ## When you are stuck

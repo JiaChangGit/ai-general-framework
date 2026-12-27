@@ -16,10 +16,12 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
 
+from . import standards
 from .common import AgfError, FileLock, read_json, user_folder
 
 TABLE = Path(__file__).resolve().parents[1] / "adapters/tools.json"
@@ -68,13 +70,23 @@ def ready(name: str) -> Path | None:
     return folder if folder.is_dir() and (folder / part.get("program", ".")).exists() else None
 
 
+WAITS = (1, 3, 8)  # seconds before the next try when the other side says that it is busy (503 from GitHub on 2026-12-27); no network is said at once
+
+
 def _download(address: str, sha256: str) -> bytes:
+    if not standards.allows(standards.of(Path.cwd()), address):
+        raise Unavailable(f"Could not fetch {address}: this folder belongs to a strict project that does not allow the site. Run the command once from another folder; what it fetches is AGF's own tool and says nothing about the project.")
     request = urllib.request.Request(address, headers={"User-Agent": "agf-check/1.0"})
-    try:
-        with urllib.request.urlopen(request, timeout=60) as answer:
-            raw = answer.read(MOST + 1)
-    except (OSError, ValueError) as error:  # URLError and HTTPError are both an OSError
-        raise Unavailable(f"Could not fetch {address}: {error}") from error
+    for wait in (*WAITS, None):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                raw = answer.read(MOST + 1)
+            break
+        except (OSError, ValueError) as error:  # URLError and HTTPError are both an OSError
+            busy = isinstance(error, urllib.error.HTTPError) and (error.code >= 500 or error.code == 429)
+            if not busy or wait is None:
+                raise Unavailable(f"Could not fetch {address}: {error}") from error
+            time.sleep(wait)
     if hashlib.sha256(raw).hexdigest() != sha256:
         raise AgfError(f"What came from {address} is not the file AGF knows (another SHA-256). It was thrown away and nothing of it ran. Try again later; "
                        "if it stays like this, tell the maintainer of AGF.")

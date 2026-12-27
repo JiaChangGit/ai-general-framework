@@ -33,7 +33,7 @@ python3 scripts/agf.py install exact --target ../my-project --host opencode --sk
 |---|---|
 | `--host` | The AI tool you use: `claude`, `codex`, `gemini` (also for Antigravity) or `opencode`. You can give it more than once |
 | `--skill` | Adds a skill. `review-sql` looks at slow queries and database changes. `align-with-me` talks through every decision before the work starts; asking to be questioned first is enough to call it |
-| `--data-mode` | Whether unpublished files may go to models of other companies. `personal` allows it, `commercial` keeps them from the free models, `off` sends nothing |
+| `--data-mode` | Only what `agf ask` may send. `personal` lets unpublished files go, `commercial` keeps them from the free models, `off` sends nothing. In a strict project it follows by itself |
 | `--keep-ai-traces` | Do not keep AI files and signatures out of Git |
 | `--tools copy` | Copies the tools into the project, for a computer without a network. Normally all projects share the AGF folder |
 | `--source` | Points to the AGF folder after it was moved |
@@ -43,6 +43,23 @@ python3 scripts/agf.py install exact --target ../my-project --host opencode --sk
 Your own habits, such as the language of the answers, go into `rules` in `~/.config/ai-general-framework/profile.json`. The installer adds them after the project rules, and they do not go into Git.
 
 A `CLAUDE.md` or `GEMINI.md` that was already in the project is not changed, so the AI does not read AGF's rules by itself. If you want it to read them every time, add the line `@.agf/managed/project-rules.md`.
+
+## The options of strict
+
+They follow `agf install PROJECT`. When the project is strict already, name only what you want to change; the rest stays.
+
+| Option | Meaning |
+|---|---|
+| `--standard` | `loose` or `strict` |
+| `--readers` | Who may see files that are not public yet: `claude`, `codex`, `gemini` (Antigravity) or `local` (your company's own model). Repeatable |
+| `--model-host` | The computer your company's model runs on, such as `llm.example.com`; `localhost` for this one |
+| `--web` | `all` sites, all `except` the ones named with `--site`, `only` those, or `none` |
+| `--site` | A site and everything below it; `search` stands for searching the web. Repeatable |
+
+- **With only your company's model**, use OpenCode, or Claude Code with `ANTHROPIC_BASE_URL` set to your company's computer. The guard looks at where the model runs and not at the name of the tool, so pointing it elsewhere is refused too. Codex does not tell the guard which model it uses, so it cannot be used for such a project.
+- **A conversation that has read a strict project keeps that project's rule for the web**, in other folders too, because the content is in the conversation. Start a new one for other work.
+- The web search of Codex itself does not pass the guard, so AGF writes one line into the project's `.codex/config.toml`. A file of your own there is left alone, and AGF tells you which line to add.
+- Of an MCP server (an add-on that lets the AI use an outside service) the guard understands only calls that carry an address. Do not connect one that a strict project does not need.
 
 ## Checking the installation
 

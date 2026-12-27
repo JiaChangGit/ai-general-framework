@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -15,6 +16,7 @@ import sys
 import time
 import unicodedata
 from pathlib import Path
+from urllib.parse import unquote
 
 from . import backup, connect, grants, lessons, manage, outside, profiles, recall
 from .commands import language, say
@@ -112,7 +114,13 @@ def _delete(folder: Path) -> None:
 def _without_ours(data: dict) -> bool:
     """Take out the hooks that start a program of AGF and the plugin of OpenCode, and the lists that are empty because of that. Nothing else
     is touched: the same file name may stand in a permission or a status line of the person (review 2026-12-27)."""
-    ours = lambda text: any(name in _slashes(str(text)) for name in OURS)
+    def ours(text) -> bool:
+        """A whole path into a folder of AGF, or into one that is gone. `python3 templates/step-hook.py` is somebody's own program."""
+        for found in re.finditer(r"(?:file://)?((?:[A-Za-z]:)?/[^'\"]*?/)(?:templates|scripts)/(?:" + "|".join(re.escape(name.rpartition("/")[2]) for name in OURS) + ")", unquote(_slashes(str(text)))):
+            top = Path(found[1].lstrip("/") if re.match(r"/[A-Za-z]:/", found[1]) else found[1])
+            if not top.exists() or (top / "agf/manage.py").is_file() or (top / ".claude-plugin").is_dir():
+                return True
+        return False
     mine = lambda hook: isinstance(hook, dict) and ours(hook.get("command", ""))
     changed = False
     for outer, group in list(data.items()):
@@ -257,10 +265,12 @@ def _ask(question: str, hint: str) -> str:
 
 def _in_git(root: Path, name: str) -> bool:
     """Whether the project itself keeps this file; then it is a document of the project and not only a record of AGF. When Git
-    refuses to look at the folder, that is no answer, and the file counts as kept."""
-    if not any((folder / ".git").exists() for folder in (root, *root.parents)):
-        return False
+    refuses to look at the folder, that is no answer, and the file counts as kept. The sandbox of Codex leaves an empty .git in the
+    temporary folder: that is no repository."""
+    found = [folder / ".git" for folder in (root, *root.parents) if (folder / ".git").exists()]
     try:
+        if not any(place.is_file() or any(place.iterdir()) for place in found):
+            return False
         return subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "--", name], capture_output=True, timeout=20).returncode != 1
     except (OSError, subprocess.SubprocessError):
         return True

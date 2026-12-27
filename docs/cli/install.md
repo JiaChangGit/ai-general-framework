@@ -24,6 +24,11 @@
 | `--host {codex,claude,gemini,opencode}` | 只接這幾個 AI 工具（預設：這台電腦找得到的都接） |
 | `--skill SKILL` | 也裝這個 skill（可以重複） |
 | `--data-mode {personal,commercial,off}` | agf ask 可以送什麼；commercial 還會提醒每一樣東西的授權 |
+| `--standard {loose,strict}` | loose（鬆，預設）或 strict（嚴）：誰可以看沒公開的檔、可以上哪些網站、每一樣授權都先問 |
+| `--readers {claude,codex,gemini,local}` | 嚴：誰可以看沒公開的檔；local 是公司自己的模型（可以重複） |
+| `--model-host COMPUTER` | 嚴，和 --readers local 一起用：公司的模型在哪一台電腦（可以重複） |
+| `--web {all,except,only,none}` | 嚴：all 都可以、except 擋掉列出的、only 只開放列出的、none 都不可以 |
+| `--site SITE` | 嚴，和 --web except 或 only 一起用：一個網站和它底下的；search 是網路搜尋（可以重複） |
 | `--keep-ai-traces` | 讓 AI 工具的檔進 Git |
 | `--guard, --no-guard` | 也接上守衛，或不要問；它會改 AI 工具的個人設定，影響所有專案 |
 | `--source SOURCE` | 框架的資料夾；預設是這一份，或專案紀錄的那一份 |
@@ -313,7 +318,7 @@ python scripts/agf.py install ../my-project --remove web
 | 包 | 什麼時候裝 | 內容 |
 |---|---|---|
 | 核心 | 每個專案 | 規則、做事流程、交接、授權、工具 |
-| `firmware` 韌體與系統程式 | 看到組語、linker script、C、裝置樹這類檔 | 二進位、呼叫關係、GDB 與 QEMU、讀規格 |
+| `firmware` 韌體與系統程式 | 看到組語、linker script、C、裝置樹這類檔 | 照規格寫程式、找當機的原因、寫 kernel 模組、看懂大型程式、讀規格 |
 | `web` 網頁、App 與部署 | 看到 HTML、CSS、`package.json`、Dockerfile | 畫面檢查、資料與後端、部署、聊天機器人的安全邊界 |
 | `teaching` 教學與讀規格 | 看到 `tutorial/`、`lessons/`、notebook | 帶人讀程式和規格、教學頁的格式 |
 | `creative` 影片、小說與音樂 | 看到字幕、樂譜、`film.json`、章節 | 工具與授權、做的順序、像不像 AI 做的 |

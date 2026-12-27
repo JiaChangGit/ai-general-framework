@@ -37,6 +37,7 @@ Each row compares the same work done with AGF and without it.
 |---|---|
 | 24 short tasks, Opus 5.5 | With AGF 15.8 points more on average, out of 100. Nearly all of it comes from "ask before acting" and "carry on in a new conversation"; elsewhere no difference was seen |
 | 9 tasks, 3 times each, Opus 5.6 | For texts, judges who did not know which was which chose AGF 16 times out of 18. Most code tasks got full marks either way ([record](../../../studies/records/three-kinds-2026-12-25.md), in Chinese) |
+| Repairing firmware bugs, a kernel module, explaining a large program: four tasks | Without the pack, Codex once in three times said that a bug was repaired when it was not; with it, both times were right, but took 3 to 5 times as long. Claude Sonnet 5.6 repaired the bugs with and without it, and wrote the kernel module right both times, in a fifth of the time with it ([record](../../../studies/records/firmware-pack-2026-12-27.md), in Chinese) |
 | Cost | **It costs more: about 1.6 times for short tasks.** Long tasks were not measured |
 | The cheap model Haiku 5.5 | No benefit seen, and it also costs more |
 | 9 other skills | Not better than going without, so all were removed ([record](../../../studies/records/default-off-skills-2026-12-23.md), in Chinese) |
@@ -62,6 +63,6 @@ The tasks are short and were not repeated often, and a new model means measuring
 
 ## What comes next
 
-The ten directions of December 2026 are finished; what counted as done and what came out is in [this record](../../../studies/records/directions-2026-12.md) (in Chinese). Since then came the index of earlier records, and one item-by-item look that removed what overlapped or was never used. Next: a computer that never had AGF follows the guide from installing to removing, and the way of working for firmware and the kernel becomes one pack.
+The ten directions of December 2026 are finished; what counted as done and what came out is in [this record](../../../studies/records/directions-2026-12.md) (in Chinese). Since then came the index of earlier records, and one item-by-item look that removed what overlapped or was never used. A computer that never had AGF followed the guide from installing to removing, each project can be loose or strict, and the way of working for firmware and the kernel became one pack. Next: use it in a real project, and then decide on the next pack.
 
 Not planned: a program of our own that directs models, a separate set of the same skills for every kind of work, skills written automatically by the AI, and claims of savings that nobody measured.

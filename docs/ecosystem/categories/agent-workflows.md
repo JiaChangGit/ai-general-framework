@@ -27,6 +27,7 @@
 | [Ponytail](https://github.com/DietrichGebert/ponytail) | skill 集 | 2 | 可使用（MIT） | 2026-11-22 | 讀原始碼 | 「懶惰的資深工程師」規則：動手前依序問需不需要、codebase 有沒有、標準庫或平台有沒有、已裝套件有沒有、一行能不能解決，最後才寫最少程式；同時列出絕不省略的驗證、安全與資料保護。 |
 | [pstack-claude（michael-denyer 移植版）](https://github.com/michael-denyer/pstack-claude) | skill 集 | 2 | 可使用（MIT） | 2026-11-27 | 讀原始碼 | 把上游 pstack 在安裝前就翻成 Claude Code、Codex、Pi、Copilot、Muse、Kimi 等宿主的版本，另外併入 Cursor 的 cursor-team-kit（deslop、fix-ci 等）與 thermos，並帶 55 個自己的 policy fork。 |
 | [pstack（backnotprop 鏡像）](https://github.com/backnotprop/pstack) | skill 集 | 2 | 可使用（MIT） | 2026-11-27 | 讀原始碼 | 上游 pstack 的鏡像，不是另一份實作：upstream 分支放 Cursor 原檔，main 分支加上「各宿主都能讀」的改寫與少數社群修正。框架 11-09 讀的 a6342de 就是這份。 |
+| [review-prompts（Chris Mason）](https://github.com/masoncl/review-prompts) | skill | 2 | 可使用（MIT） | 2026-11-17 | 讀文件 | kernel 開發者寫給 AI 的提示：怎麼審 kernel 的修改、怎麼從當機訊息找到原因，每個子系統另有要注意的事。 |
 | [Spec Kit](https://github.com/github/spec-kit) | CLI | 2 | 可使用（MIT） | 2026-11-26 | 讀原始碼 | 本次深查（commit 28dd472c7f）：MIT；掃描 BLOCK 3（上游 CI 權限）；CLI 只做 GitHub releases 版本檢查，無遙測；範本含 spec、plan、tasks、constitution，命令含 clarify、analyze。最新版 v1.4.7。 |
 | [Superpowers](https://github.com/obra/superpowers) | skill 集 | 2 | 可使用（MIT） | 2026-11-28 | 讀原始碼 | 本次深查（commit 22f0b463e7）：MIT；掃描 BLOCK 1（測試資料）；README 載明預設開啟的版本回報（視覺伴侶頁 logo，可用 SUPERPOWERS_DISABLE_TELEMETRY 關閉）；最新版 v7.0.2。 |
 | [agentscope（agentscope-ai）](https://github.com/agentscope-ai/agentscope) | 函式庫 | 3 | 可使用（Apache-2.0） | — | 讀文件 | AgentScope 是一個用於建構與執行 agent 的 Python 框架（SDK），並提供內建 Agent Service 與 Web UI，可將 agent 部署為多租戶應用。 |
